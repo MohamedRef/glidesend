@@ -1,3 +1,4 @@
+use futures_util::StreamExt;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{verify_tls12_signature, verify_tls13_signature, WebPkiSupportedAlgorithms};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
@@ -5,7 +6,6 @@ use rustls::{CertificateError, DigitallySignedStruct, Error as RustlsError, Sign
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use futures_util::StreamExt;
 
 use crate::error::GlideSendError;
 use crate::model::FileSource;
@@ -83,8 +83,7 @@ pub fn constant_time_str_eq(a: &str, b: &str) -> bool {
 
 pub fn generate_tls_identity(alias: &str) -> Result<TlsIdentity, GlideSendError> {
     ensure_rustls_crypto_provider();
-    let alias_dns: String =
-        alias.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+    let alias_dns: String = alias.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
     let san = ["localhost".to_string(), "localsend.local".to_string(), alias_dns]
         .into_iter()
         .filter(|s| !s.is_empty())
@@ -109,11 +108,8 @@ pub fn load_or_create_tls_identity(dir: &Path) -> Result<TlsIdentity, GlideSendE
 
     if let (Ok(cert_der), Ok(key_der)) = (std::fs::read(&cert_path), std::fs::read(&key_path)) {
         if !cert_der.is_empty() && !key_der.is_empty() {
-            let candidate = TlsIdentity {
-                fingerprint: cert_fingerprint_sha256(&cert_der),
-                cert_der,
-                key_der,
-            };
+            let candidate =
+                TlsIdentity { fingerprint: cert_fingerprint_sha256(&cert_der), cert_der, key_der };
             if build_rustls_server_config(&candidate).is_ok() {
                 return Ok(candidate);
             }
@@ -131,12 +127,8 @@ fn write_private_file(path: &Path, data: &[u8]) -> std::io::Result<()> {
     {
         use std::io::Write;
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(path)?;
+        let mut f =
+            std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
         f.write_all(data)?;
         f.sync_all()?;
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
@@ -158,9 +150,7 @@ pub fn build_rustls_server_config(
     let cert = CertificateDer::from(identity.cert_der.clone());
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(identity.key_der.clone()));
 
-    let mut cfg = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(vec![cert], key)?;
+    let mut cfg = rustls::ServerConfig::builder().with_no_client_auth().with_single_cert(vec![cert], key)?;
     cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
     Ok(Arc::new(cfg))
 }

@@ -33,10 +33,7 @@ pub fn resolve_private_config_dir() -> PathBuf {
         }
     }
 
-    dirs::config_dir()
-        .or_else(dirs::data_local_dir)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("glidesend")
+    dirs::config_dir().or_else(dirs::data_local_dir).unwrap_or_else(std::env::temp_dir).join("glidesend")
 }
 
 pub fn load_persisted_alias(config_dir: &Path) -> Option<String> {
@@ -62,11 +59,7 @@ pub fn save_persisted_alias(config_dir: &Path, alias: &str) {
 pub fn set_transfer_service_active(active: bool) {
     #[cfg(target_os = "android")]
     {
-        let method = if active {
-            "startGlideSendTransferService"
-        } else {
-            "stopGlideSendTransferService"
-        };
+        let method = if active { "startGlideSendTransferService" } else { "stopGlideSendTransferService" };
         call_activity_void_method(method);
     }
     #[cfg(not(target_os = "android"))]
@@ -128,9 +121,8 @@ fn call_activity_void_method(method_name: &str) {
     let Ok(mut env) = vm.attach_current_thread() else {
         return;
     };
-    let activity = std::mem::ManuallyDrop::new(unsafe {
-        jni::objects::JObject::from_raw(ctx.context().cast())
-    });
+    let activity =
+        std::mem::ManuallyDrop::new(unsafe { jni::objects::JObject::from_raw(ctx.context().cast()) });
     let _ = env.call_method(&*activity, method_name, "()V", &[]);
 }
 
@@ -139,20 +131,12 @@ fn query_android_files_dir_via_jni() -> Option<PathBuf> {
     let ctx = ndk_context::android_context();
     let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok()?;
     let mut env = vm.attach_current_thread().ok()?;
-    let context_obj = std::mem::ManuallyDrop::new(unsafe {
-        jni::objects::JObject::from_raw(ctx.context().cast())
-    });
-    let files_dir_obj = env
-        .call_method(&*context_obj, "getFilesDir", "()Ljava/io/File;", &[])
-        .ok()?
-        .l()
-        .ok()?;
-    let path_jstr: jni::objects::JString<'_> = env
-        .call_method(files_dir_obj, "getAbsolutePath", "()Ljava/lang/String;", &[])
-        .ok()?
-        .l()
-        .ok()?
-        .into();
+    let context_obj =
+        std::mem::ManuallyDrop::new(unsafe { jni::objects::JObject::from_raw(ctx.context().cast()) });
+    let files_dir_obj =
+        env.call_method(&*context_obj, "getFilesDir", "()Ljava/io/File;", &[]).ok()?.l().ok()?;
+    let path_jstr: jni::objects::JString<'_> =
+        env.call_method(files_dir_obj, "getAbsolutePath", "()Ljava/lang/String;", &[]).ok()?.l().ok()?.into();
     let path_str: String = env.get_string(&path_jstr).ok()?.into();
     Some(PathBuf::from(path_str))
 }
@@ -192,21 +176,12 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnMedia
     // SAFETY: `ZeroCopyPickerBridge.kt` calls `pfd.detachFd()` on a background thread.
     let owned_fd = unsafe { OwnedFd::from_raw_fd(raw_fd) };
 
-    let name: String = env
-        .get_string(&display_name)
-        .map(Into::into)
-        .unwrap_or_else(|_| "media.bin".to_string());
-    let mime: String = env
-        .get_string(&mime_type)
-        .map(Into::into)
-        .unwrap_or_else(|_| "application/octet-stream".to_string());
+    let name: String =
+        env.get_string(&display_name).map(Into::into).unwrap_or_else(|_| "media.bin".to_string());
+    let mime: String =
+        env.get_string(&mime_type).map(Into::into).unwrap_or_else(|_| "application/octet-stream".to_string());
     let size = u64::try_from(size_bytes).unwrap_or(0);
 
-    let source = FileSource::AndroidFd {
-        fd: Arc::new(owned_fd),
-        display_name: name,
-        size,
-        mime_type: mime,
-    };
+    let source = FileSource::AndroidFd { fd: Arc::new(owned_fd), display_name: name, size, mime_type: mime };
     enqueue_from_jni(QueuedFile::new(source));
 }

@@ -279,23 +279,15 @@ impl PartialEq for FileSource {
 impl Eq for FileSource {}
 
 pub type BoxedAsyncRead = Pin<Box<dyn AsyncRead + Send + 'static>>;
-pub type BoxedByteStream =
-    Pin<Box<dyn futures_util::Stream<Item = std::io::Result<Bytes>> + Send + 'static>>;
+pub type BoxedByteStream = Pin<Box<dyn futures_util::Stream<Item = std::io::Result<Bytes>> + Send + 'static>>;
 
 impl FileSource {
     pub async fn from_path(path: PathBuf) -> Result<Self, GlideSendError> {
-        let display_name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("unnamed.bin")
-            .to_string();
+        let display_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("unnamed.bin").to_string();
         Self::from_path_with_name(path, display_name).await
     }
 
-    pub async fn from_path_with_name(
-        path: PathBuf,
-        display_name: String,
-    ) -> Result<Self, GlideSendError> {
+    pub async fn from_path_with_name(path: PathBuf, display_name: String) -> Result<Self, GlideSendError> {
         let meta = tokio::fs::metadata(&path).await?;
         let mime_type = mime_guess::from_path(&path).first_or_octet_stream().to_string();
         Ok(Self::Path { path, display_name, size: meta.len(), mime_type })
@@ -341,11 +333,7 @@ impl FileSource {
     /// Streams the whole source as `Bytes` chunks of up to `chunk` bytes, reading up to `depth`
     /// chunks ahead on a blocking thread. Every call is independent: `AndroidFd` sources use
     /// positional reads (`pread`), so concurrent streams never share a file offset.
-    pub async fn open_stream(
-        &self,
-        chunk: usize,
-        depth: usize,
-    ) -> Result<BoxedByteStream, GlideSendError> {
+    pub async fn open_stream(&self, chunk: usize, depth: usize) -> Result<BoxedByteStream, GlideSendError> {
         match self {
             Self::Path { path, size, .. } => {
                 let p = path.clone();
@@ -372,9 +360,7 @@ impl FileSource {
             }
             Self::Bytes { data, .. } => {
                 let data = data.clone();
-                Ok(Box::pin(futures_util::stream::iter(
-                    (!data.is_empty()).then_some(Ok(data)),
-                )))
+                Ok(Box::pin(futures_util::stream::iter((!data.is_empty()).then_some(Ok(data)))))
             }
         }
     }
@@ -400,9 +386,7 @@ impl QueuedFile {
 
     pub fn to_dto(&self) -> FileDto {
         let preview = match &self.source {
-            FileSource::Bytes { data, mime_type, .. }
-                if mime_type == "text/plain" && data.len() <= 4096 =>
-            {
+            FileSource::Bytes { data, mime_type, .. } if mime_type == "text/plain" && data.len() <= 4096 => {
                 std::str::from_utf8(data).ok().map(str::to_string)
             }
             _ => None,

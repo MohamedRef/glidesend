@@ -28,8 +28,7 @@ pub use discovery::{
 };
 pub use error::GlideSendError;
 pub use model::{
-    ChecksumMode, DeviceType, FileDto, FileSource, InfoResponseDto, PeerDevice,
-    PrepareUploadRequestDto, PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto,
-    TransferTuningConfig,
+    ChecksumMode, DeviceType, FileDto, FileSource, InfoResponseDto, PeerDevice, PrepareUploadRequestDto,
+    PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
 };
 pub use server::{IncomingSessionDecision, ServerConfig, ServerEvent, GlideSendServer};

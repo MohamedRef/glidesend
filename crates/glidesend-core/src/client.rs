@@ -11,13 +11,13 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 
 use crate::crypto::{
-    build_rustls_client_config, compute_source_sha256, constant_time_hex_eq,
-    ensure_rustls_crypto_provider, PinnedServerCertVerifier, TlsIdentity,
+    build_rustls_client_config, compute_source_sha256, constant_time_hex_eq, ensure_rustls_crypto_provider,
+    PinnedServerCertVerifier, TlsIdentity,
 };
 use crate::error::GlideSendError;
 use crate::model::{
-    ChecksumMode, FileDto, InfoResponseDto, PeerDevice, PrepareUploadRequestDto,
-    PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
+    ChecksumMode, FileDto, InfoResponseDto, PeerDevice, PrepareUploadRequestDto, PrepareUploadResponseDto,
+    ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
 };
 
 const MAX_UPLOAD_ATTEMPTS: usize = 3;
@@ -51,10 +51,7 @@ pub struct GlideSendClient {
 }
 
 impl GlideSendClient {
-    pub fn new(
-        tuning: TransferTuningConfig,
-        identity: Option<TlsIdentity>,
-    ) -> Result<Self, GlideSendError> {
+    pub fn new(tuning: TransferTuningConfig, identity: Option<TlsIdentity>) -> Result<Self, GlideSendError> {
         ensure_rustls_crypto_provider();
         let plain_http = Client::builder()
             .no_proxy()
@@ -143,13 +140,8 @@ impl GlideSendClient {
                 Err(_) => {}
             }
         }
-        let resp = self
-            .plain_http
-            .get(format!("http://{host}:{port}{path}"))
-            .timeout(timeout)
-            .send()
-            .await
-            .ok()?;
+        let resp =
+            self.plain_http.get(format!("http://{host}:{port}{path}")).timeout(timeout).send().await.ok()?;
         Self::peer_from_info(resp, ip, port, ProtocolType::Http).await
     }
 
@@ -188,10 +180,7 @@ impl GlideSendClient {
 
     /// Resolves and verifies a peer's TLS fingerprint via `GET /api/localsend/v2/info` when
     /// sending directly by IP (`peer.fingerprint` initially empty).
-    async fn resolve_peer_for_transfer(
-        &self,
-        peer: &PeerDevice,
-    ) -> Result<PeerDevice, GlideSendError> {
+    async fn resolve_peer_for_transfer(&self, peer: &PeerDevice) -> Result<PeerDevice, GlideSendError> {
         if peer.protocol == ProtocolType::Http || !peer.fingerprint.trim().is_empty() {
             return Ok(peer.clone());
         }
@@ -205,10 +194,7 @@ impl GlideSendClient {
         let info_url = format!("{}/api/localsend/v2/info", peer.base_url());
         let resp = probe_client.get(&info_url).timeout(Duration::from_secs(10)).send().await?;
         if !resp.status().is_success() {
-            return Err(GlideSendError::Protocol(format!(
-                "GET /info failed with HTTP {}",
-                resp.status()
-            )));
+            return Err(GlideSendError::Protocol(format!("GET /info failed with HTTP {}", resp.status())));
         }
         let info: InfoResponseDto = resp.json().await?;
         let presented_fp = observed_slot
@@ -217,9 +203,7 @@ impl GlideSendClient {
             .and_then(|g| g.clone())
             .ok_or_else(|| GlideSendError::Protocol("No TLS peer certificate observed".into()))?;
 
-        if !info.fingerprint.trim().is_empty()
-            && !constant_time_hex_eq(&info.fingerprint, &presented_fp)
-        {
+        if !info.fingerprint.trim().is_empty() && !constant_time_hex_eq(&info.fingerprint, &presented_fp) {
             return Err(GlideSendError::Protocol(
                 "Peer /info fingerprint does not match presented TLS certificate".to_string(),
             ));
@@ -280,8 +264,7 @@ impl GlideSendClient {
             }
         }
 
-        let dto_map: HashMap<String, FileDto> =
-            files.iter().map(|qf| (qf.id.clone(), qf.to_dto())).collect();
+        let dto_map: HashMap<String, FileDto> = files.iter().map(|qf| (qf.id.clone(), qf.to_dto())).collect();
 
         if let Some(tx) = &progress_tx {
             let _ = tx.send(UploadProgressEvent::WaitingForReceiverApproval);
@@ -312,9 +295,7 @@ impl GlideSendClient {
             StatusCode::TOO_MANY_REQUESTS => return Err(GlideSendError::TooManyPinAttempts),
             StatusCode::INSUFFICIENT_STORAGE => return Err(GlideSendError::InsufficientStorage),
             s if !s.is_success() => {
-                return Err(GlideSendError::Protocol(format!(
-                    "prepare-upload failed with HTTP {s}"
-                )));
+                return Err(GlideSendError::Protocol(format!("prepare-upload failed with HTTP {s}")));
             }
             _ => {}
         }
@@ -323,10 +304,8 @@ impl GlideSendClient {
         let session_id = prep_data.session_id;
         let tokens = prep_data.files;
 
-        let accepted_files: Vec<(QueuedFile, String)> = files
-            .into_iter()
-            .filter_map(|qf| tokens.get(&qf.id).cloned().map(|tok| (qf, tok)))
-            .collect();
+        let accepted_files: Vec<(QueuedFile, String)> =
+            files.into_iter().filter_map(|qf| tokens.get(&qf.id).cloned().map(|tok| (qf, tok))).collect();
 
         let max_parallel = self.tuning.parallel_files.clamp(1, MAX_PARALLEL_UPLOADS);
         // Weighted slots: a small file takes 1, a large file takes half of them, so up to
@@ -348,17 +327,13 @@ impl GlideSendClient {
                 let weight = if qf.source.size() >= LARGE_FILE_BYTES { large_weight } else { 1 };
 
                 Ok::<_, GlideSendError>(async move {
-                    let _slot = slots
-                        .acquire_many_owned(weight)
-                        .await
-                        .map_err(|_| GlideSendError::Cancelled)?;
+                    let _slot =
+                        slots.acquire_many_owned(weight).await.map_err(|_| GlideSendError::Cancelled)?;
                     if cancel.load(Ordering::Relaxed) {
                         return Err(GlideSendError::Cancelled);
                     }
-                    upload_single_file_with_retry(
-                        &client, &base, &sid, &qf, &token, io_chunk, cancel, prog,
-                    )
-                    .await
+                    upload_single_file_with_retry(&client, &base, &sid, &qf, &token, io_chunk, cancel, prog)
+                        .await
                 })
             }))
             .try_buffer_unordered(max_parallel),
@@ -379,11 +354,7 @@ impl GlideSendClient {
         Ok(())
     }
 
-    pub async fn cancel_session(
-        &self,
-        peer: &PeerDevice,
-        session_id: &str,
-    ) -> Result<(), GlideSendError> {
+    pub async fn cancel_session(&self, peer: &PeerDevice, session_id: &str) -> Result<(), GlideSendError> {
         let Ok(http) = self.http_for(peer) else {
             return Ok(());
         };
@@ -408,9 +379,8 @@ async fn upload_single_file_with_retry(
     let enc_sid = utf8_percent_encode(session_id, NON_ALPHANUMERIC);
     let enc_fid = utf8_percent_encode(&qf.id, NON_ALPHANUMERIC);
     let enc_tok = utf8_percent_encode(token, NON_ALPHANUMERIC);
-    let url = format!(
-        "{base_url}/api/localsend/v2/upload?sessionId={enc_sid}&fileId={enc_fid}&token={enc_tok}"
-    );
+    let url =
+        format!("{base_url}/api/localsend/v2/upload?sessionId={enc_sid}&fileId={enc_fid}&token={enc_tok}");
 
     let total_bytes = qf.source.size();
     if let Some(tx) = &progress_tx {
@@ -434,10 +404,7 @@ async fn upload_single_file_with_retry(
 
         let tracked_stream = raw_stream.map(move |chunk_res: Result<Bytes, std::io::Error>| {
             if cancel_for_stream.load(Ordering::Relaxed) {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::Interrupted,
-                    "transfer cancelled",
-                ));
+                return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "transfer cancelled"));
             }
             let chunk = chunk_res?;
             sent_bytes += chunk.len() as u64;
@@ -462,8 +429,7 @@ async fn upload_single_file_with_retry(
         match resp.status() {
             s if s.is_success() => {
                 if let Some(tx) = &progress_tx {
-                    let _ =
-                        tx.send(UploadProgressEvent::FileFinished { file_id: qf.id.clone() });
+                    let _ = tx.send(UploadProgressEvent::FileFinished { file_id: qf.id.clone() });
                 }
                 return Ok(());
             }

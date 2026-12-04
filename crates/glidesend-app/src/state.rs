@@ -5,8 +5,8 @@ use std::sync::Arc;
 use tokio::sync::oneshot;
 
 use glidesend_core::{
-    ChecksumMode, FileDto, IncomingSessionDecision, PeerDevice, ProtocolType, QueuedFile,
-    RegisterDto, GlideSendServer, TlsIdentity, TransferTuningConfig,
+    ChecksumMode, FileDto, IncomingSessionDecision, PeerDevice, ProtocolType, QueuedFile, RegisterDto,
+    GlideSendServer, TlsIdentity, TransferTuningConfig,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

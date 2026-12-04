@@ -11,8 +11,8 @@ use std::time::Duration;
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
     generate_tls_identity, DeviceType, FileDto, FileSource, PeerDevice, PrepareUploadRequestDto,
-    ProtocolType, QueuedFile, RegisterDto, ServerConfig, GlideSendClient, GlideSendError,
-    GlideSendServer, TransferTuningConfig,
+    ProtocolType, QueuedFile, RegisterDto, ServerConfig, GlideSendClient, GlideSendError, GlideSendServer,
+    TransferTuningConfig,
 };
 
 fn free_port() -> u16 {
@@ -115,8 +115,10 @@ async fn mixed_parallel_transfer_is_intact() {
     let mut queued = Vec::new();
     let mut expected = Vec::new();
     for i in 0..300u32 {
-        let size = if i % 100 == 7 { 9 * 1024 * 1024 + i as usize } else { 1000 + (i as usize * 37) % 40_000 };
-        let data: Vec<u8> = (0..size).map(|j| ((j as u32).wrapping_mul(31).wrapping_add(i) % 251) as u8).collect();
+        let size =
+            if i % 100 == 7 { 9 * 1024 * 1024 + i as usize } else { 1000 + (i as usize * 37) % 40_000 };
+        let data: Vec<u8> =
+            (0..size).map(|j| ((j as u32).wrapping_mul(31).wrapping_add(i) % 251) as u8).collect();
         let name = format!("f{i:03}.bin");
         std::fs::write(src.join(&name), &data).unwrap();
         queued.push(QueuedFile::new(FileSource::from_path(src.join(&name)).await.unwrap()));
@@ -267,4 +269,3 @@ async fn probe_finds_https_and_http_devices() {
 
     assert!(client.probe(local, free_port(), Duration::from_millis(500)).await.is_none());
 }
-

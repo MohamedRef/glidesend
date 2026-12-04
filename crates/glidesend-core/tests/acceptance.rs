@@ -12,9 +12,9 @@ use std::time::Duration;
 
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    generate_tls_identity, load_or_create_tls_identity, DeviceType, FileDto, FileSource,
-    PeerDevice, PrepareUploadRequestDto, ProtocolType, QueuedFile, RegisterDto, ServerConfig,
-    GlideSendClient, GlideSendServer, TransferTuningConfig,
+    generate_tls_identity, load_or_create_tls_identity, DeviceType, FileDto, FileSource, PeerDevice,
+    PrepareUploadRequestDto, ProtocolType, QueuedFile, RegisterDto, ServerConfig, GlideSendClient,
+    GlideSendServer, TransferTuningConfig,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -50,11 +50,8 @@ async fn start_server(
     idle_timeout: Duration,
 ) -> TestServer {
     let port = free_port();
-    let tls = if protocol == ProtocolType::Https {
-        Some(generate_tls_identity("srv").unwrap())
-    } else {
-        None
-    };
+    let tls =
+        if protocol == ProtocolType::Https { Some(generate_tls_identity("srv").unwrap()) } else { None };
     let fingerprint = tls.as_ref().map(|t| t.fingerprint.clone()).unwrap_or_else(|| "srvfp".into());
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     tokio::spawn(async move { while rx.recv().await.is_some() {} });
@@ -134,8 +131,7 @@ async fn upload_one(
     declared_size: u64,
     body: Vec<u8>,
 ) -> Result<reqwest::Response, reqwest::Error> {
-    let v: serde_json::Value =
-        prepare(port, "f1", file_name, declared_size).await.json().await.unwrap();
+    let v: serde_json::Value = prepare(port, "f1", file_name, declared_size).await.json().await.unwrap();
     let sid = v["sessionId"].as_str().unwrap().to_string();
     let tok = v["files"]["f1"].as_str().unwrap().to_string();
     http()
@@ -152,8 +148,7 @@ fn session_id_candidates(html: &str) -> Vec<String> {
     let mut out = Vec::new();
     for (i, _) in html.match_indices("sessionId=") {
         let rest = &html[i + "sessionId=".len()..];
-        let tok: String =
-            rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+        let tok: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
         if !tok.is_empty() {
             out.push(tok);
         }
@@ -174,8 +169,7 @@ fn session_id_candidates(html: &str) -> Vec<String> {
 /// FIX 4a: the Web Share PIN must protect every way of getting the file.
 #[tokio::test]
 async fn web_share_pin_cannot_be_bypassed() {
-    let t = start_server(tmpdir("pin"), Some("4321"), ProtocolType::Http, Duration::from_secs(60))
-        .await;
+    let t = start_server(tmpdir("pin"), Some("4321"), ProtocolType::Http, Duration::from_secs(60)).await;
     let qf = QueuedFile::new(FileSource::from_text_message("SECRET"));
     let file_id = qf.id.clone();
     t.server.set_web_share_files(vec![qf]).await;
@@ -365,11 +359,7 @@ async fn client_pins_peer_certificate_fingerprint() {
 #[tokio::test]
 async fn https_server_negotiates_http1_only() {
     let t = start_server(tmpdir("alpn"), None, ProtocolType::Https, Duration::from_secs(60)).await;
-    let r = http()
-        .get(format!("https://127.0.0.1:{}/api/localsend/v2/info", t.port))
-        .send()
-        .await
-        .unwrap();
+    let r = http().get(format!("https://127.0.0.1:{}/api/localsend/v2/info", t.port)).send().await.unwrap();
     assert_eq!(r.version(), reqwest::Version::HTTP_11);
 }
 

@@ -22,15 +22,13 @@ use tokio::time::Instant;
 use tokio_rustls::TlsAcceptor;
 use tower::ServiceExt;
 
-use crate::crypto::{
-    build_rustls_server_config, constant_time_hex_eq, constant_time_str_eq, TlsIdentity,
-};
+use crate::crypto::{build_rustls_server_config, constant_time_hex_eq, constant_time_str_eq, TlsIdentity};
 use crate::error::GlideSendError;
+use crate::io::FileWriter;
 use crate::model::{
     FileDto, InfoResponseDto, PeerDevice, PrepareDownloadResponseDto, PrepareUploadRequestDto,
     PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
 };
-use crate::io::FileWriter;
 use crate::sanitize::resolve_non_colliding_path;
 
 const WEB_SHARE_SESSION_TTL: Duration = Duration::from_secs(3600);
@@ -299,18 +297,12 @@ impl GlideSendServer {
     pub async fn serve(&self) -> Result<(), GlideSendError> {
         let (bind_addr, protocol, tls_identity, tuning) = {
             let guard = self.shared.cfg.read().await;
-            (
-                guard.bind_addr,
-                guard.self_info.protocol,
-                guard.tls_identity.clone(),
-                guard.tuning.clone(),
-            )
+            (guard.bind_addr, guard.self_info.protocol, guard.tls_identity.clone(), guard.tuning.clone())
         };
 
         let tls_acceptor = if protocol == ProtocolType::Https {
-            let id = tls_identity.ok_or_else(|| {
-                GlideSendError::Protocol("HTTPS enabled without TlsIdentity".to_string())
-            })?;
+            let id = tls_identity
+                .ok_or_else(|| GlideSendError::Protocol("HTTPS enabled without TlsIdentity".to_string()))?;
             let server_cfg = build_rustls_server_config(&id)?;
             Some(TlsAcceptor::from(server_cfg))
         } else {
@@ -373,20 +365,18 @@ impl GlideSendServer {
                 // Upstream LocalSend serves HTTP/1.1 only (`serve_connection`, NOT `_with_upgrades`).
                 let conn_builder = AutoConnBuilder::new(TokioExecutor::new()).http1_only();
                 let peer_ip = peer_addr.ip();
-                let service = hyper::service::service_fn(
-                    move |mut req: hyper::Request<hyper::body::Incoming>| {
+                let service =
+                    hyper::service::service_fn(move |mut req: hyper::Request<hyper::body::Incoming>| {
                         let router = router.clone();
                         async move {
                             req.extensions_mut().insert(PeerIp(peer_ip));
                             let axum_req = req.map(Body::new);
                             router.oneshot(axum_req).await
                         }
-                    },
-                );
+                    });
 
                 if let Some(tls) = acceptor {
-                    let handshake =
-                        tokio::time::timeout(TLS_HANDSHAKE_TIMEOUT, tls.accept(tcp_stream)).await;
+                    let handshake = tokio::time::timeout(TLS_HANDSHAKE_TIMEOUT, tls.accept(tcp_stream)).await;
                     if let Ok(Ok(tls_stream)) = handshake {
                         let io = TokioIo::new(tls_stream);
                         let _ = conn_builder.serve_connection(io, service).await;
@@ -408,9 +398,7 @@ async fn terminate_active_upload_session(shared: &Arc<SharedServerState>) {
         for part_path in session.in_flight_temp_paths.into_values() {
             let _ = tokio::fs::remove_file(part_path).await;
         }
-        let _ = shared
-            .event_tx
-            .send(ServerEvent::SessionCancelled { session_id: session.session_id });
+        let _ = shared.event_tx.send(ServerEvent::SessionCancelled { session_id: session.session_id });
     }
 }
 
@@ -462,9 +450,7 @@ async fn handle_prepare_upload(
         (cfg.pin.clone(), cfg.auto_accept)
     };
 
-    if let Err(status) =
-        check_pin(&shared, peer_ip, required_pin.as_deref(), pin_query.pin.as_deref())
-    {
+    if let Err(status) = check_pin(&shared, peer_ip, required_pin.as_deref(), pin_query.pin.as_deref()) {
         return status.into_response();
     }
 
@@ -544,11 +530,7 @@ async fn handle_prepare_upload(
     Json(PrepareUploadResponseDto { session_id, files: tokens }).into_response()
 }
 
-async fn cleanup_failed_upload_part(
-    shared: &Arc<SharedServerState>,
-    file_id: &str,
-    temp_path: &Path,
-) {
+async fn cleanup_failed_upload_part(shared: &Arc<SharedServerState>, file_id: &str, temp_path: &Path) {
     let _ = tokio::fs::remove_file(temp_path).await;
     let mut guard = shared.active_upload.write().await;
     if let Some(session) = guard.as_mut() {
@@ -562,8 +544,7 @@ async fn handle_upload(
     Query(query): Query<UploadQuery>,
     req: Request,
 ) -> Response {
-    let (Some(session_id), Some(file_id), Some(token)) =
-        (query.session_id, query.file_id, query.token)
+    let (Some(session_id), Some(file_id), Some(token)) = (query.session_id, query.file_id, query.token)
     else {
         return StatusCode::BAD_REQUEST.into_response();
     };
@@ -801,8 +782,7 @@ async fn handle_prepare_download(
     let expiry = Instant::now() + WEB_SHARE_SESSION_TTL;
     shared.web_share_sessions.write().await.insert(session_id.clone(), expiry);
 
-    let dto_map: HashMap<String, FileDto> =
-        files.iter().map(|qf| (qf.id.clone(), qf.to_dto())).collect();
+    let dto_map: HashMap<String, FileDto> = files.iter().map(|qf| (qf.id.clone(), qf.to_dto())).collect();
     Json(PrepareDownloadResponseDto {
         info: InfoResponseDto::from(&cfg.self_info),
         session_id,
@@ -842,8 +822,7 @@ async fn handle_download(
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
 
-    let encoded_name =
-        utf8_percent_encode(qf.source.display_name(), NON_ALPHANUMERIC).to_string();
+    let encoded_name = utf8_percent_encode(qf.source.display_name(), NON_ALPHANUMERIC).to_string();
     let content_disp = format!("attachment; filename*=UTF-8''{encoded_name}");
 
     Response::builder()

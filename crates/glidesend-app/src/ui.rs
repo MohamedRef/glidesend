@@ -3,14 +3,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
-use crate::platform::{
-    pick_media_or_files_zero_copy, save_persisted_alias, set_transfer_service_active,
-};
+use crate::platform::{pick_media_or_files_zero_copy, save_persisted_alias, set_transfer_service_active};
 use crate::state::{ActiveTab, AppState, TransferItemProgress, UiLang};
 use futures_util::StreamExt;
 use glidesend_core::{
-    scan_local_subnets, ChecksumMode, FileSource, IncomingSessionDecision, PeerDevice,
-    QueuedFile, GlideSendClient, GlideSendError, UploadProgressEvent,
+    scan_local_subnets, ChecksumMode, FileSource, IncomingSessionDecision, PeerDevice, QueuedFile,
+    GlideSendClient, GlideSendError, UploadProgressEvent,
 };
 
 #[component]
@@ -340,12 +338,7 @@ fn SendView(mut app_state: Signal<AppState>) -> Element {
 fn start_network_scan(mut app_state: Signal<AppState>) {
     let (tuning, identity, port, own_fp) = {
         let st = app_state.read();
-        (
-            st.tuning.clone(),
-            st.tls_identity.clone(),
-            st.self_info.port,
-            st.self_info.fingerprint.clone(),
-        )
+        (st.tuning.clone(), st.tls_identity.clone(), st.self_info.port, st.self_info.fingerprint.clone())
     };
     let Ok(client) = GlideSendClient::new(tuning, identity) else {
         return;
@@ -360,11 +353,7 @@ fn start_network_scan(mut app_state: Signal<AppState>) {
     });
 }
 
-async fn dispatch_send_to_peer(
-    mut app_state: Signal<AppState>,
-    peer: PeerDevice,
-    pin: Option<String>,
-) {
+async fn dispatch_send_to_peer(mut app_state: Signal<AppState>, peer: PeerDevice, pin: Option<String>) {
     let (self_info, tuning, identity, files) = {
         let mut st = app_state.write();
         if st.queue.is_empty() {
@@ -376,12 +365,7 @@ async fn dispatch_send_to_peer(
         }
         let cancel = Arc::new(AtomicBool::new(false));
         st.active_cancel = Some(cancel);
-        (
-            st.self_info.clone(),
-            st.tuning.clone(),
-            st.tls_identity.clone(),
-            st.queue.clone(),
-        )
+        (st.self_info.clone(), st.tuning.clone(), st.tls_identity.clone(), st.queue.clone())
     };
 
     let Ok(client) = GlideSendClient::new(tuning, identity) else {
@@ -390,11 +374,8 @@ async fn dispatch_send_to_peer(
 
     set_transfer_service_active(true);
 
-    let cancel_flag = app_state
-        .read()
-        .active_cancel
-        .clone()
-        .unwrap_or_else(|| Arc::new(AtomicBool::new(false)));
+    let cancel_flag =
+        app_state.read().active_cancel.clone().unwrap_or_else(|| Arc::new(AtomicBool::new(false)));
 
     let (prog_tx, mut prog_rx) = mpsc::unbounded_channel();
     spawn(async move {
@@ -435,9 +416,8 @@ async fn dispatch_send_to_peer(
         }
     });
 
-    let send_res = client
-        .send_files(&self_info, &peer, files, pin.as_deref(), cancel_flag, Some(prog_tx))
-        .await;
+    let send_res =
+        client.send_files(&self_info, &peer, files, pin.as_deref(), cancel_flag, Some(prog_tx)).await;
 
     set_transfer_service_active(false);
 
@@ -540,7 +520,11 @@ fn WebShareView(mut app_state: Signal<AppState>) -> Element {
     let ips = st.local_ips.clone();
     let queued_count = st.queue.len();
     let toggle_label = if active {
-        if is_ar { "إيقاف مشاركة المتصفح" } else { "Stop Web Share" }
+        if is_ar {
+            "إيقاف مشاركة المتصفح"
+        } else {
+            "Stop Web Share"
+        }
     } else if is_ar {
         "تفعيل مشاركة المتصفح للقائمة الحالية"
     } else {

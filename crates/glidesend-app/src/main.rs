@@ -17,9 +17,8 @@ use crate::ui::AppShell;
 use glidesend_core::discovery::local_ipv4_addresses;
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, ProtocolType,
-    RegisterDto, ServerConfig, ServerEvent, GlideSendClient, GlideSendServer,
-    DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+    load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, ProtocolType, RegisterDto,
+    ServerConfig, ServerEvent, GlideSendClient, GlideSendServer, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
 };
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
@@ -79,8 +78,7 @@ fn App() -> Element {
             let _ = srv_runner.serve().await;
         });
 
-        let disc_bind =
-            DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, updated_info.port, updated_info);
+        let disc_bind = DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, updated_info.port, updated_info);
         if let (Ok(disc), Ok(client)) = (disc_bind, GlideSendClient::new(tuning, Some(identity))) {
             let (disc_tx, mut disc_rx) = mpsc::unbounded_channel();
             tokio::spawn(async move {
@@ -107,12 +105,7 @@ fn App() -> Element {
                 ServerEvent::PeerRegistered(peer) => {
                     st.peers.insert(peer.fingerprint.clone(), peer);
                 }
-                ServerEvent::IncomingTransferRequest {
-                    session_id,
-                    peer,
-                    files,
-                    decision_tx,
-                } => {
+                ServerEvent::IncomingTransferRequest { session_id, peer, files, decision_tx } => {
                     st.pending_prompt = Some(PendingPrompt {
                         session_id,
                         peer_alias: peer.alias,
@@ -120,13 +113,7 @@ fn App() -> Element {
                         decision_tx: Some(decision_tx),
                     });
                 }
-                ServerEvent::FileProgress {
-                    file_id,
-                    file_name,
-                    received_bytes,
-                    total_bytes,
-                    ..
-                } => {
+                ServerEvent::FileProgress { file_id, file_name, received_bytes, total_bytes, .. } => {
                     st.progress.insert(
                         file_id,
                         TransferItemProgress {
@@ -165,10 +152,9 @@ fn App() -> Element {
 fn bootstrap_initial_state() -> AppState {
     let is_mobile = cfg!(target_os = "android") || cfg!(target_os = "ios");
     let cfg_dir = resolve_private_config_dir();
-    let alias = load_persisted_alias(&cfg_dir)
-        .unwrap_or_else(|| format!("GlideSend-{}", std::env::consts::OS));
-    let ips: Vec<String> =
-        local_ipv4_addresses().into_iter().map(|ip| ip.to_string()).collect();
+    let alias =
+        load_persisted_alias(&cfg_dir).unwrap_or_else(|| format!("GlideSend-{}", std::env::consts::OS));
+    let ips: Vec<String> = local_ipv4_addresses().into_iter().map(|ip| ip.to_string()).collect();
     let dest_dir = dirs::download_dir().unwrap_or_else(|| {
         if cfg!(target_os = "android") {
             let public_dl = PathBuf::from("/storage/emulated/0/Download/GlideSend");

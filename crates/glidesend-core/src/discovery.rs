@@ -1,5 +1,5 @@
-use socket2::{Domain, Protocol, Socket, Type};
 use futures_util::StreamExt;
+use socket2::{Domain, Protocol, Socket, Type};
 use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::sync::Arc;
@@ -26,11 +26,7 @@ pub struct DiscoveryService {
 }
 
 impl DiscoveryService {
-    pub fn bind(
-        multicast_addr: Ipv4Addr,
-        port: u16,
-        self_info: RegisterDto,
-    ) -> Result<Self, GlideSendError> {
+    pub fn bind(multicast_addr: Ipv4Addr, port: u16, self_info: RegisterDto) -> Result<Self, GlideSendError> {
         let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
         socket.set_reuse_address(true)?;
         #[cfg(unix)]
@@ -72,11 +68,7 @@ impl DiscoveryService {
         Ok(())
     }
 
-    pub async fn run_loop(
-        self,
-        event_tx: mpsc::UnboundedSender<DiscoveryEvent>,
-        client: GlideSendClient,
-    ) {
+    pub async fn run_loop(self, event_tx: mpsc::UnboundedSender<DiscoveryEvent>, client: GlideSendClient) {
         // Send `announce: true` once at startup so existing LAN peers register back.
         let _ = self.send_announcement(true).await;
 
@@ -206,10 +198,8 @@ pub fn scan_local_subnets(
             }
             own.insert(ip);
             let base = u32::from(ip) & 0xFFFF_FF00;
-            let hosts: Vec<Ipv4Addr> = (1..255u32)
-                .map(|h| Ipv4Addr::from(base | h))
-                .filter(|c| seen.insert(*c))
-                .collect();
+            let hosts: Vec<Ipv4Addr> =
+                (1..255u32).map(|h| Ipv4Addr::from(base | h)).filter(|c| seen.insert(*c)).collect();
             per_net.push(hosts);
         }
     }

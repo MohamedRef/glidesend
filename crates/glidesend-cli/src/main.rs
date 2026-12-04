@@ -8,10 +8,9 @@ use tokio::sync::mpsc;
 
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    load_or_create_tls_identity, ChecksumMode, DeviceType, DiscoveryEvent, DiscoveryService,
-    FileSource, PeerDevice, ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent,
-    GlideSendClient, GlideSendServer, TransferTuningConfig, UploadProgressEvent,
-    DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+    load_or_create_tls_identity, ChecksumMode, DeviceType, DiscoveryEvent, DiscoveryService, FileSource,
+    PeerDevice, ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent, GlideSendClient,
+    GlideSendServer, TransferTuningConfig, UploadProgressEvent, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
 };
 
 #[derive(Debug, Parser)]
@@ -60,9 +59,7 @@ enum Commands {
 }
 
 fn cli_config_dir() -> PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(std::env::temp_dir)
-        .join("glidesend")
+    dirs::config_dir().unwrap_or_else(std::env::temp_dir).join("glidesend")
 }
 
 fn collect_files_recursively(
@@ -116,9 +113,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     match cli.command {
         Commands::Receive { output_dir, pin } => {
-            let dest = output_dir
-                .or_else(dirs::download_dir)
-                .unwrap_or_else(|| PathBuf::from("./downloads"));
+            let dest = output_dir.or_else(dirs::download_dir).unwrap_or_else(|| PathBuf::from("./downloads"));
             let tuning = TransferTuningConfig::default();
             let client = GlideSendClient::new(tuning.clone(), Some(identity.clone()))?;
             let (srv_tx, mut srv_rx) = mpsc::unbounded_channel();
@@ -145,11 +140,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 });
             }
 
-            println!(
-                "GlideSend listening on port {} -> saving to {}",
-                cli.port,
-                dest.display()
-            );
+            println!("GlideSend listening on port {} -> saving to {}", cli.port, dest.display());
             tokio::spawn(async move {
                 while let Some(DiscoveryEvent::PeerDiscovered(p)) = disc_rx.recv().await {
                     println!("[LAN] Peer online: {} ({})", p.alias, p.ip);
@@ -161,12 +152,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                         ServerEvent::FileCompleted { saved_path, .. } => {
                             println!("[SAVED] {}", saved_path.display());
                         }
-                        ServerEvent::FileProgress {
-                            file_name,
-                            received_bytes,
-                            total_bytes,
-                            ..
-                        } => {
+                        ServerEvent::FileProgress { file_name, received_bytes, total_bytes, .. } => {
                             let pct = if total_bytes > 0 {
                                 (received_bytes as f64 / total_bytes as f64) * 100.0
                             } else {
@@ -194,8 +180,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let mut entries = Vec::new();
                     collect_files_recursively(parent, &input_path, &mut entries)?;
                     for (full_path, rel_display) in entries {
-                        let file_src =
-                            FileSource::from_path_with_name(full_path, rel_display).await?;
+                        let file_src = FileSource::from_path_with_name(full_path, rel_display).await?;
                         queued.push(QueuedFile::new(file_src));
                     }
                 } else {
