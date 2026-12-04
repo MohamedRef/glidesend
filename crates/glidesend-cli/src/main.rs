@@ -89,7 +89,14 @@ fn collect_files_recursively(
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() {
+    if let Err(err) = run().await {
+        eprintln!("Error: {err}");
+        std::process::exit(1);
+    }
+}
+
+async fn run() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt().with_env_filter("info").init();
     let cli = Cli::parse();
 
@@ -208,27 +215,35 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 download: false,
             };
 
+            let file_count = queued.len();
+            let total_bytes: u64 = queued.iter().map(|q| q.source.size()).sum();
             let (prog_tx, mut prog_rx) = mpsc::unbounded_channel();
-            tokio::spawn(async move {
+            let printer = tokio::spawn(async move {
+                let mut names = std::collections::HashMap::new();
                 while let Some(ev) = prog_rx.recv().await {
                     match ev {
-                        UploadProgressEvent::FileStarted { file_name, total_bytes, .. } => {
-                            println!(
-                                "[SEND] Starting {file_name} ({:.2} MB)",
-                                total_bytes as f64 / 1e6
-                            );
+                        UploadProgressEvent::FileStarted { file_id, file_name, total_bytes } => {
+                            if total_bytes >= 8 * 1024 * 1024 {
+                                println!("[SEND] {file_name} ({:.1} MB)", total_bytes as f64 / 1e6);
+                            }
+                            names.insert(file_id, (file_name, total_bytes));
                         }
                         UploadProgressEvent::FileFinished { file_id } => {
-                            println!("[DONE] File {file_id} uploaded");
+                            if let Some((name, size)) = names.remove(&file_id) {
+                                if size >= 8 * 1024 * 1024 {
+                                    println!("[DONE] {name}");
+                                }
+                            }
                         }
-                        UploadProgressEvent::SessionFinished => {
-                            println!("[COMPLETE] All files transferred!");
+                        UploadProgressEvent::WaitingForReceiverApproval => {
+                            println!("[WAIT] Waiting for the receiver to accept...");
                         }
                         _ => {}
                     }
                 }
             });
 
+            let started = std::time::Instant::now();
             client
                 .send_files(
                     &self_info,
@@ -239,6 +254,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Some(prog_tx),
                 )
                 .await?;
+            let _ = printer.await;
+            let secs = started.elapsed().as_secs_f64().max(0.001);
+            println!(
+                "[COMPLETE] {file_count} file(s), {:.1} MB in {secs:.2} s ({:.1} MB/s)",
+                total_bytes as f64 / 1e6,
+                total_bytes as f64 / 1e6 / secs
+            );
         }
         Commands::Discover { seconds } => {
             let client = GlideSendClient::new(TransferTuningConfig::default(), Some(identity))?;
