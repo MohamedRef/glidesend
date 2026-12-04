@@ -56,6 +56,8 @@ pub struct AppState {
     pub pin_retry_peer: Option<PeerDevice>,
     pub progress: HashMap<String, TransferItemProgress>,
     pub status_banner: Option<String>,
+    /// True while a manual network scan is running.
+    pub scanning: bool,
     pub active_cancel: Option<Arc<AtomicBool>>,
     pub server_handle: Option<GlideSendServer>,
 }
@@ -85,6 +87,7 @@ impl AppState {
             pin_retry_peer: None,
             progress: HashMap::new(),
             status_banner: None,
+            scanning: false,
             active_cancel: None,
             server_handle: None,
         }

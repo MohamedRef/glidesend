@@ -1,4 +1,6 @@
 use socket2::{Domain, Protocol, Socket, Type};
+use futures_util::StreamExt;
+use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::sync::Arc;
 use std::time::Duration;
@@ -78,6 +80,23 @@ impl DiscoveryService {
         // Send `announce: true` once at startup so existing LAN peers register back.
         let _ = self.send_announcement(true).await;
 
+        // Also scan the local /24 once, for networks that drop multicast (hotspots, guest Wi-Fi).
+        {
+            let scan_client = client.clone();
+            let scan_tx = event_tx.clone();
+            let port = self.self_info.port;
+            let own_fp = self.self_info.fingerprint.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                let mut found = std::pin::pin!(scan_local_subnets(scan_client, port, own_fp));
+                while let Some(peer) = found.next().await {
+                    if scan_tx.send(DiscoveryEvent::PeerDiscovered(peer)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+
         let mut buf = [0u8; 8192];
         // Periodic passive presence (`announce: false`) avoids triggering `/register` storms.
         let mut announce_tick = tokio::time::interval(Duration::from_secs(30));
@@ -154,4 +173,75 @@ pub fn local_ipv4_addresses() -> Vec<Ipv4Addr> {
         }
     }
     out
+}
+
+/// Hosts probed at the same time during a subnet scan.
+const SCAN_PARALLELISM: usize = 64;
+/// Per-host timeout during a subnet scan.
+const SCAN_TIMEOUT: Duration = Duration::from_millis(800);
+/// Never scan more than this many addresses (four /24 networks).
+const SCAN_MAX_HOSTS: usize = 1016;
+
+/// Finds LocalSend devices by asking every address of this machine's local IPv4 /24 networks
+/// for `/api/localsend/v2/info` on the standard port 53317 (and on `port` too, if different).
+/// This is the fallback for networks that block multicast (many phone hotspots and guest
+/// Wi-Fi networks). Devices are yielded as soon as they answer; the whole scan takes a few
+/// seconds.
+pub fn scan_local_subnets(
+    client: GlideSendClient,
+    port: u16,
+    self_fingerprint: String,
+) -> impl futures_util::Stream<Item = PeerDevice> + Send + 'static {
+    let mut own: HashSet<Ipv4Addr> = HashSet::new();
+    let mut per_net: Vec<Vec<Ipv4Addr>> = Vec::new();
+    let mut seen: HashSet<Ipv4Addr> = HashSet::new();
+    if let Ok(ifaces) = if_addrs::get_if_addrs() {
+        for iface in ifaces {
+            if iface.is_loopback() {
+                continue;
+            }
+            let IpAddr::V4(ip) = iface.ip() else { continue };
+            if ip.is_link_local() {
+                continue;
+            }
+            own.insert(ip);
+            let base = u32::from(ip) & 0xFFFF_FF00;
+            let hosts: Vec<Ipv4Addr> = (1..255u32)
+                .map(|h| Ipv4Addr::from(base | h))
+                .filter(|c| seen.insert(*c))
+                .collect();
+            per_net.push(hosts);
+        }
+    }
+    // Interleave the networks so a busy or dead one does not delay the others.
+    let mut targets: Vec<Ipv4Addr> = Vec::new();
+    let longest = per_net.iter().map(Vec::len).max().unwrap_or(0);
+    for i in 0..longest {
+        for net in &per_net {
+            if let Some(ip) = net.get(i) {
+                if !own.contains(ip) {
+                    targets.push(*ip);
+                }
+            }
+        }
+    }
+    targets.truncate(SCAN_MAX_HOSTS);
+
+    let mut ports = vec![DEFAULT_PORT];
+    if port != DEFAULT_PORT {
+        ports.push(port);
+    }
+    let probes: Vec<(Ipv4Addr, u16)> =
+        targets.iter().flat_map(|ip| ports.iter().map(move |p| (*ip, *p))).collect();
+
+    futures_util::stream::iter(probes)
+        .map(move |(ip, p)| {
+            let client = client.clone();
+            async move { client.probe(IpAddr::V4(ip), p, SCAN_TIMEOUT).await }
+        })
+        .buffer_unordered(SCAN_PARALLELISM)
+        .filter_map(move |found| {
+            let own_fp = self_fingerprint.clone();
+            async move { found.filter(|peer| !peer.fingerprint.eq_ignore_ascii_case(&own_fp)) }
+        })
 }

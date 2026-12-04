@@ -23,7 +23,9 @@ pub mod server;
 
 pub use client::{GlideSendClient, UploadProgressEvent};
 pub use crypto::{generate_tls_identity, load_or_create_tls_identity, TlsIdentity};
-pub use discovery::{DiscoveryEvent, DiscoveryService, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT};
+pub use discovery::{
+    scan_local_subnets, DiscoveryEvent, DiscoveryService, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+};
 pub use error::GlideSendError;
 pub use model::{
     ChecksumMode, DeviceType, FileDto, FileSource, InfoResponseDto, PeerDevice,

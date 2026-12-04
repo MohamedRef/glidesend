@@ -5012,6 +5012,7 @@ version = "0.3.0"
 dependencies = [
  "dioxus",
  "dirs",
+ "futures-util",
  "jni 0.21.1",
  "ndk-context",
  "rfd 0.15.4",

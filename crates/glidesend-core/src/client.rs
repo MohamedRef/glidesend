@@ -4,6 +4,7 @@ use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use reqwest::redirect::Policy;
 use reqwest::{Body, Client, StatusCode};
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -44,6 +45,8 @@ pub struct GlideSendClient {
     plain_http: Client,
     identity: Option<TlsIdentity>,
     pinned_cache: Arc<Mutex<HashMap<String, Client>>>,
+    /// Unpinned mTLS client shared by discovery probes (built on first use).
+    probe_https: Arc<Mutex<Option<Client>>>,
     tuning: TransferTuningConfig,
 }
 
@@ -64,6 +67,7 @@ impl GlideSendClient {
             plain_http,
             identity,
             pinned_cache: Arc::new(Mutex::new(HashMap::new())),
+            probe_https: Arc::new(Mutex::new(None)),
             tuning,
         })
     }
@@ -115,6 +119,71 @@ impl GlideSendClient {
             .use_preconfigured_tls(tls_cfg)
             .build()?;
         Ok(client)
+    }
+
+    /// Asks `ip:port` for its LocalSend `/info` (HTTPS first, then plain HTTP) and returns the
+    /// device if one answers within `timeout`. Used by the subnet scan when multicast is blocked.
+    ///
+    /// The fingerprint is taken from the answer without pinning; `send_files` later pins the
+    /// connection to it, so a device that lies about its fingerprint cannot receive files.
+    pub async fn probe(&self, ip: IpAddr, port: u16, timeout: Duration) -> Option<PeerDevice> {
+        let host = match ip {
+            IpAddr::V4(v4) => v4.to_string(),
+            IpAddr::V6(v6) => format!("[{v6}]"),
+        };
+        let path = "/api/localsend/v2/info";
+
+        if let Some(https) = self.probe_https_client() {
+            match https.get(format!("https://{host}:{port}{path}")).timeout(timeout).send().await {
+                Ok(resp) => return Self::peer_from_info(resp, ip, port, ProtocolType::Https).await,
+                // No host there at all: don't wait a second time for plain HTTP.
+                Err(e) if e.is_timeout() => return None,
+                // Refused, or listening without TLS (reqwest reports both as connect errors):
+                // a refused port fails again instantly, so just try plain HTTP.
+                Err(_) => {}
+            }
+        }
+        let resp = self
+            .plain_http
+            .get(format!("http://{host}:{port}{path}"))
+            .timeout(timeout)
+            .send()
+            .await
+            .ok()?;
+        Self::peer_from_info(resp, ip, port, ProtocolType::Http).await
+    }
+
+    fn probe_https_client(&self) -> Option<Client> {
+        let id = self.identity.as_ref()?;
+        let mut guard = self.probe_https.lock().ok()?;
+        if guard.is_none() {
+            let (verifier, _) = PinnedServerCertVerifier::unpinned_recording();
+            *guard = self.build_https_client(id, Arc::new(verifier)).ok();
+        }
+        guard.clone()
+    }
+
+    async fn peer_from_info(
+        resp: reqwest::Response,
+        ip: IpAddr,
+        port: u16,
+        protocol: ProtocolType,
+    ) -> Option<PeerDevice> {
+        if !resp.status().is_success() {
+            return None;
+        }
+        let info: InfoResponseDto = resp.json().await.ok()?;
+        Some(PeerDevice {
+            alias: info.alias,
+            version: info.version,
+            device_model: info.device_model,
+            device_type: info.device_type,
+            fingerprint: info.fingerprint,
+            ip,
+            port,
+            protocol,
+            download: info.download,
+        })
     }
 
     /// Resolves and verifies a peer's TLS fingerprint via `GET /api/localsend/v2/info` when

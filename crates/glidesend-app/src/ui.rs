@@ -7,9 +7,10 @@ use crate::platform::{
     pick_media_or_files_zero_copy, save_persisted_alias, set_transfer_service_active,
 };
 use crate::state::{ActiveTab, AppState, TransferItemProgress, UiLang};
+use futures_util::StreamExt;
 use glidesend_core::{
-    ChecksumMode, FileSource, IncomingSessionDecision, PeerDevice, QueuedFile, GlideSendClient,
-    GlideSendError, UploadProgressEvent,
+    scan_local_subnets, ChecksumMode, FileSource, IncomingSessionDecision, PeerDevice,
+    QueuedFile, GlideSendClient, GlideSendError, UploadProgressEvent,
 };
 
 #[component]
@@ -217,6 +218,7 @@ fn SendView(mut app_state: Signal<AppState>) -> Element {
     let is_ar = st.lang == UiLang::Ar;
     let queue = st.queue.clone();
     let peers: Vec<PeerDevice> = st.peers.values().cloned().collect();
+    let scanning = st.scanning;
     let total_bytes: u64 = queue.iter().map(|q| q.source.size()).sum();
     let placeholder_txt = if is_ar {
         "أو اكتب نصاً أو رابطاً لإرساله فوراً..."
@@ -295,19 +297,33 @@ fn SendView(mut app_state: Signal<AppState>) -> Element {
         }
 
         div { class: "card",
-            h3 { class: "card-title",
-                if is_ar {
-                    "2. الأجهزة المتاحة على نفس الشبكة (LocalSend v2.1)"
-                } else {
-                    "2. Nearby Devices on LAN (LocalSend v2.1)"
+            div { style: "display:flex;justify-content:space-between;align-items:center;gap:8px;",
+                h3 { class: "card-title",
+                    if is_ar {
+                        "2. الأجهزة المتاحة على نفس الشبكة (LocalSend v2.1)"
+                    } else {
+                        "2. Nearby Devices on LAN (LocalSend v2.1)"
+                    }
+                }
+                button {
+                    class: "btn",
+                    disabled: scanning,
+                    onclick: move |_| start_network_scan(app_state),
+                    if scanning {
+                        if is_ar { "جاري البحث..." } else { "Scanning..." }
+                    } else if is_ar {
+                        "بحث في الشبكة"
+                    } else {
+                        "Scan network"
+                    }
                 }
             }
             if peers.is_empty() {
                 p { class: "muted",
                     if is_ar {
-                        "جاري البحث التلقائي عبر UDP Multicast (224.0.0.167:53317)..."
+                        "جاري البحث عبر Multicast ومسح الشبكة المحلية..."
                     } else {
-                        "Scanning LAN via UDP Multicast (224.0.0.167:53317)..."
+                        "Searching via multicast and a local network scan..."
                     }
                 }
             } else {
@@ -317,6 +333,31 @@ fn SendView(mut app_state: Signal<AppState>) -> Element {
             }
         }
     }
+}
+
+/// Probes the local /24 networks for LocalSend devices (works where multicast is blocked,
+/// e.g. phone hotspots) and adds every device as soon as it answers.
+fn start_network_scan(mut app_state: Signal<AppState>) {
+    let (tuning, identity, port, own_fp) = {
+        let st = app_state.read();
+        (
+            st.tuning.clone(),
+            st.tls_identity.clone(),
+            st.self_info.port,
+            st.self_info.fingerprint.clone(),
+        )
+    };
+    let Ok(client) = GlideSendClient::new(tuning, identity) else {
+        return;
+    };
+    app_state.write().scanning = true;
+    spawn(async move {
+        let mut found = std::pin::pin!(scan_local_subnets(client, port, own_fp));
+        while let Some(peer) = found.next().await {
+            app_state.write().peers.insert(peer.fingerprint.clone(), peer);
+        }
+        app_state.write().scanning = false;
+    });
 }
 
 async fn dispatch_send_to_peer(
@@ -676,6 +717,7 @@ fn SettingsView(mut app_state: Signal<AppState>) -> Element {
                         s.tuning.parallel_files = match s.tuning.parallel_files {
                             1 => 2,
                             2 => 4,
+                            4 => 6,
                             _ => 1,
                         };
                     },
