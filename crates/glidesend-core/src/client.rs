@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::mpsc;
-use tokio_util::io::ReaderStream;
 
 use crate::crypto::{
     build_rustls_client_config, compute_source_sha256, constant_time_hex_eq,
@@ -21,6 +20,14 @@ use crate::model::{
 };
 
 const MAX_UPLOAD_ATTEMPTS: usize = 3;
+/// Hard cap on parallel uploads. Upstream LocalSend accepts at most 8 connections per IP,
+/// so 6 leaves room for the control requests (prepare-upload, cancel).
+pub const MAX_PARALLEL_UPLOADS: usize = 6;
+/// Files at least this big count as "large": at most two of them upload at the same time,
+/// while small files (latency-bound on Wi-Fi) fill all parallel slots.
+pub const LARGE_FILE_BYTES: u64 = 8 * 1024 * 1024;
+/// Chunks read ahead from disk per upload.
+const READ_AHEAD_CHUNKS: usize = 4;
 
 #[derive(Debug, Clone)]
 pub enum UploadProgressEvent {
@@ -173,22 +180,34 @@ impl GlideSendClient {
         let peer_http = self.http_for(&resolved_peer)?;
 
         if self.tuning.checksum_mode == ChecksumMode::VerifyIntegrity {
+            // Hash files in parallel (one per CPU core) instead of one after another.
             let total = files.len();
-            for (idx, qf) in files.iter_mut().enumerate() {
+            let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2);
+            let chunk = self.tuning.io_chunk_bytes;
+            let mut done = 0usize;
+            let mut hashes = stream::iter(files.iter().enumerate().filter(|(_, qf)| qf.sha256.is_none()))
+                .map(|(idx, qf)| {
+                    let source = qf.source.clone();
+                    async move { compute_source_sha256(&source, chunk).await.map(|h| (idx, h)) }
+                })
+                .buffer_unordered(workers);
+            let mut results = Vec::new();
+            while let Some(res) = hashes.next().await {
                 if cancel_flag.load(Ordering::Relaxed) {
                     return Err(GlideSendError::Cancelled);
                 }
-                if qf.sha256.is_none() {
-                    let hash =
-                        compute_source_sha256(&qf.source, self.tuning.io_chunk_bytes).await?;
-                    qf.sha256 = Some(hash);
-                }
+                results.push(res?);
+                done += 1;
                 if let Some(tx) = &progress_tx {
                     let _ = tx.send(UploadProgressEvent::PreparingHashes {
-                        completed_files: idx + 1,
+                        completed_files: done,
                         total_files: total,
                     });
                 }
+            }
+            drop(hashes);
+            for (idx, hash) in results {
+                files[idx].sha256 = Some(hash);
             }
         }
 
@@ -238,7 +257,11 @@ impl GlideSendClient {
             .filter_map(|qf| tokens.get(&qf.id).cloned().map(|tok| (qf, tok)))
             .collect();
 
-        let concurrency = self.tuning.parallel_files.clamp(1, 8);
+        let max_parallel = self.tuning.parallel_files.clamp(1, MAX_PARALLEL_UPLOADS);
+        // Weighted slots: a small file takes 1, a large file takes half of them, so up to
+        // `max_parallel` small files but at most two large files are in flight at once.
+        let large_weight = (max_parallel / 2).max(1) as u32;
+        let slots = Arc::new(tokio::sync::Semaphore::new(max_parallel));
         let base_url = resolved_peer.base_url();
         let io_chunk = self.tuning.io_chunk_bytes.max(64 * 1024);
 
@@ -250,8 +273,14 @@ impl GlideSendClient {
                 let base = base_url.clone();
                 let cancel = cancel_flag.clone();
                 let prog = progress_tx.clone();
+                let slots = slots.clone();
+                let weight = if qf.source.size() >= LARGE_FILE_BYTES { large_weight } else { 1 };
 
                 Ok::<_, GlideSendError>(async move {
+                    let _slot = slots
+                        .acquire_many_owned(weight)
+                        .await
+                        .map_err(|_| GlideSendError::Cancelled)?;
                     if cancel.load(Ordering::Relaxed) {
                         return Err(GlideSendError::Cancelled);
                     }
@@ -261,7 +290,7 @@ impl GlideSendClient {
                     .await
                 })
             }))
-            .try_buffer_unordered(concurrency),
+            .try_buffer_unordered(max_parallel),
         );
 
         while let Some(step_res) = upload_stream.next().await {
@@ -326,8 +355,7 @@ async fn upload_single_file_with_retry(
             return Err(GlideSendError::Cancelled);
         }
 
-        let reader = qf.source.open_reader().await?;
-        let raw_stream = ReaderStream::with_capacity(reader, io_chunk);
+        let raw_stream = qf.source.open_stream(io_chunk, READ_AHEAD_CHUNKS).await?;
         let fid_for_stream = qf.id.clone();
         let prog_for_stream = progress_tx.clone();
         let cancel_for_stream = cancel_flag.clone();

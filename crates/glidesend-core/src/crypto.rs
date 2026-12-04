@@ -5,7 +5,7 @@ use rustls::{CertificateError, DigitallySignedStruct, Error as RustlsError, Sign
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use tokio::io::AsyncReadExt;
+use futures_util::StreamExt;
 
 use crate::error::GlideSendError;
 use crate::model::FileSource;
@@ -266,18 +266,11 @@ pub async fn compute_source_sha256(
     source: &FileSource,
     chunk_bytes: usize,
 ) -> Result<String, GlideSendError> {
-    let mut reader = source.open_reader().await?;
+    let mut stream = source.open_stream(chunk_bytes.max(64 * 1024), 4).await?;
     let mut hasher = Sha256::new();
-    let mut buf = vec![0u8; chunk_bytes.max(16 * 1024)];
-
-    loop {
-        let n = reader.read(&mut buf).await?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
+    while let Some(chunk) = stream.next().await {
+        hasher.update(&chunk?);
     }
-
     let digest = hasher.finalize();
     let mut hex = String::with_capacity(64);
     for byte in digest {

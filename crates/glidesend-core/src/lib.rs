@@ -16,6 +16,7 @@ pub mod client;
 pub mod crypto;
 pub mod discovery;
 pub mod error;
+pub mod io;
 pub mod model;
 pub mod sanitize;
 pub mod server;

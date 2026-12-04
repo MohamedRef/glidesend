@@ -16,12 +16,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::{AsyncWriteExt, BufWriter};
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot, Notify, RwLock};
 use tokio::time::Instant;
 use tokio_rustls::TlsAcceptor;
-use tokio_util::io::ReaderStream;
 use tower::ServiceExt;
 
 use crate::crypto::{
@@ -32,9 +30,12 @@ use crate::model::{
     FileDto, InfoResponseDto, PeerDevice, PrepareDownloadResponseDto, PrepareUploadRequestDto,
     PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
 };
+use crate::io::FileWriter;
 use crate::sanitize::resolve_non_colliding_path;
 
 const WEB_SHARE_SESSION_TTL: Duration = Duration::from_secs(3600);
+/// Network chunks (usually 16 KiB TLS records) that may wait for the disk per upload.
+const WRITE_QUEUE_CHUNKS: usize = 512;
 
 #[derive(Debug, Clone, Copy)]
 struct PeerIp(IpAddr);
@@ -100,7 +101,7 @@ struct SharedServerState {
     active_upload: RwLock<Option<ActiveUploadSession>>,
     web_share_files: RwLock<Vec<QueuedFile>>,
     web_share_sessions: RwLock<HashMap<String, Instant>>,
-    rename_lock: tokio::sync::Mutex<()>,
+    rename_lock: std::sync::Mutex<()>,
     event_tx: mpsc::UnboundedSender<ServerEvent>,
 }
 
@@ -145,7 +146,7 @@ impl GlideSendServer {
                 active_upload: RwLock::new(None),
                 web_share_files: RwLock::new(Vec::new()),
                 web_share_sessions: RwLock::new(HashMap::new()),
-                rename_lock: tokio::sync::Mutex::new(()),
+                rename_lock: std::sync::Mutex::new(()),
                 event_tx,
             }),
         }
@@ -474,15 +475,7 @@ async fn handle_upload(
         }
     }
 
-    let (dest_dir, io_chunk_bytes) = {
-        let cfg = shared.cfg.read().await;
-        (cfg.destination_dir.clone(), cfg.tuning.io_chunk_bytes)
-    };
-
-    if let Err(err) = tokio::fs::create_dir_all(&dest_dir).await {
-        tracing::error!("Failed creating destination dir: {err}");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
+    let dest_dir = shared.cfg.read().await.destination_dir.clone();
 
     let safe_leaf = crate::sanitize::sanitize_file_name(&file_dto.file_name);
     let temp_name = format!(".{safe_leaf}.{}.glidesend.part", uuid::Uuid::new_v4());
@@ -499,14 +492,9 @@ async fn handle_upload(
         session.in_flight_temp_paths.insert(file_id.clone(), temp_path.clone());
     }
 
-    let out_file = match tokio::fs::File::create(&temp_path).await {
-        Ok(f) => f,
-        Err(_) => {
-            cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    };
-    let mut writer = BufWriter::with_capacity(io_chunk_bytes.max(64 * 1024), out_file);
+    // Disk writes happen on a blocking thread fed through a bounded queue (no extra copies),
+    // so writing overlaps TLS decryption of the next chunks.
+    let mut writer = FileWriter::create(temp_path.clone(), WRITE_QUEUE_CHUNKS);
     let mut hasher = file_dto.sha256.as_ref().map(|_| Sha256::new());
 
     let mut body_stream = req.into_body().into_data_stream();
@@ -514,46 +502,32 @@ async fn handle_upload(
     let mut last_reported_bytes: u64 = 0;
     let mut last_activity_bytes: u64 = 0;
 
-    loop {
+    let failure: Option<StatusCode> = loop {
         if cancel_flag.load(Ordering::Acquire) {
-            drop(writer);
-            cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
-            return StatusCode::FORBIDDEN.into_response();
+            break Some(StatusCode::FORBIDDEN);
         }
 
         let next_chunk = tokio::select! {
-            _ = cancel_notify.notified() => {
-                drop(writer);
-                cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
-                return StatusCode::FORBIDDEN.into_response();
-            }
+            _ = cancel_notify.notified() => break Some(StatusCode::FORBIDDEN),
             item = body_stream.next() => item,
         };
 
         let Some(chunk_res) = next_chunk else {
-            break;
+            break None;
         };
-
         let Ok(chunk) = chunk_res else {
-            drop(writer);
-            cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
-            return StatusCode::BAD_REQUEST.into_response();
+            break Some(StatusCode::BAD_REQUEST);
         };
 
         let next_total = received_bytes.saturating_add(chunk.len() as u64);
         if next_total > file_dto.size {
-            drop(writer);
-            cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
-            return StatusCode::PAYLOAD_TOO_LARGE.into_response();
-        }
-
-        if writer.write_all(&chunk).await.is_err() {
-            drop(writer);
-            cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            break Some(StatusCode::PAYLOAD_TOO_LARGE);
         }
         if let Some(h) = hasher.as_mut() {
             h.update(&chunk);
+        }
+        if writer.write(chunk).await.is_err() {
+            break Some(StatusCode::INTERNAL_SERVER_ERROR);
         }
         received_bytes = next_total;
 
@@ -576,20 +550,19 @@ async fn handle_upload(
                 total_bytes: file_dto.size,
             });
         }
-    }
+    };
 
-    if received_bytes != file_dto.size {
-        drop(writer);
+    let failure = failure.or((received_bytes != file_dto.size).then_some(StatusCode::BAD_REQUEST));
+    if let Some(status) = failure {
+        writer.abort().await;
         cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
-        return StatusCode::BAD_REQUEST.into_response();
+        return status.into_response();
     }
 
-    if writer.flush().await.is_err() {
-        drop(writer);
+    if writer.finish().await.is_err() {
         cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
-    drop(writer);
 
     if cancel_flag.load(Ordering::Acquire) {
         cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
@@ -609,14 +582,24 @@ async fn handle_upload(
         }
     }
 
-    let final_path = {
-        let _guard = shared.rename_lock.lock().await;
-        let resolved = resolve_non_colliding_path(&dest_dir, &file_dto.file_name);
-        if tokio::fs::rename(&temp_path, &resolved).await.is_err() {
+    // Pick the final name and rename in one blocking step. The lock keeps two uploads from
+    // choosing the same "name (1).ext".
+    let rename_shared = shared.clone();
+    let (rename_dest, rename_temp, rename_name) =
+        (dest_dir.clone(), temp_path.clone(), file_dto.file_name.clone());
+    let renamed = tokio::task::spawn_blocking(move || -> std::io::Result<PathBuf> {
+        let _guard = rename_shared.rename_lock.lock().unwrap_or_else(|p| p.into_inner());
+        let resolved = resolve_non_colliding_path(&rename_dest, &rename_name)?;
+        std::fs::rename(&rename_temp, &resolved)?;
+        Ok(resolved)
+    })
+    .await;
+    let final_path = match renamed {
+        Ok(Ok(p)) => p,
+        _ => {
             cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
-        resolved
     };
 
     let _ = shared.event_tx.send(ServerEvent::FileCompleted {
@@ -726,11 +709,10 @@ async fn handle_download(
     };
 
     let io_chunk = shared.cfg.read().await.tuning.io_chunk_bytes;
-    let Ok(reader) = qf.source.open_reader().await else {
+    let Ok(stream) = qf.source.open_stream(io_chunk.max(64 * 1024), 4).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
 
-    let stream = ReaderStream::with_capacity(reader, io_chunk.max(64 * 1024));
     let encoded_name =
         utf8_percent_encode(qf.source.display_name(), NON_ALPHANUMERIC).to_string();
     let content_disp = format!("attachment; filename*=UTF-8''{encoded_name}");

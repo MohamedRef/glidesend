@@ -10,6 +10,7 @@ use std::sync::Arc;
 use tokio::io::AsyncRead;
 
 use crate::error::GlideSendError;
+use crate::io::{read_ahead_stream, ReadSource};
 
 pub const PROTOCOL_VERSION: &str = "2.1";
 
@@ -223,9 +224,9 @@ pub struct TransferTuningConfig {
 impl Default for TransferTuningConfig {
     fn default() -> Self {
         Self {
-            io_chunk_bytes: 256 * 1024,
+            io_chunk_bytes: 1024 * 1024,
             tcp_nodelay: true,
-            parallel_files: 2,
+            parallel_files: crate::client::MAX_PARALLEL_UPLOADS,
             checksum_mode: ChecksumMode::Disabled,
         }
     }
@@ -278,6 +279,8 @@ impl PartialEq for FileSource {
 impl Eq for FileSource {}
 
 pub type BoxedAsyncRead = Pin<Box<dyn AsyncRead + Send + 'static>>;
+pub type BoxedByteStream =
+    Pin<Box<dyn futures_util::Stream<Item = std::io::Result<Bytes>> + Send + 'static>>;
 
 impl FileSource {
     pub async fn from_path(path: PathBuf) -> Result<Self, GlideSendError> {
@@ -335,86 +338,52 @@ impl FileSource {
         }
     }
 
-    /// Opens an independent `AsyncRead` starting at byte 0.
-    /// For `AndroidFd`, uses positional `FileExt::read_at` (`pread`) so concurrent readers
-    /// never corrupt a shared kernel file offset.
-    pub async fn open_reader(&self) -> Result<BoxedAsyncRead, GlideSendError> {
+    /// Streams the whole source as `Bytes` chunks of up to `chunk` bytes, reading up to `depth`
+    /// chunks ahead on a blocking thread. Every call is independent: `AndroidFd` sources use
+    /// positional reads (`pread`), so concurrent streams never share a file offset.
+    pub async fn open_stream(
+        &self,
+        chunk: usize,
+        depth: usize,
+    ) -> Result<BoxedByteStream, GlideSendError> {
         match self {
-            Self::Path { path, .. } => {
-                let file = tokio::fs::File::open(path).await?;
-                Ok(Box::pin(file))
+            Self::Path { path, size, .. } => {
+                let p = path.clone();
+                let file = tokio::task::spawn_blocking(move || std::fs::File::open(p))
+                    .await
+                    .map_err(|e| GlideSendError::Io(std::io::Error::other(e.to_string())))??;
+                Ok(Box::pin(read_ahead_stream(ReadSource::File(file), *size, chunk, depth)))
             }
             #[cfg(unix)]
-            Self::AndroidFd { fd, size, .. } => open_positional_fd_reader(fd, *size),
-            Self::Bytes { data, .. } => Ok(Box::pin(std::io::Cursor::new(data.clone()))),
-        }
-    }
-}
-
-#[cfg(unix)]
-fn open_positional_fd_reader(
-    fd: &Arc<OwnedFd>,
-    declared_size: u64,
-) -> Result<BoxedAsyncRead, GlideSendError> {
-    use std::os::unix::fs::FileExt;
-
-    let dup_fd = fd.try_clone()?;
-    let std_file = Arc::new(std::fs::File::from(dup_fd));
-
-    // Probe a 0-byte positional read upfront to reject non-seekable pipes (`ESPIPE == 29`).
-    if let Err(err) = std_file.read_at(&mut [], 0) {
-        if err.raw_os_error() == Some(29) {
-            return Err(GlideSendError::Io(std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "source is not seekable (ESPIPE)",
-            )));
-        }
-        return Err(GlideSendError::Io(err));
-    }
-
-    let stream = futures_util::stream::unfold(
-        (std_file, 0u64, false),
-        move |(file, pos, terminated)| async move {
-            if terminated || (declared_size > 0 && pos >= declared_size) {
-                return None;
-            }
-            let chunk_cap = if declared_size > 0 {
-                (declared_size - pos).min(64 * 1024) as usize
-            } else {
-                64 * 1024
-            };
-            let file_ref = file.clone();
-            let read_res = tokio::task::spawn_blocking(move || {
-                let mut buf = vec![0u8; chunk_cap];
-                match file_ref.read_at(&mut buf, pos) {
-                    Ok(n) => {
-                        buf.truncate(n);
-                        Ok(Bytes::from(buf))
+            Self::AndroidFd { fd, size, .. } => {
+                use std::os::unix::fs::FileExt;
+                let file = Arc::new(std::fs::File::from(fd.try_clone()?));
+                // Reject non-seekable pipes up front (`ESPIPE`) instead of failing mid-transfer.
+                if let Err(err) = file.read_at(&mut [], 0) {
+                    if err.raw_os_error() == Some(29) {
+                        return Err(GlideSendError::Io(std::io::Error::new(
+                            std::io::ErrorKind::InvalidInput,
+                            "source is not seekable (ESPIPE)",
+                        )));
                     }
-                    Err(e) if e.raw_os_error() == Some(29) => Err(std::io::Error::new(
-                        std::io::ErrorKind::InvalidInput,
-                        "source is not seekable (ESPIPE)",
-                    )),
-                    Err(e) => Err(e),
+                    return Err(GlideSendError::Io(err));
                 }
-            })
-            .await;
-
-            match read_res {
-                Ok(Ok(bytes)) if bytes.is_empty() => None,
-                Ok(Ok(bytes)) => {
-                    let next_pos = pos + bytes.len() as u64;
-                    Some((Ok::<Bytes, std::io::Error>(bytes), (file, next_pos, false)))
-                }
-                Ok(Err(io_err)) => Some((Err(io_err), (file, pos, true))),
-                Err(join_err) => {
-                    Some((Err(std::io::Error::other(join_err.to_string())), (file, pos, true)))
-                }
+                Ok(Box::pin(read_ahead_stream(ReadSource::Positional(file), *size, chunk, depth)))
             }
-        },
-    );
+            Self::Bytes { data, .. } => {
+                let data = data.clone();
+                Ok(Box::pin(futures_util::stream::iter(
+                    (!data.is_empty()).then_some(Ok(data)),
+                )))
+            }
+        }
+    }
 
-    Ok(Box::pin(tokio_util::io::StreamReader::new(Box::pin(stream))))
+    /// Opens an independent `AsyncRead` starting at byte 0 (see [`FileSource::open_stream`]).
+    pub async fn open_reader(&self) -> Result<BoxedAsyncRead, GlideSendError> {
+        let stream = self.open_stream(256 * 1024, 2).await?;
+        Ok(Box::pin(tokio_util::io::StreamReader::new(stream)))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

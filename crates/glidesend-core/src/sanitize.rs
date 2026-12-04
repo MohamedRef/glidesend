@@ -1,3 +1,4 @@
+use std::io;
 use std::path::{Path, PathBuf};
 
 fn sanitize_single_segment(segment: &str) -> Option<String> {
@@ -17,7 +18,19 @@ fn sanitize_single_segment(segment: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
         return None;
     }
+    if is_windows_reserved(trimmed) {
+        return Some(format!("_{trimmed}"));
+    }
     Some(trimmed.to_string())
+}
+
+/// `CON`, `NUL`, `COM1`... (with or without an extension) cannot be created on Windows.
+fn is_windows_reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name).trim_end().to_ascii_uppercase();
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.len() == 4
+            && matches!(stem.as_bytes()[3], b'1'..=b'9'))
 }
 
 /// Sanitizes a single leaf filename against path traversal (`../`, `\`, control chars)
@@ -58,39 +71,43 @@ pub fn split_stem_and_ext(safe_name: &str) -> (&str, &str) {
 }
 
 /// Resolves a destination path inside `dest_dir` preserving safe relative subfolders, creating
-/// parent directories, asserting containment within `dest_dir`, and numbering duplicates as
-/// `"name (1).ext"`.
-pub fn resolve_non_colliding_path(dest_dir: &Path, raw_file_name: &str) -> PathBuf {
+/// parent directories and numbering duplicates as `"name (1).ext"`.
+///
+/// Returns an error instead of panicking if the result would leave `dest_dir` (it cannot after
+/// sanitizing, but a panic here would abort the whole app because release builds use
+/// `panic = "abort"`).
+pub fn resolve_non_colliding_path(dest_dir: &Path, raw_file_name: &str) -> io::Result<PathBuf> {
     let rel = sanitize_relative_path(raw_file_name);
     let parent = match rel.parent() {
         Some(p) if !p.as_os_str().is_empty() => dest_dir.join(p),
         _ => dest_dir.to_path_buf(),
     };
-    let _ = std::fs::create_dir_all(&parent);
-    assert!(parent.starts_with(dest_dir), "resolved parent escaped destination directory");
+    if !parent.starts_with(dest_dir) {
+        return Err(escaped());
+    }
+    std::fs::create_dir_all(&parent)?;
 
-    let safe_leaf = rel
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("received_file.bin");
-
+    let safe_leaf = rel.file_name().and_then(|n| n.to_str()).unwrap_or("received_file.bin");
     let initial = parent.join(safe_leaf);
-    assert!(initial.starts_with(dest_dir), "resolved path escaped destination directory");
+    if !initial.starts_with(dest_dir) {
+        return Err(escaped());
+    }
     if !initial.exists() {
-        return initial;
+        return Ok(initial);
     }
 
     let (stem, ext) = split_stem_and_ext(safe_leaf);
     for counter in 1..=10_000u32 {
         let candidate = parent.join(format!("{stem} ({counter}){ext}"));
         if !candidate.exists() {
-            assert!(candidate.starts_with(dest_dir));
-            return candidate;
+            return Ok(candidate);
         }
     }
-    let fallback = parent.join(format!("{stem} ({}){ext}", uuid::Uuid::new_v4()));
-    assert!(fallback.starts_with(dest_dir));
-    fallback
+    Ok(parent.join(format!("{stem} ({}){ext}", uuid::Uuid::new_v4())))
+}
+
+fn escaped() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, "path escaped the destination directory")
 }
 
 #[cfg(test)]
@@ -118,5 +135,26 @@ mod tests {
         assert_eq!(split_stem_and_ext(".bashrc"), (".bashrc", ""));
         assert_eq!(split_stem_and_ext("DJI_0042.MP4"), ("DJI_0042", ".MP4"));
         assert_eq!(split_stem_and_ext(".config.json"), (".config", ".json"));
+    }
+
+    #[test]
+    fn renames_windows_reserved_device_names() {
+        assert_eq!(sanitize_file_name("CON"), "_CON");
+        assert_eq!(sanitize_file_name("nul.txt"), "_nul.txt");
+        assert_eq!(sanitize_file_name("com1.log"), "_com1.log");
+        assert_eq!(sanitize_file_name("console.txt"), "console.txt");
+        assert_eq!(sanitize_file_name("COM10"), "COM10");
+    }
+
+    #[test]
+    fn numbers_duplicates_inside_destination() {
+        let dir = std::env::temp_dir().join(format!("ss_san_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = resolve_non_colliding_path(&dir, "a/b.txt").unwrap();
+        std::fs::write(&first, b"x").unwrap();
+        let second = resolve_non_colliding_path(&dir, "a/b.txt").unwrap();
+        assert_eq!(first, dir.join("a/b.txt"));
+        assert_eq!(second, dir.join("a/b (1).txt"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
