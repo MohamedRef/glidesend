@@ -36,6 +36,16 @@ use crate::sanitize::resolve_non_colliding_path;
 const WEB_SHARE_SESSION_TTL: Duration = Duration::from_secs(3600);
 /// Network chunks (usually 16 KiB TLS records) that may wait for the disk per upload.
 const WRITE_QUEUE_CHUNKS: usize = 512;
+/// Wrong PINs allowed per IP before it is locked out (upstream LocalSend allows 3).
+const MAX_PIN_FAILURES: u32 = 5;
+const PIN_LOCKOUT: Duration = Duration::from_secs(300);
+/// Connection limits (upstream LocalSend: 64 total, 8 per IP).
+const MAX_CONNECTIONS: usize = 128;
+const MAX_CONNECTIONS_PER_IP: usize = 16;
+/// A TLS client must finish its handshake within this time.
+const TLS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Free space kept in reserve when checking whether incoming files fit.
+const FREE_SPACE_MARGIN: u64 = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy)]
 struct PeerIp(IpAddr);
@@ -103,6 +113,108 @@ struct SharedServerState {
     web_share_sessions: RwLock<HashMap<String, Instant>>,
     rename_lock: std::sync::Mutex<()>,
     event_tx: mpsc::UnboundedSender<ServerEvent>,
+    pin_failures: std::sync::Mutex<HashMap<IpAddr, (u32, Instant)>>,
+    connections: Arc<ConnLimiter>,
+}
+
+/// Counts open connections in total and per IP.
+#[derive(Default)]
+struct ConnLimiter {
+    counts: std::sync::Mutex<(usize, HashMap<IpAddr, usize>)>,
+}
+
+struct ConnPermit {
+    limiter: Arc<ConnLimiter>,
+    ip: IpAddr,
+}
+
+impl ConnLimiter {
+    fn try_acquire(self: &Arc<Self>, ip: IpAddr) -> Option<ConnPermit> {
+        let mut guard = self.counts.lock().unwrap_or_else(|p| p.into_inner());
+        let (total, per_ip) = &mut *guard;
+        let mine = per_ip.entry(ip).or_insert(0);
+        if *total >= MAX_CONNECTIONS || *mine >= MAX_CONNECTIONS_PER_IP {
+            if *mine == 0 {
+                per_ip.remove(&ip);
+            }
+            return None;
+        }
+        *mine += 1;
+        *total += 1;
+        Some(ConnPermit { limiter: self.clone(), ip })
+    }
+}
+
+impl Drop for ConnPermit {
+    fn drop(&mut self) {
+        let mut guard = self.limiter.counts.lock().unwrap_or_else(|p| p.into_inner());
+        let (total, per_ip) = &mut *guard;
+        *total = total.saturating_sub(1);
+        if let Some(n) = per_ip.get_mut(&self.ip) {
+            *n -= 1;
+            if *n == 0 {
+                per_ip.remove(&self.ip);
+            }
+        }
+    }
+}
+
+/// Checks a PIN with a per-IP lockout after repeated failures.
+fn check_pin(
+    shared: &SharedServerState,
+    ip: IpAddr,
+    expected: Option<&str>,
+    supplied: Option<&str>,
+) -> Result<(), StatusCode> {
+    let Some(expected) = expected else {
+        return Ok(());
+    };
+    let now = Instant::now();
+    let mut failures = shared.pin_failures.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(&(count, last)) = failures.get(&ip) {
+        if now.saturating_duration_since(last) >= PIN_LOCKOUT {
+            failures.remove(&ip);
+        } else if count >= MAX_PIN_FAILURES {
+            return Err(StatusCode::TOO_MANY_REQUESTS);
+        }
+    }
+    let Some(supplied) = supplied else {
+        return Err(StatusCode::UNAUTHORIZED);
+    };
+    if constant_time_str_eq(expected, supplied) {
+        failures.remove(&ip);
+        return Ok(());
+    }
+    if failures.len() > 4096 {
+        failures.retain(|_, (_, last)| now.saturating_duration_since(*last) < PIN_LOCKOUT);
+    }
+    let entry = failures.entry(ip).or_insert((0, now));
+    entry.0 += 1;
+    entry.1 = now;
+    Err(StatusCode::UNAUTHORIZED)
+}
+
+/// Free bytes on the filesystem holding `dir` (or its nearest existing parent).
+#[cfg(unix)]
+fn available_space(dir: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut probe = dir;
+    while !probe.exists() {
+        probe = probe.parent()?;
+    }
+    let c_path = std::ffi::CString::new(probe.as_os_str().as_bytes()).ok()?;
+    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: `c_path` is a valid NUL-terminated string and `st` is a writable statvfs.
+    if unsafe { libc::statvfs(c_path.as_ptr(), &mut st) } != 0 {
+        return None;
+    }
+    #[allow(clippy::unnecessary_cast)]
+    Some((st.f_bavail as u64).saturating_mul(st.f_frsize as u64))
+}
+
+#[cfg(not(unix))]
+fn available_space(_dir: &Path) -> Option<u64> {
+    None
 }
 
 #[derive(Clone)]
@@ -148,6 +260,8 @@ impl GlideSendServer {
                 web_share_sessions: RwLock::new(HashMap::new()),
                 rename_lock: std::sync::Mutex::new(()),
                 event_tx,
+                pin_failures: std::sync::Mutex::new(HashMap::new()),
+                connections: Arc::new(ConnLimiter::default()),
             }),
         }
     }
@@ -234,7 +348,19 @@ impl GlideSendServer {
         });
 
         loop {
-            let (tcp_stream, peer_addr) = listener.accept().await?;
+            let (tcp_stream, peer_addr) = match listener.accept().await {
+                Ok(conn) => conn,
+                Err(err) => {
+                    // EMFILE / ECONNABORTED and friends are temporary: keep serving.
+                    tracing::warn!("accept failed: {err}");
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    continue;
+                }
+            };
+            let Some(permit) = self.shared.connections.try_acquire(peer_addr.ip()) else {
+                drop(tcp_stream);
+                continue;
+            };
             if tuning.tcp_nodelay {
                 let _ = tcp_stream.set_nodelay(true);
             }
@@ -243,6 +369,7 @@ impl GlideSendServer {
             let acceptor = tls_acceptor.clone();
 
             tokio::spawn(async move {
+                let _permit = permit;
                 // Upstream LocalSend serves HTTP/1.1 only (`serve_connection`, NOT `_with_upgrades`).
                 let conn_builder = AutoConnBuilder::new(TokioExecutor::new()).http1_only();
                 let peer_ip = peer_addr.ip();
@@ -258,7 +385,9 @@ impl GlideSendServer {
                 );
 
                 if let Some(tls) = acceptor {
-                    if let Ok(tls_stream) = tls.accept(tcp_stream).await {
+                    let handshake =
+                        tokio::time::timeout(TLS_HANDSHAKE_TIMEOUT, tls.accept(tcp_stream)).await;
+                    if let Ok(Ok(tls_stream)) = handshake {
                         let io = TokioIo::new(tls_stream);
                         let _ = conn_builder.serve_connection(io, service).await;
                     }
@@ -333,13 +462,10 @@ async fn handle_prepare_upload(
         (cfg.pin.clone(), cfg.auto_accept)
     };
 
-    if let Some(expected_pin) = required_pin.as_deref() {
-        let Some(supplied) = pin_query.pin.as_deref() else {
-            return StatusCode::UNAUTHORIZED.into_response();
-        };
-        if !constant_time_str_eq(expected_pin, supplied) {
-            return StatusCode::UNAUTHORIZED.into_response();
-        }
+    if let Err(status) =
+        check_pin(&shared, peer_ip, required_pin.as_deref(), pin_query.pin.as_deref())
+    {
+        return status.into_response();
     }
 
     if shared.active_upload.read().await.is_some() {
@@ -390,6 +516,13 @@ async fn handle_prepare_upload(
             tokens.insert(file_id.clone(), uuid::Uuid::new_v4().to_string());
             accepted_files.insert(file_id, dto.clone());
         }
+    }
+
+    let incoming_bytes: u64 = accepted_files.values().map(|f| f.size).sum();
+    let dest_dir = shared.cfg.read().await.destination_dir.clone();
+    let free = tokio::task::spawn_blocking(move || available_space(&dest_dir)).await.ok().flatten();
+    if free.is_some_and(|free| free < incoming_bytes.saturating_add(FREE_SPACE_MARGIN)) {
+        return StatusCode::INSUFFICIENT_STORAGE.into_response();
     }
 
     let mut session_guard = shared.active_upload.write().await;
@@ -651,6 +784,7 @@ async fn handle_cancel(
 
 async fn handle_prepare_download(
     State(shared): State<Arc<SharedServerState>>,
+    Extension(PeerIp(peer_ip)): Extension<PeerIp>,
     Query(pin_query): Query<PinQuery>,
 ) -> Response {
     let files = shared.web_share_files.read().await;
@@ -659,13 +793,8 @@ async fn handle_prepare_download(
     }
 
     let cfg = shared.cfg.read().await;
-    if let Some(expected_pin) = cfg.pin.as_deref() {
-        let Some(supplied) = pin_query.pin.as_deref() else {
-            return StatusCode::UNAUTHORIZED.into_response();
-        };
-        if !constant_time_str_eq(expected_pin, supplied) {
-            return StatusCode::UNAUTHORIZED.into_response();
-        }
+    if let Err(status) = check_pin(&shared, peer_ip, cfg.pin.as_deref(), pin_query.pin.as_deref()) {
+        return status.into_response();
     }
 
     let session_id = uuid::Uuid::new_v4().to_string();
@@ -766,19 +895,20 @@ async fn handle_web_portal(State(shared): State<Arc<SharedServerState>>) -> Resp
             "const p=document.getElementById('pin').value;",
             "const q=p?('?pin='+encodeURIComponent(p)):'';",
             "const r=await fetch('/api/localsend/v2/prepare-download'+q,{{method:'POST'}});",
+            "if(r.status===429){{",
+            "document.getElementById('msg').textContent='Too many wrong PINs. Try again later.';return;}}",
             "if(r.status===401){{",
             "document.getElementById('pin-box').style.display='flex';",
             "document.getElementById('msg').textContent='PIN required or invalid.';return;}}",
             "if(!r.ok){{document.getElementById('msg').textContent='Error '+r.status;return;}}",
             "document.getElementById('msg').textContent='';",
             "const d=await r.json();const ul=document.getElementById('files');ul.innerHTML='';",
-            "const k='session'+'Id';",
             "for(const f of Object.values(d.files)){{",
             "const li=document.createElement('li');",
             "li.style='display:flex;justify-content:space-between;padding:12px 16px;",
             "background:#1e293b;border-radius:12px;margin-bottom:10px;';",
             "const a=document.createElement('a');",
-            "a.href='/api/localsend/v2/download?'+k+'='+encodeURIComponent(d[k])",
+            "a.href='/api/localsend/v2/download?sessionId='+encodeURIComponent(d.sessionId)",
             "+'&fileId='+encodeURIComponent(f.id);",
             "a.textContent='Download';a.style='color:#60a5fa';",
             "const sp=document.createElement('span');sp.textContent=f.fileName;",

@@ -240,6 +240,8 @@ impl GlideSendClient {
             StatusCode::UNAUTHORIZED => return Err(GlideSendError::PinRequired),
             StatusCode::FORBIDDEN => return Err(GlideSendError::Rejected),
             StatusCode::CONFLICT => return Err(GlideSendError::SessionBusy),
+            StatusCode::TOO_MANY_REQUESTS => return Err(GlideSendError::TooManyPinAttempts),
+            StatusCode::INSUFFICIENT_STORAGE => return Err(GlideSendError::InsufficientStorage),
             s if !s.is_success() => {
                 return Err(GlideSendError::Protocol(format!(
                     "prepare-upload failed with HTTP {s}"

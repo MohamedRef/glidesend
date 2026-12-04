@@ -5043,6 +5043,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "if-addrs",
+ "libc",
  "mime_guess",
  "percent-encoding",
  "rcgen",

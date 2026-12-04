@@ -26,6 +26,12 @@ pub enum GlideSendError {
     #[error("Receiver is busy with another transfer session (HTTP 409)")]
     SessionBusy,
 
+    #[error("Too many wrong PINs; the receiver is blocking this device for a while (HTTP 429)")]
+    TooManyPinAttempts,
+
+    #[error("Receiver does not have enough free storage for these files (HTTP 507)")]
+    InsufficientStorage,
+
     #[error("SHA-256 checksum mismatch reported by receiver (HTTP 422)")]
     ChecksumMismatch,
 
