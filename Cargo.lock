@@ -5008,7 +5008,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "glidesend-app"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "dioxus",
  "dirs",
@@ -5024,7 +5024,7 @@ dependencies = [
 
 [[package]]
 name = "glidesend-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "clap",
  "dirs",
@@ -5036,7 +5036,7 @@ dependencies = [
 
 [[package]]
 name = "glidesend-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "bytes",

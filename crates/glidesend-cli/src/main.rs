@@ -205,9 +205,12 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             let (prog_tx, mut prog_rx) = mpsc::unbounded_channel();
             let printer = tokio::spawn(async move {
                 let mut names = std::collections::HashMap::new();
+                // The clock starts with the first byte, not while the receiver decides.
+                let mut first_start: Option<std::time::Instant> = None;
                 while let Some(ev) = prog_rx.recv().await {
                     match ev {
                         UploadProgressEvent::FileStarted { file_id, file_name, total_bytes } => {
+                            first_start.get_or_insert_with(std::time::Instant::now);
                             if total_bytes >= 8 * 1024 * 1024 {
                                 println!("[SEND] {file_name} ({:.1} MB)", total_bytes as f64 / 1e6);
                             }
@@ -226,6 +229,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                         _ => {}
                     }
                 }
+                first_start
             });
 
             let started = std::time::Instant::now();
@@ -239,8 +243,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Some(prog_tx),
                 )
                 .await?;
-            let _ = printer.await;
-            let secs = started.elapsed().as_secs_f64().max(0.001);
+            let transfer_start = printer.await.ok().flatten().unwrap_or(started);
+            let secs = transfer_start.elapsed().as_secs_f64().max(0.001);
             println!(
                 "[COMPLETE] {file_count} file(s), {:.1} MB in {secs:.2} s ({:.1} MB/s)",
                 total_bytes as f64 / 1e6,
