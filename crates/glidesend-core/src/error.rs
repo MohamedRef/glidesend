@@ -1,0 +1,37 @@
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum GlideSendError {
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("HTTP transport error: {0}")]
+    Http(#[from] reqwest::Error),
+
+    #[error("JSON serialization error: {0}")]
+    Json(#[from] serde_json::Error),
+
+    #[error("TLS configuration error: {0}")]
+    Tls(#[from] rustls::Error),
+
+    #[error("Certificate generation error: {0}")]
+    Cert(#[from] rcgen::Error),
+
+    #[error("Receiver requires a valid PIN (HTTP 401)")]
+    PinRequired,
+
+    #[error("Transfer rejected by receiver (HTTP 403)")]
+    Rejected,
+
+    #[error("Receiver is busy with another transfer session (HTTP 409)")]
+    SessionBusy,
+
+    #[error("SHA-256 checksum mismatch reported by receiver (HTTP 422)")]
+    ChecksumMismatch,
+
+    #[error("Transfer cancelled")]
+    Cancelled,
+
+    #[error("Protocol error: {0}")]
+    Protocol(String),
+}

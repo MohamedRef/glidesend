@@ -1,0 +1,157 @@
+use socket2::{Domain, Protocol, Socket, Type};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::net::UdpSocket;
+use tokio::sync::mpsc;
+
+use crate::client::GlideSendClient;
+use crate::error::GlideSendError;
+use crate::model::{MulticastAnnouncementDto, PeerDevice, RegisterDto};
+
+pub const DEFAULT_MULTICAST_ADDR: Ipv4Addr = Ipv4Addr::new(224, 0, 0, 167);
+pub const DEFAULT_PORT: u16 = 53317;
+
+#[derive(Debug, Clone)]
+pub enum DiscoveryEvent {
+    PeerDiscovered(PeerDevice),
+}
+
+pub struct DiscoveryService {
+    socket: Arc<UdpSocket>,
+    multicast_target: SocketAddr,
+    self_info: RegisterDto,
+}
+
+impl DiscoveryService {
+    pub fn bind(
+        multicast_addr: Ipv4Addr,
+        port: u16,
+        self_info: RegisterDto,
+    ) -> Result<Self, GlideSendError> {
+        let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+        socket.set_reuse_address(true)?;
+        #[cfg(unix)]
+        let _ = socket.set_reuse_port(true);
+        socket.set_nonblocking(true)?;
+        socket.set_multicast_loop_v4(false)?;
+        socket.bind(&SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, port).into())?;
+
+        let mut joined_any = false;
+        if let Ok(ifaces) = if_addrs::get_if_addrs() {
+            for iface in ifaces {
+                if !iface.is_loopback() {
+                    if let IpAddr::V4(v4) = iface.ip() {
+                        if socket.join_multicast_v4(&multicast_addr, &v4).is_ok() {
+                            joined_any = true;
+                        }
+                    }
+                }
+            }
+        }
+        if !joined_any {
+            socket.join_multicast_v4(&multicast_addr, &Ipv4Addr::UNSPECIFIED)?;
+        }
+
+        let std_sock: std::net::UdpSocket = socket.into();
+        let udp = UdpSocket::from_std(std_sock)?;
+
+        Ok(Self {
+            socket: Arc::new(udp),
+            multicast_target: SocketAddr::V4(SocketAddrV4::new(multicast_addr, port)),
+            self_info,
+        })
+    }
+
+    pub async fn send_announcement(&self, announce: bool) -> Result<(), GlideSendError> {
+        let dto = MulticastAnnouncementDto::from_register(&self.self_info, announce);
+        let payload = serde_json::to_vec(&dto)?;
+        self.socket.send_to(&payload, self.multicast_target).await?;
+        Ok(())
+    }
+
+    pub async fn run_loop(
+        self,
+        event_tx: mpsc::UnboundedSender<DiscoveryEvent>,
+        client: GlideSendClient,
+    ) {
+        // Send `announce: true` once at startup so existing LAN peers register back.
+        let _ = self.send_announcement(true).await;
+
+        let mut buf = [0u8; 8192];
+        // Periodic passive presence (`announce: false`) avoids triggering `/register` storms.
+        let mut announce_tick = tokio::time::interval(Duration::from_secs(30));
+        announce_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        // Consume the immediate t=0 tick since we just sent `announce: true` above.
+        announce_tick.tick().await;
+
+        loop {
+            tokio::select! {
+                _ = announce_tick.tick() => {
+                    let _ = self.send_announcement(false).await;
+                }
+                recv_res = self.socket.recv_from(&mut buf) => {
+                    let Ok((len, src_addr)) = recv_res else {
+                        continue;
+                    };
+                    let Ok(pkt) = serde_json::from_slice::<MulticastAnnouncementDto>(&buf[..len]) else {
+                        continue;
+                    };
+                    if pkt.fingerprint.eq_ignore_ascii_case(&self.self_info.fingerprint) {
+                        continue;
+                    }
+                    let should_reply = pkt.announce;
+                    let peer = pkt.into_peer(src_addr.ip());
+                    let _ = event_tx.send(DiscoveryEvent::PeerDiscovered(peer.clone()));
+
+                    if should_reply {
+                        let self_reg = self.self_info.clone();
+                        let ss_client = client.clone();
+                        let udp_sock = self.socket.clone();
+                        let target = self.multicast_target;
+
+                        // Spawn `/register` reply off the receive loop so slow/unreachable peers
+                        // never stall UDP multicast packet processing.
+                        tokio::spawn(async move {
+                            let reply_url = format!("{}/api/localsend/v2/register", peer.base_url());
+                            let sent_http = match ss_client.http_for(&peer) {
+                                Ok(http) => http
+                                    .post(&reply_url)
+                                    .timeout(Duration::from_secs(2))
+                                    .json(&self_reg)
+                                    .send()
+                                    .await
+                                    .is_ok(),
+                                Err(_) => false,
+                            };
+                            if !sent_http {
+                                let fallback =
+                                    MulticastAnnouncementDto::from_register(&self_reg, false);
+                                if let Ok(fallback_bytes) = serde_json::to_vec(&fallback) {
+                                    let _ = udp_sock.send_to(&fallback_bytes, target).await;
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Returns all local non-loopback IPv4 addresses for LAN reachability and Web Share URLs.
+pub fn local_ipv4_addresses() -> Vec<Ipv4Addr> {
+    let mut out = Vec::new();
+    if let Ok(ifaces) = if_addrs::get_if_addrs() {
+        for iface in ifaces {
+            if !iface.is_loopback() {
+                if let IpAddr::V4(ip) = iface.ip() {
+                    if !out.contains(&ip) {
+                        out.push(ip);
+                    }
+                }
+            }
+        }
+    }
+    out
+}

@@ -1,0 +1,11 @@
+[application]
+name = "glidesend"
+default_platform = "desktop"
+
+[web.app]
+title = "GlideSend"
+
+[bundle]
+identifier = "dev.glidesend.app"
+publisher = "GlideSend"
+icon = []

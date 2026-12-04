@@ -1,0 +1,8 @@
+/target
+/dist
+*.glidesend.part
+.DS_Store
+local.properties
+*.apk
+*.aab
+*.keystore

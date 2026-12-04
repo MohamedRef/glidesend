@@ -1,0 +1,26 @@
+[package]
+name = "glidesend-app"
+description = "Cross-platform Dioxus 0.7 Desktop & Android Zero-Copy app for GlideSend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["desktop"]
+desktop = ["dioxus/desktop"]
+mobile = ["dioxus/mobile"]
+
+[dependencies]
+dioxus = { version = "0.7" }
+dirs.workspace = true
+glidesend-core = { path = "../glidesend-core" }
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rfd = "0.15"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
