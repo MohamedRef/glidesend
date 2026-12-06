@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The rings and the rounded "S" of scripts/icon/logo.svg. The outer group maps the logo's
+     1024 space onto the 108dp canvas: its 824-wide squircle becomes the visible 72dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.0873786"
+        android:scaleY="0.0873786"
+        android:translateX="9.2621"
+        android:translateY="9.2621">
+        <path
+            android:fillColor="#17FFFFFF"
+            android:pathData="M194,512a318,318,0,1,0,636,0a318,318,0,1,0,-636,0z" />
+        <path
+            android:fillColor="#17FFFFFF"
+            android:pathData="M262,512a250,250,0,1,0,500,0a250,250,0,1,0,-500,0z" />
+        <group
+            android:pivotX="512"
+            android:pivotY="512"
+            android:rotation="-8">
+            <group android:translateY="12">
+                <path
+                    android:fillColor="#00000000"
+                    android:pathData="M632.3,377.8A128,100,0,1,0,512,512A128,100,0,1,1,391.7,646.2"
+                    android:strokeWidth="104"
+                    android:strokeColor="#3305453F"
+                    android:strokeLineCap="round" />
+            </group>
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M632.3,377.8A128,100,0,1,0,512,512A128,100,0,1,1,391.7,646.2"
+                android:strokeWidth="104"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round" />
+        </group>
+    </group>
+</vector>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DayNight, not Light: for apps that target API 33+, the WebView's prefers-color-scheme
+         follows the theme's isLightTheme, so a Light theme keeps the page light in dark mode. -->
+    <style name="GlideSendTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+        <item name="android:windowBackground">@color/glidesend_surface</item>
+        <item name="android:statusBarColor">@color/glidesend_surface</item>
+        <item name="android:navigationBarColor">@color/glidesend_navigation</item>
+        <item name="android:windowLightStatusBar">@bool/glidesend_light_bars</item>
+    </style>
+
+    <style name="AppTheme" parent="GlideSendTheme" />
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- windowLightNavigationBar exists from API 27. -->
+    <style name="AppTheme" parent="GlideSendTheme">
+        <item name="android:windowLightNavigationBar">@bool/glidesend_light_bars</item>
+    </style>
+</resources>

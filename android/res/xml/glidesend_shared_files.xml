@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the FileProvider may hand to another app: only the copy of GlideSend's own APK that
+     AppSharer.kt puts in the cache. -->
+<paths>
+    <cache-path name="app" path="app/" />
+</paths>

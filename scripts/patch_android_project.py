@@ -3,12 +3,88 @@
 Automatically patches Dioxus's generated Android Gradle project (`MainActivity.kt` and
 `AndroidManifest.xml`) with:
 - Background-threaded `ZeroCopyPickerBridge` (`launchGlideSendMediaPicker`, `ACTION_SEND`)
-- Foreground-only `WifiManager.MulticastLock` (`onResume` / `onPause`)
+- Foreground-only `WifiManager.MulticastLock` (`onResume` / `onPause`), and only while the
+  Receive switch is on (`setGlideSendReceiving`)
 - Android 13+ (`API 33`) runtime `POST_NOTIFICATIONS` request
 - On-demand `TransferForegroundService` (`startGlideSendTransferService` / `stop...`)
+- Fast Mode's `FastModeHost` (`startGlideSendFastMode` / `queryGlideSendFastMode` / `stop...` /
+  `glideSendWifiFrequency`, and for joining a scanned code `joinGlideSendFastMode` /
+  `queryGlideSendFastLink` / `leaveGlideSendFastMode`) and the Wi-Fi Direct permissions it needs
+- The Camera permission for scanning a code in the app, asked for by the app itself
+  (`askGlideSendCamera` / `glideSendCameraAnswer`) before the page opens the camera, because
+  wry takes a dismissed prompt for yes; a camera is not required to install the app
+- `compileSdk` raised to 35 when dx generates less: `Service.onTimeout(startId, fgsType)`, which
+  the transfer service overrides for Android 15's `dataSync` limit, exists from API 35 on. Only
+  the SDK compiled against changes; `targetSdk` stays as dx wrote it.
+- Saving received files to a folder the user picks (`SaveFolder`): `pickGlideSendSaveFolder` /
+  `glideSendSaveFolderAnswer`, and the file work Rust does there through the folder's document
+  provider (`glideSendSaveFolderUsable`, `keepOnlyGlideSendSaveFolder`, `glideSendDocCreate`,
+  `glideSendDocRename`, `glideSendDocRemove`, `glideSendDocList`, `glideSendDocFree`)
+- Sharing the app itself (`shareGlideSendApp` / `glideSendAppShareAnswer`, `AppSharer`): its own
+  APK copied to the cache and offered to the system share sheet through a `FileProvider`
+- `versionCode` worked out from the version dx writes as `versionName` (MAJOR.MINOR.PATCH):
+  MAJOR * 10000 + MINOR * 100 + PATCH, so 0.5.1 is 501 (dx always writes 1).
+- R8 keep rules for the members Rust reaches over JNI by name (release builds minify).
+- One activity for the whole process: `singleTask` (a share from another app reaches the running
+  activity through `onNewIntent` instead of opening a second one), configuration changes handled
+  in place, and Back moving the app to the background instead of finishing it. tao/wry start the
+  Rust UI once per process (`ndk_context::initialize_android_context` asserts it is unset), so a
+  second or re-created activity would close the app.
+- `RestartActivity` (its own `:restart` process) for the second MainActivity Android still makes
+  when a launch clears the task (Samsung does after an update): that activity opens GlideSend
+  again in a fresh process instead of aborting on the assert above.
+- Resources from `android/res` (DayNight theme so the WebView follows the system dark mode,
+  app name, the launcher icon as vectors only, the shared-files paths), copied over the ones dx
+  generates.
+"""
+
+MIN_COMPILE_SDK = 35
+
+PROGUARD_MARKER = "# GlideSend JNI entry points"
+PROGUARD_RULES = """
+# GlideSend JNI entry points: Rust calls these by name, so R8 must keep them as they are.
+-keep class dev.glidesend.app.ZeroCopyPickerBridge { *; }
+-keep class dev.glidesend.app.TransferForegroundService { *; }
+-keep class dev.glidesend.app.FastModeHost { *; }
+-keep class dev.glidesend.app.SaveFolder { *; }
+-keep class dev.glidesend.app.SaveFolder$Companion { *; }
+-keepclassmembers class * extends android.app.Activity {
+    public void launchGlideSendMediaPicker();
+    public void launchGlideSendFilePicker();
+    public void launchGlideSendFolderPicker();
+    public java.lang.String listGlideSendApps();
+    public void openGlideSendFolder(java.lang.String, java.lang.String, java.lang.String);
+    public void startGlideSendTransferService();
+    public void stopGlideSendTransferService();
+    public java.lang.String glideSendTransferServiceRunning();
+    public void updateGlideSendTransferNotice(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
+    public void startGlideSendFastMode(java.lang.String, java.lang.String, java.lang.String);
+    public void queryGlideSendFastMode();
+    public void stopGlideSendFastMode();
+    public java.lang.String glideSendWifiFrequency();
+    public void joinGlideSendFastMode(java.lang.String, java.lang.String);
+    public void queryGlideSendFastLink();
+    public void leaveGlideSendFastMode();
+    public void setGlideSendReceiving(java.lang.String);
+    public void askGlideSendCamera();
+    public java.lang.String glideSendCameraAnswer();
+    public void shareGlideSendApp(java.lang.String, java.lang.String);
+    public java.lang.String glideSendAppShareAnswer();
+    public void pickGlideSendSaveFolder();
+    public java.lang.String glideSendSaveFolderAnswer();
+    public java.lang.String glideSendSaveFolderUsable(java.lang.String);
+    public java.lang.String keepOnlyGlideSendSaveFolder(java.lang.String);
+    public java.lang.String glideSendDocCreate(java.lang.String, java.lang.String);
+    public java.lang.String glideSendDocRename(java.lang.String, java.lang.String, java.lang.String);
+    public java.lang.String glideSendDocRemove(java.lang.String, java.lang.String);
+    public java.lang.String glideSendDocList(java.lang.String);
+    public java.lang.String glideSendDocFree(java.lang.String);
+}
 """
 
 from pathlib import Path
+import os
+import re
 import shutil
 import sys
 
@@ -22,7 +98,28 @@ PERMISSIONS = [
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
     "android.permission.POST_NOTIFICATIONS",
+    # Fast Mode: hosting a Wi-Fi Direct group.
+    "android.permission.CHANGE_WIFI_STATE",
+    # Fast Mode: scanning another phone's code in the app.
+    "android.permission.CAMERA",
 ]
+
+# The Camera permission implies a required camera (and autofocus); the app installs without one.
+CAMERA_FEATURES = """    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+"""
+
+# Fast Mode permissions that need attributes. Android 13+ asks for "Nearby devices", declared as
+# never used for location; older versions tie Wi-Fi Direct to the location permission (Android
+# 12 ignores a request for the fine one without the coarse one).
+PERMISSIONS_WITH_ATTRIBUTES = {
+    "android.permission.NEARBY_WIFI_DEVICES":
+        '<uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />',
+    "android.permission.ACCESS_FINE_LOCATION":
+        '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />',
+    "android.permission.ACCESS_COARSE_LOCATION":
+        '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />',
+}
 
 SHARE_INTENT_FILTERS = """
             <intent-filter>
@@ -36,11 +133,64 @@ SHARE_INTENT_FILTERS = """
                 <data android:mimeType="*/*" />
             </intent-filter>"""
 
+# Every change the activity handles itself instead of being re-created. A re-created activity
+# would end the Rust side (and any transfer), so the list is complete: the set Flutter uses for
+# its single engine activity, and the SIM / network country (mcc, mnc), keyboard and touch
+# changes, wide colour, bold text and grammatical gender.
+CONFIG_CHANGES = (
+    "orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection"
+    "|fontScale|screenLayout|density|uiMode|mcc|mnc|navigation|touchscreen|colorMode"
+    "|fontWeightAdjustment|grammaticalGender"
+)
+
 SERVICE_DECL = """
         <service
             android:name="dev.glidesend.app.TransferForegroundService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />"""
+
+# Shares GlideSend's own APK with other apps (Quick Share, Bluetooth, ...): a content:// link to
+# the copy in the cache, readable only by the app the user picks. Paths: android/res/xml.
+PROVIDER_DECL = """
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/glidesend_shared_files" />
+        </provider>"""
+
+RESTART_DECL = """
+        <activity
+            android:name="dev.glidesend.app.RestartActivity"
+            android:exported="false"
+            android:process=":restart"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />"""
+
+
+# Android 11+ only shows an app the packages its manifest asks about. "Open folder" looks for
+# every app that opens a folder: the system Files app takes the document type, MiXplorer and
+# other file managers take resource/folder.
+FOLDER_QUERIES = """    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:mimeType="vnd.android.document/directory" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:mimeType="resource/folder" />
+        </intent>
+        <!-- The App button lists the apps that have a launcher icon, as LocalSend does. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+"""
 
 
 def patch_manifest(manifest_path: Path) -> None:
@@ -49,6 +199,16 @@ def patch_manifest(manifest_path: Path) -> None:
         tag = f'<uses-permission android:name="{perm}" />'
         if perm not in xml:
             xml = xml.replace("<application", f"    {tag}\n    <application", 1)
+    for perm, tag in PERMISSIONS_WITH_ATTRIBUTES.items():
+        if f'"{perm}"' in xml:
+            raise RuntimeError(f"{perm} is already declared; check its attributes by hand")
+        xml = xml.replace("<application", f"    {tag}\n    <application", 1)
+
+    if "android.hardware.camera" not in xml:
+        xml = xml.replace("<application", CAMERA_FEATURES.lstrip() + "    <application", 1)
+
+    if "<queries>" not in xml:
+        xml = xml.replace("<application", FOLDER_QUERIES.lstrip() + "    <application", 1)
 
     if "android:usesCleartextTraffic=" not in xml:
         xml = xml.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
@@ -59,7 +219,101 @@ def patch_manifest(manifest_path: Path) -> None:
     if "TransferForegroundService" not in xml and "</application>" in xml:
         xml = xml.replace("</application>", f"{SERVICE_DECL}\n    </application>", 1)
 
+    if "RestartActivity" not in xml and "</application>" in xml:
+        xml = xml.replace("</application>", f"{RESTART_DECL}\n    </application>", 1)
+
+    if "androidx.core.content.FileProvider" not in xml and "</application>" in xml:
+        xml = xml.replace("</application>", f"{PROVIDER_DECL}\n    </application>", 1)
+
+    xml = patch_main_activity_tag(xml)
     manifest_path.write_text(xml, encoding="utf-8")
+
+
+def patch_main_activity_tag(xml: str) -> str:
+    """Sets launchMode and configChanges on the <activity> whose name ends in MainActivity."""
+    for tag in re.finditer(r"<activity\b[^>]*>", xml):
+        opening = tag.group(0)
+        if not re.search(r'android:name="[^"]*MainActivity"', opening):
+            continue
+        patched = opening
+        if "android:configChanges=" in patched:
+            patched = re.sub(
+                r'android:configChanges="[^"]*"', f'android:configChanges="{CONFIG_CHANGES}"', patched
+            )
+        else:
+            patched = patched.replace("<activity", f'<activity android:configChanges="{CONFIG_CHANGES}"', 1)
+        if "android:launchMode=" not in patched:
+            patched = patched.replace("<activity", '<activity android:launchMode="singleTask"', 1)
+        return xml[: tag.start()] + patched + xml[tag.end() :]
+    raise RuntimeError("MainActivity <activity> tag not found in the manifest")
+
+
+def copy_resources(repo_root: Path, src_main: Path) -> None:
+    """Copies android/res over the generated res folder. A resource replaces dx's resource of the
+    same name even when the extension differs (dx writes mipmap-*/ic_launcher.webp; two files for
+    one resource name fail the Gradle resource merge).
+
+    The launcher icon is vectors only (mipmap/ and mipmap-anydpi-v26/), so the bitmaps dx writes
+    for it in the density folders (mipmap-hdpi/ic_launcher.webp, ...) are removed too: a density
+    folder would win over mipmap/ on Android 7 and show dx's icon there."""
+    res_src = repo_root / "android/res"
+    res_dst = src_main / "res"
+    copied = set()
+    for item in res_src.rglob("*"):
+        if item.is_file():
+            dst = res_dst / item.relative_to(res_src)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            for generated in dst.parent.glob(f"{dst.stem}.*"):
+                if generated.name != dst.name:
+                    generated.unlink()
+            shutil.copy2(item, dst)
+            copied.add(dst)
+    ours = {item.stem for item in res_src.glob("mipmap*/*") if item.is_file()}
+    for generated in res_dst.glob("mipmap*/*"):
+        if generated.is_file() and generated.stem in ours and generated not in copied:
+            generated.unlink()
+
+
+def version_code(version_name: str) -> int:
+    """Android's versionCode for a MAJOR.MINOR.PATCH version: MAJOR * 10000 + MINOR * 100 + PATCH
+    (0.5.1 -> 501, 1.2.3 -> 10203). It goes up with every version, and the version can be read
+    back from it. MINOR and PATCH stay below 100."""
+    found = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version_name)
+    if found is None:
+        raise ValueError(f"versionName is not MAJOR.MINOR.PATCH: {version_name!r}")
+    major, minor, patch = (int(part) for part in found.groups())
+    if minor > 99 or patch > 99:
+        raise ValueError(f"MINOR and PATCH must stay below 100 for the versionCode: {version_name}")
+    code = major * 10000 + minor * 100 + patch
+    if not 1 <= code <= 2_100_000_000:
+        raise ValueError(f"versionCode out of Android's range: {code}")
+    return code
+
+
+def patch_gradle(app_dir: Path) -> None:
+    gradle = app_dir / "build.gradle.kts"
+    if gradle.exists():
+        text = gradle.read_text(encoding="utf-8")
+        found = re.search(r"compileSdk\s*=\s*(\d+)", text)
+        if found is None:
+            raise RuntimeError(f"compileSdk not found in {gradle}")
+        if int(found.group(1)) < MIN_COMPILE_SDK:
+            text = text[: found.start()] + f"compileSdk = {MIN_COMPILE_SDK}" + text[found.end() :]
+        # dx always writes versionCode 1; Android installs a build over another only when its
+        # versionCode is not lower, and tells builds apart by it.
+        name = re.search(r'versionName\s*=\s*"([^"]*)"', text)
+        if name is None:
+            raise RuntimeError(f"versionName not found in {gradle}")
+        code = version_code(name.group(1))
+        text, count = re.subn(r"versionCode\s*=\s*\d+", f"versionCode = {code}", text, count=1)
+        if count != 1:
+            raise RuntimeError(f"versionCode not found in {gradle}")
+        gradle.write_text(text, encoding="utf-8")
+
+    rules = app_dir / "proguard-rules.pro"
+    current = rules.read_text(encoding="utf-8") if rules.exists() else ""
+    if PROGUARD_MARKER not in current:
+        rules.write_text(current.rstrip() + "\n" + PROGUARD_RULES, encoding="utf-8")
 
 
 def patch_main_activity(main_kt_path: Path) -> None:
@@ -72,9 +326,19 @@ def patch_main_activity(main_kt_path: Path) -> None:
         "import android.content.Context",
         "import android.content.Intent",
         "import android.content.pm.PackageManager",
+        "import android.content.res.Configuration",
         "import android.net.wifi.WifiManager",
         "import android.os.Build",
         "import android.os.Bundle",
+        "import android.view.View",
+        "import android.view.ViewGroup",
+        "import android.webkit.WebView",
+        "import androidx.activity.OnBackPressedCallback",
+        "import dev.glidesend.app.AppSharer",
+        "import dev.glidesend.app.FastModeHost",
+        "import dev.glidesend.app.FolderOpener",
+        "import dev.glidesend.app.RestartActivity",
+        "import dev.glidesend.app.SaveFolder",
         "import dev.glidesend.app.TransferForegroundService",
         "import dev.glidesend.app.ZeroCopyPickerBridge",
     ]
@@ -87,9 +351,21 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     hook_methods = """
     private lateinit var glideSendBridge: ZeroCopyPickerBridge
+    private lateinit var glideSendFastMode: FastModeHost
+    private lateinit var glideSendSaveFolder: SaveFolder
     private var multicastLock: WifiManager.MulticastLock? = null
+    // The Receive switch (Rust): off, discovery stops and the lock is not needed.
+    private var glideSendReceiving = true
+    private var glideSendResumed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The Rust UI belongs to the first MainActivity of this process. Android makes a second
+        // one before destroying the first when a launch clears the task (Samsung does after an
+        // update); super.onCreate would abort the process there, so open the app afresh instead.
+        if (!RestartActivity.claimUi()) {
+            RestartActivity.restart(this) // ends this process: does not return
+            return
+        }
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -97,11 +373,61 @@ def patch_main_activity(main_kt_path: Path) -> None:
             }
         }
         glideSendBridge = ZeroCopyPickerBridge(this)
-        glideSendBridge.handleIncomingShareIntent(intent)
+        glideSendFastMode = FastModeHost(this)
+        glideSendSaveFolder = SaveFolder(this)
+        // A share is taken once: not again when Android re-creates the activity from saved
+        // state or the user reopens GlideSend from Recents (both hand back the old intent).
+        val fromHistory = ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (savedInstanceState == null && !fromHistory) {
+            glideSendBridge.handleIncomingShareIntent(intent)
+        }
+        ZeroCopyPickerBridge.reportNightMode(resources.configuration)
+        // Back goes one step back in the app: the page closes its topmost layer (scanner,
+        // dialog, chat, Settings; see `install_back` in ui.rs). Only on the Devices page, with
+        // nothing open, does Back leave, and then it sends the app to the background (like
+        // Home) rather than finishing this activity: the Rust UI starts once per process and
+        // cannot attach to a second one.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val page = glideSendWebView(window.decorView)
+                if (page == null) {
+                    moveTaskToBack(true)
+                    return
+                }
+                page.evaluateJavascript("window.__ssBack ? window.__ssBack() : false") { stepped ->
+                    if (stepped != "true") moveTaskToBack(true)
+                }
+            }
+        })
+    }
+
+    private fun glideSendWebView(view: View): WebView? {
+        if (view is WebView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) glideSendWebView(view.getChildAt(i))?.let { return it }
+        }
+        return null
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        ZeroCopyPickerBridge.reportNightMode(newConfig)
     }
 
     override fun onResume() {
         super.onResume()
+        glideSendResumed = true
+        holdGlideSendMulticast()
+    }
+
+    override fun onPause() {
+        glideSendResumed = false
+        multicastLock?.let { if (it.isHeld) it.release() }
+        super.onPause()
+    }
+
+    private fun holdGlideSendMulticast() {
+        if (!glideSendReceiving || !glideSendResumed) return
         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         if (multicastLock == null) {
             multicastLock = wifi.createMulticastLock("glidesend_fg_multicast").apply {
@@ -111,15 +437,82 @@ def patch_main_activity(main_kt_path: Path) -> None:
         multicastLock?.let { if (!it.isHeld) it.acquire() }
     }
 
-    override fun onPause() {
-        multicastLock?.let { if (it.isHeld) it.release() }
-        super.onPause()
+    fun setGlideSendReceiving(on: String) {
+        runOnUiThread {
+            glideSendReceiving = on == "1"
+            if (glideSendReceiving) {
+                holdGlideSendMulticast()
+            } else {
+                multicastLock?.let { if (it.isHeld) it.release() }
+            }
+        }
     }
+
+    // The scanner (Rust, scanner.rs) asks for the camera here before it starts it. wry asks too
+    // when the page wants the camera, but takes a dismissed prompt (an empty answer) for yes:
+    // the page then gets the camera without Android's permission, fails, and is never asked
+    // again. "" (not asked), "asking", "granted" or "refused".
+    @Volatile private var glideSendCameraAnswer = ""
+
+    fun askGlideSendCamera() {
+        glideSendCameraAnswer = "asking"
+        runOnUiThread {
+            if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                glideSendCameraAnswer = "granted"
+            } else {
+                requestPermissions(arrayOf(Manifest.permission.CAMERA), 53318)
+            }
+        }
+    }
+
+    fun glideSendCameraAnswer(): String = glideSendCameraAnswer
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 53318) {
+            glideSendCameraAnswer =
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "granted" else "refused"
+        }
+    }
+
+    // "Send GlideSend" (Rust, ui.rs): the system share sheet with this app's own APK.
+    fun shareGlideSendApp(fileName: String, chooserTitle: String) {
+        AppSharer.share(this, fileName, chooserTitle)
+    }
+
+    fun glideSendAppShareAnswer(): String = AppSharer.answer
+
+    // Settings → Save to (Rust, savefolder.rs): a folder picked with the system folder picker,
+    // written through its document provider. The file calls come from Rust's worker threads.
+    fun pickGlideSendSaveFolder() {
+        if (::glideSendSaveFolder.isInitialized) glideSendSaveFolder.pick()
+    }
+
+    fun glideSendSaveFolderAnswer(): String =
+        if (::glideSendSaveFolder.isInitialized) glideSendSaveFolder.answer else "none"
+
+    fun glideSendSaveFolderUsable(tree: String): String = SaveFolder.usable(this, tree)
+
+    fun keepOnlyGlideSendSaveFolder(tree: String): String = SaveFolder.keepOnly(this, tree)
+
+    fun glideSendDocCreate(tree: String, path: String): String = SaveFolder.create(this, tree, path)
+
+    fun glideSendDocRename(tree: String, from: String, to: String): String = SaveFolder.rename(this, tree, from, to)
+
+    fun glideSendDocRemove(tree: String, path: String): String = SaveFolder.remove(this, tree, path)
+
+    fun glideSendDocList(tree: String): String = SaveFolder.list(this, tree)
+
+    fun glideSendDocFree(tree: String): String = SaveFolder.freeSpace(this, tree)
 
     override fun onDestroy() {
         multicastLock?.let { if (it.isHeld) it.release() }
         if (::glideSendBridge.isInitialized) {
             glideSendBridge.shutdown()
+        }
+        if (::glideSendFastMode.isInitialized) {
+            glideSendFastMode.shutdown()
         }
         super.onDestroy()
     }
@@ -138,12 +531,93 @@ def patch_main_activity(main_kt_path: Path) -> None:
         }
     }
 
+    fun launchGlideSendFilePicker() {
+        if (::glideSendBridge.isInitialized) {
+            glideSendBridge.launchFilePicker()
+        }
+    }
+
+    fun launchGlideSendFolderPicker() {
+        if (::glideSendBridge.isInitialized) {
+            glideSendBridge.launchFolderPicker()
+        }
+    }
+
+    fun listGlideSendApps(): String =
+        if (::glideSendBridge.isInitialized) glideSendBridge.listInstalledApps() else "[]"
+
+    fun openGlideSendFolder(path: String, chooserTitle: String, failureMessage: String) {
+        runOnUiThread { FolderOpener.open(this, path, chooserTitle, failureMessage) }
+    }
+
     fun startGlideSendTransferService() {
         runOnUiThread { TransferForegroundService.startForTransfer(this) }
     }
 
     fun stopGlideSendTransferService() {
         runOnUiThread { TransferForegroundService.stopForTransfer(this) }
+    }
+
+    fun glideSendTransferServiceRunning(): String =
+        if (TransferForegroundService.isRunning()) "yes" else "no"
+
+    fun updateGlideSendTransferNotice(direction: String, title: String, text: String, details: String, permille: String) {
+        // "send" / "receive" while bytes move; "send-wait" / "receive-wait" otherwise.
+        val notice = TransferForegroundService.Notice(
+            sending = direction.startsWith("send"),
+            moving = direction == "send" || direction == "receive",
+            title = title,
+            text = text,
+            details = details,
+            permille = permille.toIntOrNull() ?: -2,
+        )
+        runOnUiThread { TransferForegroundService.update(this, notice) }
+    }
+
+    fun startGlideSendFastMode(name: String, passphrase: String, band: String) {
+        runOnUiThread {
+            if (::glideSendFastMode.isInitialized) glideSendFastMode.create(name, passphrase, band)
+        }
+    }
+
+    fun queryGlideSendFastMode() {
+        runOnUiThread {
+            if (::glideSendFastMode.isInitialized) glideSendFastMode.queryGroup()
+        }
+    }
+
+    fun stopGlideSendFastMode() {
+        runOnUiThread {
+            if (::glideSendFastMode.isInitialized) glideSendFastMode.remove()
+        }
+    }
+
+    fun glideSendWifiFrequency(): String =
+        if (::glideSendFastMode.isInitialized) glideSendFastMode.wifiFrequency().toString() else "0"
+
+    fun joinGlideSendFastMode(name: String, passphrase: String) {
+        runOnUiThread {
+            if (::glideSendFastMode.isInitialized) glideSendFastMode.join(name, passphrase)
+        }
+    }
+
+    fun queryGlideSendFastLink() {
+        runOnUiThread {
+            if (::glideSendFastMode.isInitialized) glideSendFastMode.queryLink()
+        }
+    }
+
+    fun leaveGlideSendFastMode() {
+        runOnUiThread {
+            if (::glideSendFastMode.isInitialized) glideSendFastMode.leave()
+        }
+    }
+"""
+    # Opt-in for debugging the page with chrome://inspect (never in a build for users).
+    if os.environ.get("GLIDESEND_WEBVIEW_DEBUG") == "1":
+        hook_methods += """
+    override fun onWebViewCreate(webView: android.webkit.WebView) {
+        android.webkit.WebView.setWebContentsDebuggingEnabled(true)
     }
 """
     if "{" not in src[src.find("class MainActivity") :]:
@@ -177,7 +651,10 @@ def main() -> None:
     for kt_file in (repo_root / "android/kotlin/dev/glidesend/app").glob("*.kt"):
         shutil.copy2(kt_file, kotlin_dst / kt_file.name)
 
+    copy_resources(repo_root, src_main)
     patch_manifest(src_main / "AndroidManifest.xml")
+    # src/main sits in the Gradle module (app/), next to build.gradle.kts and proguard-rules.pro.
+    patch_gradle(src_main.parent.parent)
 
     for main_kt in list(src_main.rglob("MainActivity.kt")):
         patch_main_activity(main_kt)

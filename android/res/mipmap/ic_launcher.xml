@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The whole logo (scripts/icon/logo.svg, same 1024 space) as a vector, for Android 7, which
+     has no adaptive icons. Android 8+ takes mipmap-anydpi-v26/ic_launcher.xml instead. Vectors
+     only, no bitmaps: the icon stays sharp at every size a launcher, installer or file manager
+     draws it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path android:pathData="M286,100H738A186,186,0,0,1,924,286V738A186,186,0,0,1,738,924H286A186,186,0,0,1,100,738V286A186,186,0,0,1,286,100Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="100"
+                android:startY="100"
+                android:endX="924"
+                android:endY="924">
+                <item android:offset="0" android:color="#FF5EE0CC" />
+                <item android:offset="0.5" android:color="#FF17A597" />
+                <item android:offset="1" android:color="#FF0B6B63" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M286,100H738A186,186,0,0,1,924,286V738A186,186,0,0,1,738,924H286A186,186,0,0,1,100,738V286A186,186,0,0,1,286,100Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="512"
+                android:startY="100"
+                android:endX="512"
+                android:endY="924">
+                <item android:offset="0" android:color="#33FFFFFF" />
+                <item android:offset="0.5" android:color="#00FFFFFF" />
+                <item android:offset="1" android:color="#00FFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#17FFFFFF"
+        android:pathData="M194,512a318,318,0,1,0,636,0a318,318,0,1,0,-636,0z" />
+    <path
+        android:fillColor="#17FFFFFF"
+        android:pathData="M262,512a250,250,0,1,0,500,0a250,250,0,1,0,-500,0z" />
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:rotation="-8">
+        <group android:translateY="12">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M632.3,377.8A128,100,0,1,0,512,512A128,100,0,1,1,391.7,646.2"
+                android:strokeWidth="104"
+                android:strokeColor="#3305453F"
+                android:strokeLineCap="round" />
+        </group>
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M632.3,377.8A128,100,0,1,0,512,512A128,100,0,1,1,391.7,646.2"
+            android:strokeWidth="104"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round" />
+    </group>
+</vector>
