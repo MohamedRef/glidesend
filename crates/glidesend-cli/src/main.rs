@@ -11,6 +11,7 @@ use glidesend_core::{
     load_or_create_tls_identity, ChecksumMode, DeviceType, DiscoveryEvent, DiscoveryService, FileSource,
     PeerDevice, ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent, GlideSendClient,
     GlideSendServer, TransferTuningConfig, UploadProgressEvent, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+    MAX_PARALLEL_UPLOADS,
 };
 
 #[derive(Debug, Parser)]
@@ -37,6 +38,9 @@ enum Commands {
         output_dir: Option<PathBuf>,
         #[arg(long)]
         pin: Option<String>,
+        /// Also take files from browsers: open /receive on this device's address
+        #[arg(long)]
+        receive_link: bool,
     },
     /// Send files or folders directly to a peer IP:port without temp-cache copying
     Send {
@@ -48,6 +52,9 @@ enum Commands {
         verify_checksum: bool,
         #[arg(long)]
         pin: Option<String>,
+        /// Parallel connections: up to 12 to a GlideSend receiver, up to 6 to official LocalSend
+        #[arg(long, default_value_t = MAX_PARALLEL_UPLOADS)]
+        connections: usize,
         #[arg(required = true)]
         files: Vec<PathBuf>,
     },
@@ -79,6 +86,11 @@ fn collect_files_recursively(
     } else if current.is_dir() {
         for entry in std::fs::read_dir(current)? {
             let entry = entry?;
+            // Links inside a folder are left out: one to a folder above it would repeat the
+            // same files under ever longer names, one to "/" would send the whole disk.
+            if entry.file_type()?.is_symlink() {
+                continue;
+            }
             collect_files_recursively(root_parent, &entry.path(), out)?;
         }
     }
@@ -88,7 +100,15 @@ fn collect_files_recursively(
 #[tokio::main]
 async fn main() {
     if let Err(err) = run().await {
-        eprintln!("Error: {err}");
+        // The top-level message of a network error ("error sending request") hides why; print
+        // each cause under it ("connection reset by peer", "unexpected EOF", ...).
+        let mut message = format!("Error: {err}");
+        let mut cause = err.source();
+        while let Some(inner) = cause {
+            message.push_str(&format!("\n  caused by: {inner}"));
+            cause = inner.source();
+        }
+        eprintln!("{message}");
         std::process::exit(1);
     }
 }
@@ -112,7 +132,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     match cli.command {
-        Commands::Receive { output_dir, pin } => {
+        Commands::Receive { output_dir, pin, receive_link } => {
             let dest = output_dir.or_else(dirs::download_dir).unwrap_or_else(|| PathBuf::from("./downloads"));
             let tuning = TransferTuningConfig::default();
             let client = GlideSendClient::new(tuning.clone(), Some(identity.clone()))?;
@@ -123,6 +143,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 ServerConfig {
                     bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), cli.port),
                     destination_dir: dest.clone(),
+                    documents: None,
                     self_info: self_info.clone(),
                     pin,
                     auto_accept: true,
@@ -133,14 +154,25 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 srv_tx,
             );
 
-            if let Ok(disc) = DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, cli.port, self_info) {
-                let disc_client = client.clone();
-                tokio::spawn(async move {
-                    disc.run_loop(disc_tx, disc_client).await;
-                });
+            // Multicast always uses the standard port; the announcement carries `cli.port`.
+            match DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, self_info) {
+                Ok(disc) => {
+                    let disc_client = client.clone();
+                    tokio::spawn(async move {
+                        disc.run_loop(disc_tx, disc_client).await;
+                    });
+                }
+                Err(err) => eprintln!(
+                    "[LAN] Discovery is off ({err}); other devices can still send to this IP and port."
+                ),
             }
 
             println!("GlideSend listening on port {} -> saving to {}", cli.port, dest.display());
+            if receive_link {
+                server.set_receive_link(true);
+                let scheme = if cli.no_https { "http" } else { "https" };
+                println!("Browsers can send files at {scheme}://<this device's IP>:{}/receive", cli.port);
+            }
             tokio::spawn(async move {
                 while let Some(DiscoveryEvent::PeerDiscovered(p)) = disc_rx.recv().await {
                     println!("[LAN] Peer online: {} ({})", p.alias, p.ip);
@@ -151,6 +183,12 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                     match ev {
                         ServerEvent::FileCompleted { saved_path, .. } => {
                             println!("[SAVED] {}", saved_path.display());
+                        }
+                        ServerEvent::MessageReceived { peer, file, .. } => {
+                            println!("[MESSAGE] {}: {}", peer.alias, file.preview.unwrap_or_default());
+                        }
+                        ServerEvent::FileResumed { from_bytes, .. } => {
+                            println!("[RESUME] {:.1} MB were here from before", from_bytes as f64 / 1e6);
                         }
                         ServerEvent::FileProgress { file_name, received_bytes, total_bytes, .. } => {
                             let pct = if total_bytes > 0 {
@@ -167,15 +205,18 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
             server.serve().await?;
         }
-        Commands::Send { peer_ip, peer_port, verify_checksum, pin, files } => {
-            let mut tuning = TransferTuningConfig::default();
+        Commands::Send { peer_ip, peer_port, verify_checksum, pin, connections, files } => {
+            let mut tuning = TransferTuningConfig { parallel_files: connections, ..Default::default() };
             if verify_checksum {
                 tuning.checksum_mode = ChecksumMode::VerifyIntegrity;
             }
             let client = GlideSendClient::new(tuning, Some(identity))?;
             let mut queued = Vec::new();
             for input_path in files {
-                if input_path.is_dir() {
+                // Name the path in the error; a bare "No such file or directory" does not say which.
+                let meta = std::fs::metadata(&input_path)
+                    .map_err(|e| format!("cannot read {}: {e}", input_path.display()))?;
+                if meta.is_dir() {
                     let parent = input_path.parent().unwrap_or_else(|| Path::new("."));
                     let mut entries = Vec::new();
                     collect_files_recursively(parent, &input_path, &mut entries)?;
@@ -201,12 +242,17 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             };
 
             let file_count = queued.len();
-            let total_bytes: u64 = queued.iter().map(|q| q.source.size()).sum();
+            let sizes: std::collections::HashMap<String, u64> =
+                queued.iter().map(|q| (q.id.clone(), q.source.size())).collect();
             let (prog_tx, mut prog_rx) = mpsc::unbounded_channel();
             let printer = tokio::spawn(async move {
                 let mut names = std::collections::HashMap::new();
                 // The clock starts with the first byte, not while the receiver decides.
                 let mut first_start: Option<std::time::Instant> = None;
+                // The files the receiver took, when it says (it may leave some out).
+                let mut taken: Option<Vec<String>> = None;
+                // Bytes the receiver already had from a transfer that broke: not sent again.
+                let mut kept: u64 = 0;
                 while let Some(ev) = prog_rx.recv().await {
                     match ev {
                         UploadProgressEvent::FileStarted { file_id, file_name, total_bytes } => {
@@ -226,10 +272,18 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                         UploadProgressEvent::WaitingForReceiverApproval => {
                             println!("[WAIT] Waiting for the receiver to accept...");
                         }
+                        UploadProgressEvent::ReceiverAccepted { file_ids } => taken = Some(file_ids),
+                        UploadProgressEvent::FileResumed { from_bytes, .. } => {
+                            kept += from_bytes;
+                            println!(
+                                "[RESUME] the receiver kept {:.1} MB: sending the rest",
+                                from_bytes as f64 / 1e6
+                            );
+                        }
                         _ => {}
                     }
                 }
-                first_start
+                (first_start, taken, kept)
             });
 
             let started = std::time::Instant::now();
@@ -243,18 +297,37 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Some(prog_tx),
                 )
                 .await?;
-            let transfer_start = printer.await.ok().flatten().unwrap_or(started);
-            let secs = transfer_start.elapsed().as_secs_f64().max(0.001);
+            let (first_byte, taken, kept) = printer.await.unwrap_or((None, None, 0));
+            let secs = first_byte.unwrap_or(started).elapsed().as_secs_f64().max(0.001);
+            let taken = taken.unwrap_or_else(|| sizes.keys().cloned().collect());
+            let sent_bytes: u64 = taken.iter().filter_map(|id| sizes.get(id)).sum();
+            let files = if taken.len() < file_count {
+                format!(
+                    "{} of {file_count} file(s) (the receiver left out {})",
+                    taken.len(),
+                    file_count - taken.len()
+                )
+            } else {
+                format!("{file_count} file(s)")
+            };
+            // The speed counts only the bytes that moved now.
+            let moved = sent_bytes.saturating_sub(kept);
+            let kept_note = if kept > 0 {
+                format!(" ({:.1} MB kept from before)", kept as f64 / 1e6)
+            } else {
+                String::new()
+            };
             println!(
-                "[COMPLETE] {file_count} file(s), {:.1} MB in {secs:.2} s ({:.1} MB/s)",
-                total_bytes as f64 / 1e6,
-                total_bytes as f64 / 1e6 / secs
+                "[COMPLETE] {files}, {:.1} MB{kept_note}: {:.1} MB moved in {secs:.2} s ({:.1} MB/s)",
+                sent_bytes as f64 / 1e6,
+                moved as f64 / 1e6,
+                moved as f64 / 1e6 / secs
             );
         }
         Commands::Discover { seconds } => {
             let client = GlideSendClient::new(TransferTuningConfig::default(), Some(identity))?;
             let (disc_tx, mut disc_rx) = mpsc::unbounded_channel();
-            let disc = DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, cli.port, self_info)?;
+            let disc = DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, self_info)?;
             tokio::spawn(async move {
                 disc.run_loop(disc_tx, client).await;
             });
