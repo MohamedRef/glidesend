@@ -2,7 +2,10 @@ use futures_util::StreamExt;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{verify_tls12_signature, verify_tls13_signature, WebPkiSupportedAlgorithms};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
-use rustls::{CertificateError, DigitallySignedStruct, Error as RustlsError, SignatureScheme};
+use rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
+use rustls::{
+    CertificateError, DigitallySignedStruct, DistinguishedName, Error as RustlsError, SignatureScheme,
+};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -33,11 +36,10 @@ pub fn ensure_rustls_crypto_provider() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
-/// Lowercase SHA-256 hex digest used for file content checksums.
-pub fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    let mut out = String::with_capacity(64);
-    for byte in digest {
+/// `bytes` as lowercase hex, the form file checksums are sent in.
+pub fn lower_hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
         use std::fmt::Write;
         let _ = write!(&mut out, "{byte:02x}");
     }
@@ -155,6 +157,76 @@ pub fn build_rustls_server_config(
     Ok(Arc::new(cfg))
 }
 
+/// Builds the HTTP/1.1 TLS server configuration that also asks the sender for its certificate,
+/// as upstream LocalSend does, without requiring one (browsers and plain clients still connect).
+/// Any self-signed certificate is accepted; the handshake proves the sender holds its key, so
+/// the certificate's SHA-256 identifies the sender.
+pub fn build_rustls_server_config_asking_client_cert(
+    identity: &TlsIdentity,
+) -> Result<Arc<rustls::ServerConfig>, GlideSendError> {
+    ensure_rustls_crypto_provider();
+    let cert = CertificateDer::from(identity.cert_der.clone());
+    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(identity.key_der.clone()));
+    let verifier =
+        Arc::new(AnyClientCert { supported_algs: ring_crypto_provider().signature_verification_algorithms });
+    let mut cfg = rustls::ServerConfig::builder()
+        .with_client_cert_verifier(verifier)
+        .with_single_cert(vec![cert], key)?;
+    cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
+    Ok(Arc::new(cfg))
+}
+
+/// Accepts any client certificate (LocalSend's are self-signed) but checks the handshake
+/// signature, so a sender cannot present a certificate whose key it does not hold.
+#[derive(Debug)]
+struct AnyClientCert {
+    supported_algs: WebPkiSupportedAlgorithms,
+}
+
+impl ClientCertVerifier for AnyClientCert {
+    fn client_auth_mandatory(&self) -> bool {
+        false
+    }
+
+    fn root_hint_subjects(&self) -> &[DistinguishedName] {
+        &[]
+    }
+
+    fn verify_client_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _now: UnixTime,
+    ) -> Result<ClientCertVerified, RustlsError> {
+        if end_entity.as_ref().is_empty() {
+            return Err(RustlsError::InvalidCertificate(CertificateError::BadEncoding));
+        }
+        Ok(ClientCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, RustlsError> {
+        verify_tls12_signature(message, cert, dss, &self.supported_algs)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, RustlsError> {
+        verify_tls13_signature(message, cert, dss, &self.supported_algs)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.supported_algs.supported_schemes()
+    }
+}
+
 /// Custom `rustls` certificate verifier that verifies handshake signatures with `ring` and pins
 /// the server's end-entity certificate SHA-256 fingerprint (case-insensitively).
 #[derive(Debug)]
@@ -261,13 +333,7 @@ pub async fn compute_source_sha256(
     while let Some(chunk) = stream.next().await {
         hasher.update(&chunk?);
     }
-    let digest = hasher.finalize();
-    let mut hex = String::with_capacity(64);
-    for byte in digest {
-        use std::fmt::Write;
-        let _ = write!(&mut hex, "{byte:02x}");
-    }
-    Ok(hex)
+    Ok(lower_hex(&hasher.finalize()))
 }
 
 #[cfg(test)]

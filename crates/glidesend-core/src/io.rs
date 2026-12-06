@@ -10,8 +10,9 @@
 use bytes::Bytes;
 use futures_util::Stream;
 use std::io::{self, IoSlice, Read, Write};
-use std::path::{Path, PathBuf};
-
+use std::path::PathBuf;
+#[cfg(unix)]
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -24,13 +25,15 @@ pub enum ReadSource {
     Positional(Arc<std::fs::File>),
 }
 
-/// Reads `len` bytes of `source` in chunks of `chunk` bytes on a blocking thread, keeping up to
-/// `depth` chunks queued ahead of the consumer. Dropping the stream stops the reader.
+/// Reads `len` bytes of `source`, starting at byte `start`, in chunks of `chunk` bytes on a
+/// blocking thread, keeping up to `depth` chunks queued ahead of the consumer. Dropping the
+/// stream stops the reader.
 ///
 /// The stream yields exactly `len` bytes or ends with an error (`UnexpectedEof` if the source
-/// is shorter than `len`), so it always matches the size announced to the receiver.
+/// is shorter than `start + len`), so it always matches the size announced to the receiver.
 pub fn read_ahead_stream(
     source: ReadSource,
+    start: u64,
     len: u64,
     chunk: usize,
     depth: usize,
@@ -40,7 +43,16 @@ pub fn read_ahead_stream(
 
     tokio::task::spawn_blocking(move || {
         let mut reader = match source {
-            ReadSource::File(f) => OpenedSource::Sequential(f),
+            ReadSource::File(mut f) => {
+                if start > 0 {
+                    use std::io::{Seek, SeekFrom};
+                    if let Err(e) = f.seek(SeekFrom::Start(start)) {
+                        let _ = tx.blocking_send(Err(e));
+                        return;
+                    }
+                }
+                OpenedSource::Sequential(f)
+            }
             #[cfg(unix)]
             ReadSource::Positional(f) => OpenedSource::Positional(f),
         };
@@ -48,7 +60,7 @@ pub fn read_ahead_stream(
         while pos < len {
             let want = (len - pos).min(chunk as u64) as usize;
             let mut buf = vec![0u8; want];
-            match reader.fill(&mut buf, pos) {
+            match reader.fill(&mut buf, start + pos) {
                 Ok(n) if n == want => {}
                 Ok(_) => {
                     let _ = tx.blocking_send(Err(io::Error::new(
@@ -120,15 +132,12 @@ pub struct FileWriter {
 }
 
 impl FileWriter {
-    /// Creates `path` (and its parent directory) on a blocking thread and starts writing.
-    /// `queue_chunks` bounds how many network chunks may wait for the disk.
-    pub fn create(path: PathBuf, queue_chunks: usize) -> Self {
+    /// Creates `path` in `folder` (with the folders above it) on a blocking thread and starts
+    /// writing. `queue_chunks` bounds how many network chunks may wait for the disk.
+    pub fn create(folder: crate::folder::Folder, path: PathBuf, queue_chunks: usize) -> Self {
         let (tx, mut rx) = mpsc::channel::<Bytes>(queue_chunks.max(1));
         let handle = tokio::task::spawn_blocking(move || -> io::Result<()> {
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            let mut file = std::fs::File::create(&path)?;
+            let mut file = folder.create(&path)?;
             let mut batch: Vec<Bytes> = Vec::with_capacity(WRITE_BATCH_SLICES);
             while let Some(first) = rx.blocking_recv() {
                 let mut batch_bytes = first.len();
@@ -161,6 +170,30 @@ impl FileWriter {
             return Err(self.join().await.err().unwrap_or_else(|| io::Error::other("writer stopped")));
         }
         Ok(())
+    }
+
+    /// Writes into an already open file at `offset` and onwards with positional writes
+    /// (`pwrite`), so several writers can fill different parts of one file at the same time.
+    /// `written` counts the bytes on disk, from `offset` on, as each write completes.
+    #[cfg(unix)]
+    pub fn create_at(
+        file: Arc<std::fs::File>,
+        offset: u64,
+        queue_chunks: usize,
+        written: Arc<AtomicU64>,
+    ) -> Self {
+        use std::os::unix::fs::FileExt;
+        let (tx, mut rx) = mpsc::channel::<Bytes>(queue_chunks.max(1));
+        let handle = tokio::task::spawn_blocking(move || -> io::Result<()> {
+            let mut pos = offset;
+            while let Some(chunk) = rx.blocking_recv() {
+                file.write_all_at(&chunk, pos)?;
+                pos += chunk.len() as u64;
+                written.fetch_add(chunk.len() as u64, Ordering::Release);
+            }
+            Ok(())
+        });
+        Self { tx: Some(tx), handle: Some(handle) }
     }
 
     /// Waits until every queued chunk is on disk.
@@ -199,9 +232,4 @@ fn write_all_vectored(file: &mut std::fs::File, chunks: &[Bytes]) -> io::Result<
         }
     }
     Ok(())
-}
-
-/// Removes a file, ignoring "not found".
-pub async fn remove_quietly(path: &Path) {
-    let _ = tokio::fs::remove_file(path).await;
 }

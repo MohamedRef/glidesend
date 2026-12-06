@@ -7,6 +7,7 @@ use std::os::fd::OwnedFd;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::io::AsyncRead;
 
 use crate::error::GlideSendError;
@@ -30,7 +31,7 @@ impl ProtocolType {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DeviceType {
     Mobile,
@@ -38,6 +39,21 @@ pub enum DeviceType {
     Web,
     Headless,
     Server,
+}
+
+/// Read without regard to case, and a type this version does not know counts as `desktop`, as
+/// LocalSend does (protocol section 7.1): a device of a newer kind is still listed and reached.
+impl<'de> Deserialize<'de> for DeviceType {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let name = String::deserialize(deserializer)?;
+        Ok(match name.to_ascii_lowercase().as_str() {
+            "mobile" => Self::Mobile,
+            "web" => Self::Web,
+            "headless" => Self::Headless,
+            "server" => Self::Server,
+            _ => Self::Desktop,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,8 +86,12 @@ pub struct MulticastAnnouncementDto {
     pub protocol: ProtocolType,
     #[serde(default)]
     pub download: bool,
-    #[serde(default, alias = "announcement")]
+    #[serde(default)]
     pub announce: bool,
+    /// The older name of `announce`. LocalSend up to 1.17 sends both, so both are read: one
+    /// field with the other as an alias would refuse such a packet as a duplicate.
+    #[serde(default, skip_serializing)]
+    pub announcement: bool,
 }
 
 impl MulticastAnnouncementDto {
@@ -86,7 +106,13 @@ impl MulticastAnnouncementDto {
             protocol: reg.protocol,
             download: reg.download,
             announce,
+            announcement: false,
         }
+    }
+
+    /// Whether the sender asks to be answered with `/register`.
+    pub fn wants_answer(&self) -> bool {
+        self.announce || self.announcement
     }
 
     pub fn into_peer(self, ip: IpAddr) -> PeerDevice {
@@ -179,6 +205,12 @@ pub struct FileDto {
     pub sha256: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preview: Option<String>,
+    /// When the file last changed (ms since 1970), sent by GlideSend senders. A receiver goes
+    /// on with a broken transfer of a file only when this matches too, so a different file
+    /// with the same name and size starts over instead of taking the old one's bytes.
+    /// LocalSend ignores it.
+    #[serde(rename = "glidesendModified", default, skip_serializing_if = "Option::is_none")]
+    pub modified: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -193,6 +225,16 @@ pub struct PrepareUploadRequestDto {
 pub struct PrepareUploadResponseDto {
     pub session_id: String,
     pub files: HashMap<String, String>,
+    /// GlideSend extension: the receiver accepts one file uploaded as several byte ranges over
+    /// parallel connections (`offset` and `length` on `/upload`). Official LocalSend neither
+    /// sends nor reads it, so with LocalSend every file goes as one request, as before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub glidesend_ranges: bool,
+    /// GlideSend extension, only for a sender that asked to continue (`glidesendResume=true`
+    /// on prepare-upload): per file id, the byte ranges `[start, end)` this receiver already
+    /// has from a transfer of the same file that broke. The sender sends only the rest.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub glidesend_resume: HashMap<String, Vec<(u64, u64)>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -219,6 +261,24 @@ pub struct TransferTuningConfig {
     pub tcp_nodelay: bool,
     pub parallel_files: usize,
     pub checksum_mode: ChecksumMode,
+    /// How long a send waits for the receiver to accept before it gives up. A GlideSend
+    /// receiver gives up first ([`crate::server::ANSWER_WAIT`]) and says so; this also ends
+    /// a wait whose answer can never come (the receiver vanished from the network).
+    #[serde(skip, default = "default_answer_wait")]
+    pub answer_wait: Duration,
+    /// How long a running send may go without a single byte leaving before it stops as
+    /// "connection lost". Without it, a receiver that vanished mid-transfer kept the send,
+    /// and with it Android's transfer service, running until TCP gave up (~15 min).
+    #[serde(skip, default = "default_stall_limit")]
+    pub stall_limit: Duration,
+}
+
+fn default_answer_wait() -> Duration {
+    crate::server::ANSWER_WAIT + Duration::from_secs(10)
+}
+
+fn default_stall_limit() -> Duration {
+    Duration::from_secs(120)
 }
 
 impl Default for TransferTuningConfig {
@@ -228,6 +288,8 @@ impl Default for TransferTuningConfig {
             tcp_nodelay: true,
             parallel_files: crate::client::MAX_PARALLEL_UPLOADS,
             checksum_mode: ChecksumMode::Disabled,
+            answer_wait: default_answer_wait(),
+            stall_limit: default_stall_limit(),
         }
     }
 }
@@ -312,6 +374,19 @@ impl FileSource {
         }
     }
 
+    /// When the file last changed, in ms since 1970; `None` for bytes in memory or when the
+    /// system cannot tell.
+    pub fn modified(&self) -> Option<u64> {
+        let meta = match self {
+            Self::Path { path, .. } => std::fs::metadata(path).ok()?,
+            #[cfg(unix)]
+            Self::AndroidFd { fd, .. } => std::fs::File::from(fd.try_clone().ok()?).metadata().ok()?,
+            Self::Bytes { .. } => return None,
+        };
+        let since = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+        u64::try_from(since.as_millis()).ok()
+    }
+
     pub fn size(&self) -> u64 {
         match self {
             Self::Path { size, .. } => *size,
@@ -334,16 +409,35 @@ impl FileSource {
     /// chunks ahead on a blocking thread. Every call is independent: `AndroidFd` sources use
     /// positional reads (`pread`), so concurrent streams never share a file offset.
     pub async fn open_stream(&self, chunk: usize, depth: usize) -> Result<BoxedByteStream, GlideSendError> {
+        self.open_stream_range(0, self.size(), chunk, depth).await
+    }
+
+    /// Streams `len` bytes starting at byte `start` (see [`FileSource::open_stream`]). Used to
+    /// upload one large file as several parts over parallel connections.
+    pub async fn open_stream_range(
+        &self,
+        start: u64,
+        len: u64,
+        chunk: usize,
+        depth: usize,
+    ) -> Result<BoxedByteStream, GlideSendError> {
+        let in_bounds = start.checked_add(len).is_some_and(|end| end <= self.size());
+        if !in_bounds {
+            return Err(GlideSendError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "requested range is outside the file",
+            )));
+        }
         match self {
-            Self::Path { path, size, .. } => {
+            Self::Path { path, .. } => {
                 let p = path.clone();
                 let file = tokio::task::spawn_blocking(move || std::fs::File::open(p))
                     .await
                     .map_err(|e| GlideSendError::Io(std::io::Error::other(e.to_string())))??;
-                Ok(Box::pin(read_ahead_stream(ReadSource::File(file), *size, chunk, depth)))
+                Ok(Box::pin(read_ahead_stream(ReadSource::File(file), start, len, chunk, depth)))
             }
             #[cfg(unix)]
-            Self::AndroidFd { fd, size, .. } => {
+            Self::AndroidFd { fd, .. } => {
                 use std::os::unix::fs::FileExt;
                 let file = Arc::new(std::fs::File::from(fd.try_clone()?));
                 // Reject non-seekable pipes up front (`ESPIPE`) instead of failing mid-transfer.
@@ -356,11 +450,12 @@ impl FileSource {
                     }
                     return Err(GlideSendError::Io(err));
                 }
-                Ok(Box::pin(read_ahead_stream(ReadSource::Positional(file), *size, chunk, depth)))
+                Ok(Box::pin(read_ahead_stream(ReadSource::Positional(file), start, len, chunk, depth)))
             }
             Self::Bytes { data, .. } => {
-                let data = data.clone();
-                Ok(Box::pin(futures_util::stream::iter((!data.is_empty()).then_some(Ok(data)))))
+                // In bounds (checked above), so the casts cannot truncate.
+                let part = data.slice(start as usize..(start + len) as usize);
+                Ok(Box::pin(futures_util::stream::iter((!part.is_empty()).then_some(Ok(part)))))
             }
         }
     }
@@ -398,6 +493,39 @@ impl QueuedFile {
             file_type: self.source.mime_type().to_string(),
             sha256: self.sha256.clone(),
             preview,
+            modified: self.source.modified(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_announcement_with_both_names_is_read() {
+        // LocalSend 1.17 and older send both keys.
+        let both = r#"{"alias":"a","version":"2.1","fingerprint":"f","port":53317,"protocol":"https","announcement":true,"announce":true}"#;
+        let pkt: MulticastAnnouncementDto = serde_json::from_str(both).unwrap();
+        assert!(pkt.wants_answer());
+        let old = r#"{"alias":"a","version":"2.0","fingerprint":"f","port":53317,"protocol":"https","announcement":true}"#;
+        assert!(serde_json::from_str::<MulticastAnnouncementDto>(old).unwrap().wants_answer());
+        let quiet = r#"{"alias":"a","version":"2.1","fingerprint":"f","port":53317,"protocol":"https","announce":false}"#;
+        assert!(!serde_json::from_str::<MulticastAnnouncementDto>(quiet).unwrap().wants_answer());
+        // Only the current name is sent.
+        let sent = serde_json::to_string(&serde_json::from_str::<MulticastAnnouncementDto>(both).unwrap()).unwrap();
+        assert!(sent.contains("\"announce\":true") && !sent.contains("announcement"));
+    }
+
+    #[test]
+    fn an_unknown_device_type_counts_as_a_desktop() {
+        let read = |t: &str| serde_json::from_str::<DeviceType>(&format!("\"{t}\"")).unwrap();
+        assert_eq!(read("mobile"), DeviceType::Mobile);
+        assert_eq!(read("MOBILE"), DeviceType::Mobile);
+        assert_eq!(read("Server"), DeviceType::Server);
+        assert_eq!(read("watch"), DeviceType::Desktop);
+        assert_eq!(serde_json::to_string(&DeviceType::Headless).unwrap(), "\"headless\"");
+        let reg = r#"{"alias":"a","version":"2.1","deviceType":"tv","fingerprint":"f","port":1,"protocol":"http"}"#;
+        assert_eq!(serde_json::from_str::<RegisterDto>(reg).unwrap().device_type, Some(DeviceType::Desktop));
     }
 }

@@ -1,0 +1,330 @@
+//! A save folder reached only through a document provider, the way a folder picked with
+//! Android's folder picker is. The provider here keeps its documents in a backing directory and
+//! answers for a folder path that does not exist on disk, so anything the receiver wrote by path
+//! instead of through the provider would fail or show up there.
+
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
+
+use glidesend_core::model::PROTOCOL_VERSION;
+use glidesend_core::{
+    DeviceType, DocumentFolder, FileSource, Folder, PeerDevice, ProtocolType, QueuedFile, RegisterDto,
+    ServerConfig, GlideSendClient, GlideSendError, GlideSendServer, TransferTuningConfig,
+};
+
+const MIB: usize = 1024 * 1024;
+
+/// The folder path the receiver is given. Nothing is ever created there.
+const TREE: &str = "/glidesend-test-tree/Movies/From phone";
+
+#[derive(Debug)]
+struct Provider {
+    /// Where the documents really are.
+    store: PathBuf,
+    free: Option<u64>,
+    /// Every call, as "verb relative-path".
+    calls: Mutex<Vec<String>>,
+    /// Refuses to name files, as a provider may (a name the drive cannot hold, say).
+    refuse_rename: AtomicBool,
+}
+
+impl Provider {
+    fn new(label: &str, free: Option<u64>) -> Arc<Self> {
+        let store = std::env::temp_dir().join(format!("ss_docs_{label}_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&store).unwrap();
+        Arc::new(Self { store, free, calls: Mutex::new(Vec::new()), refuse_rename: AtomicBool::new(false) })
+    }
+
+    /// The document behind `path`, which must lie inside the tree.
+    fn backing(&self, path: &Path) -> std::io::Result<PathBuf> {
+        let rel = path.strip_prefix(TREE).map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::PermissionDenied, format!("{path:?} is outside the tree"))
+        })?;
+        Ok(self.store.join(rel))
+    }
+
+    fn note(&self, verb: &str, path: &Path) {
+        let rel = path.strip_prefix(TREE).unwrap_or(path).to_string_lossy().into_owned();
+        self.calls.lock().unwrap().push(format!("{verb} {rel}"));
+    }
+
+    fn calls(&self, verb: &str) -> Vec<String> {
+        let prefix = format!("{verb} ");
+        self.calls.lock().unwrap().iter().filter_map(|c| c.strip_prefix(&prefix).map(str::to_string)).collect()
+    }
+}
+
+impl DocumentFolder for Provider {
+    fn create(&self, path: &Path) -> std::io::Result<std::fs::File> {
+        self.note("create", path);
+        let real = self.backing(path)?;
+        std::fs::create_dir_all(real.parent().unwrap())?;
+        std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(real)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<PathBuf> {
+        self.note("rename", to);
+        if self.refuse_rename.load(Ordering::Relaxed) {
+            return Err(std::io::Error::other("the provider refused the name"));
+        }
+        let (real_from, real_to) = (self.backing(from)?, self.backing(to)?);
+        std::fs::create_dir_all(real_to.parent().unwrap())?;
+        let leaf = real_to.file_name().unwrap().to_string_lossy().into_owned();
+        let (stem, ext) = match leaf.rfind('.') {
+            Some(dot) if dot > 0 => (leaf[..dot].to_string(), leaf[dot..].to_string()),
+            _ => (leaf.clone(), String::new()),
+        };
+        let mut chosen = real_to.clone();
+        let mut n = 0;
+        while chosen.exists() {
+            n += 1;
+            chosen = real_to.with_file_name(format!("{stem} ({n}){ext}"));
+        }
+        std::fs::rename(real_from, &chosen)?;
+        Ok(Path::new(TREE).join(chosen.strip_prefix(&self.store).unwrap()))
+    }
+
+    fn remove(&self, path: &Path) -> std::io::Result<()> {
+        self.note("remove", path);
+        std::fs::remove_file(self.backing(path)?)
+    }
+
+    fn files(&self) -> std::io::Result<Vec<(PathBuf, SystemTime)>> {
+        self.note("list", Path::new(TREE));
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(&self.store)?.flatten() {
+            let meta = entry.metadata()?;
+            if meta.is_file() {
+                found.push((Path::new(TREE).join(entry.file_name()), meta.modified()?));
+            }
+        }
+        Ok(found)
+    }
+
+    fn free_space(&self) -> Option<u64> {
+        self.free
+    }
+}
+
+fn device(alias: &str, port: u16) -> RegisterDto {
+    RegisterDto {
+        alias: alias.into(),
+        version: PROTOCOL_VERSION.into(),
+        device_model: None,
+        device_type: Some(DeviceType::Mobile),
+        fingerprint: alias.into(),
+        port,
+        protocol: ProtocolType::Http,
+        download: false,
+    }
+}
+
+async fn receive_into(folder: Folder) -> (GlideSendServer, u16) {
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let (events, mut drain) = tokio::sync::mpsc::unbounded_channel();
+    tokio::spawn(async move { while drain.recv().await.is_some() {} });
+    let server = GlideSendServer::new(
+        ServerConfig {
+            bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port),
+            destination_dir: folder.dir,
+            documents: folder.documents,
+            self_info: device("phone", port),
+            pin: None,
+            auto_accept: true,
+            tuning: TransferTuningConfig::default(),
+            tls_identity: None,
+            session_idle_timeout: Duration::from_secs(60),
+        },
+        events,
+    );
+    let serving = server.clone();
+    tokio::spawn(async move {
+        let _ = serving.serve().await;
+    });
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    (server, port)
+}
+
+/// Sends `(name as sent, bytes)` pairs to the receiver on `port` in one transfer.
+async fn send(port: u16, files: &[(&str, Vec<u8>)]) -> Result<(), GlideSendError> {
+    let src = std::env::temp_dir().join(format!("ss_docs_src_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&src).unwrap();
+    let mut queued = Vec::new();
+    for (i, (name, data)) in files.iter().enumerate() {
+        let on_disk = src.join(format!("{i}.bin"));
+        std::fs::write(&on_disk, data).unwrap();
+        queued.push(QueuedFile::new(FileSource::from_path_with_name(on_disk, name.to_string()).await.unwrap()));
+    }
+    let target = PeerDevice {
+        alias: "phone".into(),
+        version: PROTOCOL_VERSION.into(),
+        device_model: None,
+        device_type: None,
+        fingerprint: "phone".into(),
+        ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        port,
+        protocol: ProtocolType::Http,
+        download: false,
+    };
+    let client = GlideSendClient::new(TransferTuningConfig::default(), None).unwrap();
+    client.send_files(&device("mac", 1), &target, queued, None, Arc::new(AtomicBool::new(false)), None).await
+}
+
+fn bytes(len: usize, seed: u8) -> Vec<u8> {
+    (0..len).map(|i| (i as u32).wrapping_mul(2_654_435_761).wrapping_add(seed as u32).to_le_bytes()[2]).collect()
+}
+
+/// Whole files, a file inside a folder, a name sent twice and a file large enough to go as
+/// parts all land in the provider's folder, under the names the sender gave, with nothing left
+/// behind, and nothing is written at the folder's path itself.
+#[tokio::test]
+async fn files_go_through_the_provider_and_nowhere_else() {
+    let provider = Provider::new("all", Some(1 << 40));
+    let folder = Folder { dir: TREE.into(), documents: Some(provider.clone()) };
+    let (_server, port) = receive_into(folder).await;
+
+    let notes = b"bring the charger".to_vec();
+    let photo = bytes(300_000, 1);
+    let film = bytes(40 * MIB + 77, 2);
+    send(port, &[("notes.txt", notes.clone()), ("Trip/day 1/photo.jpg", photo.clone()), ("film.mp4", film.clone())])
+        .await
+        .expect("first transfer");
+    send(port, &[("notes.txt", b"second copy".to_vec())]).await.expect("second transfer");
+
+    let store = &provider.store;
+    assert_eq!(std::fs::read(store.join("notes.txt")).unwrap(), notes);
+    assert_eq!(std::fs::read(store.join("notes (1).txt")).unwrap(), b"second copy");
+    assert!(std::fs::read(store.join("Trip/day 1/photo.jpg")).unwrap() == photo, "photo differs");
+    assert!(std::fs::read(store.join("film.mp4")).unwrap() == film, "film differs");
+
+    let left: Vec<_> = std::fs::read_dir(store)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".part"))
+        .collect();
+    assert!(left.is_empty(), "temp files left: {left:?}");
+    assert!(!Path::new(TREE).exists(), "something was written at the folder's path");
+
+    // Every file was made as a temp file and then given its name, through the provider.
+    let created = provider.calls("create");
+    assert_eq!(created.len(), 4, "{created:?}");
+    assert!(created.iter().all(|p| p.starts_with('.') && p.ends_with(".glidesend.part")), "{created:?}");
+    let mut named = provider.calls("rename");
+    named.sort();
+    assert_eq!(named, ["Trip/day 1/photo.jpg", "film.mp4", "notes.txt", "notes.txt"]);
+}
+
+/// The provider's free space is the one that counts: a request bigger than it is refused, and
+/// the sender learns how much room there is.
+#[tokio::test]
+async fn the_providers_free_space_decides_what_fits() {
+    let provider = Provider::new("small", Some(100 * MIB as u64));
+    let (_server, port) = receive_into(Folder { dir: TREE.into(), documents: Some(provider.clone()) }).await;
+
+    let res = send(port, &[("big.bin", bytes(120 * MIB, 3))]).await;
+    // The receiver keeps a little back, so the room it reports is under the free space.
+    match res {
+        Err(GlideSendError::InsufficientStorage(Some(room))) => assert!(room < 100 * MIB as u64, "{room}"),
+        other => panic!("expected a refusal for lack of space, got {other:?}"),
+    }
+    assert!(provider.calls("create").is_empty(), "a file was started that could not fit");
+
+    send(port, &[("small.bin", bytes(MIB, 4))]).await.expect("a file that fits");
+    assert_eq!(std::fs::metadata(provider.store.join("small.bin")).unwrap().len(), MIB as u64);
+}
+
+/// A new save folder applies from the next transfer on; the provider gets no more calls.
+#[tokio::test]
+async fn a_new_folder_takes_the_next_transfer() {
+    let provider = Provider::new("switch", Some(1 << 40));
+    let (server, port) = receive_into(Folder { dir: TREE.into(), documents: Some(provider.clone()) }).await;
+    send(port, &[("first.txt", b"one".to_vec())]).await.unwrap();
+
+    let disk = std::env::temp_dir().join(format!("ss_docs_disk_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&disk).unwrap();
+    server.update_folder(Folder::on_disk(&disk)).await;
+    let calls_before = provider.calls.lock().unwrap().len();
+    send(port, &[("second.txt", b"two".to_vec())]).await.unwrap();
+
+    assert_eq!(std::fs::read(provider.store.join("first.txt")).unwrap(), b"one");
+    assert_eq!(std::fs::read(disk.join("second.txt")).unwrap(), b"two");
+    assert!(!provider.store.join("second.txt").exists());
+    assert_eq!(provider.calls.lock().unwrap().len(), calls_before, "the old folder was still used");
+}
+
+/// A request taken into a folder picked for it alone: its files go there, and the next request
+/// goes to the usual folder again.
+#[tokio::test]
+async fn one_request_can_go_to_a_folder_of_its_own() {
+    use glidesend_core::{IncomingSessionDecision, ServerEvent};
+
+    let usual = std::env::temp_dir().join(format!("ss_docs_usual_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&usual).unwrap();
+    let provider = Provider::new("once", Some(1 << 40));
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let (events, mut asked) = tokio::sync::mpsc::unbounded_channel();
+    let server = GlideSendServer::new(
+        ServerConfig {
+            bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port),
+            destination_dir: usual.clone(),
+            documents: None,
+            self_info: device("phone", port),
+            pin: None,
+            auto_accept: false,
+            tuning: TransferTuningConfig::default(),
+            tls_identity: None,
+            session_idle_timeout: Duration::from_secs(60),
+        },
+        events,
+    );
+    // The first request is taken into the provider's folder, the second as usual.
+    let answering = server.clone();
+    let elsewhere = Folder { dir: TREE.into(), documents: Some(provider.clone()) };
+    tokio::spawn(async move {
+        let mut first = true;
+        while let Some(event) = asked.recv().await {
+            if let ServerEvent::IncomingTransferRequest { session_id, decision_tx, .. } = event {
+                if std::mem::take(&mut first) {
+                    answering.use_folder_for(&session_id, elsewhere.clone());
+                }
+                let _ = decision_tx.send(IncomingSessionDecision::AcceptAll);
+            }
+        }
+    });
+    let serving = server.clone();
+    tokio::spawn(async move {
+        let _ = serving.serve().await;
+    });
+    tokio::time::sleep(Duration::from_millis(250)).await;
+
+    send(port, &[("Holiday/clip.mp4", bytes(3 * MIB, 5))]).await.expect("first request");
+    send(port, &[("receipt.pdf", b"paid".to_vec())]).await.expect("second request");
+
+    assert_eq!(std::fs::metadata(provider.store.join("Holiday/clip.mp4")).unwrap().len(), 3 * MIB as u64);
+    assert!(!usual.join("Holiday").exists(), "the first request also went to the usual folder");
+    assert_eq!(std::fs::read(usual.join("receipt.pdf")).unwrap(), b"paid");
+    assert!(!provider.store.join("receipt.pdf").exists(), "the second request went to the first one's folder");
+}
+
+/// A file that arrives whole but cannot be given its name fails the send, whether it came in
+/// one request or in parts: the sender is told, and a retried part does not start the file
+/// over and come back as if it were saved.
+#[tokio::test]
+async fn a_file_that_cannot_be_named_fails_the_send() {
+    let provider = Provider::new("refuse", Some(1 << 40));
+    provider.refuse_rename.store(true, Ordering::Relaxed);
+    let folder = Folder { dir: TREE.into(), documents: Some(provider.clone()) };
+    let (_server, port) = receive_into(folder).await;
+
+    for (name, len) in [("whole.bin", 1000), ("parts.bin", 40 * MIB + 3)] {
+        let err = send(port, &[(name, bytes(len, 3))]).await.expect_err(name);
+        assert!(err.to_string().contains("could not save"), "{name}: {err}");
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let left: Vec<_> = std::fs::read_dir(&provider.store).unwrap().flatten().map(|e| e.file_name()).collect();
+    assert!(left.is_empty(), "left behind: {left:?}");
+}

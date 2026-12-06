@@ -16,17 +16,22 @@ pub mod client;
 pub mod crypto;
 pub mod discovery;
 pub mod error;
+pub mod folder;
 pub mod io;
 pub mod model;
 pub mod sanitize;
 pub mod server;
 
-pub use client::{GlideSendClient, UploadProgressEvent};
+pub use client::{
+    missing_ranges, split_into_parts, GlideSendClient, UploadProgressEvent, MAX_PARALLEL_UPLOADS,
+    MAX_GLIDESEND_CONNECTIONS,
+};
 pub use crypto::{generate_tls_identity, load_or_create_tls_identity, TlsIdentity};
 pub use discovery::{
     scan_local_subnets, DiscoveryEvent, DiscoveryService, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
 };
 pub use error::GlideSendError;
+pub use folder::{DocumentFolder, Folder};
 pub use model::{
     ChecksumMode, DeviceType, FileDto, FileSource, InfoResponseDto, PeerDevice, PrepareUploadRequestDto,
     PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,

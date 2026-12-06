@@ -5,9 +5,9 @@ use reqwest::redirect::Policy;
 use reqwest::{Body, Client, StatusCode};
 use std::collections::HashMap;
 use std::net::IpAddr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 use crate::crypto::{
@@ -21,22 +21,178 @@ use crate::model::{
 };
 
 const MAX_UPLOAD_ATTEMPTS: usize = 3;
-/// Hard cap on parallel uploads. Upstream LocalSend accepts at most 8 connections per IP,
-/// so 6 leaves room for the control requests (prepare-upload, cancel).
+/// The default number of parallel uploads, and the cap towards official LocalSend, which
+/// accepts at most 8 connections per IP: 6 leaves room for the control requests
+/// (prepare-upload, cancel).
 pub const MAX_PARALLEL_UPLOADS: usize = 6;
+/// The cap when the receiver is GlideSend (it announces `glidesendRanges`). Its server accepts
+/// 16 connections per IP, so 12 leaves the same room. Only an explicit setting goes past
+/// [`MAX_PARALLEL_UPLOADS`].
+pub const MAX_GLIDESEND_CONNECTIONS: usize = 12;
 /// Files at least this big count as "large": at most two of them upload at the same time,
 /// while small files (latency-bound on Wi-Fi) fill all parallel slots.
 pub const LARGE_FILE_BYTES: u64 = 8 * 1024 * 1024;
 /// Chunks read ahead from disk per upload.
 const READ_AHEAD_CHUNKS: usize = 4;
+/// Files at least this big are sent as several byte ranges over parallel connections when the
+/// receiver supports it (GlideSend's `glidesendRanges`). On Wi-Fi one TCP connection rarely
+/// fills the link: measured phone ↔ laptop, 4 connections moved 1.2–1.9× what one did.
+pub const SPLIT_MIN_BYTES: u64 = 16 * 1024 * 1024;
+const PART_MIN_BYTES: u64 = 8 * 1024 * 1024;
+const PART_MAX_BYTES: u64 = 32 * 1024 * 1024;
+/// Attempts per part. A connection dropped mid-part (Wi-Fi hiccup, the receiving phone
+/// pausing the app) costs one part, not the whole transfer. Waits between attempts double
+/// from the first: 0.5 + 1 + 2 + 4 s in all.
+const PART_ATTEMPTS: u32 = 5;
+const PART_RETRY_FIRST_DELAY: Duration = Duration::from_millis(500);
+
+/// When bytes of a send last left: every chunk handed to the connection beats.
+struct Pulse {
+    start: Instant,
+    last_ms: AtomicU64,
+}
+
+impl Pulse {
+    fn new() -> Self {
+        Self { start: Instant::now(), last_ms: AtomicU64::new(0) }
+    }
+
+    fn beat(&self) {
+        let now = self.start.elapsed().as_millis() as u64;
+        self.last_ms.fetch_max(now, Ordering::Relaxed);
+    }
+
+    fn quiet_for(&self) -> Duration {
+        let last = Duration::from_millis(self.last_ms.load(Ordering::Relaxed));
+        self.start.elapsed().saturating_sub(last)
+    }
+
+    /// Returns once no byte has left for `limit`.
+    async fn went_quiet(&self, limit: Duration) {
+        loop {
+            let quiet = self.quiet_for();
+            if quiet >= limit {
+                return;
+            }
+            tokio::time::sleep(limit - quiet).await;
+        }
+    }
+}
+
+/// Returns once `flag` is set (the user cancelled).
+async fn cancelled(flag: &AtomicBool) {
+    while !flag.load(Ordering::Relaxed) {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+/// Devices whose pinned HTTPS client is kept for reuse.
+const MAX_PINNED_CLIENTS: usize = 64;
+
+/// Longest answer to prepare-upload read; a real one is a few KiB per hundred files.
+const MAX_ANSWER_BYTES: usize = 4 * 1024 * 1024;
+/// How long the body of an answer may take once its head has come.
+const ANSWER_BODY_WAIT: Duration = Duration::from_secs(30);
+
+/// Reads the JSON body of `resp`: at most [`MAX_ANSWER_BYTES`], within [`ANSWER_BODY_WAIT`],
+/// and no longer than until the user cancels.
+async fn read_answer<T: serde::de::DeserializeOwned>(
+    mut resp: reqwest::Response,
+    cancel_flag: &AtomicBool,
+) -> Result<T, GlideSendError> {
+    let read = async {
+        let mut body = Vec::new();
+        while let Some(chunk) = resp.chunk().await? {
+            body.extend_from_slice(&chunk);
+            if body.len() > MAX_ANSWER_BYTES {
+                return Err(GlideSendError::Protocol("the receiver's answer is too long".into()));
+            }
+        }
+        serde_json::from_slice(&body)
+            .map_err(|err| GlideSendError::Protocol(format!("the receiver's answer cannot be read: {err}")))
+    };
+    tokio::select! {
+        answer = read => answer,
+        () = cancelled(cancel_flag) => Err(GlideSendError::Cancelled),
+        () = tokio::time::sleep(ANSWER_BODY_WAIT) => Err(GlideSendError::Stalled(ANSWER_BODY_WAIT)),
+    }
+}
+
+/// The ranges `(offset, length)` of a file of `size` bytes that are missing from `have`, the
+/// ranges `[start, end)` a receiver says it kept. None when `have` makes no sense for that size
+/// (out of order, overlapping, empty or past the end), so the file is sent from the start.
+pub fn missing_ranges(size: u64, have: &[(u64, u64)]) -> Option<Vec<(u64, u64)>> {
+    let mut missing = Vec::new();
+    let mut next = 0;
+    for &(start, end) in have {
+        if start < next || end <= start || end > size {
+            return None;
+        }
+        if start > next {
+            missing.push((next, start - next));
+        }
+        next = end;
+    }
+    if next < size {
+        missing.push((next, size - next));
+    }
+    Some(missing)
+}
+
+/// Splits `size` bytes into ranges `(offset, length)`. About four parts per connection, like a
+/// download manager's segments: a connection that finishes early takes the next part, so one
+/// slow connection never holds up the end of the file.
+pub fn split_into_parts(size: u64, connections: usize) -> Vec<(u64, u64)> {
+    let target = (size / (connections.max(1) as u64 * 4)).clamp(PART_MIN_BYTES, PART_MAX_BYTES);
+    let count = size.div_ceil(target).max(1);
+    (0..count)
+        .map(|i| {
+            let start = (u128::from(size) * u128::from(i) / u128::from(count)) as u64;
+            let end = (u128::from(size) * u128::from(i + 1) / u128::from(count)) as u64;
+            (start, end - start)
+        })
+        .collect()
+}
+
+/// Shared state of one file whose parts upload over several connections.
+struct PartedUpload {
+    qf: QueuedFile,
+    token: String,
+    sent: AtomicU64,
+    parts_left: AtomicUsize,
+    started: AtomicBool,
+}
 
 #[derive(Debug, Clone)]
 pub enum UploadProgressEvent {
-    PreparingHashes { completed_files: usize, total_files: usize },
+    PreparingHashes {
+        completed_files: usize,
+        total_files: usize,
+    },
     WaitingForReceiverApproval,
-    FileStarted { file_id: String, file_name: String, total_bytes: u64 },
-    FileProgress { file_id: String, sent_bytes: u64, total_bytes: u64 },
-    FileFinished { file_id: String },
+    /// The receiver answered: these files will be sent; any others it chose not to take.
+    ReceiverAccepted {
+        file_ids: Vec<String>,
+    },
+    FileStarted {
+        file_id: String,
+        file_name: String,
+        total_bytes: u64,
+    },
+    /// The receiver kept `from_bytes` of this file from a transfer of it that broke: only the
+    /// rest is sent. Comes before the file's first `FileProgress`.
+    FileResumed {
+        file_id: String,
+        from_bytes: u64,
+    },
+    FileProgress {
+        file_id: String,
+        sent_bytes: u64,
+        total_bytes: u64,
+    },
+    FileFinished {
+        file_id: String,
+    },
     SessionFinished,
 }
 
@@ -97,6 +253,11 @@ impl GlideSendClient {
         let verifier = Arc::new(PinnedServerCertVerifier::pinned(key.clone()));
         let client = self.build_https_client(id, verifier)?;
         if let Ok(mut guard) = self.pinned_cache.lock() {
+            // Any host on the network can announce new fingerprints; a long list of devices
+            // is started over rather than kept growing (each client holds its own pool).
+            if guard.len() >= MAX_PINNED_CLIENTS {
+                guard.clear();
+            }
             guard.insert(key, client.clone());
         }
         Ok(client)
@@ -121,8 +282,9 @@ impl GlideSendClient {
     /// Asks `ip:port` for its LocalSend `/info` (HTTPS first, then plain HTTP) and returns the
     /// device if one answers within `timeout`. Used by the subnet scan when multicast is blocked.
     ///
-    /// The fingerprint is taken from the answer without pinning; `send_files` later pins the
-    /// connection to it, so a device that lies about its fingerprint cannot receive files.
+    /// A device found over HTTPS is asked once more over a connection pinned to the
+    /// fingerprint it reports: a host that claims another device's fingerprint (to take its
+    /// place in the list) is not taken.
     pub async fn probe(&self, ip: IpAddr, port: u16, timeout: Duration) -> Option<PeerDevice> {
         let host = match ip {
             IpAddr::V4(v4) => v4.to_string(),
@@ -132,7 +294,12 @@ impl GlideSendClient {
 
         if let Some(https) = self.probe_https_client() {
             match https.get(format!("https://{host}:{port}{path}")).timeout(timeout).send().await {
-                Ok(resp) => return Self::peer_from_info(resp, ip, port, ProtocolType::Https).await,
+                Ok(resp) => {
+                    let peer = Self::peer_from_info(resp, ip, port, ProtocolType::Https).await?;
+                    let pinned = self.http_for(&peer).ok()?;
+                    let proof = pinned.get(format!("https://{host}:{port}{path}")).timeout(timeout).send().await;
+                    return proof.ok()?.status().is_success().then_some(peer);
+                }
                 // No host there at all: don't wait a second time for plain HTTP.
                 Err(e) if e.is_timeout() => return None,
                 // Refused, or listening without TLS (reqwest reports both as connect errors):
@@ -143,6 +310,21 @@ impl GlideSendClient {
         let resp =
             self.plain_http.get(format!("http://{host}:{port}{path}")).timeout(timeout).send().await.ok()?;
         Self::peer_from_info(resp, ip, port, ProtocolType::Http).await
+    }
+
+    /// Tells `peer` about this device with `POST /register`, LocalSend's HTTP discovery, so a
+    /// device found by a subnet scan or a multicast announcement lists this one too (on phone
+    /// hotspots and Fast Mode networks multicast often does not get through). The connection
+    /// pins the peer's certificate like any other request. Returns whether the peer answered.
+    pub async fn register_with(&self, peer: &PeerDevice, me: &RegisterDto, timeout: Duration) -> bool {
+        let url = format!("{}/api/localsend/v2/register", peer.base_url());
+        let Ok(http) = self.http_for(peer) else {
+            return false;
+        };
+        match http.post(&url).timeout(timeout).json(me).send().await {
+            Ok(resp) => resp.status().is_success(),
+            Err(_) => false,
+        }
     }
 
     fn probe_https_client(&self) -> Option<Client> {
@@ -245,10 +427,15 @@ impl GlideSendClient {
                 })
                 .buffer_unordered(workers);
             let mut results = Vec::new();
-            while let Some(res) = hashes.next().await {
-                if cancel_flag.load(Ordering::Relaxed) {
-                    return Err(GlideSendError::Cancelled);
-                }
+            loop {
+                // Cancelling stops at once, not after the file being hashed.
+                let res = tokio::select! {
+                    res = hashes.next() => res,
+                    () = cancelled(&cancel_flag) => return Err(GlideSendError::Cancelled),
+                };
+                let Some(res) = res else {
+                    break;
+                };
                 results.push(res?);
                 done += 1;
                 if let Some(tx) = &progress_tx {
@@ -270,17 +457,28 @@ impl GlideSendClient {
             let _ = tx.send(UploadProgressEvent::WaitingForReceiverApproval);
         }
 
-        let mut prep_url = format!("{}/api/localsend/v2/prepare-upload", resolved_peer.base_url());
+        // `glidesendResume`: a GlideSend receiver answers with what it kept of these files from
+        // a transfer that broke, so they go on from there. LocalSend ignores the parameter.
+        let mut prep_url =
+            format!("{}/api/localsend/v2/prepare-upload?glidesendResume=true", resolved_peer.base_url());
         if let Some(pin_code) = pin {
             let enc_pin = utf8_percent_encode(pin_code, NON_ALPHANUMERIC);
-            prep_url.push_str(&format!("?pin={enc_pin}"));
+            prep_url.push_str(&format!("&pin={enc_pin}"));
         }
 
-        let prep_resp = peer_http
+        // The receiver's user may take a while, but not forever: a GlideSend receiver gives up
+        // after ANSWER_WAIT and says so, and this ends a wait no answer can end (the receiver
+        // left the network). Cancelling drops the request, which takes the question down on
+        // the receiver at once.
+        let asked = peer_http
             .post(&prep_url)
             .json(&PrepareUploadRequestDto { info: self_info.clone(), files: dto_map })
-            .send()
-            .await?;
+            .send();
+        let prep_resp = tokio::select! {
+            resp = asked => resp?,
+            () = cancelled(&cancel_flag) => return Err(GlideSendError::Cancelled),
+            () = tokio::time::sleep(self.tuning.answer_wait) => return Err(GlideSendError::NoAnswer),
+        };
 
         match prep_resp.status() {
             StatusCode::NO_CONTENT => {
@@ -290,56 +488,160 @@ impl GlideSendClient {
                 return Ok(());
             }
             StatusCode::UNAUTHORIZED => return Err(GlideSendError::PinRequired),
+            StatusCode::FORBIDDEN if prep_resp.headers().contains_key(crate::server::NO_ANSWER_HEADER) => {
+                return Err(GlideSendError::NoAnswer);
+            }
             StatusCode::FORBIDDEN => return Err(GlideSendError::Rejected),
             StatusCode::CONFLICT => return Err(GlideSendError::SessionBusy),
             StatusCode::TOO_MANY_REQUESTS => return Err(GlideSendError::TooManyPinAttempts),
-            StatusCode::INSUFFICIENT_STORAGE => return Err(GlideSendError::InsufficientStorage),
+            StatusCode::INSUFFICIENT_STORAGE => {
+                let room = prep_resp
+                    .headers()
+                    .get(crate::server::ROOM_HEADER)
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|v| v.parse().ok());
+                return Err(GlideSendError::InsufficientStorage(room));
+            }
             s if !s.is_success() => {
                 return Err(GlideSendError::Protocol(format!("prepare-upload failed with HTTP {s}")));
             }
             _ => {}
         }
 
-        let prep_data: PrepareUploadResponseDto = prep_resp.json().await?;
+        let prep_data: PrepareUploadResponseDto = read_answer(prep_resp, &cancel_flag).await?;
         let session_id = prep_data.session_id;
         let tokens = prep_data.files;
+        let kept = prep_data.glidesend_resume;
 
         let accepted_files: Vec<(QueuedFile, String)> =
             files.into_iter().filter_map(|qf| tokens.get(&qf.id).cloned().map(|tok| (qf, tok))).collect();
+        if let Some(tx) = &progress_tx {
+            let file_ids = accepted_files.iter().map(|(qf, _)| qf.id.clone()).collect();
+            let _ = tx.send(UploadProgressEvent::ReceiverAccepted { file_ids });
+        }
 
-        let max_parallel = self.tuning.parallel_files.clamp(1, MAX_PARALLEL_UPLOADS);
-        // Weighted slots: a small file takes 1, a large file takes half of them, so up to
-        // `max_parallel` small files but at most two large files are in flight at once.
+        let cap = if prep_data.glidesend_ranges { MAX_GLIDESEND_CONNECTIONS } else { MAX_PARALLEL_UPLOADS };
+        let max_parallel = self.tuning.parallel_files.clamp(1, cap);
+        // Large files go as parts over parallel connections when the receiver supports it (and
+        // so can be continued after a break); otherwise (official LocalSend) each file is one
+        // request, as the protocol defines.
+        let ranged = prep_data.glidesend_ranges;
+        // Weighted slots for whole-file uploads: a small file takes 1, a large file takes half
+        // of them, so up to `max_parallel` small files but at most two large files at once.
+        // Every part takes one slot.
         let large_weight = (max_parallel / 2).max(1) as u32;
         let slots = Arc::new(tokio::sync::Semaphore::new(max_parallel));
         let base_url = resolved_peer.base_url();
         let io_chunk = self.tuning.io_chunk_bytes.max(64 * 1024);
 
+        let mut jobs: Vec<UploadJob> = Vec::new();
+        for (qf, token) in accepted_files {
+            let size = qf.source.size();
+            // What the receiver kept of this file from a transfer that broke, and what is left.
+            let resumed = kept
+                .get(&qf.id)
+                .filter(|_| ranged && qf.sha256.is_none())
+                .and_then(|have| missing_ranges(size, have))
+                .filter(|missing| !missing.is_empty());
+            if let Some(missing) = resumed {
+                let left: u64 = missing.iter().map(|&(_, len)| len).sum();
+                let from_bytes = size - left;
+                let parts: Vec<(u64, u64)> = missing
+                    .iter()
+                    .flat_map(|&(start, len)| {
+                        split_into_parts(len, max_parallel).into_iter().map(move |(o, l)| (start + o, l))
+                    })
+                    .collect();
+                if let Some(tx) = &progress_tx {
+                    let _ = tx.send(UploadProgressEvent::FileResumed { file_id: qf.id.clone(), from_bytes });
+                }
+                let shared = Arc::new(PartedUpload {
+                    qf,
+                    token,
+                    sent: AtomicU64::new(from_bytes),
+                    parts_left: AtomicUsize::new(parts.len()),
+                    started: AtomicBool::new(false),
+                });
+                jobs.extend(parts.into_iter().map(|(offset, length)| UploadJob::Part {
+                    file: shared.clone(),
+                    offset,
+                    length,
+                }));
+            } else if ranged && qf.sha256.is_none() && size >= SPLIT_MIN_BYTES {
+                let parts = split_into_parts(size, max_parallel);
+                let shared = Arc::new(PartedUpload {
+                    qf,
+                    token,
+                    sent: AtomicU64::new(0),
+                    parts_left: AtomicUsize::new(parts.len()),
+                    started: AtomicBool::new(false),
+                });
+                jobs.extend(parts.into_iter().map(|(offset, length)| UploadJob::Part {
+                    file: shared.clone(),
+                    offset,
+                    length,
+                }));
+            } else {
+                let weight = if size >= LARGE_FILE_BYTES { large_weight } else { 1 };
+                jobs.push(UploadJob::Whole { qf, token, weight });
+            }
+        }
+
+        let pulse = Arc::new(Pulse::new());
         // Fail-fast parallel upload: stops and drops sibling tasks immediately on first error.
         let mut upload_stream = Box::pin(
-            stream::iter(accepted_files.into_iter().map(|(qf, token)| {
+            stream::iter(jobs.into_iter().map(|job| {
                 let client = peer_http.clone();
                 let sid = session_id.clone();
                 let base = base_url.clone();
                 let cancel = cancel_flag.clone();
                 let prog = progress_tx.clone();
                 let slots = slots.clone();
-                let weight = if qf.source.size() >= LARGE_FILE_BYTES { large_weight } else { 1 };
+                let pulse = pulse.clone();
 
                 Ok::<_, GlideSendError>(async move {
+                    let weight = match &job {
+                        UploadJob::Whole { weight, .. } => *weight,
+                        UploadJob::Part { .. } => 1,
+                    };
                     let _slot =
                         slots.acquire_many_owned(weight).await.map_err(|_| GlideSendError::Cancelled)?;
                     if cancel.load(Ordering::Relaxed) {
                         return Err(GlideSendError::Cancelled);
                     }
-                    upload_single_file_with_retry(&client, &base, &sid, &qf, &token, io_chunk, cancel, prog)
-                        .await
+                    match job {
+                        UploadJob::Whole { qf, token, .. } => {
+                            upload_single_file_with_retry(
+                                &client, &base, &sid, &qf, &token, io_chunk, cancel, prog, &pulse,
+                            )
+                            .await
+                        }
+                        UploadJob::Part { file, offset, length } => {
+                            upload_file_part(
+                                &client, &base, &sid, file, offset, length, io_chunk, cancel, prog,
+                                &pulse,
+                            )
+                            .await
+                        }
+                    }
                 })
             }))
             .try_buffer_unordered(max_parallel),
         );
 
-        while let Some(step_res) = upload_stream.next().await {
+        let stall_limit = self.tuning.stall_limit;
+        loop {
+            // A receiver that vanished takes nothing more and answers nothing: stop rather
+            // than wait for TCP to give up.
+            // Cancelling ends the send at once, also while the receiver takes nothing.
+            let step = tokio::select! {
+                step = upload_stream.next() => step,
+                () = pulse.went_quiet(stall_limit) => Some(Err(GlideSendError::Stalled(stall_limit))),
+                () = cancelled(&cancel_flag) => Some(Err(GlideSendError::Cancelled)),
+            };
+            let Some(step_res) = step else {
+                break;
+            };
             if let Err(err) = step_res {
                 cancel_flag.store(true, Ordering::Release);
                 drop(upload_stream);
@@ -365,6 +667,137 @@ impl GlideSendClient {
     }
 }
 
+enum UploadJob {
+    Whole { qf: QueuedFile, token: String, weight: u32 },
+    Part { file: Arc<PartedUpload>, offset: u64, length: u64 },
+}
+
+/// Uploads bytes `offset..offset + length` of a file as one request. Progress is reported for
+/// the whole file, summed over its parts; the part that finishes last reports the file done.
+/// The receiver got all of a file but could not save it under its name (410 Gone).
+fn not_saved(name: &str) -> GlideSendError {
+    GlideSendError::Protocol(format!("the other device could not save {name}"))
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn upload_file_part(
+    client: &Client,
+    base_url: &str,
+    session_id: &str,
+    file: Arc<PartedUpload>,
+    offset: u64,
+    length: u64,
+    io_chunk: usize,
+    cancel_flag: Arc<AtomicBool>,
+    progress_tx: Option<mpsc::UnboundedSender<UploadProgressEvent>>,
+    pulse: &Arc<Pulse>,
+) -> Result<(), GlideSendError> {
+    let qf = &file.qf;
+    let enc_sid = utf8_percent_encode(session_id, NON_ALPHANUMERIC);
+    let enc_fid = utf8_percent_encode(&qf.id, NON_ALPHANUMERIC);
+    let enc_tok = utf8_percent_encode(&file.token, NON_ALPHANUMERIC);
+    let url = format!(
+        "{base_url}/api/localsend/v2/upload?sessionId={enc_sid}&fileId={enc_fid}&token={enc_tok}&offset={offset}&length={length}"
+    );
+    let total_bytes = qf.source.size();
+
+    if !file.started.swap(true, Ordering::AcqRel) {
+        if let Some(tx) = &progress_tx {
+            let _ = tx.send(UploadProgressEvent::FileStarted {
+                file_id: qf.id.clone(),
+                file_name: qf.source.display_name().to_string(),
+                total_bytes,
+            });
+        }
+    }
+
+    let mut delay = PART_RETRY_FIRST_DELAY;
+    let mut attempt = 0;
+    loop {
+        attempt += 1;
+        if cancel_flag.load(Ordering::Relaxed) {
+            return Err(GlideSendError::Cancelled);
+        }
+        // Bytes this attempt counted towards the file's progress, taken back if it fails.
+        let attempt_sent = Arc::new(AtomicU64::new(0));
+        let raw_stream = qf.source.open_stream_range(offset, length, io_chunk, READ_AHEAD_CHUNKS).await?;
+        let file_id = qf.id.clone();
+        let prog = progress_tx.clone();
+        let cancel = cancel_flag.clone();
+        let shared = file.clone();
+        let counted = attempt_sent.clone();
+        let beats = pulse.clone();
+        let tracked_stream = raw_stream.map(move |chunk_res: Result<Bytes, std::io::Error>| {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "transfer cancelled"));
+            }
+            let chunk = chunk_res?;
+            beats.beat();
+            let n = chunk.len() as u64;
+            counted.fetch_add(n, Ordering::Relaxed);
+            let sent = shared.sent.fetch_add(n, Ordering::Relaxed) + n;
+            if let Some(tx) = &prog {
+                let _ = tx.send(UploadProgressEvent::FileProgress {
+                    file_id: file_id.clone(),
+                    sent_bytes: sent.min(total_bytes),
+                    total_bytes,
+                });
+            }
+            Ok(chunk)
+        });
+
+        let outcome = client
+            .post(&url)
+            .header(reqwest::header::CONTENT_LENGTH, length)
+            .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
+            .body(Body::wrap_stream(tracked_stream))
+            .send()
+            .await;
+
+        // A dropped connection, a busy range (the receiver has not yet noticed that the
+        // previous attempt's connection died) or a server error is worth another try: the
+        // receiver frees a failed part's range. Anything else is final.
+        let failure = match outcome {
+            Ok(resp) if resp.status().is_success() => {
+                pulse.beat();
+                if file.parts_left.fetch_sub(1, Ordering::AcqRel) == 1 {
+                    if let Some(tx) = &progress_tx {
+                        let _ = tx.send(UploadProgressEvent::FileFinished { file_id: qf.id.clone() });
+                    }
+                }
+                return Ok(());
+            }
+            Ok(resp) if resp.status() == StatusCode::FORBIDDEN => return Err(GlideSendError::Rejected),
+            Ok(resp) if resp.status() == StatusCode::GONE => return Err(not_saved(qf.source.display_name())),
+            Ok(resp) => {
+                let status = resp.status();
+                let failure = GlideSendError::Protocol(format!(
+                    "upload of part {offset}+{length} of {} failed with HTTP {status}",
+                    qf.source.display_name()
+                ));
+                if status != StatusCode::CONFLICT && !status.is_server_error() {
+                    return Err(failure);
+                }
+                failure
+            }
+            Err(err) => GlideSendError::from(err),
+        };
+        file.sent.fetch_sub(attempt_sent.load(Ordering::Relaxed), Ordering::Relaxed);
+        if cancel_flag.load(Ordering::Relaxed) {
+            return Err(GlideSendError::Cancelled);
+        }
+        if attempt >= PART_ATTEMPTS {
+            return Err(failure);
+        }
+        tracing::warn!(
+            "part {offset}+{length} of {} failed (attempt {attempt} of {PART_ATTEMPTS}), retrying in {delay:?}: {failure}",
+            qf.source.display_name()
+        );
+        tokio::time::sleep(delay).await;
+        delay *= 2;
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn upload_single_file_with_retry(
     client: &Client,
@@ -375,6 +808,7 @@ async fn upload_single_file_with_retry(
     io_chunk: usize,
     cancel_flag: Arc<AtomicBool>,
     progress_tx: Option<mpsc::UnboundedSender<UploadProgressEvent>>,
+    pulse: &Arc<Pulse>,
 ) -> Result<(), GlideSendError> {
     let enc_sid = utf8_percent_encode(session_id, NON_ALPHANUMERIC);
     let enc_fid = utf8_percent_encode(&qf.id, NON_ALPHANUMERIC);
@@ -402,11 +836,13 @@ async fn upload_single_file_with_retry(
         let cancel_for_stream = cancel_flag.clone();
         let mut sent_bytes: u64 = 0;
 
+        let beats = pulse.clone();
         let tracked_stream = raw_stream.map(move |chunk_res: Result<Bytes, std::io::Error>| {
             if cancel_for_stream.load(Ordering::Relaxed) {
                 return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "transfer cancelled"));
             }
             let chunk = chunk_res?;
+            beats.beat();
             sent_bytes += chunk.len() as u64;
             if let Some(tx) = &prog_for_stream {
                 let _ = tx.send(UploadProgressEvent::FileProgress {
@@ -418,16 +854,23 @@ async fn upload_single_file_with_retry(
             Ok(chunk)
         });
 
-        let resp = client
+        let sent = client
             .post(&url)
             .header(reqwest::header::CONTENT_LENGTH, total_bytes)
             .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
             .body(Body::wrap_stream(tracked_stream))
             .send()
-            .await?;
+            .await;
+        // The body stream stops when the user cancels, which ends the request with an error.
+        let resp = match sent {
+            Ok(resp) => resp,
+            Err(_) if cancel_flag.load(Ordering::Relaxed) => return Err(GlideSendError::Cancelled),
+            Err(err) => return Err(err.into()),
+        };
 
         match resp.status() {
             s if s.is_success() => {
+                pulse.beat();
                 if let Some(tx) = &progress_tx {
                     let _ = tx.send(UploadProgressEvent::FileFinished { file_id: qf.id.clone() });
                 }
@@ -438,6 +881,7 @@ async fn upload_single_file_with_retry(
             }
             StatusCode::UNPROCESSABLE_ENTITY => return Err(GlideSendError::ChecksumMismatch),
             StatusCode::FORBIDDEN => return Err(GlideSendError::Rejected),
+            StatusCode::GONE => return Err(not_saved(qf.source.display_name())),
             s => {
                 return Err(GlideSendError::Protocol(format!(
                     "upload failed for {} with HTTP {s}",

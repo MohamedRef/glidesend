@@ -23,14 +23,21 @@ pub enum GlideSendError {
     #[error("Transfer rejected by receiver (HTTP 403)")]
     Rejected,
 
+    #[error("The receiver did not answer in time")]
+    NoAnswer,
+
+    #[error("No data could be sent for {0:?}; the connection was lost")]
+    Stalled(std::time::Duration),
+
     #[error("Receiver is busy with another transfer session (HTTP 409)")]
     SessionBusy,
 
     #[error("Too many wrong PINs; the receiver is blocking this device for a while (HTTP 429)")]
     TooManyPinAttempts,
 
+    /// With the bytes the receiver can take, when it says (GlideSend does).
     #[error("Receiver does not have enough free storage for these files (HTTP 507)")]
-    InsufficientStorage,
+    InsufficientStorage(Option<u64>),
 
     #[error("SHA-256 checksum mismatch reported by receiver (HTTP 422)")]
     ChecksumMismatch,

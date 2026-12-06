@@ -1,0 +1,139 @@
+//! The folder received files are written to.
+//!
+//! On a computer, and in Android's Download folder, that is a folder on disk, written by path.
+//! A folder chosen through Android's folder picker (another folder, an SD card, a USB drive) is
+//! written through its document provider instead, because Android lets apps write by path only
+//! into Download and Documents. The provider hands out ordinary file descriptors, so the bytes
+//! still go straight to the file, parts and resumed transfers included; only creating, naming,
+//! listing and deleting files go through it ([`DocumentFolder`]).
+
+use std::fmt;
+use std::fs::File;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::SystemTime;
+
+/// A folder written through a document provider. Every path given to it lies inside
+/// [`Folder::dir`]; it stands for the document at that place.
+pub trait DocumentFolder: Send + Sync + fmt::Debug {
+    /// Creates a new empty file at `path`, with the folders above it, and opens it for reading
+    /// and writing.
+    fn create(&self, path: &Path) -> io::Result<File>;
+    /// Moves the file at `from` to `to`, with the folders above it, under a free name: `to`
+    /// itself, or "name (1).ext" and so on when that is taken. Returns where it ended.
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<PathBuf>;
+    /// Deletes the file at `path`.
+    fn remove(&self, path: &Path) -> io::Result<()>;
+    /// The files directly in the folder, with when each last changed.
+    fn files(&self) -> io::Result<Vec<(PathBuf, SystemTime)>>;
+    /// Free bytes on the drive holding the folder, when known.
+    fn free_space(&self) -> Option<u64>;
+}
+
+/// Where received files go: `dir`, written by path or through `documents`.
+#[derive(Clone, Debug)]
+pub struct Folder {
+    pub dir: PathBuf,
+    pub documents: Option<Arc<dyn DocumentFolder>>,
+}
+
+impl Folder {
+    /// A folder written by path.
+    pub fn on_disk(dir: impl Into<PathBuf>) -> Self {
+        Self { dir: dir.into(), documents: None }
+    }
+
+    /// Creates a new empty file at `path` (and the folders above it), open for reading and
+    /// writing. Fails if something is there already.
+    pub fn create(&self, path: &Path) -> io::Result<File> {
+        if let Some(documents) = &self.documents {
+            return documents.create(path);
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(path)
+    }
+
+    /// Deletes the file at `path`; a file that is gone already is no error.
+    pub fn remove(&self, path: &Path) {
+        let _ = match &self.documents {
+            Some(documents) => documents.remove(path),
+            None => std::fs::remove_file(path),
+        };
+    }
+
+    /// Gives the received file at `temp` its name: `file_name` as the sender sent it, with the
+    /// folders in it, kept inside this folder and under a free name. Returns where it ended.
+    pub fn finish(&self, temp: &Path, file_name: &str) -> io::Result<PathBuf> {
+        match &self.documents {
+            Some(documents) => {
+                let wanted = self.dir.join(crate::sanitize::sanitize_relative_path(file_name));
+                if !wanted.starts_with(&self.dir) || wanted == self.dir {
+                    return Err(io::Error::new(io::ErrorKind::InvalidInput, "outside the folder"));
+                }
+                documents.rename(temp, &wanted)
+            }
+            None => {
+                let to = crate::sanitize::resolve_non_colliding_path(&self.dir, file_name)?;
+                std::fs::rename(temp, &to)?;
+                Ok(to)
+            }
+        }
+    }
+
+    /// The files directly in this folder, with when each last changed.
+    pub fn files(&self) -> io::Result<Vec<(PathBuf, SystemTime)>> {
+        if let Some(documents) = &self.documents {
+            return documents.files();
+        }
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(&self.dir)?.flatten() {
+            // Only plain files, never a link.
+            let Ok(meta) = std::fs::symlink_metadata(entry.path()) else {
+                continue;
+            };
+            if let (true, Ok(changed)) = (meta.file_type().is_file(), meta.modified()) {
+                found.push((entry.path(), changed));
+            }
+        }
+        Ok(found)
+    }
+
+    /// Free bytes on the drive holding this folder, when known.
+    pub fn free_space(&self) -> Option<u64> {
+        match &self.documents {
+            Some(documents) => documents.free_space(),
+            None => available_space(&self.dir),
+        }
+    }
+
+    /// Whether `other` is this same folder, written the same way.
+    pub fn same_as(&self, other: &Folder) -> bool {
+        self.dir == other.dir && self.documents.is_some() == other.documents.is_some()
+    }
+}
+
+/// Free bytes on the filesystem holding `dir` (or its nearest existing parent).
+#[cfg(unix)]
+pub fn available_space(dir: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut probe = dir;
+    while !probe.exists() {
+        probe = probe.parent()?;
+    }
+    let c_path = std::ffi::CString::new(probe.as_os_str().as_bytes()).ok()?;
+    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: `c_path` is a valid NUL-terminated string and `st` is a writable statvfs.
+    if unsafe { libc::statvfs(c_path.as_ptr(), &mut st) } != 0 {
+        return None;
+    }
+    #[allow(clippy::unnecessary_cast)]
+    Some((st.f_bavail as u64).saturating_mul(st.f_frsize as u64))
+}
+
+#[cfg(not(unix))]
+pub fn available_space(_dir: &Path) -> Option<u64> {
+    None
+}

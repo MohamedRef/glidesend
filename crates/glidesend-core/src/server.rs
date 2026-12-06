@@ -13,23 +13,27 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
+
+use crate::folder::{DocumentFolder, Folder};
 use tokio::sync::{mpsc, oneshot, Notify, RwLock};
 use tokio::time::Instant;
 use tokio_rustls::TlsAcceptor;
 use tower::ServiceExt;
 
-use crate::crypto::{build_rustls_server_config, constant_time_hex_eq, constant_time_str_eq, TlsIdentity};
+use crate::crypto::{
+    build_rustls_server_config, build_rustls_server_config_asking_client_cert, cert_fingerprint_sha256,
+    constant_time_hex_eq, constant_time_str_eq, TlsIdentity,
+};
 use crate::error::GlideSendError;
 use crate::io::FileWriter;
 use crate::model::{
-    FileDto, InfoResponseDto, PeerDevice, PrepareDownloadResponseDto, PrepareUploadRequestDto,
+    DeviceType, FileDto, InfoResponseDto, PeerDevice, PrepareDownloadResponseDto, PrepareUploadRequestDto,
     PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
 };
-use crate::sanitize::resolve_non_colliding_path;
 
 const WEB_SHARE_SESSION_TTL: Duration = Duration::from_secs(3600);
 /// Network chunks (usually 16 KiB TLS records) that may wait for the disk per upload.
@@ -42,11 +46,30 @@ const MAX_CONNECTIONS: usize = 128;
 const MAX_CONNECTIONS_PER_IP: usize = 16;
 /// A TLS client must finish its handshake within this time.
 const TLS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a request waits here for the user to accept or decline it.
+pub const ANSWER_WAIT: Duration = Duration::from_secs(120);
+
+/// Web Share visits kept at once.
+const MAX_WEB_SHARE_SESSIONS: usize = 256;
+
+/// How long a request's head may take to arrive on a connection.
+const HEADER_READ_TIMEOUT: Duration = Duration::from_secs(120);
+/// Header on the 403 for a request nobody answered in time, so a GlideSend sender says "did
+/// not answer" instead of "declined". LocalSend ignores it.
+pub const NO_ANSWER_HEADER: &str = "x-glidesend-no-answer";
+/// Header on a 507 (not enough space): the bytes this receiver can take, so a GlideSend sender
+/// can say how much fits. LocalSend ignores it.
+pub const ROOM_HEADER: &str = "x-glidesend-room";
 /// Free space kept in reserve when checking whether incoming files fit.
 const FREE_SPACE_MARGIN: u64 = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy)]
 struct PeerIp(IpAddr);
+
+/// The SHA-256 fingerprint of the certificate the sender proved it holds (HTTPS with a client
+/// certificate), or `None`.
+#[derive(Clone)]
+struct PeerCert(Option<String>);
 
 #[derive(Debug, Clone)]
 pub enum IncomingSessionDecision {
@@ -61,8 +84,26 @@ pub enum ServerEvent {
     IncomingTransferRequest {
         session_id: String,
         peer: PeerDevice,
+        /// The sender's TLS certificate matches the fingerprint it reports. Without that, the
+        /// fingerprint, alias and everything else in `peer` are only what the sender claims.
+        proven: bool,
         files: Vec<FileDto>,
         decision_tx: oneshot::Sender<IncomingSessionDecision>,
+        /// The earlier session this one goes on from: it broke, and some of these files are
+        /// kept from it (see `SessionStopped`). The app shows both as one transfer.
+        continues: Option<String>,
+        /// Bytes this device can take for the request now: free space less what other
+        /// transfers still need and a safety margin. `None` where it cannot be told. When the
+        /// files do not fit, even a sender let in without asking is asked about, so the user
+        /// can choose what to take.
+        room: Option<u64>,
+    },
+    /// An accepted request could not start: the files taken no longer fit (the space went
+    /// between the question and the answer). The sender is told the same.
+    NoRoom {
+        session_id: String,
+        needed: u64,
+        room: u64,
     },
     FileProgress {
         session_id: String,
@@ -79,12 +120,60 @@ pub enum ServerEvent {
     SessionCancelled {
         session_id: String,
     },
+    /// A transfer the sender broke off (it ended it, sent a new one or went quiet) whose
+    /// unfinished files are kept for an hour, so that its sender can go on from where it
+    /// stopped; a session that does says so in `continues`.
+    SessionStopped {
+        session_id: String,
+    },
+    /// A transfer was accepted (by the user or by Quick Save) and its files may now arrive.
+    /// `files` lists only the accepted files.
+    SessionStarted {
+        session_id: String,
+        peer: PeerDevice,
+        /// As in `IncomingTransferRequest`.
+        proven: bool,
+        files: Vec<FileDto>,
+        /// As in `IncomingTransferRequest`.
+        continues: Option<String>,
+    },
+    /// A file of a started session goes on from what a broken transfer of it left here:
+    /// `from_bytes` of it were on disk before this session. Comes after `SessionStarted` and
+    /// before the file's first `FileProgress`, whose counts include those bytes.
+    FileResumed {
+        session_id: String,
+        file_id: String,
+        from_bytes: u64,
+    },
+    /// A text message came in and was taken without asking (Quick Save). A message is a
+    /// request with one text file whose text is in `preview`, as LocalSend sends one; nothing
+    /// is uploaded. A message that is asked about arrives as `IncomingTransferRequest`, and
+    /// accepting it likewise uploads nothing.
+    MessageReceived {
+        peer: PeerDevice,
+        /// As in `IncomingTransferRequest`.
+        proven: bool,
+        file: FileDto,
+    },
+}
+
+/// LocalSend's "message request": exactly one text file, carrying its text in `preview`.
+/// The receiver answers it with 204 (no upload), as LocalSend does.
+fn message_of(files: &HashMap<String, FileDto>) -> Option<&FileDto> {
+    let mut all = files.values();
+    match (all.next(), all.next()) {
+        (Some(file), None) if file.file_type.starts_with("text/") && file.preview.is_some() => Some(file),
+        _ => None,
+    }
 }
 
 #[derive(Debug, Clone)]
 pub struct ServerConfig {
     pub bind_addr: SocketAddr,
     pub destination_dir: PathBuf,
+    /// Set when `destination_dir` is written through a document provider (a folder chosen with
+    /// Android's folder picker), see [`crate::folder`].
+    pub documents: Option<Arc<dyn DocumentFolder>>,
     pub self_info: RegisterDto,
     pub pin: Option<String>,
     pub auto_accept: bool,
@@ -93,26 +182,285 @@ pub struct ServerConfig {
     pub session_idle_timeout: Duration,
 }
 
+impl ServerConfig {
+    /// The folder received files go to now.
+    pub fn folder(&self) -> Folder {
+        Folder { dir: self.destination_dir.clone(), documents: self.documents.clone() }
+    }
+}
+
 struct ActiveUploadSession {
     session_id: String,
+    /// Where this transfer's files go: the folder of the moment it was accepted.
+    folder: Folder,
     peer_ip: IpAddr,
+    /// The sender's fingerprint (lowercase hex) when its TLS certificate proves it, else None.
+    owner: Option<String>,
     files: HashMap<String, FileDto>,
     tokens: HashMap<String, String>,
     in_flight_temp_paths: HashMap<String, PathBuf>,
+    /// Files arriving as several byte ranges over parallel connections (GlideSend senders).
+    parted: HashMap<String, PartedFile>,
+    /// Files that arrived but could not be saved under their name. Every later request for one
+    /// is answered 410 Gone, which the sender does not retry: a retried part must not start the
+    /// file over and come back 200, as if it had been saved.
+    failed: HashSet<String>,
     last_activity: Instant,
     cancelled: Arc<AtomicBool>,
     cancel_notify: Arc<Notify>,
 }
 
+impl ActiveUploadSession {
+    /// Whether a request is still sending bytes for this session.
+    fn has_running_upload(&self) -> bool {
+        // A parted file keeps its temp path registered between its requests; any other
+        // registered temp path is a whole-file upload in progress.
+        self.in_flight_temp_paths.keys().any(|id| !self.parted.contains_key(id))
+            || self.parted.values().any(|p| !p.in_flight.is_empty())
+    }
+}
+
+/// How long a session must be quiet before its own sender may replace it with a new one.
+const STALE_SESSION_AFTER: Duration = Duration::from_secs(2);
+
+/// Whether a request that received `bytes` since it last marked its session active should mark
+/// it again: every 2 MiB, and at least every half second while bytes come, so a slow transfer
+/// never looks quiet ([`STALE_SESSION_AFTER`]).
+fn active_again(bytes: u64, last: &mut Instant) -> bool {
+    let due = bytes >= 2 * 1024 * 1024 || (bytes > 0 && last.elapsed() >= Duration::from_millis(500));
+    if due {
+        *last = Instant::now();
+    }
+    due
+}
+
+/// How many devices may send to this receiver at the same time. Each device has at most one
+/// session; its next transfer waits until that one ends (or goes quiet, see above).
+pub const MAX_INCOMING_SESSIONS: usize = 4;
+
+/// One file being received as byte ranges. The ranges in `done` and `in_flight` never overlap,
+/// so the file is complete when `done_bytes` reaches its size.
+struct PartedFile {
+    temp_path: PathBuf,
+    file: Arc<std::fs::File>,
+    done: Vec<(u64, u64)>,
+    in_flight: Vec<InFlightPart>,
+    /// The start of ranges whose requests broke off, as far as they reached the disk. Not
+    /// `done`: the sender sends those ranges again whole. Kept if the transfer itself breaks.
+    cut: Vec<(u64, u64)>,
+    done_bytes: u64,
+    /// Bytes received over all parts so far, for progress events.
+    progress: Arc<AtomicU64>,
+}
+
+/// A range whose request is still arriving, with the bytes of it already on disk (counted by
+/// its writer thread), so a broken transfer keeps what reached the disk.
+struct InFlightPart {
+    start: u64,
+    end: u64,
+    written: Arc<AtomicU64>,
+}
+
+impl PartedFile {
+    fn overlaps(&self, start: u64, end: u64) -> bool {
+        self.done
+            .iter()
+            .copied()
+            .chain(self.in_flight.iter().map(|p| (p.start, p.end)))
+            .any(|(s, e)| start < e && s < end)
+    }
+
+    /// Whether every byte of `start..end` has arrived already (done ranges never overlap).
+    fn has(&self, start: u64, end: u64) -> bool {
+        let covered: u64 = self.done.iter().map(|&(s, e)| e.min(end).saturating_sub(s.max(start))).sum();
+        covered == end - start
+    }
+
+    fn drop_in_flight(&mut self, start: u64, end: u64) {
+        self.in_flight.retain(|p| (p.start, p.end) != (start, end));
+    }
+}
+
+/// How long a file that a broken transfer left unfinished is kept, so that its sender can
+/// continue it from where it stopped instead of sending it all again.
+const KEEP_UNFINISHED_FOR: Duration = Duration::from_secs(60 * 60);
+/// At most this many unfinished files are kept; past that the oldest is deleted.
+const MAX_UNFINISHED_KEPT: usize = 16;
+
+/// A file a GlideSend sender was sending in parts when its transfer broke: the sender ended the
+/// session, sent a new one, or went quiet. Only that sender (proven by its TLS certificate)
+/// can continue it, with the same file name and size, and only when it asks to continue.
+struct UnfinishedFile {
+    owner: String,
+    /// The session it was arriving in.
+    session_id: String,
+    file_name: String,
+    size: u64,
+    /// When the sender's file last changed, as it said ([`FileDto::modified`]).
+    modified: Option<u64>,
+    folder: Folder,
+    temp_path: PathBuf,
+    file: Arc<std::fs::File>,
+    done: Vec<(u64, u64)>,
+    /// Ranges whose requests were cut, with the bytes of each that reached the disk. Read when
+    /// the file is taken up again, by which time their writers have stopped.
+    cut: Vec<InFlightPart>,
+    kept_at: Instant,
+}
+
+impl UnfinishedFile {
+    /// Whether this is what `owner` left of the file `dto`: same name, size and change time.
+    fn is_for(&self, owner: &str, dto: &FileDto) -> bool {
+        self.owner == owner && self.file_name == dto.file_name && self.size == dto.size && self.modified == dto.modified
+    }
+
+    /// The ranges on disk, sorted and merged.
+    fn ranges_on_disk(&self) -> Vec<(u64, u64)> {
+        let cut = self.cut.iter().filter_map(|p| {
+            let written = p.written.load(Ordering::Acquire).min(p.end - p.start);
+            (written > 0).then_some((p.start, p.start + written))
+        });
+        merge_ranges(self.done.iter().copied().chain(cut).collect())
+    }
+}
+
+/// How often the destination folder is checked for temp files nothing will finish.
+const SWEEP_EVERY: Duration = Duration::from_secs(10 * 60);
+
+/// A new temp file name for receiving `file_name`: `.{name}.{uuid}.glidesend.part`, with the
+/// name cut to at most [`TEMP_NAME_KEEPS`] bytes so the whole stays within the 255 bytes a file
+/// name may have.
+fn temp_part_name(file_name: &str) -> String {
+    let mut leaf = crate::sanitize::sanitize_file_name(file_name);
+    if leaf.len() > TEMP_NAME_KEEPS {
+        let mut cut = TEMP_NAME_KEEPS;
+        while !leaf.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        leaf.truncate(cut);
+    }
+    format!(".{leaf}.{}.glidesend.part", uuid::Uuid::new_v4())
+}
+
+/// The longest part of a received file's name its temp file name keeps, in bytes.
+const TEMP_NAME_KEEPS: usize = 150;
+
+/// Whether `name` is one of this receiver's temp files (`.{name}.{uuid}.glidesend.part`).
+fn is_temp_part_name(name: &str) -> bool {
+    name.starts_with('.') && name.ends_with(".glidesend.part")
+}
+
+/// Deletes temp files in the destination folder that nothing will finish: an earlier run of
+/// the app left them when it was closed or killed during a transfer (what it kept lived in
+/// that run's memory). Only files untouched for `KEEP_UNFINISHED_FOR` go, and none that a
+/// session or a kept unfinished file still uses, so a transfer that runs keeps its own (every
+/// write touches it), and so does another app saving to the same folder.
+async fn sweep_leftover_parts(shared: &Arc<SharedServerState>) {
+    let folder = shared.cfg.read().await.folder();
+    let mut in_use: HashSet<PathBuf> = shared
+        .sessions
+        .read()
+        .await
+        .values()
+        .flat_map(|s| s.in_flight_temp_paths.values().cloned())
+        .collect();
+    in_use.extend(
+        shared.unfinished.lock().unwrap_or_else(|p| p.into_inner()).iter().map(|f| f.temp_path.clone()),
+    );
+    let swept = tokio::task::spawn_blocking(move || {
+        delete_stale_parts(&folder, &in_use, std::time::SystemTime::now(), KEEP_UNFINISHED_FOR)
+    })
+    .await
+    .unwrap_or(0);
+    if swept > 0 {
+        tracing::info!("deleted {swept} temp file(s) left by an earlier run");
+    }
+}
+
+/// Deletes this receiver's temp files in `folder` last changed more than `max_age` before
+/// `now`, except those in `in_use`. Returns how many it deleted.
+fn delete_stale_parts(
+    folder: &Folder,
+    in_use: &HashSet<PathBuf>,
+    now: std::time::SystemTime,
+    max_age: Duration,
+) -> usize {
+    let Ok(files) = folder.files() else {
+        return 0;
+    };
+    let mut deleted = 0;
+    for (path, changed) in files {
+        let ours = path.file_name().and_then(|n| n.to_str()).is_some_and(is_temp_part_name);
+        let stale = now.duration_since(changed).is_ok_and(|age| age >= max_age);
+        if ours && stale && !in_use.contains(&path) {
+            folder.remove(&path);
+            deleted += 1;
+        }
+    }
+    deleted
+}
+
+/// Sorts ranges and merges those that touch or overlap.
+fn merge_ranges(mut ranges: Vec<(u64, u64)>) -> Vec<(u64, u64)> {
+    ranges.retain(|&(s, e)| s < e);
+    ranges.sort_unstable();
+    let mut merged: Vec<(u64, u64)> = Vec::with_capacity(ranges.len());
+    for (s, e) in ranges {
+        match merged.last_mut() {
+            Some(last) if s <= last.1 => last.1 = last.1.max(e),
+            _ => merged.push((s, e)),
+        }
+    }
+    merged
+}
+
+/// Whether this receiver accepts files as parallel byte ranges (positional writes need Unix).
+const ACCEPTS_RANGED_UPLOADS: bool = cfg!(unix);
+
 struct SharedServerState {
     cfg: RwLock<ServerConfig>,
-    active_upload: RwLock<Option<ActiveUploadSession>>,
+    /// Incoming transfers by session id, at most one per sending device.
+    sessions: RwLock<HashMap<String, ActiveUploadSession>>,
     web_share_files: RwLock<Vec<QueuedFile>>,
     web_share_sessions: RwLock<HashMap<String, Instant>>,
     rename_lock: std::sync::Mutex<()>,
     event_tx: mpsc::UnboundedSender<ServerEvent>,
     pin_failures: std::sync::Mutex<HashMap<IpAddr, (u32, Instant)>>,
     connections: Arc<ConnLimiter>,
+    /// Fingerprints whose transfers are accepted without asking ("Quick Save for favorites"),
+    /// lowercase hex. A sender counts as one of them only when its TLS client certificate has
+    /// that fingerprint; a fingerprint it merely reports is not enough.
+    quick_save_from: RwLock<HashSet<String>>,
+    /// "Receive via link": `/receive` serves a page from which a browser sends files here.
+    receive_link: AtomicBool,
+    /// Web Share has files: browsers download from this device.
+    web_share_on: AtomicBool,
+    /// Files whose transfer broke, kept for their sender to continue (see `UnfinishedFile`).
+    unfinished: std::sync::Mutex<Vec<UnfinishedFile>>,
+    /// What the transfers that left such files had been accepted for (see `StoppedTransfer`).
+    stopped: std::sync::Mutex<Vec<StoppedTransfer>>,
+    /// Requests the user is taking into another folder than the usual one, by session id:
+    /// set just before the answer, taken when the request is answered.
+    folder_for: std::sync::Mutex<HashMap<String, (Folder, Instant)>>,
+}
+
+/// A transfer that was accepted here and broke off with unfinished files kept. Its sender
+/// going on with it is not asked about again, as long as it sends nothing this transfer did
+/// not have.
+struct StoppedTransfer {
+    owner: String,
+    session_id: String,
+    /// Name and size of every file that was accepted.
+    files: Vec<(String, u64)>,
+    stopped_at: Instant,
+}
+
+impl SharedServerState {
+    /// While browsers are served (Web Share, Receive via link) the server does not ask for a
+    /// client certificate, as upstream LocalSend does, so no browser prompts for one.
+    fn browsers_served(&self) -> bool {
+        self.receive_link.load(Ordering::Acquire) || self.web_share_on.load(Ordering::Acquire)
+    }
 }
 
 /// Counts open connections in total and per IP.
@@ -192,27 +540,19 @@ fn check_pin(
     Err(StatusCode::UNAUTHORIZED)
 }
 
-/// Free bytes on the filesystem holding `dir` (or its nearest existing parent).
-#[cfg(unix)]
-fn available_space(dir: &Path) -> Option<u64> {
-    use std::os::unix::ffi::OsStrExt;
-    let mut probe = dir;
-    while !probe.exists() {
-        probe = probe.parent()?;
-    }
-    let c_path = std::ffi::CString::new(probe.as_os_str().as_bytes()).ok()?;
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    // SAFETY: `c_path` is a valid NUL-terminated string and `st` is a writable statvfs.
-    if unsafe { libc::statvfs(c_path.as_ptr(), &mut st) } != 0 {
-        return None;
-    }
-    #[allow(clippy::unnecessary_cast)]
-    Some((st.f_bavail as u64).saturating_mul(st.f_frsize as u64))
-}
-
-#[cfg(not(unix))]
-fn available_space(_dir: &Path) -> Option<u64> {
-    None
+/// Bytes a new transfer into `folder` can take: its free space, less what the transfers under
+/// way still have to write and [`FREE_SPACE_MARGIN`]. `None` where free space is unknown.
+async fn room_for_new_session(shared: &SharedServerState, folder: &Folder) -> Option<u64> {
+    let expected_elsewhere: u64 = shared
+        .sessions
+        .read()
+        .await
+        .values()
+        .flat_map(|s| s.tokens.keys().filter_map(|id| s.files.get(id)).map(|f| f.size))
+        .fold(0, u64::saturating_add);
+    let folder = folder.clone();
+    let free = tokio::task::spawn_blocking(move || folder.free_space()).await.ok().flatten()?;
+    Some(free.saturating_sub(expected_elsewhere).saturating_sub(FREE_SPACE_MARGIN))
 }
 
 #[derive(Clone)]
@@ -228,10 +568,23 @@ struct PinQuery {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct PrepareUploadQuery {
+    pin: Option<String>,
+    /// GlideSend extension: the sender continues files that a broken transfer left here, from
+    /// the ranges the answer lists (`glidesendResume`). LocalSend never asks.
+    #[serde(default)]
+    glidesend_resume: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct UploadQuery {
     session_id: Option<String>,
     file_id: Option<String>,
     token: Option<String>,
+    /// GlideSend extension: this request carries bytes `offset..offset + length` of the file.
+    offset: Option<u64>,
+    length: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -253,19 +606,26 @@ impl GlideSendServer {
         Self {
             shared: Arc::new(SharedServerState {
                 cfg: RwLock::new(cfg),
-                active_upload: RwLock::new(None),
+                sessions: RwLock::new(HashMap::new()),
                 web_share_files: RwLock::new(Vec::new()),
                 web_share_sessions: RwLock::new(HashMap::new()),
                 rename_lock: std::sync::Mutex::new(()),
                 event_tx,
                 pin_failures: std::sync::Mutex::new(HashMap::new()),
                 connections: Arc::new(ConnLimiter::default()),
+                quick_save_from: RwLock::new(HashSet::new()),
+                receive_link: AtomicBool::new(false),
+                web_share_on: AtomicBool::new(false),
+                unfinished: std::sync::Mutex::new(Vec::new()),
+                stopped: std::sync::Mutex::new(Vec::new()),
+                folder_for: std::sync::Mutex::new(HashMap::new()),
             }),
         }
     }
 
     pub async fn set_web_share_files(&self, files: Vec<QueuedFile>) {
         let has_files = !files.is_empty();
+        self.shared.web_share_on.store(has_files, Ordering::Release);
         *self.shared.web_share_files.write().await = files;
         self.shared.web_share_sessions.write().await.clear();
         self.shared.cfg.write().await.self_info.download = has_files;
@@ -273,6 +633,48 @@ impl GlideSendServer {
 
     pub async fn update_auto_accept(&self, auto_accept: bool) {
         self.shared.cfg.write().await.auto_accept = auto_accept;
+    }
+
+    /// Changes how this device describes itself (LocalSend's "Device type" and "Device model").
+    pub async fn update_device(&self, device_type: Option<DeviceType>, model: Option<String>) {
+        let mut cfg = self.shared.cfg.write().await;
+        cfg.self_info.device_type = device_type;
+        cfg.self_info.device_model = model.map(|m| m.trim().to_string()).filter(|m| !m.is_empty());
+    }
+
+    /// Turns the browser upload page (`/receive`) on or off. Uploads from it are ordinary
+    /// transfer requests: they are asked about (or Quick Saved) and need the PIN like any other.
+    pub fn set_receive_link(&self, on: bool) {
+        self.shared.receive_link.store(on, Ordering::Release);
+    }
+
+    /// Replaces the devices whose transfers are accepted without asking, by fingerprint.
+    /// `auto_accept` still accepts everyone; this only widens "ask" for these devices.
+    pub async fn update_quick_save_from(&self, fingerprints: impl IntoIterator<Item = String>) {
+        let set = fingerprints
+            .into_iter()
+            .map(|f| f.trim().to_ascii_lowercase())
+            .filter(|f| !f.is_empty())
+            .collect();
+        *self.shared.quick_save_from.write().await = set;
+    }
+
+    /// Takes the request `session_id`, when the user accepts it, into `folder` instead of the
+    /// usual one (LocalSend's per-request "Destination"). Call it before answering the request.
+    pub fn use_folder_for(&self, session_id: &str, folder: Folder) {
+        let mut chosen = self.shared.folder_for.lock().unwrap_or_else(|p| p.into_inner());
+        // A choice whose request was gone before it could be used stays only as long as a
+        // request can wait for its answer.
+        chosen.retain(|_, (_, at)| at.elapsed() < ANSWER_WAIT * 2);
+        chosen.insert(session_id.to_string(), (folder, Instant::now()));
+    }
+
+    /// Where received files go from the next accepted transfer on; transfers under way finish
+    /// where they started.
+    pub async fn update_folder(&self, folder: Folder) {
+        let mut cfg = self.shared.cfg.write().await;
+        cfg.destination_dir = folder.dir;
+        cfg.documents = folder.documents;
     }
 
     pub async fn update_pin(&self, pin: Option<String>) {
@@ -288,10 +690,17 @@ impl GlideSendServer {
         }
     }
 
-    /// Cancels any active incoming upload session, aborts running stream handlers, removes all
-    /// temporary `.part` files, and emits `ServerEvent::SessionCancelled`.
+    /// Cancels every incoming upload session, aborts running stream handlers, removes all
+    /// temporary `.part` files, and emits `ServerEvent::SessionCancelled` for each. Cancelled
+    /// here, on the receiving side, nothing is kept for the senders to continue.
     pub async fn cancel_active_session(&self) {
-        terminate_active_upload_session(&self.shared).await;
+        let ids: Vec<String> = self.shared.sessions.read().await.keys().cloned().collect();
+        close_sessions(&self.shared, &ids, Unfinished::Delete).await;
+    }
+
+    /// Cancels one incoming session, as `cancel_active_session` does for all of them.
+    pub async fn cancel_session(&self, session_id: &str) {
+        close_sessions(&self.shared, &[session_id.to_string()], Unfinished::Delete).await;
     }
 
     pub async fn serve(&self) -> Result<(), GlideSendError> {
@@ -300,11 +709,15 @@ impl GlideSendServer {
             (guard.bind_addr, guard.self_info.protocol, guard.tls_identity.clone(), guard.tuning.clone())
         };
 
-        let tls_acceptor = if protocol == ProtocolType::Https {
+        // Two TLS setups: one that asks senders for their certificate (as upstream LocalSend
+        // does) and one for while browsers are served.
+        let tls_acceptors = if protocol == ProtocolType::Https {
             let id = tls_identity
                 .ok_or_else(|| GlideSendError::Protocol("HTTPS enabled without TlsIdentity".to_string()))?;
-            let server_cfg = build_rustls_server_config(&id)?;
-            Some(TlsAcceptor::from(server_cfg))
+            Some((
+                TlsAcceptor::from(build_rustls_server_config_asking_client_cert(&id)?),
+                TlsAcceptor::from(build_rustls_server_config(&id)?),
+            ))
         } else {
             None
         };
@@ -312,34 +725,57 @@ impl GlideSendServer {
         let listener = TcpListener::bind(bind_addr).await?;
         let app_router = build_router(self.shared.clone());
 
-        // Spawn idle-session & expired Web Share token reaper.
+        // Spawn idle-session & expired Web Share token reaper. It ends with this `serve`: the
+        // app stops serving (its Receive switch aborts this future) and starts it again, and
+        // each start would otherwise leave one more reaper behind.
         let reaper_state = Arc::downgrade(&self.shared);
+        let (_reaper_guard, mut serve_ended) = tokio::sync::oneshot::channel::<()>();
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(Duration::from_millis(500));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            // Right away, then every few minutes.
+            let mut next_sweep = Instant::now();
             loop {
-                interval.tick().await;
+                tokio::select! {
+                    _ = interval.tick() => {}
+                    _ = &mut serve_ended => break,
+                }
                 let Some(shared) = reaper_state.upgrade() else {
                     break;
                 };
                 let idle_limit = shared.cfg.read().await.session_idle_timeout;
                 let now = Instant::now();
 
-                let should_expire = {
-                    let guard = shared.active_upload.read().await;
+                let expired: Vec<String> = {
+                    let guard = shared.sessions.read().await;
                     guard
-                        .as_ref()
-                        .is_some_and(|s| now.saturating_duration_since(s.last_activity) > idle_limit)
+                        .values()
+                        .filter(|s| now.saturating_duration_since(s.last_activity) > idle_limit)
+                        .map(|s| s.session_id.clone())
+                        .collect()
                 };
-                if should_expire {
-                    terminate_active_upload_session(&shared).await;
+                if !expired.is_empty() {
+                    close_sessions(&shared, &expired, Unfinished::Keep).await;
+                }
+                forget_unfinished(&shared, |f| {
+                    now.saturating_duration_since(f.kept_at) >= KEEP_UNFINISHED_FOR
+                })
+                .await;
+                if now >= next_sweep {
+                    next_sweep = now + SWEEP_EVERY;
+                    sweep_leftover_parts(&shared).await;
                 }
 
                 shared.web_share_sessions.write().await.retain(|_, exp| *exp > now);
             }
         });
 
+        // Every connection is served in this set, so it ends with this `serve`: switching
+        // Receive off closes the connections senders keep open, instead of leaving them able
+        // to ask and send.
+        let mut connections = tokio::task::JoinSet::new();
         loop {
+            while connections.try_join_next().is_some() {}
             let (tcp_stream, peer_addr) = match listener.accept().await {
                 Ok(conn) => conn,
                 Err(err) => {
@@ -356,55 +792,365 @@ impl GlideSendServer {
             if tuning.tcp_nodelay {
                 let _ = tcp_stream.set_nodelay(true);
             }
+            // A device that left the network without closing its connections would otherwise
+            // hold their slots for good.
+            let _ = socket2::SockRef::from(&tcp_stream).set_tcp_keepalive(
+                &socket2::TcpKeepalive::new()
+                    .with_time(Duration::from_secs(60))
+                    .with_interval(Duration::from_secs(10))
+                    .with_retries(3),
+            );
 
             let router = app_router.clone();
-            let acceptor = tls_acceptor.clone();
+            let acceptor = tls_acceptors.as_ref().map(|(asking, browsers)| {
+                if self.shared.browsers_served() {
+                    browsers.clone()
+                } else {
+                    asking.clone()
+                }
+            });
 
-            tokio::spawn(async move {
+            connections.spawn(async move {
                 let _permit = permit;
                 // Upstream LocalSend serves HTTP/1.1 only (`serve_connection`, NOT `_with_upgrades`).
-                let conn_builder = AutoConnBuilder::new(TokioExecutor::new()).http1_only();
+                let mut conn_builder = AutoConnBuilder::new(TokioExecutor::new()).http1_only();
+                // A request whose head does not arrive in time is dropped. Longer than senders
+                // keep a connection idle, so they close it first.
+                conn_builder
+                    .http1()
+                    .timer(hyper_util::rt::TokioTimer::new())
+                    .header_read_timeout(HEADER_READ_TIMEOUT);
                 let peer_ip = peer_addr.ip();
-                let service =
+                let service = move |cert: PeerCert| {
                     hyper::service::service_fn(move |mut req: hyper::Request<hyper::body::Incoming>| {
                         let router = router.clone();
+                        let cert = cert.clone();
                         async move {
                             req.extensions_mut().insert(PeerIp(peer_ip));
+                            req.extensions_mut().insert(cert);
                             let axum_req = req.map(Body::new);
                             router.oneshot(axum_req).await
                         }
-                    });
+                    })
+                };
 
                 if let Some(tls) = acceptor {
                     let handshake = tokio::time::timeout(TLS_HANDSHAKE_TIMEOUT, tls.accept(tcp_stream)).await;
                     if let Ok(Ok(tls_stream)) = handshake {
+                        let cert = tls_stream
+                            .get_ref()
+                            .1
+                            .peer_certificates()
+                            .and_then(|chain| chain.first())
+                            .map(|c| cert_fingerprint_sha256(c.as_ref()));
                         let io = TokioIo::new(tls_stream);
-                        let _ = conn_builder.serve_connection(io, service).await;
+                        let _ = conn_builder.serve_connection(io, service(PeerCert(cert))).await;
                     }
                 } else {
                     let io = TokioIo::new(tcp_stream);
-                    let _ = conn_builder.serve_connection(io, service).await;
+                    let _ = conn_builder.serve_connection(io, service(PeerCert(None))).await;
                 }
             });
         }
     }
 }
 
-async fn terminate_active_upload_session(shared: &Arc<SharedServerState>) {
-    let taken = shared.active_upload.write().await.take();
-    if let Some(session) = taken {
-        session.cancelled.store(true, Ordering::Release);
-        session.cancel_notify.notify_waiters();
-        for part_path in session.in_flight_temp_paths.into_values() {
-            let _ = tokio::fs::remove_file(part_path).await;
+async fn close_sessions(shared: &Arc<SharedServerState>, ids: &[String], unfinished: Unfinished) {
+    let taken: Vec<ActiveUploadSession> = {
+        let mut guard = shared.sessions.write().await;
+        ids.iter().filter_map(|id| guard.remove(id)).collect()
+    };
+    for session in taken {
+        close_session(shared, session, unfinished).await;
+    }
+}
+
+/// Whether a device may open a new session, given the sessions already open.
+#[derive(Debug, PartialEq, Eq)]
+enum Admission {
+    /// Yes, after these quiet sessions of the same device are closed.
+    Open { replace: Vec<String> },
+    /// No: the device's own transfer is still running, or too many devices are sending.
+    Busy,
+}
+
+fn admit_session(
+    sessions: &HashMap<String, ActiveUploadSession>,
+    peer_ip: IpAddr,
+    owner: Option<&str>,
+    now: Instant,
+) -> Admission {
+    let mut replace = Vec::new();
+    for s in sessions.values() {
+        let quiet_for = now.saturating_duration_since(s.last_activity);
+        // The same device, proven by its certificate, from any address (it may have come back
+        // on another network): a new request means it gave up the old transfer, whose
+        // connections may hang on a network that is gone. Only a transfer still moving stays.
+        if owner.is_some() && s.owner.as_deref() == owner {
+            if quiet_for < STALE_SESSION_AFTER {
+                return Admission::Busy;
+            }
+            replace.push(s.session_id.clone());
+            continue;
         }
-        let _ = shared.event_tx.send(ServerEvent::SessionCancelled { session_id: session.session_id });
+        if s.peer_ip != peer_ip {
+            continue;
+        }
+        let quiet = !s.has_running_upload() && quiet_for >= STALE_SESSION_AFTER;
+        if !quiet {
+            return Admission::Busy;
+        }
+        replace.push(s.session_id.clone());
+    }
+    if sessions.len() - replace.len() >= MAX_INCOMING_SESSIONS {
+        return Admission::Busy;
+    }
+    Admission::Open { replace }
+}
+
+/// Makes room for a new session from `peer_ip`. Several devices may send at the same time (up
+/// to `MAX_INCOMING_SESSIONS`), each with one session. A sender whose transfer broke (Wi-Fi
+/// drop, app frozen in the background) starts over with a new prepare-upload, and its `/cancel`
+/// may have been lost on the way. Its old session, with nothing running, would answer 409 until
+/// the idle timeout. So the same IP may replace it, as it could with `/cancel`. Returns false
+/// while that device's transfer is still running, or when too many devices are sending.
+async fn make_room_for_session(
+    shared: &Arc<SharedServerState>,
+    peer_ip: IpAddr,
+    owner: Option<&str>,
+) -> bool {
+    let taken: Vec<ActiveUploadSession> = {
+        let mut guard = shared.sessions.write().await;
+        match admit_session(&guard, peer_ip, owner, Instant::now()) {
+            Admission::Busy => return false,
+            Admission::Open { replace } => replace.iter().filter_map(|id| guard.remove(id)).collect(),
+        }
+    };
+    for session in taken {
+        close_session(shared, session, Unfinished::Keep).await;
+    }
+    true
+}
+
+/// What happens to the files a closed session leaves unfinished.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Unfinished {
+    /// Kept for their sender to continue: it ended the session, replaced it or went quiet.
+    Keep,
+    /// Deleted: the receiving side cancelled.
+    Delete,
+}
+
+async fn close_session(
+    shared: &Arc<SharedServerState>,
+    session: ActiveUploadSession,
+    unfinished: Unfinished,
+) {
+    session.cancelled.store(true, Ordering::Release);
+    session.cancel_notify.notify_waiters();
+    let mut kept = HashSet::new();
+    if let (Unfinished::Keep, Some(owner)) = (unfinished, &session.owner) {
+        let mut keep = Vec::new();
+        for (file_id, parted) in session.parted {
+            let Some(dto) = session.files.get(&file_id) else {
+                continue;
+            };
+            kept.insert(parted.temp_path.clone());
+            keep.push(UnfinishedFile {
+                owner: owner.clone(),
+                session_id: session.session_id.clone(),
+                file_name: dto.file_name.clone(),
+                size: dto.size,
+                modified: dto.modified,
+                folder: session.folder.clone(),
+                temp_path: parted.temp_path,
+                file: parted.file,
+                done: parted.done.into_iter().chain(parted.cut).collect(),
+                cut: parted.in_flight,
+                kept_at: Instant::now(),
+            });
+        }
+        if !keep.is_empty() {
+            note_stopped(
+                shared,
+                StoppedTransfer {
+                    owner: owner.clone(),
+                    session_id: session.session_id.clone(),
+                    files: session.files.values().map(|f| (f.file_name.clone(), f.size)).collect(),
+                    stopped_at: Instant::now(),
+                },
+            );
+        }
+        keep_unfinished(shared, keep).await;
+    }
+    for part_path in session.in_flight_temp_paths.into_values() {
+        if !kept.contains(&part_path) {
+            remove_in(&session.folder, part_path).await;
+        }
+    }
+    let session_id = session.session_id;
+    let _ = shared.event_tx.send(if kept.is_empty() {
+        ServerEvent::SessionCancelled { session_id }
+    } else {
+        ServerEvent::SessionStopped { session_id }
+    });
+}
+
+/// Remembers what a transfer that broke off had been accepted for, for as long as its files
+/// may be kept, and for at most as many transfers as files are kept.
+fn note_stopped(shared: &SharedServerState, transfer: StoppedTransfer) {
+    let mut stopped = shared.stopped.lock().unwrap_or_else(|p| p.into_inner());
+    stopped.retain(|t| t.stopped_at.elapsed() < KEEP_UNFINISHED_FOR);
+    stopped.push(transfer);
+    let extra = stopped.len().saturating_sub(MAX_UNFINISHED_KEPT);
+    stopped.drain(..extra);
+}
+
+/// Whether the transfer `session_id` that broke off was `owner`'s and had been accepted for
+/// every file in `files`: then a request that goes on with it needs no new answer.
+fn accepted_before(
+    stopped: &[StoppedTransfer],
+    owner: &str,
+    session_id: &str,
+    files: &HashMap<String, FileDto>,
+    now: Instant,
+) -> bool {
+    stopped.iter().any(|t| {
+        t.owner == owner
+            && t.session_id == session_id
+            && now.saturating_duration_since(t.stopped_at) < KEEP_UNFINISHED_FOR
+            && files
+                .values()
+                .all(|f| t.files.iter().any(|(name, size)| *name == f.file_name && *size == f.size))
+    })
+}
+
+/// The session whose kept unfinished files a request from `owner` for `files` would go on
+/// from, the latest if several.
+fn continued_session(
+    shared: &SharedServerState,
+    owner: &str,
+    files: &HashMap<String, FileDto>,
+) -> Option<String> {
+    let kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
+    kept.iter()
+        .rev()
+        .find(|k| files.values().any(|f| f.sha256.is_none() && k.is_for(owner, f)))
+        .map(|k| k.session_id.clone())
+}
+
+/// Keeps `files` for their senders to continue. A file kept earlier with the same sender, name
+/// and size is replaced, and past `MAX_UNFINISHED_KEPT` the oldest go.
+async fn keep_unfinished(shared: &Arc<SharedServerState>, files: Vec<UnfinishedFile>) {
+    if files.is_empty() {
+        return;
+    }
+    let dropped: Vec<UnfinishedFile> = {
+        let mut kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
+        let mut dropped = Vec::new();
+        for file in files {
+            if let Some(pos) = kept
+                .iter()
+                .position(|k| {
+                    k.owner == file.owner
+                        && k.file_name == file.file_name
+                        && k.size == file.size
+                        && k.modified == file.modified
+                })
+            {
+                dropped.push(kept.remove(pos));
+            }
+            kept.push(file);
+        }
+        while kept.len() > MAX_UNFINISHED_KEPT {
+            dropped.push(kept.remove(0));
+        }
+        dropped
+    };
+    for file in dropped {
+        remove_in(&file.folder, file.temp_path).await;
+    }
+}
+
+/// Deletes the kept unfinished files that `expired` picks.
+async fn forget_unfinished(shared: &Arc<SharedServerState>, expired: impl Fn(&UnfinishedFile) -> bool) {
+    let dropped: Vec<UnfinishedFile> = {
+        let mut kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
+        if !kept.iter().any(&expired) {
+            return;
+        }
+        let (gone, stay): (Vec<_>, Vec<_>) = kept.drain(..).partition(|f| expired(f));
+        *kept = stay;
+        gone
+    };
+    for file in dropped {
+        remove_in(&file.folder, file.temp_path).await;
+    }
+}
+
+/// Takes the kept unfinished file that `owner` was sending as `dto` into `folder`, with the
+/// ranges of it on disk. None when there is none, or nothing of it is on disk.
+/// Bytes of `files` that a broken transfer from `owner` left on disk here, which going on takes
+/// up: they need no new room.
+fn kept_bytes<'a>(shared: &SharedServerState, owner: Option<&str>, files: impl Iterator<Item = &'a FileDto>) -> u64 {
+    let Some(owner) = owner else {
+        return 0;
+    };
+    let kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
+    files
+        .filter(|dto| dto.sha256.is_none())
+        .filter_map(|dto| kept.iter().find(|k| k.is_for(owner, dto)))
+        .map(|k| k.ranges_on_disk().iter().map(|(start, end)| end - start).sum::<u64>())
+        .fold(0, u64::saturating_add)
+}
+
+async fn take_unfinished(
+    shared: &Arc<SharedServerState>,
+    owner: &str,
+    dto: &FileDto,
+    folder: &Folder,
+) -> Option<(UnfinishedFile, Vec<(u64, u64)>)> {
+    let file = {
+        let mut kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
+        let pos = kept
+            .iter()
+            .position(|k| k.is_for(owner, dto))?;
+        kept.remove(pos)
+    };
+    let have = file.ranges_on_disk();
+    let have_bytes: u64 = have.iter().map(|(s, e)| e - s).sum();
+    // Still there, in the folder files go to now, with something on it and something missing.
+    let usable = file.folder.same_as(folder)
+        && file.temp_path.parent() == Some(folder.dir.as_path())
+        && file.file.metadata().is_ok_and(|m| m.len() == dto.size)
+        && have_bytes > 0
+        && have_bytes < dto.size;
+    if !usable {
+        remove_in(&file.folder, file.temp_path).await;
+        return None;
+    }
+    Some((file, have))
+}
+
+/// A transfer request on screen that will never be answered: once dropped while still armed,
+/// it sends `SessionCancelled` so the app stops showing it.
+struct PromptWithdrawal {
+    event_tx: mpsc::UnboundedSender<ServerEvent>,
+    session_id: Option<String>,
+}
+
+impl Drop for PromptWithdrawal {
+    fn drop(&mut self) {
+        if let Some(session_id) = self.session_id.take() {
+            let _ = self.event_tx.send(ServerEvent::SessionCancelled { session_id });
+        }
     }
 }
 
 fn build_router(shared: Arc<SharedServerState>) -> Router {
     Router::new()
         .route("/", get(handle_web_portal))
+        .route("/receive", get(handle_receive_page))
         .route("/api/localsend/v2/info", get(handle_info))
         .route("/api/localsend/v1/info", get(handle_info))
         .route("/api/localsend/v2/register", post(handle_register))
@@ -438,9 +1184,14 @@ async fn handle_register(
 async fn handle_prepare_upload(
     State(shared): State<Arc<SharedServerState>>,
     Extension(PeerIp(peer_ip)): Extension<PeerIp>,
-    Query(pin_query): Query<PinQuery>,
+    Extension(PeerCert(cert_fp)): Extension<PeerCert>,
+    Query(pin_query): Query<PrepareUploadQuery>,
     Json(req): Json<PrepareUploadRequestDto>,
 ) -> Response {
+    // Sizes that add up past what a u64 holds would wrap around and seem to fit.
+    let Some(total) = req.files.values().try_fold(0u64, |sum, f| sum.checked_add(f.size)) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     if req.files.is_empty() {
         return StatusCode::BAD_REQUEST.into_response();
     }
@@ -454,12 +1205,54 @@ async fn handle_prepare_upload(
         return status.into_response();
     }
 
-    if shared.active_upload.read().await.is_some() {
+    // The certificate proves who sends; the reported fingerprint must match it.
+    let proven_fp = cert_fp.filter(|fp| fp.eq_ignore_ascii_case(req.info.fingerprint.trim()));
+    let proven = proven_fp.is_some();
+    let owner = proven_fp.as_deref().map(str::to_ascii_lowercase);
+
+    if !make_room_for_session(&shared, peer_ip, owner.as_deref()).await {
         return StatusCode::CONFLICT.into_response();
     }
 
     let session_id = uuid::Uuid::new_v4().to_string();
+    // A GlideSend sender that asks to continue, with files a broken transfer of its left here.
+    let resumable = ACCEPTS_RANGED_UPLOADS && pin_query.glidesend_resume;
+    let continues = match (resumable, owner.as_deref()) {
+        (true, Some(owner)) => continued_session(&shared, owner, &req.files),
+        _ => None,
+    };
+    // The same device going on with a transfer that was accepted here and broke off is not
+    // asked about again, when it sends only files that transfer had.
+    let goes_on = match (continues.as_deref(), owner.as_deref()) {
+        (Some(old), Some(owner)) => {
+            let stopped = shared.stopped.lock().unwrap_or_else(|p| p.into_inner());
+            accepted_before(&stopped, owner, old, &req.files, Instant::now())
+        }
+        _ => false,
+    };
+    let message = message_of(&req.files).cloned();
+    // A message's text comes with the request and needs no room; files that do not fit are
+    // asked about even when their sender would be let in without asking.
+    let usual_folder = shared.cfg.read().await.folder();
+    let room = room_for_new_session(&shared, &usual_folder).await;
+    // What a broken transfer left here is taken up, not written again.
+    let kept = if resumable { kept_bytes(&shared, owner.as_deref(), req.files.values()) } else { 0 };
+    let fits = message.is_some() || room.is_none_or(|room| total.saturating_sub(kept) <= room);
+    let auto_accept = fits
+        && (auto_accept || goes_on || {
+            match proven_fp {
+                Some(fp) => shared.quick_save_from.read().await.contains(&fp.to_ascii_lowercase()),
+                None => false,
+            }
+        });
     let peer = PeerDevice::from_register(req.info, peer_ip);
+
+    if auto_accept {
+        if let Some(file) = message {
+            let _ = shared.event_tx.send(ServerEvent::MessageReceived { peer, proven, file });
+            return StatusCode::NO_CONTENT.into_response();
+        }
+    }
 
     let decision = if auto_accept {
         IncomingSessionDecision::AcceptAll
@@ -471,18 +1264,50 @@ async fn handle_prepare_upload(
             .event_tx
             .send(ServerEvent::IncomingTransferRequest {
                 session_id: session_id.clone(),
-                peer,
+                peer: peer.clone(),
+                proven,
                 files: sorted_files,
                 decision_tx: tx,
+                continues: continues.clone(),
+                room,
             })
             .is_err()
         {
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
-        match tokio::time::timeout(Duration::from_secs(120), rx).await {
-            Ok(Ok(d)) => d,
-            _ => IncomingSessionDecision::Reject,
+        // Dropped unanswered, the guard takes the request down in the app. That happens when
+        // nobody answers in time, and when the sender disconnects while it waits (hyper drops
+        // this handler with its connection).
+        let mut withdrawal =
+            PromptWithdrawal { event_tx: shared.event_tx.clone(), session_id: Some(session_id.clone()) };
+        match tokio::time::timeout(ANSWER_WAIT, rx).await {
+            Ok(Ok(d)) => {
+                withdrawal.session_id = None;
+                d
+            }
+            // Nobody can be asked (the CLI takes everything without asking): files that do
+            // not fit are refused for want of space, not declined.
+            Ok(Err(_)) if !fits => {
+                let room = room.unwrap_or(0);
+                return (StatusCode::INSUFFICIENT_STORAGE, [(ROOM_HEADER, room.to_string())]).into_response();
+            }
+            Ok(Err(_)) => IncomingSessionDecision::Reject,
+            Err(_) => {
+                shared.folder_for.lock().unwrap_or_else(|p| p.into_inner()).remove(&session_id);
+                return (StatusCode::FORBIDDEN, [(NO_ANSWER_HEADER, "1")]).into_response();
+            }
         }
+    };
+    // The folder the user picked for this request, else the usual one as it is now.
+    // A transfer going on from one that broke off goes on in that one's folder.
+    let chosen = shared.folder_for.lock().unwrap_or_else(|p| p.into_inner()).remove(&session_id).map(|(f, _)| f);
+    let earlier = continues.as_deref().and_then(|old| {
+        let kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
+        kept.iter().find(|f| f.session_id == old).map(|f| f.folder.clone())
+    });
+    let folder = match chosen.or(earlier) {
+        Some(folder) => folder,
+        None => shared.cfg.read().await.folder(),
     };
 
     let accepted_ids: HashSet<String> = match decision {
@@ -491,7 +1316,8 @@ async fn handle_prepare_upload(
         IncomingSessionDecision::Reject => return StatusCode::FORBIDDEN.into_response(),
     };
 
-    if accepted_ids.is_empty() {
+    // Nothing taken, or a message: its text came with the request.
+    if accepted_ids.is_empty() || message.is_some() {
         return StatusCode::NO_CONTENT.into_response();
     }
 
@@ -504,36 +1330,158 @@ async fn handle_prepare_upload(
         }
     }
 
-    let incoming_bytes: u64 = accepted_files.values().map(|f| f.size).sum();
-    let dest_dir = shared.cfg.read().await.destination_dir.clone();
-    let free = tokio::task::spawn_blocking(move || available_space(&dest_dir)).await.ok().flatten();
-    if free.is_some_and(|free| free < incoming_bytes.saturating_add(FREE_SPACE_MARGIN)) {
-        return StatusCode::INSUFFICIENT_STORAGE.into_response();
+    // Checked again: the space may have gone while the user was choosing.
+    let kept = if resumable { kept_bytes(&shared, owner.as_deref(), accepted_files.values()) } else { 0 };
+    let needed = accepted_files.values().map(|f| f.size).sum::<u64>().saturating_sub(kept);
+    if let Some(room) = room_for_new_session(&shared, &folder).await.filter(|&room| room < needed) {
+        let _ = shared.event_tx.send(ServerEvent::NoRoom { session_id: session_id.clone(), needed, room });
+        return (StatusCode::INSUFFICIENT_STORAGE, [(ROOM_HEADER, room.to_string())]).into_response();
+    }
+    // An accepted request that cannot start is taken down in the app, as an unanswered one is.
+    let not_started = |status: StatusCode| {
+        let _ = shared.event_tx.send(ServerEvent::SessionCancelled { session_id: session_id.clone() });
+        status.into_response()
+    };
+
+    // A GlideSend sender that asks to continue gets back what a broken transfer of the same
+    // file left here: the file goes on from those ranges instead of from the start.
+    let mut parted = HashMap::new();
+    let mut in_flight_temp_paths = HashMap::new();
+    let mut resume = HashMap::new();
+    // For each file taken up, the session it comes from.
+    let mut taken_from = HashMap::new();
+    if let (true, Some(owner)) = (resumable, owner.as_deref()) {
+        for (file_id, dto) in accepted_files.iter().filter(|(_, dto)| dto.sha256.is_none()) {
+            let Some((file, have)) = take_unfinished(&shared, owner, dto, &folder).await else {
+                continue;
+            };
+            let have_bytes: u64 = have.iter().map(|(s, e)| e - s).sum();
+            taken_from.insert(file_id.clone(), file.session_id.clone());
+            in_flight_temp_paths.insert(file_id.clone(), file.temp_path.clone());
+            parted.insert(
+                file_id.clone(),
+                PartedFile {
+                    temp_path: file.temp_path,
+                    file: file.file,
+                    done: have.clone(),
+                    in_flight: Vec::new(),
+                    cut: Vec::new(),
+                    done_bytes: have_bytes,
+                    progress: Arc::new(AtomicU64::new(have_bytes)),
+                },
+            );
+            resume.insert(file_id.clone(), have);
+        }
     }
 
-    let mut session_guard = shared.active_upload.write().await;
-    if session_guard.is_some() {
-        return StatusCode::CONFLICT.into_response();
-    }
-    *session_guard = Some(ActiveUploadSession {
-        session_id: session_id.clone(),
-        peer_ip,
-        files: accepted_files,
-        tokens: tokens.clone(),
-        in_flight_temp_paths: HashMap::new(),
-        last_activity: Instant::now(),
-        cancelled: Arc::new(AtomicBool::new(false)),
-        cancel_notify: Arc::new(Notify::new()),
-    });
+    let mut session_guard = shared.sessions.write().await;
+    // The user may have answered slowly: the device or the receiver may have got busy since.
+    let admission = admit_session(&session_guard, peer_ip, owner.as_deref(), Instant::now());
+    let replaced: Vec<ActiveUploadSession> = match admission {
+        Admission::Busy => {
+            drop(session_guard);
+            give_back_unfinished(&shared, owner.as_deref(), &accepted_files, &folder, parted, &taken_from).await;
+            return not_started(StatusCode::CONFLICT);
+        }
+        Admission::Open { replace } => replace.iter().filter_map(|id| session_guard.remove(id)).collect(),
+    };
+    let mut started_files: Vec<FileDto> = accepted_files.values().cloned().collect();
+    started_files.sort_by(|a, b| a.file_name.cmp(&b.file_name));
+    session_guard.insert(
+        session_id.clone(),
+        ActiveUploadSession {
+            session_id: session_id.clone(),
+            folder,
+            peer_ip,
+            owner,
+            files: accepted_files,
+            tokens: tokens.clone(),
+            in_flight_temp_paths,
+            parted,
+            failed: HashSet::new(),
+            last_activity: Instant::now(),
+            cancelled: Arc::new(AtomicBool::new(false)),
+            cancel_notify: Arc::new(Notify::new()),
+        },
+    );
     drop(session_guard);
+    for session in replaced {
+        close_session(&shared, session, Unfinished::Keep).await;
+    }
+    let _ = shared.event_tx.send(ServerEvent::SessionStarted {
+        session_id: session_id.clone(),
+        peer,
+        proven,
+        files: started_files,
+        continues: taken_from.values().next().cloned().or(continues),
+    });
+    for (file_id, have) in &resume {
+        let _ = shared.event_tx.send(ServerEvent::FileResumed {
+            session_id: session_id.clone(),
+            file_id: file_id.clone(),
+            from_bytes: have.iter().map(|(s, e)| e - s).sum(),
+        });
+    }
 
-    Json(PrepareUploadResponseDto { session_id, files: tokens }).into_response()
+    Json(PrepareUploadResponseDto {
+        session_id,
+        files: tokens,
+        glidesend_ranges: ACCEPTS_RANGED_UPLOADS,
+        glidesend_resume: resume,
+    })
+    .into_response()
 }
 
-async fn cleanup_failed_upload_part(shared: &Arc<SharedServerState>, file_id: &str, temp_path: &Path) {
-    let _ = tokio::fs::remove_file(temp_path).await;
-    let mut guard = shared.active_upload.write().await;
-    if let Some(session) = guard.as_mut() {
+/// Puts unfinished files taken up for a session that could not start back where they were kept.
+async fn give_back_unfinished(
+    shared: &Arc<SharedServerState>,
+    owner: Option<&str>,
+    files: &HashMap<String, FileDto>,
+    folder: &Folder,
+    parted: HashMap<String, PartedFile>,
+    taken_from: &HashMap<String, String>,
+) {
+    let Some(owner) = owner else {
+        return;
+    };
+    let back = parted
+        .into_iter()
+        .filter_map(|(file_id, p)| {
+            let dto = files.get(&file_id)?;
+            Some(UnfinishedFile {
+                owner: owner.to_string(),
+                session_id: taken_from.get(&file_id)?.clone(),
+                file_name: dto.file_name.clone(),
+                size: dto.size,
+                modified: dto.modified,
+                folder: folder.clone(),
+                temp_path: p.temp_path,
+                file: p.file,
+                done: p.done,
+                cut: Vec::new(),
+                kept_at: Instant::now(),
+            })
+        })
+        .collect();
+    keep_unfinished(shared, back).await;
+}
+
+/// Deletes `path` in `folder` on a blocking thread (a document provider may be slow).
+async fn remove_in(folder: &Folder, path: PathBuf) {
+    let folder = folder.clone();
+    let _ = tokio::task::spawn_blocking(move || folder.remove(&path)).await;
+}
+
+async fn cleanup_failed_upload_part(
+    shared: &Arc<SharedServerState>,
+    session_id: &str,
+    file_id: &str,
+    folder: &Folder,
+    temp_path: &Path,
+) {
+    remove_in(folder, temp_path.to_path_buf()).await;
+    let mut guard = shared.sessions.write().await;
+    if let Some(session) = guard.get_mut(session_id) {
         session.in_flight_temp_paths.remove(file_id);
     }
 }
@@ -550,15 +1498,15 @@ async fn handle_upload(
     };
 
     let (file_dto, cancel_flag, cancel_notify) = {
-        let mut guard = shared.active_upload.write().await;
-        let Some(session) = guard.as_mut() else {
+        let mut guard = shared.sessions.write().await;
+        let Some(session) = guard.get_mut(&session_id) else {
             return StatusCode::FORBIDDEN.into_response();
         };
-        if session.session_id != session_id
-            || session.peer_ip != peer_ip
-            || session.cancelled.load(Ordering::Acquire)
-        {
+        if session.peer_ip != peer_ip || session.cancelled.load(Ordering::Acquire) {
             return StatusCode::FORBIDDEN.into_response();
+        }
+        if session.failed.contains(&file_id) {
+            return StatusCode::GONE.into_response();
         }
         let Some(expected_tok) = session.tokens.get(&file_id) else {
             return StatusCode::FORBIDDEN.into_response();
@@ -572,6 +1520,17 @@ async fn handle_upload(
         session.last_activity = Instant::now();
         (dto, session.cancelled.clone(), session.cancel_notify.clone())
     };
+
+    match (query.offset, query.length) {
+        (None, None) => {}
+        #[cfg(unix)]
+        (Some(offset), Some(length)) => {
+            let part =
+                PartRequest { session_id, file_id, file_dto, offset, length, cancel_flag, cancel_notify };
+            return receive_part(&shared, part, req).await;
+        }
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    }
 
     // P0-5: Validate Content-Length upfront before creating or writing any file on disk.
     if let Some(cl_header) = req.headers().get(header::CONTENT_LENGTH) {
@@ -589,40 +1548,47 @@ async fn handle_upload(
         }
     }
 
-    let dest_dir = shared.cfg.read().await.destination_dir.clone();
+    let temp_name = temp_part_name(&file_dto.file_name);
 
-    let safe_leaf = crate::sanitize::sanitize_file_name(&file_dto.file_name);
-    let temp_name = format!(".{safe_leaf}.{}.glidesend.part", uuid::Uuid::new_v4());
-    let temp_path = dest_dir.join(temp_name);
-
-    {
-        let mut guard = shared.active_upload.write().await;
-        let Some(session) = guard.as_mut() else {
+    let (folder, temp_path) = {
+        let mut guard = shared.sessions.write().await;
+        let Some(session) = guard.get_mut(&session_id) else {
             return StatusCode::FORBIDDEN.into_response();
         };
         if session.cancelled.load(Ordering::Acquire) {
             return StatusCode::FORBIDDEN.into_response();
         }
+        if session.parted.contains_key(&file_id) || session.in_flight_temp_paths.contains_key(&file_id) {
+            return StatusCode::CONFLICT.into_response();
+        }
+        let temp_path = session.folder.dir.join(temp_name);
         session.in_flight_temp_paths.insert(file_id.clone(), temp_path.clone());
-    }
+        (session.folder.clone(), temp_path)
+    };
 
     // Disk writes happen on a blocking thread fed through a bounded queue (no extra copies),
     // so writing overlaps TLS decryption of the next chunks.
-    let mut writer = FileWriter::create(temp_path.clone(), WRITE_QUEUE_CHUNKS);
+    let mut writer = FileWriter::create(folder.clone(), temp_path.clone(), WRITE_QUEUE_CHUNKS);
     let mut hasher = file_dto.sha256.as_ref().map(|_| Sha256::new());
 
     let mut body_stream = req.into_body().into_data_stream();
     let mut received_bytes: u64 = 0;
     let mut last_reported_bytes: u64 = 0;
     let mut last_activity_bytes: u64 = 0;
+    let mut last_activity_at = Instant::now();
 
+    // Listening before the flag is read: a cancel between the two is not missed
+    // (`notify_waiters` wakes only listeners already there).
+    let cancelled = cancel_notify.notified();
+    tokio::pin!(cancelled);
+    cancelled.as_mut().enable();
     let failure: Option<StatusCode> = loop {
         if cancel_flag.load(Ordering::Acquire) {
             break Some(StatusCode::FORBIDDEN);
         }
 
         let next_chunk = tokio::select! {
-            _ = cancel_notify.notified() => break Some(StatusCode::FORBIDDEN),
+            _ = cancelled.as_mut() => break Some(StatusCode::FORBIDDEN),
             item = body_stream.next() => item,
         };
 
@@ -645,12 +1611,10 @@ async fn handle_upload(
         }
         received_bytes = next_total;
 
-        if received_bytes - last_activity_bytes >= 2 * 1024 * 1024 {
+        if active_again(received_bytes - last_activity_bytes, &mut last_activity_at) {
             last_activity_bytes = received_bytes;
-            if let Some(session) = shared.active_upload.write().await.as_mut() {
-                if session.session_id == session_id {
-                    session.last_activity = Instant::now();
-                }
+            if let Some(session) = shared.sessions.write().await.get_mut(&session_id) {
+                session.last_activity = Instant::now();
             }
         }
 
@@ -669,74 +1633,281 @@ async fn handle_upload(
     let failure = failure.or((received_bytes != file_dto.size).then_some(StatusCode::BAD_REQUEST));
     if let Some(status) = failure {
         writer.abort().await;
-        cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
+        cleanup_failed_upload_part(&shared, &session_id, &file_id, &folder, &temp_path).await;
         return status.into_response();
     }
 
     if writer.finish().await.is_err() {
-        cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
+        cleanup_failed_upload_part(&shared, &session_id, &file_id, &folder, &temp_path).await;
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
 
     if cancel_flag.load(Ordering::Acquire) {
-        cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
+        cleanup_failed_upload_part(&shared, &session_id, &file_id, &folder, &temp_path).await;
         return StatusCode::FORBIDDEN.into_response();
     }
 
     if let (Some(expected_hex), Some(h)) = (file_dto.sha256.as_deref(), hasher) {
-        let digest = h.finalize();
-        let mut actual_hex = String::with_capacity(64);
-        for b in digest {
-            use std::fmt::Write;
-            let _ = write!(&mut actual_hex, "{b:02x}");
-        }
+        let actual_hex = crate::crypto::lower_hex(&h.finalize());
         if !constant_time_hex_eq(expected_hex, &actual_hex) {
-            cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
+            cleanup_failed_upload_part(&shared, &session_id, &file_id, &folder, &temp_path).await;
             return StatusCode::UNPROCESSABLE_ENTITY.into_response();
         }
     }
 
+    finalize_received_file(&shared, &session_id, &file_id, &folder, &temp_path, &file_dto.file_name).await
+}
+
+/// Gives a fully received temp file its final name, reports it and ends the session after its
+/// last file.
+async fn finalize_received_file(
+    shared: &Arc<SharedServerState>,
+    session_id: &str,
+    file_id: &str,
+    folder: &Folder,
+    temp_path: &Path,
+    file_name: &str,
+) -> Response {
     // Pick the final name and rename in one blocking step. The lock keeps two uploads from
     // choosing the same "name (1).ext".
     let rename_shared = shared.clone();
-    let (rename_dest, rename_temp, rename_name) =
-        (dest_dir.clone(), temp_path.clone(), file_dto.file_name.clone());
+    let (rename_folder, rename_temp, rename_name) =
+        (folder.clone(), temp_path.to_path_buf(), file_name.to_string());
     let renamed = tokio::task::spawn_blocking(move || -> std::io::Result<PathBuf> {
         let _guard = rename_shared.rename_lock.lock().unwrap_or_else(|p| p.into_inner());
-        let resolved = resolve_non_colliding_path(&rename_dest, &rename_name)?;
-        std::fs::rename(&rename_temp, &resolved)?;
-        Ok(resolved)
+        rename_folder.finish(&rename_temp, &rename_name)
     })
     .await;
     let final_path = match renamed {
         Ok(Ok(p)) => p,
         _ => {
-            cleanup_failed_upload_part(&shared, &file_id, &temp_path).await;
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            // The bytes are all here but cannot be kept: final for this file.
+            remove_in(folder, temp_path.to_path_buf()).await;
+            let mut guard = shared.sessions.write().await;
+            if let Some(session) = guard.get_mut(session_id) {
+                session.in_flight_temp_paths.remove(file_id);
+                session.tokens.remove(file_id);
+                session.failed.insert(file_id.to_string());
+            }
+            return StatusCode::GONE.into_response();
         }
     };
 
     let _ = shared.event_tx.send(ServerEvent::FileCompleted {
-        session_id: session_id.clone(),
-        file_id: file_id.clone(),
+        session_id: session_id.to_string(),
+        file_id: file_id.to_string(),
         saved_path: final_path,
     });
 
     {
-        let mut guard = shared.active_upload.write().await;
-        if let Some(session) = guard.as_mut() {
-            if session.session_id == session_id {
-                session.last_activity = Instant::now();
-                session.in_flight_temp_paths.remove(&file_id);
-                session.tokens.remove(&file_id);
-                if session.tokens.is_empty() {
-                    *guard = None;
-                }
-            }
+        let mut guard = shared.sessions.write().await;
+        let finished = guard.get_mut(session_id).is_some_and(|session| {
+            session.last_activity = Instant::now();
+            session.in_flight_temp_paths.remove(file_id);
+            session.tokens.remove(file_id);
+            session.tokens.is_empty()
+        });
+        if finished {
+            guard.remove(session_id);
         }
     }
 
     StatusCode::OK.into_response()
+}
+
+/// One byte range of a file, as sent by a GlideSend sender over one of several connections.
+#[cfg(unix)]
+struct PartRequest {
+    session_id: String,
+    file_id: String,
+    file_dto: FileDto,
+    offset: u64,
+    length: u64,
+    cancel_flag: Arc<AtomicBool>,
+    cancel_notify: Arc<Notify>,
+}
+
+/// Receives bytes `offset..offset + length` of a file and writes them in place. The first part
+/// creates the temp file at full size; the part that completes the file renames it.
+#[cfg(unix)]
+async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: Request) -> Response {
+    let PartRequest { session_id, file_id, file_dto, offset, length, cancel_flag, cancel_notify } = part;
+    let size = file_dto.size;
+    let Some(end) = offset.checked_add(length) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    // Checksummed files always come whole, so the hash can be computed while receiving.
+    if length == 0 || end > size || file_dto.sha256.is_some() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    if let Some(cl_header) = req.headers().get(header::CONTENT_LENGTH) {
+        let declared = cl_header.to_str().ok().and_then(|v| v.trim().parse::<u64>().ok());
+        if declared != Some(length) {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+    }
+
+    let (file, progress, folder, temp_path, written) = {
+        let mut guard = shared.sessions.write().await;
+        let Some(session) = guard.get_mut(&session_id) else {
+            return StatusCode::FORBIDDEN.into_response();
+        };
+        if session.cancelled.load(Ordering::Acquire) {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+        if !session.parted.contains_key(&file_id) {
+            if session.in_flight_temp_paths.contains_key(&file_id) {
+                return StatusCode::CONFLICT.into_response(); // already arriving as one request
+            }
+            let temp_path = session.folder.dir.join(temp_part_name(&file_dto.file_name));
+            let (create_folder, create_path) = (session.folder.clone(), temp_path.clone());
+            let created = tokio::task::spawn_blocking(move || -> std::io::Result<std::fs::File> {
+                let file = create_folder.create(&create_path)?;
+                if let Err(err) = file.set_len(size) {
+                    create_folder.remove(&create_path);
+                    return Err(err);
+                }
+                Ok(file)
+            })
+            .await;
+            let Ok(Ok(file)) = created else {
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            };
+            session.in_flight_temp_paths.insert(file_id.clone(), temp_path.clone());
+            session.parted.insert(
+                file_id.clone(),
+                PartedFile {
+                    temp_path,
+                    file: Arc::new(file),
+                    done: Vec::new(),
+                    in_flight: Vec::new(),
+                    cut: Vec::new(),
+                    done_bytes: 0,
+                    progress: Arc::new(AtomicU64::new(0)),
+                },
+            );
+        }
+        let Some(parted) = session.parted.get_mut(&file_id) else {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        };
+        // Sent again because the answer to it was lost: it is here, so say so.
+        if parted.has(offset, end) {
+            return StatusCode::OK.into_response();
+        }
+        if parted.overlaps(offset, end) {
+            return StatusCode::CONFLICT.into_response();
+        }
+        let written = Arc::new(AtomicU64::new(0));
+        parted.in_flight.push(InFlightPart { start: offset, end, written: written.clone() });
+        session.last_activity = Instant::now();
+        (parted.file.clone(), parted.progress.clone(), session.folder.clone(), parted.temp_path.clone(), written)
+    };
+
+    let mut writer = FileWriter::create_at(file, offset, WRITE_QUEUE_CHUNKS, written.clone());
+    let mut body_stream = req.into_body().into_data_stream();
+    let mut received: u64 = 0;
+    let mut since_report: u64 = 0;
+    let mut since_activity: u64 = 0;
+    let mut last_activity_at = Instant::now();
+
+    let cancelled = cancel_notify.notified();
+    tokio::pin!(cancelled);
+    cancelled.as_mut().enable();
+    let failure: Option<StatusCode> = loop {
+        if cancel_flag.load(Ordering::Acquire) {
+            break Some(StatusCode::FORBIDDEN);
+        }
+        let next_chunk = tokio::select! {
+            _ = cancelled.as_mut() => break Some(StatusCode::FORBIDDEN),
+            item = body_stream.next() => item,
+        };
+        let Some(chunk_res) = next_chunk else {
+            break None;
+        };
+        let Ok(chunk) = chunk_res else {
+            break Some(StatusCode::BAD_REQUEST);
+        };
+        let n = chunk.len() as u64;
+        if received.saturating_add(n) > length {
+            break Some(StatusCode::PAYLOAD_TOO_LARGE);
+        }
+        if writer.write(chunk).await.is_err() {
+            break Some(StatusCode::INTERNAL_SERVER_ERROR);
+        }
+        received += n;
+        since_report += n;
+        since_activity += n;
+        let total = progress.fetch_add(n, Ordering::AcqRel) + n;
+
+        if active_again(since_activity, &mut last_activity_at) {
+            since_activity = 0;
+            if let Some(session) = shared.sessions.write().await.get_mut(&session_id) {
+                session.last_activity = Instant::now();
+            }
+        }
+        if since_report >= 256 * 1024 || total == size {
+            since_report = 0;
+            let _ = shared.event_tx.send(ServerEvent::FileProgress {
+                session_id: session_id.clone(),
+                file_id: file_id.clone(),
+                file_name: file_dto.file_name.clone(),
+                received_bytes: total.min(size),
+                total_bytes: size,
+            });
+        }
+    };
+
+    let failure = failure.or((received != length).then_some(StatusCode::BAD_REQUEST));
+    let failure = match failure {
+        Some(status) => {
+            writer.abort().await;
+            Some(status)
+        }
+        None => writer.finish().await.err().map(|_| StatusCode::INTERNAL_SERVER_ERROR),
+    };
+
+    // Record the outcome. A failed part only frees its range so the sender can send it again;
+    // the temp file stays for the other parts and goes with the session if it is cancelled.
+    let completed = {
+        let mut guard = shared.sessions.write().await;
+        let Some(session) = guard.get_mut(&session_id) else {
+            return StatusCode::FORBIDDEN.into_response();
+        };
+        let Some(parted) = session.parted.get_mut(&file_id) else {
+            return StatusCode::FORBIDDEN.into_response();
+        };
+        parted.drop_in_flight(offset, end);
+        if let Some(status) = failure {
+            parted.progress.fetch_sub(received, Ordering::AcqRel);
+            // The writer has stopped: what it counted is on disk.
+            let on_disk = written.load(Ordering::Acquire).min(length);
+            if on_disk > 0 {
+                parted.cut.push((offset, offset + on_disk));
+            }
+            return status.into_response();
+        }
+        parted.done.push((offset, end));
+        parted.done_bytes += length;
+        session.last_activity = Instant::now();
+        if parted.done_bytes == size {
+            session.parted.remove(&file_id)
+        } else {
+            None
+        }
+    };
+
+    if cancel_flag.load(Ordering::Acquire) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    match completed {
+        // Every writer has finished, so this handle is the last one open on the file.
+        Some(parted) => {
+            drop(parted.file);
+            finalize_received_file(shared, &session_id, &file_id, &folder, &temp_path, &file_dto.file_name)
+                .await
+        }
+        None => StatusCode::OK.into_response(),
+    }
 }
 
 async fn handle_cancel(
@@ -744,22 +1915,21 @@ async fn handle_cancel(
     Extension(PeerIp(peer_ip)): Extension<PeerIp>,
     Query(query): Query<CancelQuery>,
 ) -> Response {
-    {
-        let guard = shared.active_upload.read().await;
-        let Some(session) = guard.as_ref() else {
-            return StatusCode::OK.into_response();
-        };
-        if session.peer_ip != peer_ip {
-            return StatusCode::FORBIDDEN.into_response();
+    // A device may cancel only its own session. Without a session id it cancels all of its own.
+    let ids: Vec<String> = {
+        let guard = shared.sessions.read().await;
+        match query.session_id.as_deref().filter(|sid| !sid.is_empty()) {
+            Some(sid) => match guard.get(sid) {
+                None => return StatusCode::OK.into_response(),
+                Some(session) if session.peer_ip != peer_ip => return StatusCode::FORBIDDEN.into_response(),
+                Some(session) => vec![session.session_id.clone()],
+            },
+            None => guard.values().filter(|s| s.peer_ip == peer_ip).map(|s| s.session_id.clone()).collect(),
         }
-        if let Some(req_sid) = query.session_id.as_deref() {
-            if !req_sid.is_empty() && req_sid != session.session_id {
-                return StatusCode::FORBIDDEN.into_response();
-            }
-        }
-    }
+    };
 
-    terminate_active_upload_session(&shared).await;
+    // The sender ended its transfer: what it left unfinished stays for it to continue.
+    close_sessions(&shared, &ids, Unfinished::Keep).await;
     StatusCode::OK.into_response()
 }
 
@@ -780,7 +1950,21 @@ async fn handle_prepare_download(
 
     let session_id = uuid::Uuid::new_v4().to_string();
     let expiry = Instant::now() + WEB_SHARE_SESSION_TTL;
-    shared.web_share_sessions.write().await.insert(session_id.clone(), expiry);
+    {
+        // Each visit adds one; without a PIN anyone can add many, so the oldest give way.
+        let mut sessions = shared.web_share_sessions.write().await;
+        if sessions.len() >= MAX_WEB_SHARE_SESSIONS {
+            let now = Instant::now();
+            sessions.retain(|_, exp| *exp > now);
+            while sessions.len() >= MAX_WEB_SHARE_SESSIONS {
+                let Some(oldest) = sessions.iter().min_by_key(|(_, exp)| **exp).map(|(id, _)| id.clone()) else {
+                    break;
+                };
+                sessions.remove(&oldest);
+            }
+        }
+        sessions.insert(session_id.clone(), expiry);
+    }
 
     let dto_map: HashMap<String, FileDto> = files.iter().map(|qf| (qf.id.clone(), qf.to_dto())).collect();
     Json(PrepareDownloadResponseDto {
@@ -832,6 +2016,15 @@ async fn handle_download(
         .header(header::CONTENT_DISPOSITION, content_disp)
         .body(Body::from_stream(stream))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+/// The page a browser uses to send files here ("Receive via link"). It holds no secret: it
+/// calls the same prepare-upload and upload endpoints as any LocalSend sender.
+async fn handle_receive_page(State(shared): State<Arc<SharedServerState>>) -> Response {
+    if !shared.receive_link.load(Ordering::Acquire) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    Html(include_str!("receive_page.html")).into_response()
 }
 
 /// Serves a zero-secret HTML shell; browser JS calls `POST /api/localsend/v2/prepare-download`
@@ -899,4 +2092,193 @@ async fn handle_web_portal(State(shared): State<Arc<SharedServerState>>) -> Resp
         auto_load = if pin_required { "false" } else { "true" }
     );
     Html(page).into_response()
+}
+
+#[cfg(test)]
+mod admission_tests {
+    use super::*;
+
+    /// A request that goes on with a transfer that broke off is accepted without asking only
+    /// when it comes from that transfer's device, within the hour, and with nothing new.
+    #[test]
+    fn only_the_same_files_of_the_same_device_go_on_without_asking() {
+        let now = Instant::now();
+        let stopped = vec![StoppedTransfer {
+            owner: "aa".into(),
+            session_id: "s1".into(),
+            files: vec![("movie.mp4".into(), 1000), ("notes.pdf".into(), 100)],
+            stopped_at: now,
+        }];
+        let request = |files: &[(&str, u64)]| -> HashMap<String, FileDto> {
+            files
+                .iter()
+                .enumerate()
+                .map(|(i, (name, size))| {
+                    let dto = FileDto {
+                        id: i.to_string(),
+                        file_name: name.to_string(),
+                        size: *size,
+                        file_type: "application/octet-stream".into(),
+                        sha256: None,
+                        preview: None,
+                        modified: None,
+                    };
+                    (dto.id.clone(), dto)
+                })
+                .collect()
+        };
+        let rest = request(&[("movie.mp4", 1000)]);
+        assert!(accepted_before(&stopped, "aa", "s1", &rest, now));
+        assert!(accepted_before(
+            &stopped,
+            "aa",
+            "s1",
+            &request(&[("movie.mp4", 1000), ("notes.pdf", 100)]),
+            now
+        ));
+        // A file the transfer did not have, or the same name with another size.
+        assert!(!accepted_before(
+            &stopped,
+            "aa",
+            "s1",
+            &request(&[("movie.mp4", 1000), ("new.zip", 5)]),
+            now
+        ));
+        assert!(!accepted_before(&stopped, "aa", "s1", &request(&[("movie.mp4", 999)]), now));
+        // Another device, another transfer, or later than the files are kept.
+        assert!(!accepted_before(&stopped, "bb", "s1", &rest, now));
+        assert!(!accepted_before(&stopped, "aa", "s2", &rest, now));
+        assert!(!accepted_before(&stopped, "aa", "s1", &rest, now + KEEP_UNFINISHED_FOR));
+    }
+
+    fn session(id: &str, ip: [u8; 4], last_activity: Instant) -> ActiveUploadSession {
+        ActiveUploadSession {
+            session_id: id.to_string(),
+            folder: Folder::on_disk("/x"),
+            peer_ip: IpAddr::from(ip),
+            owner: None,
+            files: HashMap::new(),
+            tokens: HashMap::new(),
+            in_flight_temp_paths: HashMap::new(),
+            parted: HashMap::new(),
+            failed: HashSet::new(),
+            last_activity,
+            cancelled: Arc::new(AtomicBool::new(false)),
+            cancel_notify: Arc::new(Notify::new()),
+        }
+    }
+
+    fn map(sessions: Vec<ActiveUploadSession>) -> HashMap<String, ActiveUploadSession> {
+        sessions.into_iter().map(|s| (s.session_id.clone(), s)).collect()
+    }
+
+    const ME: [u8; 4] = [10, 0, 0, 1];
+
+    #[test]
+    fn one_session_per_device_and_several_devices_at_once() {
+        let t0 = Instant::now();
+        let fresh = t0;
+        let later = t0 + STALE_SESSION_AFTER;
+        let me = IpAddr::from(ME);
+
+        assert_eq!(admit_session(&HashMap::new(), me, None, t0), Admission::Open { replace: vec![] });
+
+        // Another device's transfer does not block this one.
+        let other = map(vec![session("a", [10, 0, 0, 2], fresh)]);
+        assert_eq!(admit_session(&other, me, None, t0), Admission::Open { replace: vec![] });
+
+        // The device's own session that just started does; once quiet, it is replaced.
+        let own = map(vec![session("mine", ME, fresh), session("a", [10, 0, 0, 2], fresh)]);
+        assert_eq!(admit_session(&own, me, None, t0), Admission::Busy);
+        assert_eq!(
+            admit_session(&own, me, None, later),
+            Admission::Open { replace: vec!["mine".to_string()] }
+        );
+
+        // A quiet session with an upload still running is not replaced.
+        let mut running = session("mine", ME, fresh);
+        running.in_flight_temp_paths.insert("f".into(), PathBuf::from("/x.part"));
+        assert_eq!(admit_session(&map(vec![running]), me, None, later), Admission::Busy);
+
+        // At most MAX_INCOMING_SESSIONS devices at once.
+        let full = map((0..MAX_INCOMING_SESSIONS as u8)
+            .map(|i| session(&format!("s{i}"), [10, 0, 1, i], fresh))
+            .collect());
+        assert_eq!(admit_session(&full, me, None, later), Admission::Busy);
+
+        // Replacing the device's own quiet session frees its place.
+        let mut nearly: Vec<_> = (1..MAX_INCOMING_SESSIONS as u8)
+            .map(|i| session(&format!("s{i}"), [10, 0, 1, i], fresh))
+            .collect();
+        nearly.push(session("mine", ME, fresh));
+        assert_eq!(
+            admit_session(&map(nearly), me, None, later),
+            Admission::Open { replace: vec!["mine".to_string()] }
+        );
+    }
+
+    #[test]
+    fn the_same_device_back_from_another_network_replaces_its_stuck_transfer() {
+        let t0 = Instant::now();
+        let later = t0 + STALE_SESSION_AFTER;
+        let back = IpAddr::from([192, 168, 49, 23]);
+        // Its old session from the home network, with an upload hanging on a dead connection.
+        let mut stuck = session("old", ME, t0);
+        stuck.owner = Some("abc".into());
+        stuck.in_flight_temp_paths.insert("f".into(), PathBuf::from("/x.part"));
+        let sessions = map(vec![stuck]);
+
+        // Proven to be the same device: replaced once quiet, even with that upload "running".
+        assert_eq!(admit_session(&sessions, back, Some("abc"), t0), Admission::Busy);
+        assert_eq!(
+            admit_session(&sessions, back, Some("abc"), later),
+            Admission::Open { replace: vec!["old".to_string()] }
+        );
+        // Another device, or one that only claims to be it, does not touch it.
+        assert_eq!(admit_session(&sessions, back, Some("xyz"), later), Admission::Open { replace: vec![] });
+        assert_eq!(admit_session(&sessions, back, None, later), Admission::Open { replace: vec![] });
+    }
+
+    #[test]
+    fn temp_names_stay_short_and_are_recognised() {
+        let long = format!("{}.mkv", "ف".repeat(200));
+        for name in ["movie.mp4", long.as_str(), "a?b:c.txt", "../../etc/passwd", ""] {
+            let temp = temp_part_name(name);
+            assert!(temp.len() <= 255, "{} bytes: {temp}", temp.len());
+            assert!(is_temp_part_name(&temp), "{temp}");
+            assert!(!temp.contains(['/', '\\', '?', ':']), "{temp}");
+        }
+    }
+
+    #[test]
+    fn only_stale_temp_files_nothing_uses_are_swept() {
+        let dir = std::env::temp_dir().join(format!("ss_sweep_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let now = std::time::SystemTime::now();
+        let two_hours_ago = now - Duration::from_secs(2 * 60 * 60);
+        let make = |name: &str, changed: std::time::SystemTime| {
+            let path = dir.join(name);
+            let file = std::fs::File::create(&path).unwrap();
+            file.set_modified(changed).unwrap();
+            path
+        };
+        let orphan = make(".movie.mp4.1b4e28ba-2fa1-11d2-883f-0016d3cca427.glidesend.part", two_hours_ago);
+        let running = make(".song.mp3.6fa459ea-ee8a-3ca4-894e-db77e160355e.glidesend.part", now);
+        let kept = make(".doc.pdf.886313e1-3b8a-5372-9b90-0c9aee199e5d.glidesend.part", two_hours_ago);
+        let photo = make("photo.jpg", two_hours_ago);
+        let hidden = make(".nomedia", two_hours_ago);
+
+        let in_use: HashSet<PathBuf> = [kept.clone()].into_iter().collect();
+        assert_eq!(delete_stale_parts(&Folder::on_disk(&dir), &in_use, now, KEEP_UNFINISHED_FOR), 1);
+        assert!(!orphan.exists(), "the old orphan stayed");
+        for path in [&running, &kept, &photo, &hidden] {
+            assert!(path.exists(), "{} was deleted", path.display());
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn kept_ranges_merge_with_what_cut_parts_wrote() {
+        assert_eq!(merge_ranges(vec![(10, 20), (0, 5), (5, 8), (19, 30), (40, 40)]), vec![(0, 8), (10, 30)]);
+    }
 }

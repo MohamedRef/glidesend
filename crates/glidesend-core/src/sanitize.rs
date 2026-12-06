@@ -10,6 +10,8 @@ fn sanitize_single_segment(segment: &str) -> Option<String> {
         .chars()
         .map(|ch| match ch {
             '\0'..='\x1f' | '\x7f' | '<' | '>' | ':' | '"' | '|' | '?' | '*' => '_',
+            // C1 controls, and the bidi controls that can make "exe.txt" read as "txt.exe".
+            '\u{80}'..='\u{9f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => '_',
             _ => ch,
         })
         .collect();
@@ -18,10 +20,30 @@ fn sanitize_single_segment(segment: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
         return None;
     }
-    if is_windows_reserved(trimmed) {
-        return Some(format!("_{trimmed}"));
+    let fitted = fit_name(trimmed);
+    if is_windows_reserved(&fitted) {
+        return Some(format!("_{fitted}"));
     }
-    Some(trimmed.to_string())
+    Some(fitted)
+}
+
+/// Longest name kept, in bytes. File systems take 255; this leaves room for " (12)" and for
+/// the few bytes a reserved name gains.
+const NAME_KEEPS: usize = 200;
+
+/// `name` cut to [`NAME_KEEPS`] bytes, at a whole character, keeping its extension.
+fn fit_name(name: &str) -> String {
+    if name.len() <= NAME_KEEPS {
+        return name.to_string();
+    }
+    let (stem, ext) = split_stem_and_ext(name);
+    let ext = if ext.len() <= 16 { ext } else { "" };
+    let mut cut = NAME_KEEPS - ext.len();
+    while !stem.is_char_boundary(cut.min(stem.len())) {
+        cut -= 1;
+    }
+    let stem = stem[..cut.min(stem.len())].trim_end_matches([' ', '.']);
+    format!("{stem}{ext}")
 }
 
 /// `CON`, `NUL`, `COM1`... (with or without an extension) cannot be created on Windows.
@@ -113,6 +135,26 @@ fn escaped() -> io::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_names_are_cut_keeping_the_extension() {
+        let arabic = "ملف".repeat(60); // 360 bytes
+        let cut = sanitize_file_name(&format!("{arabic}.mp4"));
+        assert!(cut.len() <= NAME_KEEPS && cut.ends_with(".mp4"), "{cut}");
+        assert!(cut.starts_with("ملفملف"));
+        let folder = sanitize_relative_path(&format!("{}/{}.txt", "d".repeat(300), "n".repeat(300)));
+        assert!(folder.iter().all(|part| part.len() <= NAME_KEEPS), "{folder:?}");
+        assert!(folder.to_string_lossy().ends_with(".txt"));
+        assert_eq!(sanitize_file_name("short.txt"), "short.txt");
+    }
+
+    #[test]
+    fn bidi_controls_cannot_disguise_a_name() {
+        assert_eq!(sanitize_file_name("photo\u{202e}gpj.exe"), "photo_gpj.exe");
+        assert_eq!(sanitize_file_name("a\u{2067}b\u{85}.txt"), "a_b_.txt");
+        // Arabic text and its ordinary marks are kept.
+        assert_eq!(sanitize_file_name("صورة\u{200f}.jpg"), "صورة\u{200f}.jpg");
+    }
 
     #[test]
     fn blocks_path_traversal_and_preserves_arabic_and_case() {

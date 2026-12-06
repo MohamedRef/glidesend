@@ -59,6 +59,7 @@ async fn start_server(
         ServerConfig {
             bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port),
             destination_dir: dir,
+            documents: None,
             self_info: reg("srv", port, protocol, &fingerprint),
             pin: pin.map(str::to_string),
             auto_accept: true,
@@ -114,6 +115,7 @@ async fn prepare(port: u16, file_id: &str, file_name: &str, size: u64) -> reqwes
             file_type: "application/octet-stream".into(),
             sha256: None,
             preview: None,
+            modified: None,
         },
     );
     http()
