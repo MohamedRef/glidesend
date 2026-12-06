@@ -1,5 +1,848 @@
 # Changelog
 
+## 0.5.21 (2026-12-06)
+
+### Added
+- **Tree lines in folder sends.** Each row of a folder's tree, in the chat bubble and in the
+  whole tree's window, is joined to its folder by a line, as in a file manager: a line runs
+  down each level while that level has more rows, and the last row of a folder gets a rounded
+  corner.
+- **"Saved in …" on received files.** A received bubble says where its files went, the short
+  way ("Download › GlideSend" on a phone, "Downloads" on a computer); hover shows the whole
+  path. Files that went to different folders (photos to the gallery) name each.
+
+## 0.5.20 (2026-12-06)
+
+### Added
+- **"You joined" and "You left" in chats.** When this device becomes visible to others (its
+  Receive switch goes on and receiving starts) every chat says "You joined"; when it stops (the
+  switch goes off, or receiving fails) it says "You left". A chat shows these lines from its own
+  first line on. When the app quits while visible, its next start adds the "You left" at the
+  time it was last up (within about 30 s).
+
+## 0.5.19 (2026-12-06)
+
+### Added
+- **Day dividers in chats.** As in chat apps, a centred label marks where each day starts:
+  Today, Yesterday, the weekday within the last week, else the date ("Sun 29 Nov", or
+  "31 Dec 2025" for another year). Messages, files and lines under it show only their hour.
+
+### Changed
+- **Left shows sooner in the chat you are looking at.** The device whose chat is open is checked
+  every 5 s once it goes quiet, so its Left line comes within about 15 s (other devices: about
+  30 s).
+
+## 0.5.18 (2026-12-06)
+
+### Added
+- **Folders show as their tree in a chat.** Files sent or received with their folders are drawn
+  as the folders they came from (Trip › day 1 › beach.jpg), each folder with how many files it
+  holds and their size; a received folder opens where it was saved. While a request waits,
+  tapping a folder leaves out all its files, or takes them back. A deep or long tree shows its
+  top three levels and eight rows; **… more** opens the whole tree in a window that scrolls,
+  where each folder folds with its arrow.
+
+### Changed
+- **GlideSend names no other app.** Tips, errors and settings that spoke of LocalSend now speak
+  of GlideSend only, and failures saved by an older version come back in the new words.
+
+### Fixed
+- **A device you only sent to stays in your chats.** It was left out of the saved history, so
+  its chat disappeared when GlideSend restarted; now it is kept, also when it goes offline.
+
+## 0.5.17 (2026-12-06)
+
+### Added
+- **Disconnect from the device list.** A device linked through Fast Mode shows Disconnect on
+  its row, which ends the direct link (as the Fast Mode switch in its chat does) without
+  opening the chat. It waits while a transfer with that device runs.
+- **Joined and Left in every chat.** A centred line with the time marks when the device came on
+  the network ("S24 Ultra joined · 14:05") and when it went away ("… left"), among the messages
+  in time order. The lines are kept with the chat's history.
+
+### Fixed
+- **A device that went away no longer shows as online.** A device that stops answering (its
+  app closed, its Receive switch turned off, or it left the Wi-Fi) used to stay "Online" until
+  GlideSend restarted. Now a device that stays quiet for 20 s is asked whether it is still
+  there, and after two unanswered asks it leaves the list. A send that cannot reach a device
+  checks at once.
+- **Open With › GlideSend now shows up on a Mac.** 0.5.16 claimed every item at once, which
+  Finder leaves out of Open With; GlideSend now names the kinds of files (pictures, video and
+  sound, text, PDF, documents, archives, apps, any other file) and folders.
+
+## 0.5.16 (2026-12-06)
+
+On a Mac, send from Finder's Share menu and by dragging files into GlideSend.
+
+### Added
+- **GlideSend in the Share menu on a Mac.** In Finder, right-click files or folders › Share ›
+  GlideSend (or the Share button of any app that shares files). GlideSend opens with them
+  waiting on the Devices page; tap a device to send them, as with files shared to GlideSend on
+  Android. A small share extension inside the app hands the files over; it shows no window.
+- **Open With › GlideSend** for any file or folder, never as the default app for it.
+- **Drag and drop on a Mac.** Drop files or folders on a chat to send them to that device at
+  once, or on the device list to keep them waiting until you pick a device. While you drag,
+  the pane they would go to is marked and says where they go. Folders keep their structure
+  (`folder/sub/file`), as with the Folder button.
+
+## 0.5.15 (2026-12-05)
+
+Less battery, a name you choose on the main page, Back that goes one step back, and Fast Mode
+from the chat.
+
+### Changed
+- **Receive is off by default, and sending never needs it**, as in LocalSend. Off, this device
+  runs no server, does not announce itself and keeps no multicast lock on Android, so other
+  devices neither list nor reach it; it still finds the devices it can send to (it listens
+  without answering, and scans the network when it starts and when you tap refresh). Turn
+  Receive on with the switch on the main card; showing or scanning a Fast Mode code turns it
+  on by itself, since that link goes both ways. A device where Receive was turned on keeps it
+  on.
+- **The main card shows this device's name, and you can change it there.** Tap the name to
+  rename it (Enter keeps it, Escape leaves it). By default it is the device's own name: on
+  Android, Settings › About › Device name; on a Mac, the computer name. A name you type takes
+  its place on other devices; clearing it goes back to the device's name. Under the name, tags
+  as on the device rows: the device's own name (when it goes by another), its model, HTTPS and
+  its address.
+- **A new name reaches other devices at once.** Renamed while receiving, a device was still
+  announced by its old name; now it announces the new one right away.
+- **Fast Mode from inside the chat**, as in SHAREit: a strip under the chat's bar shows the
+  direct link with that device, with a switch that turns it on (the code to show or scan) or
+  ends it, and Reconnect once the link has dropped.
+
+### Fixed
+- **Back goes one step back**: it closes the scanner, a dialog or menu, the chat, or Settings,
+  and only on the Devices page does it leave the app. Before, Back and the back gesture left
+  the app from every screen.
+- **GlideSend no longer drains the battery while it sits open.** The halo around the logo on
+  the main card breathed without end, which kept the page redrawing about 110 times a second:
+  80% of a core on the tablet with nothing happening. It now breathes three times when
+  receiving starts, and the "Looking for devices" icons cycle three times.
+- **A transfer no longer redraws the chat hundreds of times a second.** Progress is drawn at
+  most four times a second (the bar still moves smoothly), which also lets TalkBack, Voice
+  Access and other accessibility tools read the screen during a transfer: before, the chat
+  never settled and a running transfer's Cancel could not be found by them. They read its
+  progress in steps of ten percent.
+
+## 0.5.14 (2026-12-05)
+
+Fixes from a review of all the code.
+
+### Fixed
+- **A file that arrives but cannot be saved under its name no longer reports success.** A
+  file sent in parts whose final rename failed was started over by the sender's retry and
+  counted as sent; now the sender is told "the other device could not save *name*".
+- **Cancel stops a send at once**, also while the receiver takes nothing, while files are
+  being hashed, and while the receiver's answer is still arriving.
+- **Cancel then Retry** no longer leaves an upload running that the chat cannot stop, nor
+  starts the next queued send while the receiver still has the old one open (Retry waits
+  the few seconds until the cancelled try has ended).
+- **Removing a favorite** in the Favorites dialog now reaches the receiver at once (with
+  Quick Save on Favorites it could still send without asking until the next change).
+- Files the receiver declined are not sent again on Retry.
+- A continued request counts and offers only the files still to come: no "Doesn't fit" for
+  bytes already here, and files that arrived before cannot be left out by mistake.
+- Free space for a transfer that goes on after a break leaves out what is already here.
+- **A different file with the same name and size** is no longer continued from an old
+  file's bytes: GlideSend senders now send when each file last changed, and a kept file is
+  taken up only when that matches too.
+- A part sent again because its answer was lost is answered "already here" instead of
+  failing the transfer after five tries.
+- Turning Receive off now closes the connections senders keep open; connections of devices
+  that left the network are closed after about 1.5 minutes instead of holding their slot.
+- Slow transfers (under about 1 MB/s) can no longer be closed by a message from the same
+  device.
+- LocalSend 1.17 and older are found by multicast again (their announcements carry both
+  `announce` and `announcement`), and a device type GlideSend does not know counts as a
+  desktop instead of making the device invisible.
+- A device found by a network scan must hold the certificate of the fingerprint it reports.
+- Names longer than 200 bytes are shortened (keeping the extension), and characters that
+  can make a name read backwards ("photo\u202Egpj.exe") are replaced.
+- Android: the transfer service is started again when Android refused it (app in the
+  background) and keeps the device awake for transfers longer than 30 minutes; bold text,
+  a SIM or network country change and similar no longer restart the app mid-transfer; a
+  share is not taken again when GlideSend is reopened from Recents; "Send GlideSend" tapped
+  twice no longer shares a half-copied APK.
+- Android save folder: a folder picked under Documents shows its real path, and a file the
+  folder refused to name is no longer counted as saved.
+- "Create checksums" and "Parallel uploads" are kept across restarts.
+- The transfer notification shows the folder picked for that request.
+- The Fast Mode code closes by itself once the other device is back.
+- The Mac CLI no longer follows links inside a folder it sends.
+- Web Share keeps at most 256 visits at once.
+
+## 0.5.13 (2026-12-05)
+
+### Added
+- **Save to another folder** (LocalSend's "Destination"). Settings → Receive → **Save to**
+  shows where received files go, with the full path; tap it to pick another folder, and
+  **Back to Downloads** returns to the default. On Android the system folder picker is used
+  and any folder on the device's storage or an SD card / USB drive can be picked, not only
+  Download: GlideSend keeps lasting access to it and writes through Android's storage
+  provider, so large files, parts sent at once and transfers that go on after a break all
+  work there as in Download. The free space shown and checked is that folder's drive's.
+- **A folder for one request.** A request card shows "Save to *folder*"; tap the folder to
+  pick another one for that request alone (× goes back). Its free space is the one checked.
+- A transfer that goes on after a break goes on in the folder it started in, even if the
+  folder was changed in between.
+- If the picked folder is gone at start (a drive unplugged, access taken back on Android),
+  files go to Downloads meanwhile and a notice says so; the folder stays picked.
+
+### Changed
+- With a picked folder, photos and videos stay in it instead of moving to the gallery
+  folder (the gallery shows them from there); "Save media to gallery" says so and is off.
+- **Send GlideSend is on Android only.** The Mac app no longer offers it and no longer
+  carries the APK, so it is smaller.
+- Temp files of a file being received keep at most 150 bytes of its name, so very long names
+  stay within the 255 bytes a file name may have.
+
+## 0.5.12 (2026-12-05)
+
+### Fixed
+- **The request banner no longer takes everything when it does not fit.** Its Accept is
+  replaced by **Choose**, which opens the chat with the request card, and the banner says
+  "Doesn't fit: *X* free here". (Found on the tablet with 0.5.11, a test build.)
+- A disabled Accept (files chosen do not fit, or none chosen) now looks disabled.
+
+## 0.5.11 (2026-12-05)
+
+### Added
+- **Files bigger than the free space are no longer just refused.** A request to a GlideSend
+  device that takes more than half its free space shows a meter on the request card: how
+  much the chosen files need and how much is free there, red when it does not fit. Accept
+  stays off until the chosen files fit. When several files do not fit together, one tap
+  picks what does: **Most files** (the smallest first) or **Most data** (the set that fills
+  the room best, worked out exactly, not just largest first), or **Take what fits** when both
+  are the same. Files can still be tapped off by hand; the meter follows.
+- **Quick Save asks when a request does not fit**, instead of taking it and failing. The
+  notification says "Only *X* free here. Open to pick what fits".
+- **The sender is told how much room there is.** A send the receiver has no room for ends
+  with "*device* has only *X* free; these files need *Y*" and a **Send what fits** button
+  that sends again just the files that fit there.
+- If the space goes in the meantime (another app fills the disk after Accept), the transfer
+  ends with "Not enough space here: these files need *Y*, *X* is free".
+
+## 0.5.10 (2026-12-05)
+
+### Changed
+- **A device that did not answer is not asked again about the sends queued for it.** When a
+  send gets no answer in 2 minutes, the sends waiting behind it for the same device end too,
+  each with "*device* didn't answer within 2 minutes" and its own Retry, instead of asking
+  two more minutes each. Sends to other devices go on as before.
+
+## 0.5.9 (2026-12-05)
+
+### Fixed
+- **The app no longer stops while Android has its page frozen.** A send to the Mac ended
+  with "declined" after two minutes, yet the phone's notification said "Waiting for
+  GlideSend-macos to accept" for ten minutes more, until the app was opened. Android freezes
+  a hidden WebView's page process even while GlideSend runs its transfer service, and Dioxus
+  ran nothing until the page confirmed the last screen change: not the send's result, not
+  the notification, not the timer that stops the service. Now the app waits for the page
+  at most 1 s, goes on without it, and sends what changed meanwhile as one change when the
+  page is back (vendor/README.md).
+- **A send waits for an answer for a limited time.** A GlideSend receiver gives up asking
+  after 2 minutes and now says it was not answered, so the sender shows "*device* didn't
+  answer within 2 minutes" (with Retry) instead of "declined". The sender itself stops
+  waiting after 2 min 10 s, for receivers that cannot answer at all (left the network,
+  LocalSend). Cancel while waiting ends the request at once, which takes the question down
+  on the receiver.
+- **A send that stops moving ends.** When not a byte leaves for 2 minutes (the receiver
+  vanished mid-transfer), the send stops with "The connection was lost" and Retry, instead of
+  waiting about 15 minutes for TCP to give up.
+
+### Changed
+- **The status bar icon moves only while bytes move.** Waiting for an answer and "ready to
+  receive" now show a still "S" instead of Android's animated arrow.
+
+## 0.5.8 (2026-12-05)
+
+### Changed
+- **The chat menu shows whether *Receive without asking* is on.** Off, the old menu showed
+  only an empty space where its tick would be, so it could not be told from on. It now has a
+  switch, with a line saying what the current setting does (including when Quick Save lets
+  the device in anyway), and stays open so the switch is seen to turn. A shield next to the
+  device's name in the chat bar shows it is on without opening the menu. The menu is wider,
+  with an icon for each choice and a line between them.
+
+## 0.5.7 (2026-12-05)
+
+### Added
+- **A retry goes on without asking again.** When the same device (proven by its
+  certificate) goes on with a transfer that was accepted here and broke off, within the hour
+  its files are kept, the receiver no longer asks to accept it again: the message continues
+  on its own. A request that adds any file that transfer did not have, or comes from another
+  device, is asked about as usual.
+- **Receive without asking, per device.** A chat's new menu (⋮ in its top bar) has
+  *Receive without asking*: what that device sends arrives at once, whatever Quick Save is
+  set to, as Quick Save's *Favorites* mode does for favorites. Only a sender whose
+  certificate proves it is that device counts. The choice is saved (`trusted.json`), and
+  Quick Save's hint says when such devices exist. *Clear chat* moved into the same menu.
+- Checked on the tablet (Quick Save off): the 629.1 MB send killed 8 s in stopped at 42%
+  after the first request was accepted; the second send went on without any Accept on screen
+  (263.7 MB kept, 365.4 MB moved in 12.3 s) and ended in the same message, md5 matching.
+  With *Receive without asking* on, a new 41.9 MB file arrived in 1.6 s with no question;
+  with it off again, the same file was asked about and declining it refused it (HTTP 403).
+
+### Fixed
+- `scripts/release.sh` stopped with macOS error -600 when it reopened the Mac app right
+  after closing the old one; it now tries again after 2 s.
+
+## 0.5.6 (2026-12-05)
+
+### Changed
+- **A retried transfer goes on in the message it stopped in.** On the receiving device a
+  transfer whose sender broke it off used to show "Cancelled", and the Retry arrived as a new
+  "Received" message under it. Now the receiver is told which transfer a request continues
+  (`continues` on `IncomingTransferRequest` and `SessionStarted`), and that same message takes
+  it up again: it moves to the end of the chat, as a retried send already did on the sender,
+  keeps the files that had arrived, and goes on from what was kept. A transfer the sender
+  broke off (`ServerEvent::SessionStopped`) shows **Stopped at N%**; one the receiver's own
+  user cancelled is deleted and stays **Cancelled**, and a later send of it is a new message.
+- **The progress bar stays.** Above the line with the sizes and the speed, every file message
+  shows its bar: while it moves (percent · MB of MB · speed), full once it arrived (size ·
+  speed), and frozen in grey where a broken transfer stopped (percent · MB of MB), on both the
+  sender and the receiver. How far it got is now kept in the history, so the bar survives a
+  restart.
+- Checked on the home Wi-Fi, Mac CLI → the tablet's app (Galaxy Tab S11), the 629.1 MB file
+  with its sender killed 8 s in: a minute later the tablet's message read "Stopped at 45%"
+  (269.4 MB of 600.0 MB, grey bar); the second send's request came up in that same message,
+  went on from the 283.0 MB kept (346.2 MB moved in 10.5 s, 33.1 MB/s), and ended there as
+  Received with a full bar, no second message; the md5 matched and no temp file was left.
+
+## 0.5.5 (2026-12-05)
+
+### Fixed
+- **Temp files a closed app left behind are deleted.** What a receiver keeps for a broken
+  transfer lives in the running app; when the app was closed or killed, its hidden
+  `.….glidesend.part` files stayed in the destination folder for good (a 4 GB file's part
+  took its space). The receiver now deletes its own temp files that nothing has touched for an
+  hour, at start and every 10 minutes, and never one that a transfer or a kept file still uses
+  or anything else in the folder.
+- **The receiver showed a continued file's speed too high.** A file that went on from
+  261.9 MB kept on the tablet showed 47.1 MB/s, all 629.1 MB counted against the time of the
+  last 367.3 MB (28.7 MB/s). The receiving app is now told what was there before
+  (`ServerEvent::FileResumed`) and counts only the new bytes, as the sender does.
+
+## 0.5.4 (2026-12-05)
+
+### Added
+- **A broken send goes on from where it stopped.** Between two GlideSend devices, when a
+  transfer breaks (the Fast Mode link ends, Wi-Fi drops, the sender cancels), the receiver
+  keeps what reached its disk of each file that was arriving in parts: the finished parts, and
+  the start of every part that was cut, as far as it was written. **Retry** then sends only the
+  rest. Measured over a relay that ends the link after 40.0 MiB of a 64 MiB file: the receiver
+  had kept 39.9 MiB, and the retry moved 24.1 MiB instead of 64. After a cancel at 35.5 MiB,
+  the retry went on from 35.1 MiB. On the home Wi-Fi, Mac CLI → the tablet's app (Galaxy Tab
+  S11), a 629.1 MB file whose sender was killed 8 s in: the tablet had kept 261.9 MB, the retry
+  moved the other 367.3 MB in 12.8 s (28.7 MB/s), and the file's md5 matched.
+  - Only the same device can continue a file: one proven by its TLS certificate, sending the
+    same file name and size, within an hour. The receiver keeps at most 16 such files and
+    deletes them after that hour, or at once when its own user cancels the transfer.
+  - The sender asks with `glidesendResume=true` on prepare-upload, and the receiver answers
+    with `"glidesendResume": {fileId: [[start, end], ...]}`, the ranges it already has. The
+    official LocalSend app neither asks nor gets the field and sends whole files as before.
+    Checked with LocalSend 2.2 on the tablet both ways: GlideSend → LocalSend (2 files,
+    41.9 MB) and LocalSend → GlideSend (40 MiB), every md5 matching.
+  - A device that comes back from another network (its old connections hang on a network
+    that is gone) replaces its own old transfer at once instead of waiting a minute for it
+    to time out, when its certificate proves it is the same device.
+- **Retry sends only what did not arrive.** Files of a send that already arrived are not sent
+  again (they used to arrive twice, as *name (1).ext*), and the chat shows *Went on from the
+  39.9 MB already there* under a send that continued. The button under a failed, cancelled or
+  declined send is now called **Retry**.
+
+### Changed
+- Large files go in parts to a GlideSend receiver also with one connection set in Settings,
+  so they can be continued too.
+- The speed shown counts only the bytes that moved on this try.
+
+## 0.5.3 (2026-12-05)
+
+### Added
+- **Connected and Disconnected in the chat.** A Fast Mode link now shows in the chat of the
+  device on the other end: *Connected by Fast Mode* when it joins this phone's network or this
+  phone joins its, *Disconnected* when the link ends (the network closes or empties, or this
+  phone leaves it), each with its time. The lines are kept with the chat's history and cleared
+  with it.
+- **Reconnect,** from the chat and from the device's row in the list, as SHAREit and Xiaomi's
+  ShareMe offer *Connect again*: on the phone that showed the code it opens the network again
+  and shows the code and the network's name and password; on the device that scanned it opens
+  the scanner. The device keeps its chat and history.
+- **Leaving a chat ends its Fast Mode link,** as leaving SHAREit's transfer screen does: this
+  phone leaves the network it joined, or closes the one it opened when that device is the only
+  one on it. During a transfer with that device it asks first.
+
+### Changed
+- **The caught code is sharp.** The camera's picture of the code, cut out and enlarged, was a
+  blur. Rust now sends the code it read, drawn again, and the reading line reveals it over the
+  photo as it passes, turned as the code was.
+- **Devices show by their name.** Under its alias a phone now shows the name Android gives it
+  (Settings › About › Device name, the one Bluetooth and Quick Share use), without the owner's
+  name and with the maker in front: *Samsung S24 Ultra* and *Samsung Tab S11* rather than
+  *Samsung SM-S928B* and *Samsung SM-X730*. A phone with no name shows its maker and model as
+  before; a model typed in Settings still wins.
+
+### Fixed
+- **The phone that showed the code kept reopening the chat.** A device on the home Wi-Fi too
+  announces itself from both networks, so its address went back and forth, and each time it
+  came back to the Fast Mode network counted as joining: back closed the chat and it opened
+  again. A device now opens its chat once per network.
+
+### Development
+- 96 tests in all, every one passing; `clippy -D warnings` and `cargo fmt --check` are clean.
+
+## 0.5.2 (2026-12-05)
+
+### Changed
+- **Catching the code.** When the scanner reads a Fast Mode code, the camera picture stops,
+  dims and blurs, and the code, cut out of the picture, comes to the front: it moves to the
+  middle of the screen, turns upright and grows, with the green brackets round it. A green line
+  reads it, a check pops and two rings go out from it, into the network, and the scanner fades
+  (about 1.3 s; it used to hold the locked brackets 450 ms and close). The phone joins the
+  network from the moment the code locks, as before, so the catch runs while it joins. Where
+  Android asks for less motion, only the check shows, in place.
+- **Stop sharing.** The *Share via link* card has *Stop sharing*: back to sending to devices,
+  with the files chosen still chosen.
+
+### Faster
+- **The scanner's QR reader gets ready while the camera starts**, not after it, and the video
+  no longer waits for continuous focus to be set. On the tablet (one scan each) the first
+  picture came 0.74 s after the scanner opened (2.56 s in 0.5.1) and the phone's code locked at
+  1.06 s (3.93 s): the camera's stream took 0.58 s, the video 0.03 s more, and the reader was
+  ready 2 ms after the go. The catch then showed for 1.31 s.
+
+### Development
+- The scanner's log line (`glidesend scanner:`) now says where the time before the first
+  picture goes: the permission (`go_ms`), the camera's stream (`camera_ms`), the video playing
+  (`play_ms`), the reader (`reader_ms`), and when the catch had shown (`caught_ms`).
+- 93 tests in all, every one passing; `clippy -D warnings` (macOS and Android) and
+  `cargo fmt --check` are clean.
+
+## 0.5.1 (2026-12-05)
+
+### Fixed
+- **The link's code pointed at mobile data.** On a phone with Wi-Fi and mobile data both on,
+  the first address GlideSend listed was mobile data's (`rmnet_data1`, 10.71.252.90 on the test
+  phone), so the code under *Share via link* led nowhere, and the network scan probed the
+  carrier's network too. Mobile-data interfaces (`rmnet*`, `ccmni*`, `seth_lte*`, `pdp*`,
+  `v4-*`, `clat*`, `wwan*`) are now left out of links and scans
+  (`mobile_data_is_told_apart_from_the_local_network`).
+- **Files added from a dialog never reached the link.** *Send GlideSend › By link* showed the
+  APK in *Share via link*, but a browser got 403: the dialog closed at once, and the task that
+  hands the files to the link's server was tied to it and dropped. The same happened to apps
+  added from the *App* dialog while the link was on. Those updates now run detached, as
+  transfers do.
+
+### Development
+- **Versions.** Every release has its own Semantic Version (MAJOR.MINOR.PATCH):
+  `scripts/release.sh [patch|minor|major]` (patch when left out) raises it in `Cargo.toml`, then
+  builds the APK and the Mac app together from the same code and restarts the Mac app from
+  `dist/macos`. The files are named as LocalSend names its releases:
+  `GlideSend-0.5.1-android-arm64v8.apk`, `GlideSend-0.5.1-macos-arm64.dmg`. Android's
+  `versionCode` and macOS's `CFBundleVersion` are worked out from the version,
+  MAJOR × 10000 + MINOR × 100 + PATCH (0.5.1 → 501), so they only go up and are not shown (dx
+  always wrote `versionCode` 1, so every APK looked the same to Android). Settings shows the
+  version.
+- 91 tests in all, every one passing; `clippy -D warnings` (macOS and Android) and
+  `cargo fmt --check` are clean.
+
+## 0.5.0 (2026-12-05)
+
+Measured results are in [BENCHMARKS.md](BENCHMARKS.md).
+
+### Faster
+- **One large file over several connections.** Between two GlideSend devices, a file of 16 MiB
+  or more is sent as parts of 8–32 MiB, about four per connection, over the same 6 connections.
+  Each part is a normal upload request with `offset` and `length` added, and the receiver
+  writes it in place with positional writes (`pwrite`). A connection that finishes early takes
+  the next part, as in a download manager, so one slow connection does not hold up the end.
+  The receiver announces this with `"glidesendRanges": true` in its prepare-upload answer; the
+  official LocalSend app ignores the field and gets whole files as before. Checksummed files
+  ("verify integrity") are always sent whole. The receiver refuses parts that overlap, run past
+  the end of the file or do not match their `Content-Length`. On real Wi-Fi (MacBook ↔
+  Galaxy S24 Ultra, 256 MB, medians) one file went from 14.4 to 22.4 MB/s Mac → phone (+56%)
+  and from 13.7 to 18.1 MB/s phone → Mac (+32%).
+- **A dropped part is sent again.** A part whose connection breaks (a Wi-Fi hiccup, or the
+  phone pausing the app) is retried up to 4 more times, 0.5 s, 1 s, 2 s and 4 s apart, instead
+  of failing the whole transfer. Busy (409) and server errors (5xx) are retried too; a refusal
+  (403) or a bad request (400) is not. The bytes of the failed try are taken back out of the
+  progress, so it never counts a byte twice.
+- **`glidesend-cli send --connections N`** sets the number of parallel connections. Towards
+  a GlideSend receiver it may go up to 12 (its server accepts 16 per address), towards
+  official LocalSend it stays at most 6. The default stays 6 everywhere, in the CLI and the
+  app; `scripts/bench/connections_wifi.sh` compares counts on real Wi-Fi (BENCHMARKS.md).
+
+### More reliable
+- **No more "receiver busy" after a failed send.** When a transfer broke (Wi-Fi drop, or the
+  phone app frozen in the background), the sender's cancel could be lost too, and the receiver
+  then answered every new transfer with HTTP 409 for a minute. Now the same device may start a
+  new transfer once its old session has had no upload running for 2 seconds. Another device
+  still gets 409, and so does the same device while an upload is running.
+- **A request whose sender left disappears.** If the sender gives up while "accept?" is on
+  screen, or nobody answers within 120 s, the request is taken down instead of staying on
+  screen with nothing behind it.
+- **The app no longer stops after a permission prompt (Android).** When the prompt closed,
+  its answer and the app's return to the screen arrived together, and the event loop (tao)
+  lost the wake-up: the screen and every task of the app stopped until it was restarted.
+  Seen when Fast Mode was refused the Nearby devices permission (3 of 3 tries froze; 6 of 6
+  work now). The fix is upstream tao's (tauri-apps/tao#1304), applied to tao 0.34.8 in
+  `vendor/tao` until Dioxus uses a tao release that has it.
+- **A send or a scan no longer stops when the screen that started it closes.** Dioxus ends a
+  task together with the component that started it: Manual sending's dialog closed right after
+  starting a send, which then stayed at "Waiting to accept" with nothing running (found on the
+  tablet). Transfers and network scans now run on their own (`spawn_detached`).
+- **Typed text is no longer lost.** Text fields wrote the app's copy of their value back into
+  the field at every screen update, so while the app was busy, a key pressed before the update
+  arrived was erased. On the tablet, typing an address into Manual sending during a 2 GB
+  transfer lost characters in 3 of 6 tries (`192.8.1.4` for `192.168.1.4`); now 6 of 6 arrive
+  whole (with the app idle, 20 of 20 before and after). Fields now only report what is typed,
+  and the message box is emptied once its message is sent.
+- **Opening the app again while it is open no longer closes it.** A launch that clears the task
+  (Samsung does this after an update) makes Android start a second MainActivity before it ends
+  the first. The Rust UI belongs to the first, and the second aborted the app (`ndk_context`
+  asserts no activity is set; 3 of 3 on the tablet). That second activity now opens GlideSend
+  again in a fresh process (`RestartActivity`, in its own `:restart` process): 3 of 3 came back
+  ready to receive, and an update installed while the app was open no longer closed it. A
+  normal launch while the app is open keeps the running app.
+
+### More secure
+- **Senders prove who they are.** Like official LocalSend, the receiver now asks a sender for
+  its TLS client certificate; the handshake proves the sender holds the key, and the SHA-256 of
+  the certificate identifies it. The certificate is optional, so browsers and plain clients
+  still connect, and while browsers are served (Web Share, Receive via link) the receiver does
+  not ask, as upstream does. Quick Save for favorites only lets in a sender whose certificate
+  matches the favorite: a device that merely claims a favorite's fingerprint is asked like
+  anyone else (tested both ways in `hardening.rs`).
+- **A device that does not prove its name is marked.** A sender that claims a known device's
+  fingerprint without that device's certificate no longer changes the device's address or name.
+  When it claims a favorite, its request and its bubbles say "Not verified: this device did not
+  prove it is <name>". On the tablet, with Quick Save on Favorites, such a sender was asked
+  about with that warning and the favorite's stored address stayed as it was, while the real
+  favorite (with its certificate) came in without a question. The server now tells the app
+  which senders proved themselves (`proven`).
+
+### Easier to find devices
+- **Connect by scanning a code, as in SHAREit (Android).** Fast Mode now offers *Show code* and
+  *Scan code*, and a scan button sits next to it on the Devices page. *Scan code* opens the
+  camera inside GlideSend; pointing it at the other phone's code joins that phone's network as
+  a Wi-Fi Direct member, beside this phone's own Wi-Fi (no Android confirmation, no lost
+  internet), finds GlideSend there and opens it, so files picked first go at once. The code is
+  read in Rust (`rqrr`) from what the screen shows, one picture after another as fast as the
+  camera makes them (reading one 640 × 360 picture took 2.8–4.4 ms on the test tablet). The
+  corner brackets glide onto a code the moment it is in view, anywhere on the screen, turn and
+  follow it as the camera moves (even before it reads), then snap green with a check mark and the
+  picture holds still for a moment before joining; a code that isn't a Fast Mode code turns them
+  red and says what it is. When the camera can't start, the scanner says why with *Try again*
+  and, for the Camera permission, *Open settings*. GlideSend asks Android for Camera itself
+  before the page opens the camera: wry, which asked before, takes a prompt dismissed with Back
+  (an empty answer) for yes, so on the test tablet the page tried the camera without the
+  permission, failed as if another app had it, and was never asked again until a restart. Tests: a small, dim, noisy code near the edge is read; the corners
+  given are within a module of the code's; a code too spoilt to read is still followed; shapes
+  that aren't codes are not; a Fast Mode code wins over other codes in view; a refused camera
+  is named as such whatever error the page got; 400 pictures of
+  noise, stripes, blocks and cut-off codes are read without a panic; the joining steps, the time
+  limit and every refusal.
+- **Send GlideSend to someone who doesn't have it, as in SHAREit.** A *Send GlideSend* row
+  under the send buttons offers the app's own APK (`GlideSend-<version>-android-arm64v8.apk`) three
+  ways: **Quick Share, Bluetooth and more** (Android's share sheet; the installed APK is copied
+  to the cache and handed out through a `FileProvider` that serves only that copy), **by link
+  and QR code** (Web Share with the APK; the link now comes with a code a phone's camera opens,
+  for the Fast Mode network's address when this phone opened one, so a phone without the app
+  can join from the Fast Mode code, then download and install from its browser), and **to a
+  device in the list** (such as one with LocalSend). The Mac app carries the APK of the same
+  build (`Contents/Resources/GlideSend.apk`) and offers the link and the list.
+- **Receive on/off (battery).** A switch on the *This device* card stops receiving: the server
+  and discovery stop, the port closes, and on Android the multicast lock is let go and the
+  foreground service is not kept for receiving. This device still sends and can still find
+  others by scanning the network. Turning on Web Share or *Show code* turns receiving back on.
+  The choice is kept across restarts. A transfer coming in when it is switched off finishes
+  first. Test: `serving_stops_and_starts_again_without_leftovers` (5 starts and stops; each one
+  left a cleanup task behind before the fix).
+- **Found devices learn about this one.** Each device the scan finds is also sent this device's
+  details (`POST /register`, as LocalSend's HTTP discovery does), so on hotspots and Fast Mode
+  networks, where multicast often does not get through, it lists this device too. The request
+  pins the certificate the scan saw (tested: a device presenting another one is told nothing).
+- **New networks are scanned at once.** The app checks its addresses every 3 s; when it joins
+  another network (a hotspot, a phone's Fast Mode network) it scans that network straight away.
+- **Fast Mode** (SHAREit's direct link; see `FAST_MODE.md`). On Android the Fast Mode button
+  opens the phone's own Wi-Fi network and shows a QR code that a phone camera joins with, the
+  network name and its password. A Mac joins from its Wi-Fi menu; the two then find each other
+  by themselves. Tried with an Android tablet and a MacBook: **78.0 MB/s Mac → tablet and 81.9
+  MB/s tablet → Mac, against 32.7 and 23.2 through the home router** (medians of 5 runs, one
+  256 MiB file, `BENCHMARKS.md` section 4). The network goes on the home Wi-Fi's channel when
+  the phone is on 5 GHz Wi-Fi (on another channel the tablet's own Wi-Fi fell to 5 MB/s and a
+  Mac once could not find the network), then any 5 GHz channel, then any band. It turns off
+  after 10 minutes without a transfer, and a network left open by an app update or a force
+  stop is closed at the next launch. Needs the "Nearby devices" permission (Location on
+  Android 12 and older).
+- **The CLI is found on any port.** It listened and announced on its server's port instead of
+  LocalSend's multicast port, so no device heard it. It now uses 53317 like every device, and
+  the announcement carries its own port. A CLI on port 53352: the tablet did not find it in
+  20 s before; after, it found it within 1 to 2 s in 3 of 3 tries.
+- **Discovery works next to LocalSend on a Mac.** LocalSend for macOS holds UDP 53317 without
+  letting other apps share it, so GlideSend's multicast socket could not open there: the Mac
+  app fell back to scanning and the CLI had no discovery at all. GlideSend now binds the group
+  address itself (224.0.0.167:53317), which macOS allows next to LocalSend, and announces from a
+  socket of its own. The tries above ran with LocalSend open on the Mac, so they needed both
+  changes (with only the port change, the tablet still did not find the CLI).
+
+### App
+- **Screen readers name the switches.** Each settings switch carries its label, and Quick
+  Save's three choices form a radio group. On the tablet (uiautomator): 5 of 5 switches named,
+  none before; Quick Save's choices are radio buttons. Whether TalkBack also reads each switch's
+  on/off state was not checked: uiautomator shows no checked state for this WebView.
+- **Clearing a chat also takes its device off the list** when nothing else keeps it there (no
+  heart, not on the network now), and the chat closes. Before, the device stayed listed until
+  the next start, which dropped it anyway (only devices with history are saved).
+- **A chat with each device.** The same interface on Android and macOS. The Devices page lists
+  every device found on the network or sent to before, with the last transfer and its time;
+  opening one shows the chat with it. Above the list, LocalSend's send buttons let you choose
+  first: the files wait in a card until you tap a device, which sends them and opens its
+  chat. Each transfer is a bubble, sent on one side and received
+  on the other: its files with icons by type (photo, video, audio, APK, document), a bar for
+  each file and one for the whole transfer, speed and amounts, and its state (waiting, on its
+  way, arrived, refused, cancelled, failed). A request to receive shows Accept and Decline in
+  the chat and in a card at the top of any page. From the chat you can send photos and
+  videos, files, a folder (desktop) or a text message or link, and cancel, retry or open the
+  folder of any transfer, while other transfers keep running. On wide windows the device
+  list and the chat sit side by side (from 1000 px); narrower, the chat takes the window, and
+  on Android the Back button closes it. Colors are LocalSend's Material 3 teal scheme (light,
+  dark, or follow the system).
+- **Send and receive at the same time.** The receiver now holds one transfer for each sending
+  device, up to 4 devices at once, instead of one transfer in all. While a device's transfer
+  is still moving, its next one is refused as busy (409); a transfer quiet for 2 s is
+  replaced. The free-space check counts the bytes the other transfers still expect. On the
+  sending side, sends to different devices run at once and sends to one device wait their
+  turn. Tested on Wi-Fi: the phone sent a 100 MB file to the Mac while receiving 4 × 64 MB
+  from it; both arrived, the sent file byte for byte (SHA-256).
+- **History.** The chats keep the last 500 finished transfers between launches
+  (`history.json` in the app's config folder); the bin icon in a chat clears it. Settings ›
+  Save to history turns this off (nothing is kept on disk then).
+- **LocalSend's Send page.** File, Media, Paste, Text, Folder and App, in a 3 × 2 grid:
+  - **Text** opens a box to type or paste into. A message up to 4096 bytes goes as a message
+    (LocalSend's preview); a longer one goes as `message.txt`. **Paste** takes the clipboard.
+    Received messages have **Copy**, and **Open link** when the whole message is a web link
+    (`http`/`https` only). A received message is answered as LocalSend answers it (204: the
+    text came with the request, nothing is uploaded or saved); before, it was taken as a file
+    and `message.txt` waited for an upload (found on the tablet). With Quick Save on, a message
+    is in the chat at once (LocalSend opens it and waits for a tap); the CLI prints it. A
+    message that is asked about shows its text in the request card and the notification
+    ("Message from …"), so it can be read before accepting.
+  - **Folder** now works on Android too (the system folder picker; the files keep their
+    sub-folders, at most 10,000 files and 32 levels deep).
+  - **App** (Android) lists installed apps with their icons and sends the chosen ones as
+    `<name>.apk`. GlideSend lists itself too, as LocalSend does, so it can be passed on.
+  - Waiting files can be taken out one by one (Edit).
+- **Nearby devices header** as in LocalSend: scan, send to an address (Manual sending sends the
+  waiting files to that device at once, as LocalSend does; found on the tablet, where it only
+  opened the chat), favorites (heart) and a send-mode menu (gear): **one recipient** (the
+  choice is cleared after sending), **several recipients** (the choice stays, so the same files
+  can go to the next device) or **share via link**. Each device row shows its model, HTTPS or HTTP and its address, and an info button
+  opens its details (type, model, IP, port, protocol version, fingerprint). Below the list:
+  **Troubleshoot** (why devices may not see each other and what to try, with this device's
+  addresses) and LocalSend's note about being on the same Wi-Fi.
+- **Favorites.** The heart in a chat, or Add to favorites in device info, saves a device
+  (`favorites.json`, with its last address); the Favorites list opens their chats. **Quick
+  Save** is now Off / Favorites / On, as in LocalSend, and is remembered between launches.
+- **Choose which files to take.** In a request with several files, tapping a file leaves it out;
+  Accept shows how many come in. The sender's chat then shows only the files taken and says
+  how many were left out (a new `ReceiverAccepted` progress event tells the sender).
+- **Receive via link** (LocalSend 1.18). Settings › Receive via link serves a page at
+  `https://<address>:<port>/receive` from which any browser on the network sends files here. It
+  uses the normal LocalSend upload API, so each transfer is asked about (or Quick Saved) and
+  needs the PIN when one is set. Tested from a browser: two files arrived byte for byte.
+- **Save media to gallery** (Android, on by default as in LocalSend): received photos and videos
+  move to `Pictures/GlideSend`. If the move fails they stay in `Download/GlideSend`.
+- **Keyboard (desktop):** Enter accepts the request on screen and Escape declines it, or closes
+  the open dialog (LocalSend 1.19 added accept/decline shortcuts).
+- **Device type and model** can be set in Settings › Network. The receiver's answers use them
+  at once; the multicast announcement after the next start.
+- **Plain errors.** An unreachable device gives "Couldn't reach the device. Make sure GlideSend
+  or LocalSend is open on it and it is on the same Wi-Fi." instead of a library error.
+- **Icons:** Google's Material Icons Round, under Apache-2.0, written as SVG in `src/icons.rs`.
+  A new logo, a rounded "S" (`scripts/icon/logo.svg`); `scripts/icon/make_icons.sh` rebuilds
+  the app icons from it.
+- **Send a folder** (desktop): the folder's structure is kept and symlinks are not followed.
+  The new "Manual sending" button adds a device by IP and port.
+- **Theme and language follow the system** by default: Arabic on an Arabic device, English on
+  any other, dark when the system is dark. Settings can fix either one instead, and the choice
+  is remembered between launches. Android reports changes while the app runs, including a
+  per-app language picked in Android's settings.
+- **Port fallback.** If port 53317 is taken (for example by LocalSend on the same computer),
+  the app receives on the next free port (53318…) and says so. Multicast discovery then falls
+  back to the network scan, with a plain-language notice. Server errors are shown instead of
+  failing silently.
+- After receiving, one "saved to …" message appears, and it hides itself after 5 seconds.
+- The network scan always probes LocalSend's standard port 53317. Before this, after a port
+  fallback it probed the app's own port (53318), so it found no devices.
+- In Arabic, sizes and paths keep their left-to-right order ("150.3 MB", not "MB 150.3").
+- Device rows show the address badge, then the model, as LocalSend does. An "HTTP" badge
+  appears only for unencrypted devices.
+- **Where received files went.** A received transfer in the chat has an "Open folder" button
+  that shows the files in the file manager: Finder
+  with the file selected (one file) or the folder that holds them all, Explorer on Windows,
+  `xdg-open` on Linux. On Android the folder is offered to every file manager that opens
+  folders: the system Files app (`vnd.android.document/directory`) and apps such as MiXplorer
+  (`resource/folder`), one entry per app. One app opens directly, with several you choose.
+  Without any, the system's Downloads view opens. Samsung's My Files does not register for
+  opening folders, so Android cannot offer it.
+- With parts arriving over several connections, progress keeps the highest count reported, so
+  the bar never moves back. An empty received file now shows up in the list too.
+- After accepting, every file of the transfer is listed at once, at zero, before its first
+  bytes arrive.
+- The speed shown for a transfer stops counting when the transfer ends. Before, a finished
+  transfer kept dividing by the time since it started, so the speed fell while the page stayed
+  open (42 MB/s shown for a transfer that ran at 1.3 GB/s). A send's speed now counts from its
+  first bytes instead of from the wait for the receiver to accept.
+
+### macOS
+- `scripts/macos-bundle.sh` builds `dist/macos/GlideSend.app` and
+  `GlideSend_<version>_<arch>.dmg`. It adds `NSLocalNetworkUsageDescription` to Info.plist,
+  signs ad hoc (or with `GLIDESEND_SIGN_IDENTITY`), and checks the signature. Bundle name
+  "GlideSend", app icon included, macOS 11 or later.
+
+### Android
+- **Work on the screen that stopped updating after leaving the app (not yet confirmed on a
+  phone).** Dioxus 0.7.10 sends every screen change to the WebView over a local WebSocket and,
+  until the page confirms it, runs nothing else of the app: not the screen, not the receive
+  events, not the notification. Two causes were found:
+  - Android may destroy that socket in the background, and the change on its way was lost.
+    GlideSend now builds Dioxus with the fix used in the Steps, Batna and Kabar apps
+    (`vendor/`, see `vendor/README.md`): changes stay queued until the page confirms them, and
+    a reconnecting page gets them again.
+  - On the Galaxy S24 Ultra the socket survived, and the app still froze: the page confirms a
+    change only when it draws a frame, and a page in the background draws none. The page now
+    applies and confirms changes right away while it is hidden, again when it becomes visible,
+    and 100 ms after a change if no frame came. On the Mac, a window hidden during a 264 MB
+    receive showed the finished transfer when it came back. The phone build with this fix
+    has not been tried on a phone yet.
+- **The screen and notification stopping at 98 % with the app in front.** During back-to-back transfers the phone kept receiving while its screen and
+  notification stayed at 98 %. The exact cause was not caught, so every link between the app
+  and the page now recovers by itself (details in `vendor/README.md`): a change the page has
+  not confirmed within 2 s is sent again; each reconnecting page is handshaked on its own
+  thread with a 10 s limit, so one half-open connection cannot block the next; the page
+  confirms on the socket the change came from; and a restarted server stores its new address
+  before handing it out. Each part has a test that fails without it. On the Galaxy S24 Ultra,
+  8 back-to-back sends of 256 MB with the chat open, then 4 more while the phone sent a file
+  of its own, all reached the end on the screen and in the notification.
+- **Receiving in the background, one transfer after another.** Android freezes an app in the
+  background a few seconds after its service stops, and a frozen app takes no connections, so
+  a sender's second transfer failed. The service now stays up for a minute after the last
+  transfer, with a "GlideSend is ready to receive · Idle: 1 min" notification, then stops.
+  Tested: 3 back-to-back sends of 256 MB to the phone with the app in the background all
+  arrived; before, the second one failed to connect.
+- **Files picked in a chat go to that device.** The picker hands its files over as one batch
+  when it closes, and the batch goes to the chat that opened it. Files shared from another
+  app wait in a card on the Devices page until you choose a device.
+- **The transfer notification shows the transfer.** While sending or receiving, it shows the
+  other device, the file on its way (with "+2 more" for files moving at the same time), a
+  progress bar, the amount moved out of the total in KB, MB or GB, the speed, the folder files
+  are saved to (or come from) and how many files are done. It updates once a second, uses the
+  upload or download icon, and opens the app when tapped. An incoming request shows who wants
+  to send how much. The title carries the numbers ("42% · 120 MB / 286 MB · 21 MB/s"), since
+  Samsung phones show only the title and the bar while it is collapsed; expanded, it adds the
+  time left. Its updates come from the same app loop as the screen, so the frozen screen above
+  froze it too, and the same fix applies.
+- **The transfer service keeps transfers alive in the background.** Android destroys a
+  background app's network connections within about 5 seconds, which broke transfers and left
+  the sender of an unanswered request with "connection reset". The service now also runs
+  while a request waits for an answer and for Quick Save receives, which started without it.
+  Every second the app also checks that something still needs the service and stops it
+  otherwise, so its notification can no longer stay behind after a transfer.
+- `scripts/android-bundle.sh` was run for the first time and fixed against what dx 0.7.10
+  really generates. Each run starts from a fresh generated project, because dx rewrites its
+  Gradle files but keeps Kotlin files copied in by an earlier run. `patch_android_project.py`
+  raises `compileSdk` to 35, needed for `Service.onTimeout(startId, fgsType)`, while
+  `targetSdk` stays at dx's 34. It also adds R8 keep rules for the members Rust calls over JNI.
+- Release signing in `android-bundle.sh` fixed:
+  - `zipalign` now uses `-P 16`, which aligns native libraries to 16 KB. The old `-p` aligned
+    them to 4 KB only.
+  - `zipalign` and `apksigner` are taken from the newest SDK build-tools, so they no longer have
+    to be on `PATH`.
+  - The keystore password is read with `env:`, so it no longer shows up in the process list.
+  - The signature is verified after signing.
+  - The signed APK is copied to `dist/android/GlideSend_<version>_<abi>.apk`.
+  - Without a keystore the script warns that the release APK is unsigned.
+- Checked in the signed release APK:
+  - It is signed with APK Signature Scheme v2 and v3, and it is not debuggable.
+  - `lib/arm64-v8a/libmain.so` has 16 KB-aligned LOAD segments.
+  - The share intents (`SEND`, `SEND_MULTIPLE`) are present.
+  - The permissions `FOREGROUND_SERVICE_DATA_SYNC` and `POST_NOTIFICATIONS` are present.
+  - The service has `foregroundServiceType="dataSync"`.
+  - After R8, the Kotlin classes and members that Rust and wry call over JNI are still present
+    under their names, and the JNI functions are exported.
+- Fixes after the first test on a phone (Galaxy S24 Ultra):
+  - **Media button crashed the app.** It asked the Photo Picker for up to 200 items. The system
+    picker allows at most `MediaStore.getPickImagesMaxLimit()` (100 by default), so androidx
+    threw `IllegalArgumentException` on the UI thread. The picker now uses the system limit.
+    If the Photo Picker is missing, the document picker shows photos and videos instead.
+  - **"System" theme stayed light in dark mode.** dx's Android theme was
+    `Theme.AppCompat.Light`, and for apps that target API 33+ the WebView's
+    `prefers-color-scheme` follows the theme. The theme is now DayNight.
+    `MainActivity` also reports the system dark mode to Rust at start and on every change, so the
+    app switches while it is open. The status bar and navigation bar use the app's colors in
+    both modes.
+  - **One activity per process.** tao/wry start the Rust UI once per process, and a second
+    `initialize_android_context` asserts, so a second or re-created activity closed the app.
+    This could happen in three ways:
+    - Sharing from another app opened a second activity, because `singleTask` was in the
+      reference manifest but never applied.
+    - Changing dark mode, font size, language or display size re-created the activity.
+    - Back finished the activity, and Android before 12 then re-created it on the next launch.
+    Now the activity is `singleTask` and handles those configuration changes itself, and Back
+    moves the app to the background.
+  - **File button** opened the Photo Picker, which shows only photos and videos. It now opens
+    the system document picker for any file type. Media keeps the Photo Picker.
+  - **Crash-proofing:**
+    - Starting the transfer foreground service from the background can be refused on
+      Android 12+. That refusal is now caught, and the transfer goes on without the service.
+    - An unreadable shared or picked item no longer ends the executor thread and the app.
+    - A failed JNI call no longer leaves its Java exception pending.
+  - **Branding:** The app is named "GlideSend" instead of "GlidesendApp". The launcher icon
+    is the GlideSend logo instead of the default Android robot, as an adaptive icon with a themed
+    (monochrome) layer, drawn from vectors only (no bitmaps, so it is sharp at every size; Android
+    7, which has no adaptive icons, gets the whole logo as one vector). The bitmaps dx writes for
+    the icon are removed. Loaded from the APK file as a file manager does (`getPackageArchiveInfo`,
+    `loadIcon`) on the phone and the tablet, it draws the logo. Other devices now see the phone's model (for example
+    "Samsung SM-S928B") instead of "android".
+  - Checked on the phone after these fixes: the Media button opens the picker, the "System"
+    theme follows dark mode, and the phone and the Mac find each other.
+
+### CLI
+- A missing or unreadable input file is named in the error (`cannot read <path>: …`).
+- `glidesend-cli receive --receive-link` also takes files from browsers at `/receive`.
+- When the receiver takes only some of the files, the summary says so:
+  `[COMPLETE] 2 of 3 file(s) (the receiver left out 1), …`. `receive` prints a message as
+  `[MESSAGE] <sender>: <text>`.
+- `receive` says when discovery could not start, and why, instead of running without it.
+
+### Development
+- New tests: `crates/glidesend-core/tests/hardening.rs` (13 tests, among them favorites and
+  certificates, choosing files, and Receive via link), `tests/ranged.rs` (5 tests: parts cover
+  a file exactly, large files sent in parts arrive intact over HTTPS with correct progress, the
+  receiver refuses bad ranges) and unit tests in the core (7) and the app (15). All 50 tests
+  pass; `clippy -D warnings` (desktop and Android) and `cargo fmt --check` are clean.
+- Fast Mode tests: 14 in `fastmode.rs` (the Wi-Fi's channel, then 5 GHz, then any band;
+  refusals, waiting for the group, closing a network made after Stop or left by an earlier run,
+  idle limit, events as Kotlin writes them, QR escaping and drawing, noticing a phone's
+  network), `a_scanned_device_learns_who_scanned_it` and
+  `a_message_comes_with_its_request_and_nothing_is_saved` in `hardening.rs` and
+  `a_message_is_one_text_and_arrives_when_accepted` and
+  `work_started_by_a_closing_dialog_keeps_running` in the app,
+  `a_sender_claiming_a_favorite_without_proof_is_marked_and_changes_nothing` in the app and
+  `starts_next_to_an_app_that_does_not_share_the_port` in the core (macOS) and
+  `clearing_a_chat_forgets_a_device_known_only_from_it` in the app (each fails without its
+  fix), `the_app_goes_out_as_one_apk_named_after_its_version` and
+  `the_logo_is_a_vector_of_the_whole_squircle` in the app. 90 tests in all.
+- Interop with the LocalSend 1.19 app, re-run on the tablet after the changes above, both ways:
+  the GlideSend CLI sent LocalSend 2 files (md5 checked), the GlideSend app sent it a message,
+  and LocalSend sent the CLI a message and a file (md5 checked).
+- `android-bundle.sh` builds with JDK 21 when it is installed (`GLIDESEND_JAVA_HOME` names
+  another): Android's lint stops on JDK 25's version string.
+- `FAST_MODE.md`: the SHAREit-style direct Wi-Fi link: what is built, what was tried on the
+  tablet, the measurements, and what is not built.
+
 ## 0.4.0 (2026-12-04)
 
 Measured results are in [BENCHMARKS.md](BENCHMARKS.md).

@@ -122,9 +122,13 @@ crates/glidesend-core/tests/  acceptance.rs (10), hardening.rs (7)
 crates/glidesend-cli/         `glidesend-cli receive|send|discover`
 crates/glidesend-app/         Dioxus 0.7 GUI (desktop + mobile feature); platform.rs has the JNI
                               entry points (Java_dev_glidesend_app_ZeroCopyPickerBridge_*)
-android/kotlin/dev/glidesend/app/  ZeroCopyPickerBridge.kt, TransferForegroundService.kt
+android/kotlin/dev/glidesend/app/  ZeroCopyPickerBridge.kt, TransferForegroundService.kt,
+                              FastModeHost.kt, FolderOpener.kt, RestartActivity.kt, AppSharer.kt
+android/res/                  theme, app name, launcher icon (vectors only), FileProvider paths
 android/AndroidManifest.patch.xml, scripts/patch_android_project.py  injected into dx's project
+scripts/release.sh            [patch|minor|major]: a new version, then APK + Mac app
 scripts/android-bundle.sh     dx bundle android, then patch, then gradle (+ optional apksigner)
+scripts/macos-bundle.sh       dx bundle macos, Info.plist, the APK inside, codesign, DMG
 scripts/interop_test.sh       both directions vs official localsend-cli v1.19.0 (Linux)
 scripts/bench/                make_data.py, bench.py, wifi_proxy.py, setup_wifi_sim.sh (Linux-only)
 ```
