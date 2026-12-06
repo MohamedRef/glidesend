@@ -1,0 +1,224 @@
+//! Settings → Receive → Save to: the folder received files go to (LocalSend's "Destination").
+//!
+//! By default that is the Downloads folder (Download/GlideSend on Android). The user can pick
+//! another one: on a computer through the system folder dialog, written by path; on Android
+//! through the system folder picker, which hands GlideSend lasting access to the folder's
+//! document tree, written through its provider ([`Documents`], with `SaveFolder.kt`).
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use glidesend_core::{DocumentFolder, Folder};
+
+use crate::platform::{load_pref, save_pref};
+
+/// A folder the user picked to save into.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Picked {
+    pub dir: PathBuf,
+    /// Android: the document tree GlideSend may write to, which `dir` stands for.
+    pub tree: Option<String>,
+}
+
+const PREF: &str = "save_folder";
+
+/// The folder picked earlier, as Settings saved it.
+pub fn load(config_dir: &Path) -> Option<Picked> {
+    let saved = load_pref(config_dir, PREF)?;
+    let (dir, tree) = saved.split_once('\t').unwrap_or((saved.as_str(), ""));
+    (!dir.is_empty()).then(|| Picked {
+        dir: PathBuf::from(dir),
+        tree: (!tree.is_empty()).then(|| tree.to_string()),
+    })
+}
+
+/// Saves the picked folder; `None` goes back to the default.
+pub fn store(config_dir: &Path, picked: Option<&Picked>) {
+    let value = picked
+        .map(|p| format!("{}\t{}", p.dir.to_string_lossy(), p.tree.as_deref().unwrap_or("")))
+        .unwrap_or_default();
+    save_pref(config_dir, PREF, &value);
+}
+
+/// Where files go: `dir`, through the document tree `tree` when there is one.
+pub fn folder(dir: &Path, tree: Option<&str>) -> Folder {
+    Folder { dir: dir.to_path_buf(), documents: documents(tree) }
+}
+
+/// The provider for an Android document tree; `None` (write by path) for no tree.
+pub fn documents(tree: Option<&str>) -> Option<Arc<dyn DocumentFolder>> {
+    let tree = tree?;
+    #[cfg(target_os = "android")]
+    {
+        Some(Arc::new(Documents { tree: tree.to_string() }))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = tree;
+        None
+    }
+}
+
+/// Whether GlideSend can still save into `picked`: the folder is there and, on Android, the
+/// user has not taken the access back.
+pub fn usable(picked: &Picked) -> bool {
+    #[cfg(target_os = "android")]
+    if let Some(tree) = &picked.tree {
+        return crate::platform::call_activity_strings("glideSendSaveFolderUsable", &[tree]).as_deref()
+            == Some("yes");
+    }
+    picked.dir.is_dir()
+}
+
+/// Gives back the access to folders picked before, except `picked` (Android keeps only a limited
+/// number of them). Done at start, while nothing is being received into them: a folder changed
+/// in Settings may still be finishing a transfer.
+pub fn keep_only(picked: Option<&Picked>) {
+    let tree = picked.and_then(|p| p.tree.as_deref()).unwrap_or("");
+    #[cfg(target_os = "android")]
+    let _ = crate::platform::call_activity_strings("keepOnlyGlideSendSaveFolder", &[tree]);
+    #[cfg(not(target_os = "android"))]
+    let _ = tree;
+}
+
+/// What the folder picker gave.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Pick {
+    Folder(Picked),
+    /// Closed without a pick.
+    Nothing,
+    /// A place GlideSend cannot save to (on Android, one outside the device's storage, such as
+    /// a cloud drive).
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Unsupported,
+}
+
+/// Opens the system's folder picker and waits for the user.
+pub async fn pick() -> Pick {
+    #[cfg(target_os = "android")]
+    {
+        use crate::platform::{call_activity_strings, call_activity_void_method};
+        call_activity_void_method("pickGlideSendSaveFolder");
+        // Picking a folder can take a while; after ten minutes it counts as closed.
+        for _ in 0..6000 {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            let answer = call_activity_strings("glideSendSaveFolderAnswer", &[]).unwrap_or_default();
+            match answer.split('\t').collect::<Vec<_>>().as_slice() {
+                ["asking"] => {}
+                ["picked", tree, dir] => {
+                    return Pick::Folder(Picked { dir: PathBuf::from(dir), tree: Some(tree.to_string()) })
+                }
+                ["unsupported"] => return Pick::Unsupported,
+                _ => return Pick::Nothing,
+            }
+        }
+        Pick::Nothing
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        #[cfg(debug_assertions)]
+        if let Some(answer) = crate::devpage::picked_folder() {
+            return match answer {
+                Some(dir) => Pick::Folder(Picked { dir, tree: None }),
+                None => Pick::Nothing,
+            };
+        }
+        match rfd::AsyncFileDialog::new().pick_folder().await {
+            Some(handle) => Pick::Folder(Picked { dir: handle.path().to_path_buf(), tree: None }),
+            None => Pick::Nothing,
+        }
+    }
+}
+
+/// An Android document tree, reached through `SaveFolder.kt`. Every call answers with a
+/// string, "" when it failed.
+#[cfg(target_os = "android")]
+#[derive(Debug)]
+struct Documents {
+    tree: String,
+}
+
+#[cfg(target_os = "android")]
+impl Documents {
+    fn call(&self, method: &str, paths: &[&Path], what: &str) -> std::io::Result<String> {
+        let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+        let mut args: Vec<&str> = vec![&self.tree];
+        args.extend(paths.iter().map(String::as_str));
+        match crate::platform::call_activity_strings(method, &args) {
+            Some(answer) if !answer.is_empty() => Ok(answer),
+            _ => Err(std::io::Error::other(format!("could not {what} in the save folder"))),
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+impl DocumentFolder for Documents {
+    fn create(&self, path: &Path) -> std::io::Result<std::fs::File> {
+        use std::os::fd::FromRawFd;
+        let fd: i32 = self
+            .call("glideSendDocCreate", &[path], "make a file")?
+            .parse()
+            .map_err(|_| std::io::Error::other("the save folder gave no file"))?;
+        if fd < 0 {
+            return Err(std::io::Error::other("the save folder gave no file"));
+        }
+        // SAFETY: SaveFolder.kt detached this descriptor for us (`detachFd`); nothing else owns it.
+        Ok(unsafe { std::fs::File::from_raw_fd(fd) })
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<PathBuf> {
+        self.call("glideSendDocRename", &[from, to], "name a file").map(PathBuf::from)
+    }
+
+    fn remove(&self, path: &Path) -> std::io::Result<()> {
+        self.call("glideSendDocRemove", &[path], "delete a file").map(|_| ())
+    }
+
+    fn files(&self) -> std::io::Result<Vec<(PathBuf, std::time::SystemTime)>> {
+        let listed = self.call("glideSendDocList", &[], "list the files")?;
+        Ok(listed
+            .lines()
+            .filter_map(|line| {
+                let (ms, path) = line.split_once('\t')?;
+                let changed = std::time::UNIX_EPOCH + std::time::Duration::from_millis(ms.parse().ok()?);
+                Some((PathBuf::from(path), changed))
+            })
+            .collect())
+    }
+
+    fn free_space(&self) -> Option<u64> {
+        self.call("glideSendDocFree", &[], "measure the free space").ok()?.parse().ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picked_folder_is_kept_and_cleared() {
+        let dir = std::env::temp_dir().join(format!("ss_savefolder_{}", uuid::Uuid::new_v4()));
+        assert_eq!(load(&dir), None);
+
+        let on_disk = Picked { dir: "/Users/me/Movies/From phone".into(), tree: None };
+        store(&dir, Some(&on_disk));
+        assert_eq!(load(&dir), Some(on_disk));
+
+        let tree = "content://com.android.externalstorage.documents/tree/primary%3AMovies%2FFrom%20phone";
+        let android = Picked { dir: "/storage/emulated/0/Movies/From phone".into(), tree: Some(tree.into()) };
+        store(&dir, Some(&android));
+        assert_eq!(load(&dir), Some(android));
+
+        store(&dir, None);
+        assert_eq!(load(&dir), None);
+    }
+
+    #[test]
+    fn only_a_tree_is_written_through_a_provider() {
+        assert!(folder(Path::new("/tmp/x"), None).documents.is_none());
+        // Off Android there is no provider to reach; the path is used.
+        if !cfg!(target_os = "android") {
+            assert!(folder(Path::new("/tmp/x"), Some("content://t")).documents.is_none());
+        }
+    }
+}

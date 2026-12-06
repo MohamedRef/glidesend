@@ -1,165 +1,3435 @@
-:root {
-  color-scheme: dark light;
-  --bg: #0b1120;
-  --surface: #131c31;
-  --surface-hover: #1c2942;
-  --border: #263554;
-  --text: #f1f5f9;
-  --muted: #94a3b8;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --success: #10b981;
-  --danger: #ef4444;
+/*
+ * GlideSend: devices listed like chats, each with a conversation of everything sent and
+ * received. Colors are a Material 3 scheme from a teal seed (light and dark); the navigation
+ * rail, settings cards with 150px controls and buttons keep Material 3 sizes.
+ */
+
+/* ---------- Color schemes ---------- */
+
+.app {
+  color-scheme: light;
+  --primary: #006a60;
+  --on-primary: #ffffff;
+  --primary-container: #9ef2e4;
+  --inverse-primary: #82d5c8;
+  --secondary: #4a635f;
+  --secondary-container: #cce8e2;
+  --on-secondary-container: #051f1c;
+  --surface: #f4fbf8;
+  --on-surface: #171d1c;
+  --on-surface-variant: #3f4947;
+  --outline: #6f7977;
+  --outline-variant: #bec9c6;
+  --surface-container-low: #eff5f2;
+  --surface-container: #e9efec;
+  --surface-container-high: #e3eae7;
+  --surface-container-highest: #dde4e1;
+  --error: #ba1a1a;
+  --on-error: #ffffff;
+  --inverse-surface: #2b3230;
+  --on-inverse-surface: #ecf2ef;
+  --rail: #e8f4f0;
+  --badge: #dbefeb;
+  --grey: #8a9491;
+  /* Light: raised tiles are pale cards with a soft shadow and teal text. */
+  --tile-bg: var(--surface-container-low);
+  --tile-fg: var(--primary);
+  --tile-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 3px 1px rgba(0, 0, 0, 0.08);
+  --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23051f1c' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
 }
 
-* {
-  box-sizing: border-box;
+.app[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #82d5c8;
+  --on-primary: #003731;
+  --primary-container: #005048;
+  --inverse-primary: #006a60;
+  --secondary: #b1ccc6;
+  --secondary-container: #334b47;
+  --on-secondary-container: #cce8e2;
+  --surface: #0e1513;
+  --on-surface: #dee4e1;
+  --on-surface-variant: #bec9c6;
+  --outline: #899390;
+  --outline-variant: #3f4947;
+  --surface-container-low: #171d1c;
+  --surface-container: #1b2120;
+  --surface-container-high: #252b2a;
+  --surface-container-highest: #303635;
+  --error: #ffb4ab;
+  --on-error: #690005;
+  --inverse-surface: #dee4e1;
+  --on-inverse-surface: #2b3230;
+  --rail: #141f1c;
+  --badge: #70817e;
+  --grey: #8e9895;
+  /* Dark: raised tiles are filled with the secondary container, no shadow. */
+  --tile-bg: var(--secondary-container);
+  --tile-fg: var(--on-secondary-container);
+  --tile-shadow: none;
+  --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23cce8e2' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  .app[data-theme="system"] {
+    color-scheme: dark;
+    --primary: #82d5c8;
+    --on-primary: #003731;
+    --primary-container: #005048;
+    --inverse-primary: #006a60;
+    --secondary: #b1ccc6;
+    --secondary-container: #334b47;
+    --on-secondary-container: #cce8e2;
+    --surface: #0e1513;
+    --on-surface: #dee4e1;
+    --on-surface-variant: #bec9c6;
+    --outline: #899390;
+    --outline-variant: #3f4947;
+    --surface-container-low: #171d1c;
+    --surface-container: #1b2120;
+    --surface-container-high: #252b2a;
+    --surface-container-highest: #303635;
+    --error: #ffb4ab;
+    --on-error: #690005;
+    --inverse-surface: #dee4e1;
+    --on-inverse-surface: #2b3230;
+    --rail: #141f1c;
+    --badge: #70817e;
+    --grey: #8e9895;
+    --tile-bg: var(--secondary-container);
+    --tile-fg: var(--on-secondary-container);
+    --tile-shadow: none;
+    --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23cce8e2' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
+  }
+}
+
+/* ---------- Base ---------- */
+
+html,
+body {
   margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.app {
+  display: flex;
+  height: 100vh;
+  background: var(--surface);
+  color: var(--on-surface);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Noto Sans Arabic",
+    "Geeza Pro", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.43;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+.selectable,
+.selectable * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
   padding: 0;
 }
 
-body {
-  font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100vh;
+button:disabled {
+  cursor: default;
 }
 
-.app-shell {
-  max-width: 860px;
+/* Accept while the files chosen do not fit, or none is chosen. */
+.elevated-btn:disabled {
+  opacity: 0.38;
+  box-shadow: none;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 4px;
+}
+
+:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--on-surface) 22%, transparent);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.title-large {
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 28px;
+}
+
+.title-medium {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.body-small {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.muted {
+  color: var(--on-surface-variant);
+}
+
+.center {
+  text-align: center;
+}
+
+.px-15 {
+  padding: 0 15px;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* A soft state layer for anything pressable, as Material ink does. */
+.rail-item .nav-pill,
+.navbar-item .nav-pill,
+.icon-btn,
+.text-btn,
+.elevated-btn,
+.segment {
+  position: relative;
+  overflow: hidden;
+}
+
+.rail-item .nav-pill::after,
+.navbar-item .nav-pill::after,
+.icon-btn::after,
+.text-btn::after,
+.elevated-btn::after,
+.segment::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 150ms ease;
+  pointer-events: none;
+}
+
+.rail-item:hover .nav-pill::after,
+.navbar-item:hover .nav-pill::after,
+.icon-btn:hover::after,
+.text-btn:hover::after,
+.elevated-btn:hover::after,
+.segment:hover::after {
+  opacity: 0.08;
+}
+
+.rail-item:active .nav-pill::after,
+.navbar-item:active .nav-pill::after,
+.icon-btn:active::after,
+.text-btn:active::after,
+.elevated-btn:active::after,
+.segment:active::after {
+  opacity: 0.12;
+}
+
+/* ---------- Navigation: extended rail (>= 800px) ---------- */
+
+.rail {
+  flex: none;
+  width: 256px;
+  background: var(--rail);
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 20px;
+  transition: width 200ms ease;
+}
+
+.rail-title {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 40px;
+  padding: 20px 0;
+  text-align: center;
+  letter-spacing: -0.2px;
+}
+
+.rail-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding-inline-start: 12px;
+  color: var(--on-surface-variant);
+  text-align: start;
+}
+
+.rail-item + .rail-item {
+  margin-top: 4px;
+}
+
+.nav-pill {
+  width: 56px;
+  height: 32px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.rail-item .nav-label {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+}
+
+.rail-item.active,
+.navbar-item.active {
+  color: var(--on-surface);
+}
+
+.rail-item.active .nav-pill,
+.navbar-item.active .nav-pill {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+}
+
+.navbar {
+  display: none;
+}
+
+/* Compact rail (700-799px): icons with their labels below, 80px wide. */
+@media (max-width: 799px) {
+  .rail {
+    width: 80px;
+    padding-top: 20px;
+  }
+
+  .rail-title {
+    display: none;
+  }
+
+  .rail-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    height: auto;
+    padding: 4px 0 12px;
+    text-align: center;
+  }
+
+  .rail-item .nav-label {
+    font-size: 12px;
+    font-weight: 500;
+  }
+}
+
+/* Phones (< 700px): a bottom navigation bar, 80px high. */
+@media (max-width: 699px) {
+  .rail {
+    display: none;
+  }
+
+  .content {
+    padding-bottom: 80px;
+  }
+
+  .navbar {
+    display: flex;
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    height: 80px;
+    background: var(--surface-container);
+    z-index: 20;
+  }
+
+  .navbar-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: var(--on-surface-variant);
+  }
+
+  .navbar-item .nav-pill {
+    width: 64px;
+  }
+
+  .navbar-item .nav-label {
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .navbar-item.active .nav-label {
+    font-weight: 700;
+  }
+}
+
+/* ---------- Pages ---------- */
+
+.tab {
+  animation: page-in 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fade-in {
+  animation: fade-in 300ms ease-out both;
+}
+
+.delay-200 {
+  animation-delay: 200ms;
+}
+
+.delay-500 {
+  animation-delay: 500ms;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.list-view {
+  max-width: 600px;
   margin: 0 auto;
-  padding: 20px 16px 96px;
 }
 
-.top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
+/* ---------- This device: emblem, Quick Save ---------- */
+
+.emblem {
+  display: inline-block;
+  color: var(--primary);
+  transition: color 300ms ease;
 }
 
-.brand {
-  display: flex;
+.emblem:not(.live) {
+  color: var(--outline);
+}
+
+.emblem svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.emblem-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.emblem-halo.outer {
+  fill-opacity: 0.1;
+}
+
+.emblem-halo.inner {
+  fill-opacity: 0.18;
+}
+
+/* The halo breathes a few times when receiving starts, then rests on its last frame. An endless
+   animation keeps the WebView drawing every frame: on the tablet, about 110 frames a second and
+   80% of a core while nothing happened. */
+.emblem.live .emblem-halo.outer {
+  animation: breathe 3.2s ease-in-out 3 forwards;
+}
+
+.emblem.live .emblem-halo.inner {
+  animation: breathe 3.2s ease-in-out 0.45s 3 forwards;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(0.95);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  overflow: hidden;
+  height: 34px;
+}
+
+.segment {
+  min-width: 84px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--on-surface);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.segment + .segment {
+  border-inline-start: 1px solid var(--outline);
+}
+
+.segment.selected {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.info-card {
+  padding: 15px;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+
+.info-grid > span:nth-child(odd) {
+  color: var(--on-surface-variant);
+}
+
+/* ---------- Shared building blocks ---------- */
+
+.card {
+  background: var(--surface-container-low);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  color: var(--on-surface-variant);
+  flex: none;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.icon-btn.secondary {
+  color: var(--secondary);
+}
+
+.icon-btn.selected {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.icon-btn.small {
+  width: 32px;
+  height: 32px;
+}
+
+.icon-btn.spinning .icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.text-btn {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  color: var(--primary);
+}
+
+.text-btn.plain {
+  color: var(--on-surface);
+}
+
+.text-btn.on-inverse {
+  color: var(--inverse-primary);
+}
+
+.text-btn:disabled {
+  opacity: 0.38;
+}
+
+.elevated-btn {
+  height: 40px;
+  padding: 0 24px 0 16px;
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
+  transition: box-shadow 150ms ease;
+}
+
+[dir="rtl"] .elevated-btn {
+  padding: 0 16px 0 24px;
+}
+
+.elevated-btn:hover {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px 2px rgba(0, 0, 0, 0.15);
+}
+
+.elevated-btn.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.elevated-btn.error {
+  background: var(--error);
+  color: var(--on-error);
+}
+
+.filled-field {
+  width: 100%;
+  height: 50px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 5px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 15px;
+  transition: box-shadow 150ms ease;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.filled-field:focus {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.filled-field::placeholder {
+  color: color-mix(in srgb, var(--on-secondary-container) 55%, transparent);
+}
+
+.filled-field.center {
+  text-align: center;
+}
+
+.filled-field.multiline {
+  height: auto;
+  min-height: 120px;
+  padding: 12px 14px;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.field-row {
+  display: flex;
   gap: 10px;
 }
 
-.badge {
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(59, 130, 246, 0.18);
-  color: #93c5fd;
-  border: 1px solid rgba(59, 130, 246, 0.35);
+.filled-field.grow {
+  flex: 1;
 }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 18px;
-  margin-bottom: 16px;
+.filled-field.port {
+  width: 96px;
+  flex: none;
+  text-align: center;
 }
 
-.card-title {
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 15px 10px;
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  font-size: 13px;
+}
+
+.notice .icon {
+  color: var(--primary);
+  margin-top: 1px;
+}
+
+/* ---------- Files waiting for a device, link share ---------- */
+
+.selection-card {
+  margin: 0 15px 10px;
+  padding: 5px 0 15px;
+  padding-inline-start: 15px;
+  animation: tile-in 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.selection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.thumb-strip {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  padding-inline-end: 15px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+}
+
+.thumb {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--surface-container-highest);
+  color: var(--on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding-inline-end: 15px;
+}
+
+/* Stop sharing sits apart, at the start of the row. */
+.selection-stop {
+  margin-inline-end: auto;
+}
+
+.devices-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-block: 10px;
+  padding-inline: 15px 10px;
+}
+
+.devices-head .title-medium {
+  margin-inline-end: 8px;
+}
+
+.link-text {
+  color: var(--primary);
   font-size: 16px;
-  font-weight: 600;
-  margin-bottom: 12px;
+  font-weight: 500;
+  direction: ltr;
+  text-align: start;
 }
 
-.btn-row {
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cycle {
+  0% {
+    opacity: 0;
+  }
+  6%,
+  25% {
+    opacity: 1;
+  }
+  31%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Read by accessibility services, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.badges {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
 
-.btn {
-  cursor: pointer;
-  border: 1px solid var(--border);
-  background: var(--surface-hover);
-  color: var(--text);
-  padding: 10px 16px;
-  border-radius: 12px;
+.badge {
+  padding: 0 8px;
+  border-radius: 5px;
+  background: var(--badge);
+  color: var(--on-secondary-container);
   font-size: 14px;
-  font-weight: 500;
-  transition: background 0.15s ease;
+  line-height: 20px;
+  white-space: nowrap;
 }
 
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
+.help-text {
+  margin: 10px 0 0;
+  padding: 0 15px;
+  text-align: center;
+  color: var(--grey);
 }
 
-.btn-primary:hover {
-  background: var(--accent-hover);
-}
+/* ---------- Dialogs ---------- */
 
-.btn-danger {
-  background: rgba(239, 68, 68, 0.16);
-  border-color: rgba(239, 68, 68, 0.4);
-  color: #fca5a5;
-}
-
-.list-item {
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.42);
   display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fade-in 180ms ease-out;
+}
+
+.dialog {
+  width: min(420px, 100%);
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  border-radius: 28px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+  animation: dialog-in 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.dialog-title {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 400;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ---------- Progress bars ---------- */
+
+.progress-bar {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--secondary-container);
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--primary);
+  transition: width 250ms linear;
+}
+
+/* Where a transfer that stopped got to. */
+.progress-bar.stopped .progress-bar-fill {
+  background: var(--outline);
+}
+
+.progress-bar.thin {
+  height: 4px;
+  border-radius: 2px;
+  margin-top: 4px;
+}
+
+.progress-bar.thin .progress-bar-fill {
+  border-radius: 2px;
+}
+
+/* ---------- Devices and their chats ---------- */
+
+/* The list and the open chat scroll on their own. */
+.content.devices-content {
+  overflow: hidden;
+}
+
+.devices {
+  display: flex;
+  height: 100%;
+}
+
+.device-pane {
+  flex: none;
+  width: 380px;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--outline-variant);
+}
+
+.chat-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Below 1000px one pane at a time: the list, or the open chat. */
+@media (max-width: 999px) {
+  .device-pane {
+    width: 100%;
+    border-inline-end: none;
+  }
+
+  .chat-pane,
+  .devices.chat-open .device-pane {
+    display: none;
+  }
+
+  .devices.chat-open .chat-pane {
+    display: flex;
+    width: 100%;
+  }
+}
+
+/* On phones the open chat covers the whole screen, the bottom bar included. */
+@media (max-width: 699px) {
+  .devices.chat-open .chat-pane {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: var(--surface);
+    animation: page-in 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+.me-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 15px 10px;
+  padding: 12px 10px 12px 14px;
+  border-radius: 18px;
+  background: var(--tile-bg);
+  color: var(--on-surface);
+  box-shadow: var(--tile-shadow);
+}
+
+[dir="rtl"] .me-card {
+  padding: 12px 14px 12px 10px;
+}
+
+.me-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The device's name, tapped to rename it. */
+.me-alias {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.me-alias-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.me-alias .icon {
+  flex: none;
+  color: var(--on-surface-variant);
+}
+
+.me-alias-field {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--on-surface);
+  font: inherit;
+  font-size: 18px;
+  line-height: 26px;
+  outline: none;
+}
+
+.me-badges {
+  margin-top: 6px;
+}
+
+.me-sub {
+  font-size: 13px;
+  color: var(--on-surface-variant);
+}
+
+/* The Receive switch on the device's own card. */
+.me-receive {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.me-receive-label {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--on-surface-variant);
+}
+
+.device-list .info-card {
+  margin: 0 15px 10px;
+}
+
+.notice.error,
+.notice.error .icon {
+  color: var(--error);
+}
+
+.quick-save-row {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  margin: 0 15px 6px;
+  padding: 6px 4px;
+}
+
+.quick-save-label {
+  font-weight: 500;
+}
+
+.quick-save-row .segment {
+  min-width: 64px;
+}
+
+/* Choose files first, then tap a device. */
+.send-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 15px 10px;
+}
+
+.send-chip {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 4px;
+  border: none;
+  border-radius: 16px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.send-chip:hover {
+  filter: brightness(0.96);
+}
+
+.send-chip .icon {
+  color: var(--primary);
+}
+
+/* "Send GlideSend": the app itself, for a phone that does not have it (as in SHAREit). */
+.share-app-row {
+  display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border);
-  margin-bottom: 8px;
+  width: calc(100% - 30px);
+  margin: 0 15px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 16px;
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.muted {
-  color: var(--muted);
+.share-app-row:hover {
+  background: var(--surface-container);
+}
+
+.share-app-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.share-app-title {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.share-app-sub {
+  color: var(--on-surface-variant);
   font-size: 13px;
 }
 
-.progress-track {
+.share-app-go {
+  display: inline-flex;
+  color: var(--on-surface-variant);
+}
+
+/* The logo as a vector (APP_LOGO_SVG in ui.rs). */
+.app-logo {
+  flex: none;
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+}
+
+.app-logo.large {
+  width: 56px;
+  height: 56px;
+}
+
+.app-logo svg {
+  display: block;
   width: 100%;
-  height: 8px;
-  background: #0f172a;
-  border-radius: 999px;
+  height: 100%;
+}
+
+.share-app-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.share-app-head .muted {
+  font-size: 13px;
+  text-align: start;
+}
+
+.share-app-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.share-app-options .app-row:hover:not(:disabled) {
+  background: var(--secondary-container);
+}
+
+.share-app-options .app-row:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.error-text {
+  color: var(--error);
+  font-size: 14px;
+}
+
+/* The link share's code: a phone's camera opens the link from it. */
+.share-qr {
+  background: #fff;
+  border-radius: 14px;
+  padding: 4px;
+  width: min(168px, 46vw);
+  margin: 6px auto 2px;
+}
+
+.share-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The files chosen so far, under the card's title. */
+.selection-meta {
+  margin: 2px 0 8px;
+  color: var(--on-surface-variant);
+  font-size: 13px;
+}
+
+.devices-head .title-medium {
+  flex: 1;
+}
+
+.device-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 8px;
+}
+
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 16px;
+  color: var(--on-surface);
+  text-align: start;
+  transition: background-color 150ms ease;
+  animation: tile-in 240ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.device-row:hover {
+  background: var(--surface-container);
+}
+
+.device-row.selected {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.device-row.asking {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.device-row.placeholder {
+  margin: 0 8px;
+  width: calc(100% - 16px);
+  opacity: 0.55;
+  animation: none;
+  cursor: default;
+}
+
+.device-row.placeholder:hover {
+  background: none;
+}
+
+.device-avatar {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-container);
+  color: var(--primary);
+}
+
+.device-avatar.small {
+  width: 40px;
+  height: 40px;
+}
+
+/* Three rounds (24 s), then the phone stays: endless, it would keep the page drawing. */
+.device-avatar.cycling .icon {
+  position: absolute;
+  opacity: 0;
+  animation: cycle 8s ease-in-out 3;
+}
+
+.device-avatar.cycling .icon:first-child {
+  opacity: 1;
+}
+
+.device-avatar.cycling .icon:nth-child(2) {
+  animation-delay: 2s;
+}
+
+.device-avatar.cycling .icon:nth-child(3) {
+  animation-delay: 4s;
+}
+
+.device-avatar.cycling .icon:nth-child(4) {
+  animation-delay: 6s;
+}
+
+/* Found on the network now. */
+.online-dot {
+  position: absolute;
+  bottom: 1px;
+  inset-inline-end: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #2fbf71;
+  border: 2px solid var(--surface);
+}
+
+.device-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.device-row-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.device-row-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 500;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-row-time {
+  flex: none;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.device-row-line {
+  font-size: 13px;
+  color: var(--on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-row-line.busy {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.device-row .badge {
+  flex: none;
+  font-size: 12px;
+}
+
+.chat-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 40px;
+  text-align: center;
+  color: var(--on-surface-variant);
+}
+
+.chat-placeholder .title-medium {
+  color: var(--on-surface);
   margin-top: 8px;
 }
 
-.progress-fill {
+.chat-placeholder .muted {
+  max-width: 380px;
+}
+
+.chat {
+  flex: 1;
+  min-height: 0;
   height: 100%;
-  background: var(--success);
-  transition: width 0.15s linear;
-}
-
-.bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
   display: flex;
-  justify-content: space-around;
-  background: rgba(19, 28, 49, 0.96);
-  border-top: 1px solid var(--border);
-  padding: 10px 12px;
-  backdrop-filter: blur(10px);
+  flex-direction: column;
+  background: var(--surface);
 }
 
-.tab-btn {
-  background: transparent;
-  border: none;
-  color: var(--muted);
+/* Fast Mode with this device, under the chat's bar (see ChatView). */
+.link-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 12px 6px 16px;
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+  color: var(--on-surface-variant);
+}
+
+.link-strip.on {
+  background: var(--primary-container);
+  color: var(--on-surface);
+}
+
+.link-strip > .icon {
+  flex: none;
+  color: var(--primary);
+}
+
+.link-strip-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.link-strip-title {
   font-size: 14px;
-  font-weight: 600;
-  padding: 8px 16px;
-  border-radius: 10px;
+  font-weight: 500;
+  color: var(--on-surface);
+}
+
+.link-strip.on .link-strip-title {
+  color: inherit;
+}
+
+.link-strip-line {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-strip-again {
+  flex: none;
+  color: var(--primary);
+}
+
+.link-strip .switch {
+  flex: none;
+}
+
+.chat-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  padding-inline: 4px 8px;
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+}
+
+.chat-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-alias {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 22px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-sub {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Arrows that point along the reading direction. */
+.flip-rtl {
+  display: inline-flex;
+}
+
+[dir="rtl"] .flip-rtl {
+  transform: scaleX(-1);
+}
+
+/* Newest at the bottom: the list is laid out from the bottom up, so it stays scrolled to the
+   newest message as messages arrive. */
+.chat-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  padding: 14px 12px 10px;
+}
+
+.chat-empty {
+  margin: auto;
+  max-width: 360px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--on-surface-variant);
+}
+
+.chat-empty .icon {
+  color: var(--primary);
+}
+
+.bubble-row {
+  display: flex;
+}
+
+.bubble-row.out {
+  justify-content: flex-end;
+}
+
+.bubble-row.in {
+  justify-content: flex-start;
+}
+
+.bubble {
+  width: fit-content;
+  min-width: 200px;
+  max-width: min(440px, 88%);
+  padding: 10px 12px 6px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--on-surface);
+  animation: bubble-in 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.bubble-row.out .bubble {
+  background: var(--primary-container);
+  border-end-end-radius: 6px;
+}
+
+.bubble-row.in .bubble {
+  background: var(--surface-container-high);
+  border-end-start-radius: 6px;
+}
+
+.bubble.ended {
+  opacity: 0.8;
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bubble-text {
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bubble-files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.file-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.file-line.openable {
   cursor: pointer;
 }
 
-.tab-btn.active {
-  color: #ffffff;
-  background: var(--accent);
+.file-line.openable:hover {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+}
+
+.file-icon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.file-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.file-name {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-size {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.file-done {
+  display: inline-flex;
+  color: var(--primary);
+}
+
+.more-files {
+  align-self: flex-start;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--primary);
+}
+
+.bubble-meta {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+/* A send that went on from what an earlier, broken try had delivered. */
+.bubble-meta.resumed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--primary);
+}
+
+/* Where received files were saved: "Saved in Download › GlideSend". */
+.bubble-meta.saved-where {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.saved-place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--on-surface);
+}
+
+.bubble-foot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.bubble-status {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bubble-time {
+  flex: none;
+}
+
+.bubble-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--error);
+}
+
+.bubble-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.bubble-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.bubble-actions .text-btn {
+  height: 34px;
+  padding: 0 10px;
+}
+
+.composer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+}
+
+.composer-btn {
+  flex: none;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 21px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-weight: 500;
+}
+
+.composer-label {
+  font-size: 13px;
+}
+
+.composer-input {
+  flex: 1;
+  min-width: 60px;
+  height: 42px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 21px;
+  background: var(--surface-container-highest);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.composer-input:focus {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.send-btn {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-container-highest);
+  color: var(--outline);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.send-btn.ready {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+@media (max-width: 699px) {
+  .composer-label {
+    display: none;
+  }
+
+  .composer-btn {
+    width: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* A request from another device, over any page but its own chat. */
+.request-banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 55;
+  width: min(560px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 20px;
+  background: var(--inverse-surface);
+  color: var(--on-inverse-surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  animation: banner-in 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.request-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-align: start;
+}
+
+.request-text {
+  font-size: 14px;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.request-warning {
+  display: block;
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.request-message {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin-top: 2px;
+  opacity: 0.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.request-actions {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (max-width: 699px) {
+  .request-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .request-actions {
+    justify-content: flex-end;
+  }
+}
+
+/* ---------- Settings ---------- */
+
+.settings {
+  padding: 40px 15px;
+}
+
+.settings-section {
+  margin-bottom: 15px;
+  padding: 15px 15px 0;
+}
+
+.settings-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 15px;
+}
+
+.settings-entry-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-entry-control {
+  width: 150px;
+  flex: none;
+}
+
+.value-box {
+  height: 50px;
+  border-radius: 5px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  font-size: 16px;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dropdown {
+  width: 100%;
+  height: 50px;
+  border: none;
+  border-radius: 5px;
+  background-color: var(--secondary-container);
+  color: var(--on-secondary-container);
+  padding: 0 34px 0 14px;
+  appearance: none;
+  -webkit-appearance: none;
+  font-size: 16px;
+  font-weight: 500;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+  background-image: var(--dropdown-arrow);
+  background-repeat: no-repeat;
+  background-size: 22px;
+  background-position: right 8px center;
+}
+
+[dir="rtl"] .dropdown {
+  padding: 0 14px 0 34px;
+  background-position: left 8px center;
+}
+
+.dropdown:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--primary);
+  outline: none;
+}
+
+.switch-box {
+  padding: 0;
+}
+
+.switch {
+  position: relative;
+  width: 52px;
+  height: 32px;
+  border-radius: 16px;
+  border: 2px solid var(--outline);
+  background: var(--surface);
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 6px;
+  inset-inline-start: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--outline);
+  transition: inset-inline-start 200ms cubic-bezier(0.2, 0, 0, 1), width 200ms ease, height 200ms ease,
+    top 200ms ease, background-color 200ms ease;
+}
+
+.switch.on {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.switch.on .switch-thumb {
+  top: 2px;
+  inset-inline-start: 22px;
+  width: 24px;
+  height: 24px;
+  background: var(--on-primary);
+}
+
+.switch:disabled {
+  opacity: 0.38;
+}
+
+/* ---------- Snackbar ---------- */
+
+.snackbar {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  max-width: min(560px, calc(100% - 32px));
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+  padding-inline: 16px 8px;
+  border-radius: 4px;
+  background: var(--inverse-surface);
+  color: var(--on-inverse-surface);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  animation: snack-in 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.snackbar-text {
+  flex: 1;
+}
+
+@keyframes snack-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (max-width: 699px) {
+  .snackbar {
+    bottom: 96px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Writing a message to send. */
+.text-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.text-area {
+  width: 100%;
+  min-height: 140px;
+  max-height: 50vh;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.45;
+}
+
+.dialog-actions .grow {
+  flex: 1;
+}
+
+/* Installed apps to send (Android). */
+.apps-dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+}
+
+.apps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 120px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.app-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.app-row.chosen {
+  background: var(--secondary-container);
+}
+
+.app-row .icon {
+  color: var(--primary);
+}
+
+.app-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-row-sub {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  text-align: start;
+}
+
+/* Favorites: the heart on device rows, in the chat bar and the favorites list. */
+.fav-mark {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: 4px;
+  color: var(--primary);
+}
+
+.icon-btn.fav-on {
+  color: var(--primary);
+}
+
+.app-row .fav-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  padding: 0;
+}
+
+.app-row .fav-open .icon {
+  color: inherit;
+}
+
+.quick-save-row {
+  flex-wrap: wrap;
+}
+
+.quick-save-row .segment {
+  min-width: 0;
+  padding: 0 12px;
+}
+
+/* Device rows: badges under the text, and the info button over the row's end. */
+.device-row-wrap {
+  position: relative;
+}
+
+.device-row-wrap > .device-row {
+  padding-inline-end: 52px;
+}
+
+.device-row-wrap > .row-info {
+  position: absolute;
+  inset-inline-end: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Reconnect on a device whose Fast Mode link ended: a small tonal button before the info one. */
+.device-row-wrap > .row-again {
+  position: absolute;
+  inset-inline-end: 56px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 16px;
+  color: var(--on-secondary-container, inherit);
+  background: var(--secondary-container);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Disconnect: the same pill, in the error tone, as ending a link cuts the device off. */
+.device-row-wrap > .row-unlink {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 14%, var(--surface));
+}
+
+.device-row-wrap > .row-unlink:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.device-row-wrap:has(> .row-again) > .device-row {
+  padding-inline-end: 176px;
+}
+
+.device-row-title {
+  flex: 0 1 auto;
+}
+
+.device-row-time {
+  margin-inline-start: auto;
+}
+
+.row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.row-badges .badge {
+  font-size: 12px;
+  line-height: 18px;
+  padding: 0 6px;
+}
+
+[dir="rtl"] .row-badges {
+  justify-content: flex-end;
+}
+
+/* Send-mode menu under the gear. */
+.menu-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline-end: 0;
+  z-index: 41;
+  min-width: 220px;
+  padding: 6px 0;
+  border-radius: 12px;
+  background: var(--surface-container);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: none;
+  background: transparent;
+  color: var(--on-surface);
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: var(--surface-container-high);
+}
+
+.menu-check {
+  width: 18px;
+  display: inline-flex;
+  color: var(--primary);
+}
+
+/* A chat's menu: an icon, the choice with a line on its current state, and a switch for
+   a choice that is on or off. */
+.chat-menu {
+  width: min(340px, calc(100vw - 32px));
+  padding: 8px 0;
+  border-radius: 16px;
+  background: var(--surface-container-high);
+}
+
+.chat-menu .menu-item {
+  gap: 14px;
+  min-height: 52px;
+  padding: 10px 16px;
+  white-space: normal;
+}
+
+.chat-menu .menu-item:hover {
+  background: var(--surface-container-highest, var(--surface-container));
+}
+
+.menu-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  color: var(--on-surface-variant);
+}
+
+.menu-icon.on {
+  color: var(--primary);
+}
+
+.menu-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menu-title {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.menu-hint {
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--on-surface-variant);
+}
+
+.menu-item .switch {
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.menu-divider {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--outline-variant);
+}
+
+/* Next to the name of a device received from without asking. */
+.trust-mark {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-inline-start: 6px;
+  color: var(--primary);
+}
+
+/* Device info and Troubleshoot. */
+.device-info .fingerprint {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.troubleshoot-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.troubleshoot .tip {
+  padding: 8px 4px 10px;
+}
+
+.tip-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.tip-body {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--on-surface-variant);
+}
+
+.dialog-actions {
+  flex-wrap: wrap;
+}
+
+.dialog-actions .text-btn {
+  white-space: nowrap;
+}
+
+/* Choosing which files of a request to take. */
+.file-line.choosable {
+  cursor: pointer;
+}
+
+.file-line.left-out {
+  opacity: 0.45;
+}
+
+.file-line.left-out .file-name {
+  text-decoration: line-through;
+}
+
+.file-check {
+  display: inline-flex;
+  color: var(--primary);
+}
+
+.file-check.off {
+  color: var(--on-surface-variant);
+}
+
+.bubble-hint {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  margin-top: 4px;
+}
+
+/* A request close to (or over) the free space here: a meter, and picks of what fits. */
+.space {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-container-high);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.space-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+}
+
+.space-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-container-highest);
+  overflow: hidden;
+}
+
+.space-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--primary);
+  transition: width 200ms ease-out, background-color 200ms;
+}
+
+.space.over .space-fill {
+  background: var(--error);
+}
+
+.space-note {
+  font-size: 13px;
+}
+
+.space.over .space-note {
+  color: var(--error);
+}
+
+.space-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.space-pick {
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--on-surface);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.space-pick.on {
+  border-color: transparent;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+/* Taking items out of the waiting selection. */
+.thumb.removable {
+  position: relative;
+  cursor: pointer;
+  border: none;
+  font: inherit;
+  color: inherit;
+}
+
+.thumb-remove {
+  position: absolute;
+  top: -4px;
+  inset-inline-end: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--error);
+  color: var(--on-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.thumb-remove .icon {
+  color: #fff;
+}
+
+/* ---------- Fast Mode ---------- */
+
+.fast-dialog {
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+/* Black on white in both themes, with the code's own margin, so phone cameras read it. */
+.fast-qr {
+  background: #fff;
+  border-radius: 16px;
+  padding: 4px;
+  width: min(232px, 64vw);
+  margin: 0 auto;
+}
+
+.fast-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.fast-info .fast-pass {
+  font-family: ui-monospace, Menlo, monospace;
+  letter-spacing: 0.04em;
+}
+
+.fast-steps {
+  margin: 0;
+  padding-inline-start: 22px;
+  display: grid;
+  gap: 6px;
+}
+
+.fast-joined {
+  margin: 0;
+}
+
+.fast-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 15px 10px;
+  padding: 10px 6px;
+  padding-inline-start: 15px;
+  animation: tile-in 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.fast-card > .icon {
+  color: var(--primary);
+  flex: none;
+}
+
+.fast-card-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.fast-card-title {
+  font-weight: 500;
+}
+
+.fast-card-line {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fast-card.failed > .icon {
+  color: var(--error);
+}
+
+.fast-card-why {
+  font-size: 13px;
+}
+
+/* Show code / Scan code: the two ways into Fast Mode, as SHAREit's Receive and Send. */
+.fast-choices {
+  display: grid;
+  gap: 10px;
+}
+
+.fast-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: none;
+  border-radius: 16px;
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fast-choice > .icon {
+  color: var(--primary);
+  flex: none;
+}
+
+.fast-choice-text {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.fast-choice-title {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+/* ---------- Fast Mode lines in a chat ---------- */
+
+/* Connected and Disconnected, centred between the messages, as a chat app marks the day. */
+.link-line {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 90%;
+  padding: 5px 12px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--on-surface-variant);
+  background: var(--surface-container-high);
+}
+
+.link-chip.on {
+  color: var(--on-secondary-container, var(--on-surface-variant));
+  background: var(--secondary-container);
+}
+
+.link-time {
+  opacity: 0.75;
+}
+
+.link-again {
+  padding: 0 20px;
+}
+
+.link-hint {
+  max-width: 320px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+}
+
+/* Joined and Left: quieter than the Fast Mode lines, a lit dot when the device came. */
+.presence-line {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 8px auto;
+  max-width: 90%;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+}
+
+.presence-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.presence-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--outline);
+}
+
+.presence-dot.on {
+  background: var(--primary);
+}
+
+/* ---------- Code scanner ---------- */
+
+.scan-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: #000;
+  color: #fff;
+  animation: fade-in 180ms ease-out;
+}
+
+.scan-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Hidden until the camera's pictures come: an empty video shows Android WebView's play icon. */
+.scan-video:not([data-live]) {
+  visibility: hidden;
+}
+
+/* The corner brackets. The page places them by their centre, size and turn: they wait in the
+   middle, glide onto a code as soon as the camera finds one, follow it, and lock onto it. */
+.scan-target {
+  --scan-color: rgba(255, 255, 255, 0.96);
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transition:
+    transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.scan-target:not([data-state]) {
+  visibility: hidden;
+}
+
+/* Back to the middle unhurried, so a code lost for a moment doesn't make them jump about. */
+.scan-target[data-state="idle"] {
+  transition-duration: 320ms;
+}
+
+.scan-target[data-state="lock"] {
+  --scan-color: #5ce0a0;
+}
+
+.scan-target[data-state="wrong"] {
+  --scan-color: #ffb4ab;
+}
+
+.scan-catch {
+  position: absolute;
+  inset: 0;
+}
+
+.scan-corner {
+  position: absolute;
+  width: clamp(18px, 24%, 44px);
+  height: clamp(18px, 24%, 44px);
+  border: 4px solid var(--scan-color);
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.55));
+  transition: border-color 160ms ease-out;
+}
+
+.scan-corner.tl {
+  top: 0;
+  left: 0;
+  border-right: none;
+  border-bottom: none;
+  border-top-left-radius: 16px;
+}
+
+.scan-corner.tr {
+  top: 0;
+  right: 0;
+  border-left: none;
+  border-bottom: none;
+  border-top-right-radius: 16px;
+}
+
+.scan-corner.br {
+  right: 0;
+  bottom: 0;
+  border-left: none;
+  border-top: none;
+  border-bottom-right-radius: 16px;
+}
+
+.scan-corner.bl {
+  bottom: 0;
+  left: 0;
+  border-right: none;
+  border-top: none;
+  border-bottom-left-radius: 16px;
+}
+
+/* A line sweeping the empty square while nothing is in view. */
+.scan-sweep {
+  position: absolute;
+  top: 8%;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, transparent, var(--inverse-primary), transparent);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.scan-target[data-state="idle"] .scan-sweep {
+  opacity: 0.9;
+  animation: scan-sweep 1.7s ease-in-out infinite alternate;
+}
+
+@keyframes scan-sweep {
+  from {
+    top: 8%;
+  }
+  to {
+    top: calc(92% - 2px);
+  }
+}
+
+/* Caught: the brackets snap in around the code (the check shows once it is read, below). */
+.scan-target[data-state="lock"] .scan-catch {
+  animation: scan-catch 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes scan-catch {
+  0% {
+    transform: scale(1.14);
+  }
+  60% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.scan-check {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  color: #5ce0a0;
+  /* White behind the icon's cut-out check, inside its green circle. */
+  background: radial-gradient(circle, #fff 0 55%, transparent 56%);
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  transition:
+    transform 220ms cubic-bezier(0.3, 1.5, 0.5, 1) 80ms,
+    opacity 120ms ease-out 80ms;
+}
+
+/* The catch, step by step: the page adds each word to data-catch ("hold fly read done leave").
+   hold: the picture dims and the code, cut out of it, sits in front where it was.
+   fly: the code and the brackets come to the middle, upright and larger (the page moves them).
+   read: a green line passes over it. done: the check pops and rings go out from the code.
+   leave: the scanner fades away. */
+.scan-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms ease-out;
+}
+
+.scan-screen[data-catch] .scan-dim {
+  opacity: 1;
+}
+
+.scan-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 14px;
+  pointer-events: none;
+  visibility: hidden;
+  transition: box-shadow 380ms ease-out;
+}
+
+.scan-screen[data-catch~="hold"] .scan-card {
+  visibility: visible;
+}
+
+.scan-screen[data-catch~="fly"] .scan-card {
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.55),
+    0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
+.scan-screen[data-catch~="done"] .scan-card {
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.55),
+    0 0 0 3px #5ce0a0;
+}
+
+.scan-shot {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.scan-shot canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The code drawn again by the app, sharp: the camera's picture of it is blurred (taken on the
+   move, and enlarged). It shows where the reading line has passed. */
+.scan-sharp {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 100% 0);
+}
+
+.scan-crisp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+}
+
+.scan-crisp svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.scan-screen[data-catch~="read"] .scan-sharp {
+  animation: scan-reveal var(--scan-read, 280ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes scan-reveal {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* The reading line: a green edge with a soft glow behind it, top to bottom. Its edge moves with
+   the sharp code's edge above. */
+.scan-read {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 30%;
+  border-bottom: 2px solid #5ce0a0;
+  background: linear-gradient(rgba(92, 224, 160, 0), rgba(92, 224, 160, 0.4));
+  transform: translateY(-100%);
+  opacity: 0;
+}
+
+.scan-screen[data-catch~="read"] .scan-read {
+  animation: scan-read var(--scan-read, 280ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes scan-read {
+  0% {
+    transform: translateY(-100%);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    /* The line is 30% of the code: at 233% of itself its edge is at the bottom. */
+    transform: translateY(233.33%);
+    opacity: 0;
+  }
+}
+
+/* Read: the sharp code stays. */
+.scan-screen[data-catch~="done"] .scan-sharp {
+  clip-path: none;
+}
+
+/* Rings going out from the code: into the network. */
+.scan-pulse {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #5ce0a0;
+  border-radius: 18px;
+  opacity: 0;
+}
+
+.scan-screen[data-catch~="done"] .scan-pulse {
+  animation: scan-pulse 640ms cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+}
+
+.scan-screen[data-catch~="done"] .scan-pulse.later {
+  animation-delay: 140ms;
+}
+
+@keyframes scan-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+.scan-screen[data-catch~="done"] .scan-check {
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
+}
+
+.scan-screen[data-catch~="leave"] {
+  opacity: 0;
+  transition: opacity var(--scan-leave, 180ms) ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-target,
+  .scan-check,
+  .scan-dim,
+  .scan-card {
+    transition: none;
+  }
+  .scan-target[data-state="idle"] .scan-sweep,
+  .scan-target[data-state="lock"] .scan-catch,
+  .scan-screen[data-catch] .scan-read,
+  .scan-screen[data-catch] .scan-sharp,
+  .scan-screen[data-catch] .scan-pulse {
+    animation: none;
+  }
+}
+
+.scan-top {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px 24px;
+  background: linear-gradient(rgba(0, 0, 0, 0.45), transparent);
+}
+
+.scan-close {
+  color: #fff;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.scan-bottom {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+  padding: 48px 24px calc(env(safe-area-inset-bottom, 0px) + 32px);
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
+}
+
+.scan-title {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.scan-hint,
+.scan-note,
+.scan-problem {
+  max-width: 420px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.scan-hint {
+  opacity: 0.86;
+}
+
+.scan-note,
+.scan-problem {
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.scan-problem {
+  color: #ffb4ab;
+}
+
+.scan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.scan-actions .elevated-btn {
+  padding: 0 24px;
+}
+
+/* ---------- Settings → Save to ---------- */
+
+.save-to-path {
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.settings-entry-control.save-to {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.save-to-pick {
+  width: 100%;
+  border: none;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.save-to-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.save-to-pick svg {
+  flex: none;
+}
+
+.save-to-default {
+  height: 32px;
+  font-size: 13px;
+}
+
+/* ---------- A request's own folder ---------- */
+
+.save-to-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+  min-width: 0;
+}
+
+.save-to-link {
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.save-to-undo {
+  width: 28px;
+  height: 28px;
+}
+
+/* Files dragged in from Finder (computer): the pane they would go to is marked, with a line
+   saying where they go. While marked, its contents ignore the pointer so the drag is not
+   lost between them. */
+.device-pane,
+.chat-pane {
+  position: relative;
+}
+
+.drop-over {
+  outline: 2px dashed var(--primary);
+  outline-offset: -6px;
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+}
+
+.drop-over > :not(.drop-hint) {
+  pointer-events: none;
+}
+
+.drop-hint {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.drop-hint-pill {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Pictures and links in the page are not dragged out (a drop of one must not read as files). */
+img,
+a {
+  -webkit-user-drag: none;
+}
+
+/* ---------- Folders sent with their files, drawn as a tree ---------- */
+
+.folder-icon {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 18%, var(--surface));
+}
+
+.file-line.folder-line {
+  background: color-mix(in srgb, var(--surface) 35%, transparent);
+}
+
+/* The arrow that folds a folder in the whole tree's window; it points down while open. */
+.tree-fold {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-inline-end: -4px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--on-surface-variant);
+}
+
+.tree-fold:hover {
+  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+}
+
+.tree-fold.open svg {
+  transform: rotate(90deg);
+}
+
+/* The lines that join each row to its folder: a line down each level where the tree goes on,
+   then a branch to the row, rounded at the last one. Rows are 4px apart, so each line also
+   covers the gap above its row. */
+.tree-branch {
+  position: relative;
+  --tree-line: color-mix(in srgb, var(--on-surface-variant) 65%, transparent);
+}
+
+.tree-guide,
+.tree-elbow {
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.tree-guide {
+  top: -4px;
+  bottom: 0;
+  width: 0;
+  border-inline-start: 1.5px solid var(--tree-line);
+}
+
+.tree-guide.tree-end {
+  bottom: 50%;
+  width: 9px;
+  border-bottom: 1.5px solid var(--tree-line);
+  border-end-start-radius: 7px;
+}
+
+.tree-elbow {
+  top: 50%;
+  width: 9px;
+  height: 0;
+  border-top: 1.5px solid var(--tree-line);
+}
+
+.tree-dialog {
+  width: min(520px, 100%);
+  max-height: min(85vh, 760px);
+}
+
+.tree-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tree-head .dialog-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+
+/* The whole tree's window holds many rows: they are a little tighter than in a bubble. */
+.tree-list .file-line {
+  padding: 4px 6px;
+  gap: 8px;
+}
+
+.tree-list .file-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+/* ---------- Day dividers in a chat ---------- */
+
+/* Today, Yesterday, a weekday or a date, centred where a new day starts. */
+.day-divider {
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 6px;
+}
+
+.day-divider > span {
+  padding: 4px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+  background: var(--surface-container-high);
 }

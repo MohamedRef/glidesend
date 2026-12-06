@@ -1,20 +1,106 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
+
+use crate::fastmode::{FastJoin, FastMode};
 
 use glidesend_core::{
     ChecksumMode, FileDto, IncomingSessionDecision, PeerDevice, ProtocolType, QueuedFile, RegisterDto,
-    GlideSendServer, TlsIdentity, TransferTuningConfig,
+    GlideSendServer, TlsIdentity, TransferTuningConfig, UploadProgressEvent,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActiveTab {
-    Receive,
-    Send,
-    WebShare,
+    /// Nearby devices, each with its chat of everything sent and received.
+    Devices,
     Settings,
+}
+
+/// The language picked in Settings. `System` follows the device: Arabic on an Arabic device,
+/// English on any other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LangChoice {
+    System,
+    Ar,
+    En,
+}
+
+impl LangChoice {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LangChoice::System => "system",
+            LangChoice::Ar => "ar",
+            LangChoice::En => "en",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "system" => Some(LangChoice::System),
+            "ar" => Some(LangChoice::Ar),
+            "en" => Some(LangChoice::En),
+            _ => None,
+        }
+    }
+
+    /// The language to show, given the device's language tag ("ar-EG", "en_US", ...), or
+    /// `None` while it is not known yet.
+    pub fn resolve(self, system: Option<&str>) -> UiLang {
+        match self {
+            LangChoice::Ar => UiLang::Ar,
+            LangChoice::En => UiLang::En,
+            LangChoice::System => match system {
+                Some(tag) => {
+                    let language = tag.split(['-', '_']).next().unwrap_or_default();
+                    if language.eq_ignore_ascii_case("ar") {
+                        UiLang::Ar
+                    } else {
+                        UiLang::En
+                    }
+                }
+                None => UiLang::En,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiTheme {
+    System,
+    Light,
+    Dark,
+}
+
+impl UiTheme {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UiTheme::System => "system",
+            UiTheme::Light => "light",
+            UiTheme::Dark => "dark",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "system" => Some(UiTheme::System),
+            "light" => Some(UiTheme::Light),
+            "dark" => Some(UiTheme::Dark),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TransferDirection {
+    Sending,
+    Receiving,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,46 +109,439 @@ pub enum UiLang {
     En,
 }
 
-pub struct PendingPrompt {
-    pub session_id: String,
-    pub peer_alias: String,
-    pub files: Vec<FileDto>,
-    pub decision_tx: Option<oneshot::Sender<IncomingSessionDecision>>,
+/// Where a transfer stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TransferStatus {
+    /// A send waiting for the previous send to the same device to end.
+    Queued,
+    /// Waiting for an answer: the other device's, for a send; the user's, for a request here.
+    Asking,
+    /// Accepted; bytes are moving or about to.
+    Running,
+    Done,
+    Declined,
+    Cancelled,
+    Failed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TransferItemProgress {
-    pub file_name: String,
-    pub transferred_bytes: u64,
-    pub total_bytes: u64,
-    pub finished: bool,
+impl TransferStatus {
+    /// Not over yet.
+    pub fn is_active(self) -> bool {
+        matches!(self, TransferStatus::Queued | TransferStatus::Asking | TransferStatus::Running)
+    }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TransferFile {
+    pub id: String,
+    pub name: String,
+    pub size: u64,
+    /// Bytes of it that moved; kept in the history so a transfer that stopped still shows how
+    /// far it got (added in 0.5.6).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub transferred: u64,
+    pub finished: bool,
+    /// Where a received file was saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_path: Option<PathBuf>,
+    /// The words of a text message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+impl TransferFile {
+    pub fn from_queued(q: &QueuedFile) -> Self {
+        Self {
+            id: q.id.clone(),
+            name: q.source.display_name().to_string(),
+            size: q.source.size(),
+            transferred: 0,
+            finished: false,
+            saved_path: None,
+            text: q.to_dto().preview,
+        }
+    }
+
+    pub fn from_dto(f: &FileDto) -> Self {
+        Self {
+            id: f.id.clone(),
+            name: f.file_name.clone(),
+            size: f.size,
+            transferred: 0,
+            finished: false,
+            saved_path: None,
+            text: f.preview.clone().filter(|_| f.file_type.starts_with("text/")),
+        }
+    }
+}
+
+/// One send or receive: a message in the chat with the other device.
+pub struct Transfer {
+    pub id: u64,
+    pub direction: TransferDirection,
+    /// The other device's fingerprint: the chat this transfer belongs to.
+    pub peer: String,
+    pub files: Vec<TransferFile>,
+    /// Files the receiver chose not to take (sends), or that were not taken (receives).
+    pub skipped: usize,
+    pub status: TransferStatus,
+    /// Why it failed, in the user's language.
+    pub error: Option<String>,
+    /// The receiver asked for a PIN.
+    pub pin_required: bool,
+    /// The PIN to send with the next try.
+    pub pin: Option<String>,
+    /// When it was created, in seconds since 1970 (shown as a clock time).
+    pub created: u64,
+    /// When its first bytes moved, and when its last file finished.
+    pub started: Option<Instant>,
+    pub finished: Option<Instant>,
+    /// Average speed of a transfer loaded from the history, in bytes per second.
+    pub stored_speed: Option<u64>,
+    /// Bytes of a send that were already on the receiver when this try began: files that
+    /// arrived on an earlier try, and what it kept of a file whose transfer broke.
+    pub carried: u64,
+    /// A received transfer's server session.
+    pub session_id: Option<String>,
+    /// What a send sends, kept for another try.
+    pub sources: Vec<QueuedFile>,
+    pub cancel: Option<Arc<AtomicBool>>,
+    /// How to answer a request waiting here.
+    pub answer: Option<oneshot::Sender<IncomingSessionDecision>>,
+    /// Received from a device that claimed a favorite's fingerprint without the certificate
+    /// that proves it: shown as not verified, not as the favorite.
+    pub unverified: bool,
+    /// The free space the receiving end reported: this device's when a request here did not
+    /// fit, the other device's when a send there did not. Not kept in the history.
+    pub room: Option<u64>,
+    /// Files of a send left out here because the receiver had no room for them.
+    pub dropped: usize,
+    /// A request here taken into a folder picked for it alone (not the one in Settings), with
+    /// the room the request first reported for the usual folder.
+    pub save_to: Option<(crate::savefolder::Picked, Option<u64>)>,
+    /// When its progress was last put on screen (see [`Transfer::progress_due`]).
+    pub shown_at: Option<Instant>,
+}
+
+/// How often a running transfer's progress is redrawn. The core reports it for every chunk,
+/// hundreds of times a second; redrawing each one kept the WebView drawing and its
+/// accessibility tree changing without a pause, so TalkBack, Voice Access and UI Automator never
+/// saw the chat settle (a dump waits for a quiet second and gave up), and the Cancel button of
+/// a running transfer could not be found. The bar's width eases over the same time (main.css).
+pub const SHOW_PROGRESS_EVERY: Duration = Duration::from_millis(250);
+
+impl Transfer {
+    /// Whether progress reported at `now` should be drawn: at most once per
+    /// [`SHOW_PROGRESS_EVERY`]. Marks it drawn when it is.
+    pub fn progress_due(&mut self, now: Instant) -> bool {
+        if self.shown_at.is_some_and(|at| now.saturating_duration_since(at) < SHOW_PROGRESS_EVERY) {
+            return false;
+        }
+        self.shown_at = Some(now);
+        true
+    }
+
+    /// Bytes a request here asks about: its files that have not arrived (a continued transfer
+    /// also lists those that came on an earlier try).
+    pub fn asked_bytes(&self) -> u64 {
+        self.files.iter().filter(|f| !f.finished).map(|f| f.size).sum()
+    }
+
+    /// Starts another try of a send and gives the files it sends: only those that have not
+    /// arrived. Files that did are not sent twice, and a GlideSend receiver continues a file
+    /// whose transfer broke from where it stopped (`UploadProgressEvent::FileResumed`).
+    pub fn begin_try(&mut self) -> Vec<QueuedFile> {
+        for f in &mut self.files {
+            if !f.finished {
+                f.transferred = 0;
+            }
+        }
+        self.carried = self.files.iter().filter(|f| f.finished).map(|f| f.size).sum();
+        // Files the receiver declined left the message, and are not sent again either.
+        let left: HashSet<&str> = self.files.iter().filter(|f| !f.finished).map(|f| f.id.as_str()).collect();
+        self.sources.iter().filter(|q| left.contains(q.id.as_str())).cloned().collect()
+    }
+
+    /// Sets the files a received transfer gets in its session: `files`, and those that had
+    /// arrived on an earlier try of it, which count as there already (`carried`). The files
+    /// keep their places in the message; one that is not in `files` stays only if it had
+    /// arrived, and a file new to it goes last.
+    pub fn take_files(&mut self, files: Vec<TransferFile>) {
+        let mut sent: Vec<Option<TransferFile>> = files.into_iter().map(Some).collect();
+        let mut merged = Vec::new();
+        for old in std::mem::take(&mut self.files) {
+            match sent.iter_mut().find(|f| f.as_ref().is_some_and(|f| f.id == old.id)) {
+                Some(new) => merged.extend(new.take()),
+                None if old.finished => merged.push(old),
+                None => {}
+            }
+        }
+        merged.extend(sent.into_iter().flatten());
+        self.files = merged;
+        self.carried = self.files.iter().filter(|f| f.finished).map(|f| f.size).sum();
+    }
+
+    /// Follows a running send. Events that arrive after it ended change nothing.
+    pub fn apply_upload_event(&mut self, event: UploadProgressEvent, now: Instant) {
+        if !self.status.is_active() {
+            return;
+        }
+        match event {
+            UploadProgressEvent::FileStarted { file_id, total_bytes, .. } => {
+                self.status = TransferStatus::Running;
+                self.started.get_or_insert(now);
+                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                    f.size = total_bytes;
+                }
+            }
+            UploadProgressEvent::FileResumed { file_id, from_bytes } => {
+                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                    f.transferred = from_bytes;
+                    self.carried += from_bytes;
+                }
+            }
+            UploadProgressEvent::FileProgress { file_id, sent_bytes, total_bytes } => {
+                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                    // Parts of one file report from several connections: keep the largest.
+                    f.transferred = f.transferred.max(sent_bytes);
+                    f.size = total_bytes;
+                }
+            }
+            UploadProgressEvent::ReceiverAccepted { file_ids } => {
+                // The receiver took only some files: the others leave this send. Files that
+                // arrived on an earlier try were not asked about again and stay.
+                let before = self.files.len();
+                self.files.retain(|f| f.finished || file_ids.contains(&f.id));
+                self.skipped += before - self.files.len();
+                let kept: HashSet<&str> = self.files.iter().map(|f| f.id.as_str()).collect();
+                self.sources.retain(|q| kept.contains(q.id.as_str()));
+            }
+            UploadProgressEvent::FileFinished { file_id } => {
+                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                    f.transferred = f.size;
+                    f.finished = true;
+                }
+                if self.files.iter().all(|f| f.finished) {
+                    self.finished = Some(now);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn total_bytes(&self) -> u64 {
+        self.files.iter().map(|f| f.size).sum()
+    }
+
+    pub fn moved_bytes(&self) -> u64 {
+        self.files.iter().map(|f| if f.finished { f.size } else { f.transferred.min(f.size) }).sum()
+    }
+
+    pub fn finished_files(&self) -> usize {
+        self.files.iter().filter(|f| f.finished).count()
+    }
+
+    /// How long its bytes have been moving: up to `now` while it runs, up to its last file once
+    /// it is over.
+    pub fn elapsed(&self, now: Instant) -> Option<Duration> {
+        let started = self.started?;
+        Some(self.finished.unwrap_or(now).saturating_duration_since(started))
+    }
+
+    /// Average speed in bytes per second, once there is enough to tell.
+    pub fn speed(&self, now: Instant) -> Option<f64> {
+        if let Some(stored) = self.stored_speed {
+            return Some(stored as f64);
+        }
+        let secs = self.elapsed(now)?.as_secs_f64();
+        // Only what moved on this try.
+        let moved = self.moved_bytes().saturating_sub(self.carried);
+        (secs > 0.2 && moved > 0).then(|| moved as f64 / secs)
+    }
+
+    /// Only text messages, no files.
+    pub fn is_text(&self) -> bool {
+        !self.files.is_empty() && self.files.iter().all(|f| f.text.is_some())
+    }
+
+    /// A LocalSend message: one text whose content came with the request, so accepting it
+    /// uploads nothing.
+    pub fn is_message(&self) -> bool {
+        self.files.len() == 1 && self.is_text()
+    }
+
+    /// The text of a message (see [`Self::is_message`]).
+    pub fn message_text(&self) -> Option<&str> {
+        if self.is_message() {
+            self.files[0].text.as_deref()
+        } else {
+            None
+        }
+    }
+
+    /// Marks every file here and the transfer as arrived.
+    pub fn arrived(&mut self, now: Instant) {
+        for f in &mut self.files {
+            f.transferred = f.size;
+            f.finished = true;
+        }
+        self.started.get_or_insert(now);
+        self.finished = Some(now);
+        self.status = TransferStatus::Done;
+    }
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+pub fn unix_now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// A line in a chat about the direct (Fast Mode) link with that device: it connected, or the
+/// link ended. Kept with the chat's history.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinkEvent {
+    /// The other device's fingerprint: the chat this line belongs to.
+    pub peer: String,
+    pub connected: bool,
+    /// This device showed the code (it opened the network); otherwise it scanned the other's.
+    pub hosted: bool,
+    /// When, in seconds since 1970.
+    pub created: u64,
+}
+
+/// A line in a chat about the device itself: it came on the network (or was first found since
+/// GlideSend started), or it stopped answering. Kept with the chat's history. Lines about this
+/// device ("You joined", "You left") have no `peer`: they show in every chat.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PresenceEvent {
+    /// The device's fingerprint: the chat this line belongs to. Empty for this device.
+    pub peer: String,
+    /// It joined; otherwise it left.
+    pub online: bool,
+    /// When, in seconds since 1970.
+    pub created: u64,
+}
+
+impl PresenceEvent {
+    /// A line about this device.
+    pub fn is_mine(&self) -> bool {
+        self.peer.is_empty()
+    }
+}
+
+/// How many "You joined"/"You left" lines are kept.
+const MY_PRESENCE_KEPT: usize = 200;
+
+/// How many presence lines are kept while GlideSend runs: a device that keeps dropping off the
+/// Wi-Fi does not grow the list without end (the history keeps [`HISTORY_LIMIT`]).
+const PRESENCE_KEPT: usize = 4 * HISTORY_LIMIT;
 
 pub struct AppState {
     pub tab: ActiveTab,
+    /// The language shown, worked out from `lang_choice` and `system_lang`.
     pub lang: UiLang,
+    pub lang_choice: LangChoice,
+    /// The device's language tag, where the platform reports it.
+    pub system_lang: Option<String>,
+    pub theme: UiTheme,
+    /// The system dark mode where the platform reports it (Android); `None` leaves the
+    /// "System" theme to the WebView's `prefers-color-scheme`.
+    pub system_dark: Option<bool>,
     pub config_dir: PathBuf,
     pub self_info: RegisterDto,
+    /// The device's own name ([`crate::platform::own_name`]): the alias when none is typed.
+    pub own_name: String,
     pub tls_identity: Option<TlsIdentity>,
     pub local_ips: Vec<String>,
+    /// Where received files go now: the folder picked in Settings → Save to, else the default.
     pub destination_dir: PathBuf,
+    /// The folder picked in Settings → Save to; `None` for the default.
+    pub save_folder: Option<crate::savefolder::Picked>,
+    /// Where received files go when no folder is picked (the Downloads folder).
+    pub default_destination: PathBuf,
     pub receive_pin: Option<String>,
-    pub auto_accept: bool,
+    pub quick_save: QuickSave,
+    /// What tapping a device does with the files chosen first.
+    pub send_mode: SendMode,
+    /// Android: received photos and videos go to the gallery.
+    pub save_to_gallery: bool,
+    /// Whether finished transfers are kept between runs (LocalSend's "Save to history").
+    pub keep_history: bool,
+    /// "Receive via link": browsers on the network can send files from a page.
+    pub receive_link: bool,
+    /// Devices marked with the heart, with their last known address, by fingerprint.
+    pub favorites: HashMap<String, PeerDevice>,
+    /// Devices whose transfers are received without asking, whatever Quick Save says (set in
+    /// their chat's menu), by fingerprint. Only a sender whose certificate proves it counts.
+    pub trusted: HashSet<String>,
     pub tuning: TransferTuningConfig,
+    /// Devices found on the network now, by fingerprint.
     pub peers: HashMap<String, PeerDevice>,
+    /// When each device in `peers` last announced itself or answered, by fingerprint. A device
+    /// that stays quiet is asked whether it is still there, and leaves `peers` when it is not.
+    pub heard: HashMap<String, Instant>,
+    /// Every device sent to or received from, with its last known address, by fingerprint.
+    pub contacts: HashMap<String, PeerDevice>,
+    /// Files chosen before a device (shared from another app, or for a link share).
     pub queue: Vec<QueuedFile>,
     pub web_share_active: bool,
-    pub pending_prompt: Option<PendingPrompt>,
-    pub pin_retry_peer: Option<PeerDevice>,
-    pub progress: HashMap<String, TransferItemProgress>,
+    /// All transfers, oldest first.
+    pub transfers: Vec<Transfer>,
+    pub next_transfer_id: u64,
+    /// The device whose chat is open.
+    pub open_chat: Option<String>,
+    /// The chat that opened the Android picker: what it picks goes there.
+    pub pick_target: Option<String>,
+    /// The send that waits for the user to type the receiver's PIN.
+    pub pin_for: Option<u64>,
+    /// Why receiving is off (for example the port could not be opened).
+    pub server_error: Option<String>,
+    /// Why multicast discovery is off; the network scan still finds devices.
+    pub discovery_error: Option<String>,
     pub status_banner: Option<String>,
-    /// True while a manual network scan is running.
+    /// True while a network scan is running.
     pub scanning: bool,
-    pub active_cancel: Option<Arc<AtomicBool>>,
+    /// Another scan was asked for while one ran (the network changed meanwhile): it runs next.
+    pub rescan_wanted: bool,
+    /// Fast Mode, the phone's own Wi-Fi network (Android).
+    pub fast_mode: FastMode,
+    /// Joining another phone's Fast Mode network (its code was scanned here).
+    pub fast_join: FastJoin,
+    /// The Receive switch: off, other devices neither see nor reach this one (saves battery).
+    pub receiving: bool,
+    /// A device that just joined the Fast Mode network this phone opened (it scanned the code):
+    /// the Devices page closes the code and opens its chat, as SHAREit does.
+    pub guest_arrived: Option<String>,
+    /// The devices that have joined the Fast Mode network open now (its name, then theirs). Each
+    /// opens its chat once: a device on the home Wi-Fi too announces itself from both networks,
+    /// so its address keeps changing between them.
+    pub fast_guests: (String, HashSet<String>),
+    /// The devices linked to this one by Fast Mode now, and whether this one showed the code.
+    pub fast_links: Vec<(String, bool)>,
+    /// Connected and Disconnected lines of the chats, oldest first.
+    pub link_events: Vec<LinkEvent>,
+    /// Joined and Left lines of the chats, oldest first.
+    pub presence_events: Vec<PresenceEvent>,
+    /// When this device became visible to others (its Receive switch on and its server
+    /// running) and when it stopped being: "You joined" and "You left" in every chat.
+    pub my_presence: Vec<PresenceEvent>,
+    /// Whether this device is visible to others now, once it has been told this run.
+    me_online: Option<bool>,
+    /// Leaving a chat ends its Fast Mode link; during a transfer the chat asks first.
+    pub leave_asked: bool,
     pub server_handle: Option<GlideSendServer>,
 }
 
 impl AppState {
+    /// Shows the language that `lang_choice` and `system_lang` call for.
+    pub fn refresh_lang(&mut self) {
+        self.lang = self.lang_choice.resolve(self.system_lang.as_deref());
+    }
+
     pub fn new(
         config_dir: PathBuf,
         self_info: RegisterDto,
@@ -70,25 +549,55 @@ impl AppState {
         destination_dir: PathBuf,
     ) -> Self {
         Self {
-            tab: ActiveTab::Send,
-            lang: UiLang::Ar,
+            tab: ActiveTab::Devices,
+            lang: UiLang::En,
+            lang_choice: LangChoice::System,
+            system_lang: None,
+            theme: UiTheme::System,
+            system_dark: None,
             config_dir,
+            own_name: self_info.alias.clone(),
             self_info,
             tls_identity: None,
             local_ips,
+            default_destination: destination_dir.clone(),
             destination_dir,
+            save_folder: None,
             receive_pin: None,
-            auto_accept: false,
+            quick_save: QuickSave::Off,
+            send_mode: SendMode::Single,
+            save_to_gallery: true,
+            keep_history: true,
+            receive_link: false,
+            favorites: HashMap::new(),
+            trusted: HashSet::new(),
             tuning: TransferTuningConfig::default(),
             peers: HashMap::new(),
+            heard: HashMap::new(),
+            contacts: HashMap::new(),
             queue: Vec::new(),
             web_share_active: false,
-            pending_prompt: None,
-            pin_retry_peer: None,
-            progress: HashMap::new(),
+            transfers: Vec::new(),
+            next_transfer_id: 1,
+            open_chat: None,
+            pick_target: None,
+            pin_for: None,
+            server_error: None,
+            discovery_error: None,
             status_banner: None,
             scanning: false,
-            active_cancel: None,
+            rescan_wanted: false,
+            fast_mode: FastMode::Off,
+            fast_join: FastJoin::Off,
+            receiving: false,
+            guest_arrived: None,
+            fast_guests: (String::new(), HashSet::new()),
+            fast_links: Vec::new(),
+            link_events: Vec::new(),
+            presence_events: Vec::new(),
+            my_presence: Vec::new(),
+            me_online: None,
+            leave_asked: false,
             server_handle: None,
         }
     }
@@ -99,5 +608,1293 @@ impl AppState {
 
     pub fn is_https(&self) -> bool {
         self.self_info.protocol == ProtocolType::Https
+    }
+
+    /// Adds a transfer with the other device `peer` and returns its id.
+    pub fn add_transfer(
+        &mut self,
+        direction: TransferDirection,
+        peer: String,
+        files: Vec<TransferFile>,
+        status: TransferStatus,
+    ) -> u64 {
+        let id = self.next_transfer_id;
+        self.next_transfer_id += 1;
+        self.transfers.push(Transfer {
+            id,
+            direction,
+            peer,
+            files,
+            status,
+            error: None,
+            pin_required: false,
+            pin: None,
+            created: unix_now(),
+            started: None,
+            finished: None,
+            stored_speed: None,
+            carried: 0,
+            session_id: None,
+            sources: Vec::new(),
+            cancel: None,
+            answer: None,
+            skipped: 0,
+            unverified: false,
+            room: None,
+            dropped: 0,
+            save_to: None,
+            shown_at: None,
+        });
+        id
+    }
+
+    pub fn transfer(&self, id: u64) -> Option<&Transfer> {
+        self.transfers.iter().find(|t| t.id == id)
+    }
+
+    /// `peer` did not answer a send: the sends queued behind it for that device end the same
+    /// way, instead of each asking again for two more minutes. Each keeps its Retry. Returns
+    /// how many ended.
+    pub fn end_queued_sends(&mut self, peer: &str, error: &str) -> usize {
+        let mut ended = 0;
+        for t in self.transfers.iter_mut().filter(|t| {
+            t.peer == peer && t.direction == TransferDirection::Sending && t.status == TransferStatus::Queued
+        }) {
+            t.status = TransferStatus::Failed;
+            t.error = Some(error.to_string());
+            ended += 1;
+        }
+        ended
+    }
+
+    pub fn transfer_mut(&mut self, id: u64) -> Option<&mut Transfer> {
+        self.transfers.iter_mut().find(|t| t.id == id)
+    }
+
+    /// The received transfer of a server session.
+    pub fn received_mut(&mut self, session_id: &str) -> Option<&mut Transfer> {
+        self.transfers.iter_mut().rev().find(|t| {
+            t.direction == TransferDirection::Receiving && t.session_id.as_deref() == Some(session_id)
+        })
+    }
+
+    /// Takes a received transfer that stopped back up when its sender goes on with it in the
+    /// session `new_session`: the same message in the chat continues, now with `files` (what
+    /// the sender sends this time) and the files that had already arrived. Like a retried send,
+    /// it moves to the end of the chat. Returns its id, or `None` if that transfer is not here.
+    pub fn continue_received(
+        &mut self,
+        old_session: &str,
+        peer: &str,
+        new_session: String,
+        files: Vec<TransferFile>,
+        status: TransferStatus,
+    ) -> Option<u64> {
+        let pos = self.transfers.iter().rposition(|t| {
+            t.direction == TransferDirection::Receiving
+                && !t.status.is_active()
+                && t.peer == peer
+                && t.session_id.as_deref() == Some(old_session)
+        })?;
+        let mut t = self.transfers.remove(pos);
+        t.take_files(files);
+        t.session_id = Some(new_session);
+        t.status = status;
+        t.error = None;
+        t.started = None;
+        t.finished = None;
+        t.stored_speed = None;
+        t.created = unix_now();
+        let id = t.id;
+        self.transfers.push(t);
+        Some(id)
+    }
+
+    /// Where to reach a device: as found on the network now, else as last seen.
+    pub fn device(&self, key: &str) -> Option<&PeerDevice> {
+        self.peers.get(key).or_else(|| self.contacts.get(key))
+    }
+
+    pub fn alias_of(&self, key: &str) -> String {
+        self.device(key).map_or_else(|| "?".to_string(), |d| d.alias.clone())
+    }
+
+    /// Notes the device a request came from; returns whether the request is to be shown as not
+    /// verified. Anyone can claim a fingerprint, and a known device's stored address is where
+    /// later sends go, so only a sender whose certificate proves the fingerprint updates a
+    /// device already known by it. A claim to a favorite that is not proven is marked.
+    pub fn note_sender(&mut self, peer: PeerDevice, proven: bool) -> bool {
+        let favorite = self.is_favorite(&peer.fingerprint);
+        let known = favorite || self.contacts.contains_key(&peer.fingerprint);
+        if proven || !known {
+            self.remember(peer);
+            return false;
+        }
+        favorite
+    }
+
+    /// Remembers a device that sent or was sent to, with its newest address.
+    pub fn remember(&mut self, peer: PeerDevice) {
+        if let Some(favorite) = self.favorites.get_mut(&peer.fingerprint) {
+            *favorite = peer.clone();
+        }
+        self.contacts.insert(peer.fingerprint.clone(), peer);
+    }
+
+    /// Notes a device found on the network, and its newest address if it is a contact.
+    pub fn found(&mut self, peer: PeerDevice) {
+        if self.joined_fast_mode(&peer) {
+            self.guest_arrived = Some(peer.fingerprint.clone());
+            self.link_up(&peer.fingerprint, true);
+        }
+        if let Some(known) = self.contacts.get_mut(&peer.fingerprint) {
+            *known = peer.clone();
+        }
+        if let Some(favorite) = self.favorites.get_mut(&peer.fingerprint) {
+            *favorite = peer.clone();
+        }
+        self.heard.insert(peer.fingerprint.clone(), Instant::now());
+        if !self.peers.contains_key(&peer.fingerprint) {
+            self.presence(&peer.fingerprint, true);
+        }
+        self.peers.insert(peer.fingerprint.clone(), peer);
+    }
+
+    /// `key` stopped answering: it leaves the devices on the network, and its chat says it left.
+    /// A device with a chat to keep (transfers, link lines, a heart, or its chat open now) stays
+    /// in the list as last seen. Returns whether it was there.
+    pub fn went_away(&mut self, key: &str) -> bool {
+        self.heard.remove(key);
+        let Some(peer) = self.peers.remove(key) else {
+            return false;
+        };
+        let keep = self.transfers.iter().any(|t| t.peer == key)
+            || self.link_events.iter().any(|e| e.peer == key)
+            || self.is_favorite(key)
+            || self.open_chat.as_deref() == Some(key);
+        if keep {
+            self.contacts.entry(key.to_string()).or_insert(peer);
+        }
+        self.presence(key, false);
+        true
+    }
+
+    /// Whether `key` announced itself or answered after `since`.
+    pub fn heard_since(&self, key: &str, since: Instant) -> bool {
+        self.heard.get(key).is_some_and(|at| *at > since)
+    }
+
+    /// The devices on the network that have been quiet for `quiet` or longer (`open_quiet` for
+    /// the one whose chat is open: the person is watching it) and are not in a transfer with
+    /// this one (a device that is sending or receiving is plainly there).
+    pub fn quiet_peers(&self, now: Instant, quiet: Duration, open_quiet: Duration) -> Vec<PeerDevice> {
+        let mut quiet: Vec<PeerDevice> = self
+            .peers
+            .values()
+            .filter(|p| {
+                let busy = self.transfers.iter().any(|t| t.peer == p.fingerprint && t.status.is_active());
+                let limit = if self.open_chat.as_deref() == Some(p.fingerprint.as_str()) { open_quiet } else { quiet };
+                let recent = self.heard.get(&p.fingerprint).is_some_and(|at| now.duration_since(*at) < limit);
+                !busy && !recent
+            })
+            .cloned()
+            .collect();
+        quiet.sort_by(|a, b| a.fingerprint.cmp(&b.fingerprint));
+        quiet
+    }
+
+    /// This device became visible to others, or stopped being: every chat says "You joined" or
+    /// "You left". The same state twice in a row this run is noted once (a server that failed
+    /// to start, then was turned off). Returns whether a line was added.
+    pub fn me_present(&mut self, online: bool) -> bool {
+        // Leaving needs a join this run: a server that never came up never joined.
+        if self.me_online == Some(online) || (!online && self.me_online.is_none()) {
+            return false;
+        }
+        self.me_online = Some(online);
+        if self.my_presence.len() >= MY_PRESENCE_KEPT {
+            self.my_presence.drain(..MY_PRESENCE_KEPT / 2);
+        }
+        self.my_presence.push(PresenceEvent { peer: String::new(), online, created: unix_now() });
+        true
+    }
+
+    /// Whether others can see this device now.
+    pub fn me_visible(&self) -> bool {
+        self.me_online == Some(true)
+    }
+
+    /// The last run ended (the app quit or was closed) while others could see this device, which
+    /// noted no "You left": it is added at `alive_at`, when that run was last known to be up.
+    pub fn ended_unseen(&mut self, alive_at: Option<u64>) {
+        let Some(last) = self.my_presence.last() else { return };
+        match alive_at {
+            Some(at) if last.online && at >= last.created => {
+                self.my_presence.push(PresenceEvent { peer: String::new(), online: false, created: at });
+            }
+            _ => {}
+        }
+    }
+
+    /// The Joined and Left lines a chat shows: its device's, and this device's own from the
+    /// chat's first line on (a new chat does not show all of this device's past), in time order.
+    pub fn chat_presence(&self, key: &str) -> Vec<PresenceEvent> {
+        let mut lines: Vec<PresenceEvent> = self.presence_events.iter().filter(|e| e.peer == key).cloned().collect();
+        let first = self
+            .transfers
+            .iter()
+            .filter(|t| t.peer == key)
+            .map(|t| t.created)
+            .chain(self.link_events.iter().filter(|e| e.peer == key).map(|e| e.created))
+            .chain(lines.iter().map(|e| e.created))
+            .min();
+        if let Some(first) = first {
+            lines.extend(self.my_presence.iter().filter(|e| e.created >= first).cloned());
+        }
+        lines.sort_by_key(|e| e.created);
+        lines
+    }
+
+    fn presence(&mut self, peer: &str, online: bool) {
+        if self.presence_events.len() >= PRESENCE_KEPT {
+            self.presence_events.drain(..PRESENCE_KEPT / 2);
+        }
+        self.presence_events.push(PresenceEvent { peer: peer.to_string(), online, created: unix_now() });
+    }
+
+    /// Whether `peer` has just joined the Fast Mode network this phone has open: it shows up on
+    /// the network's addresses (192.168.49.x; the phone itself is .1) for the first time since
+    /// the network opened. Found by its announcement or by its `/register`, whichever comes
+    /// first.
+    fn joined_fast_mode(&mut self, peer: &PeerDevice) -> bool {
+        let FastMode::On(network) = &self.fast_mode else {
+            return false;
+        };
+        let (ssid, guests) = &mut self.fast_guests;
+        if *ssid != network.ssid {
+            ssid.clone_from(&network.ssid);
+            guests.clear();
+        }
+        let on_network = match peer.ip {
+            IpAddr::V4(ip) => {
+                let [a, b, c, d] = ip.octets();
+                (a, b, c) == (192, 168, 49) && d != 1
+            }
+            IpAddr::V6(_) => false,
+        };
+        on_network && guests.insert(peer.fingerprint.clone())
+    }
+
+    /// `peer` is linked to this device by Fast Mode: its chat says Connected.
+    pub fn link_up(&mut self, peer: &str, hosted: bool) {
+        if self.fast_links.iter().any(|(linked, _)| linked == peer) {
+            return;
+        }
+        self.fast_links.push((peer.to_string(), hosted));
+        self.link_events.push(LinkEvent {
+            peer: peer.to_string(),
+            connected: true,
+            hosted,
+            created: unix_now(),
+        });
+    }
+
+    /// The links this device made by showing its code (`hosted`) or by scanning ended: their
+    /// chats say Disconnected.
+    fn links_down(&mut self, hosted: bool) {
+        let created = unix_now();
+        let (ended, kept): (Vec<_>, Vec<_>) = self.fast_links.drain(..).partition(|(_, h)| *h == hosted);
+        self.fast_links = kept;
+        for (peer, hosted) in ended {
+            self.link_events.push(LinkEvent { peer, connected: false, hosted, created });
+        }
+    }
+
+    /// Fast Mode's newest state. A link ends when the network this phone opened closes or
+    /// everyone leaves it (a device that joins again then counts as new), and when this phone
+    /// leaves the network it joined.
+    pub fn fast_mode_changed(&mut self, host: FastMode, join: FastJoin) {
+        let clients = |mode: &FastMode| match mode {
+            FastMode::On(network) => Some(network.clients),
+            _ => None,
+        };
+        let (before, after) = (clients(&self.fast_mode), clients(&host));
+        let hosting_ended = before.is_some() && (after.is_none() || (before > Some(0) && after == Some(0)));
+        let joining_ended =
+            matches!(self.fast_join, FastJoin::Joined { .. }) && !matches!(join, FastJoin::Joined { .. });
+        self.fast_mode = host;
+        self.fast_join = join;
+        if hosting_ended {
+            self.fast_guests.1.clear();
+            self.links_down(true);
+        }
+        if joining_ended {
+            self.links_down(false);
+        }
+    }
+
+    /// How this device is linked to `peer` by Fast Mode now: `Some(true)` when it showed the
+    /// code, `Some(false)` when it scanned it.
+    pub fn link_with(&self, peer: &str) -> Option<bool> {
+        self.fast_links.iter().find(|(linked, _)| linked == peer).map(|(_, hosted)| *hosted)
+    }
+
+    /// The last line about `peer`'s link, when it says the link ended and nothing links them
+    /// now: the chat offers to connect again (show the code again, or scan again).
+    pub fn reconnect_offer(&self, peer: &str) -> Option<&LinkEvent> {
+        if self.link_with(peer).is_some() {
+            return None;
+        }
+        self.link_events.iter().rev().find(|e| e.peer == peer).filter(|e| !e.connected)
+    }
+
+    pub fn is_favorite(&self, key: &str) -> bool {
+        self.favorites.contains_key(key)
+    }
+
+    /// Adds a device to the favorites or takes it off; returns whether it is a favorite now.
+    pub fn toggle_favorite(&mut self, key: &str) -> bool {
+        if self.favorites.remove(key).is_some() {
+            return false;
+        }
+        match self.device(key).cloned() {
+            Some(device) => {
+                self.favorites.insert(key.to_string(), device);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The favorites as saved between runs.
+    pub fn favorites_json(&self) -> String {
+        let mut list: Vec<&PeerDevice> = self.favorites.values().collect();
+        list.sort_by(|a, b| a.fingerprint.cmp(&b.fingerprint));
+        serde_json::to_string(&list).unwrap_or_default()
+    }
+
+    /// Restores what `favorites_json` saved; a favorite is also a contact, so its chat opens
+    /// while it is off the network. Unreadable files are ignored.
+    pub fn load_favorites(&mut self, json: &str) {
+        let Ok(list) = serde_json::from_str::<Vec<PeerDevice>>(json) else {
+            return;
+        };
+        for device in list {
+            if device.fingerprint.trim().is_empty() {
+                continue;
+            }
+            self.contacts.entry(device.fingerprint.clone()).or_insert_with(|| device.clone());
+            self.favorites.insert(device.fingerprint.clone(), device);
+        }
+    }
+
+    /// Whether everyone is accepted without asking.
+    pub fn accepts_everyone(&self) -> bool {
+        self.quick_save == QuickSave::On
+    }
+
+    /// The devices accepted without asking besides that: the favorites, in Favorites mode,
+    /// and the devices received from without asking.
+    pub fn quick_save_fingerprints(&self) -> Vec<String> {
+        let mut list: Vec<String> = self.trusted.iter().cloned().collect();
+        if self.quick_save == QuickSave::Favorites {
+            list.extend(self.favorites.keys().filter(|k| !self.trusted.contains(*k)).cloned());
+        }
+        list.sort();
+        list
+    }
+
+    pub fn is_trusted(&self, key: &str) -> bool {
+        self.trusted.contains(key)
+    }
+
+    /// Receives from a device without asking, or asks again; returns whether it is trusted now.
+    pub fn toggle_trusted(&mut self, key: &str) -> bool {
+        if self.trusted.remove(key) {
+            return false;
+        }
+        self.trusted.insert(key.to_string());
+        true
+    }
+
+    /// The devices received from without asking, as saved between runs.
+    pub fn trusted_json(&self) -> String {
+        let mut list: Vec<&String> = self.trusted.iter().collect();
+        list.sort();
+        serde_json::to_string(&list).unwrap_or_default()
+    }
+
+    /// Restores what `trusted_json` saved. Unreadable files are ignored.
+    pub fn load_trusted(&mut self, json: &str) {
+        let Ok(list) = serde_json::from_str::<Vec<String>>(json) else {
+            return;
+        };
+        self.trusted.extend(list.into_iter().filter(|k| !k.trim().is_empty()));
+    }
+
+    /// The finished transfers and the devices they were with, as saved between runs.
+    pub fn history_json(&self) -> String {
+        let now = Instant::now();
+        let finished: Vec<&Transfer> = self.transfers.iter().filter(|t| !t.status.is_active()).collect();
+        let keep = &finished[finished.len().saturating_sub(HISTORY_LIMIT)..];
+        let transfers: Vec<StoredTransfer> = keep
+            .iter()
+            .map(|t| StoredTransfer {
+                direction: t.direction,
+                peer: t.peer.clone(),
+                files: t.files.clone(),
+                status: t.status,
+                error: t.error.clone(),
+                created: t.created,
+                speed: t.speed(now).map(|s| s as u64),
+                unverified: t.unverified,
+            })
+            .collect();
+        let links: Vec<LinkEvent> =
+            self.link_events[self.link_events.len().saturating_sub(HISTORY_LIMIT)..].to_vec();
+        // Every device with a transfer or link line kept, as last known: one only sent to was
+        // never noted as a contact, so it is taken from the devices on the network.
+        let mut keys: Vec<&str> =
+            transfers.iter().map(|t| t.peer.as_str()).chain(links.iter().map(|e| e.peer.as_str())).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        let contacts: Vec<PeerDevice> = keys.into_iter().filter_map(|key| self.device(key)).cloned().collect();
+        // Joined and Left lines of the devices kept: a device only ever seen on the network is
+        // not kept for them.
+        let kept: Vec<&PresenceEvent> = self
+            .presence_events
+            .iter()
+            .filter(|e| contacts.iter().any(|c| c.fingerprint == e.peer) || self.favorites.contains_key(&e.peer))
+            .collect();
+        let presence: Vec<PresenceEvent> =
+            kept[kept.len().saturating_sub(HISTORY_LIMIT)..].iter().map(|e| (*e).clone()).collect();
+        let me = self.my_presence.clone();
+        serde_json::to_string(&StoredHistory { version: 1, contacts, transfers, links, presence, me })
+            .unwrap_or_default()
+    }
+
+    /// Restores what `history_json` saved. Unreadable history is ignored.
+    pub fn load_history(&mut self, json: &str) {
+        let Ok(history) = serde_json::from_str::<StoredHistory>(json) else {
+            return;
+        };
+        for c in history.contacts {
+            self.contacts.entry(c.fingerprint.clone()).or_insert(c);
+        }
+        self.link_events.extend(history.links);
+        self.presence_events.extend(history.presence);
+        self.my_presence.extend(history.me);
+        for s in history.transfers {
+            let id = self.add_transfer(s.direction, s.peer, s.files, s.status);
+            if let Some(t) = self.transfer_mut(id) {
+                t.created = s.created;
+                t.error = s.error.map(|e| reworded(&e));
+                t.stored_speed = s.speed;
+                t.unverified = s.unverified;
+            }
+        }
+    }
+
+    /// Forgets the finished transfers with one device (the files stay where they are). A device
+    /// left with no transfer and no heart is forgotten too, as it already was at the next start
+    /// (only devices with history are saved); it is listed again once it is found or used.
+    /// Returns whether it was.
+    pub fn clear_chat(&mut self, key: &str) -> bool {
+        self.transfers.retain(|t| t.peer != key || t.status.is_active());
+        self.link_events.retain(|e| e.peer != key);
+        self.presence_events.retain(|e| e.peer != key);
+        let keep =
+            self.is_favorite(key) || self.is_trusted(key) || self.transfers.iter().any(|t| t.peer == key);
+        !keep && self.contacts.remove(key).is_some()
+    }
+}
+
+/// Who is accepted without asking, as in LocalSend: nobody, the favorites, or everyone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuickSave {
+    Off,
+    Favorites,
+    On,
+}
+
+impl QuickSave {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            QuickSave::Off => "off",
+            QuickSave::Favorites => "favorites",
+            QuickSave::On => "on",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "off" => Some(QuickSave::Off),
+            "favorites" => Some(QuickSave::Favorites),
+            "on" => Some(QuickSave::On),
+            _ => None,
+        }
+    }
+}
+
+/// What tapping a device does with the files chosen first, as in LocalSend: send them to that
+/// device and clear the choice, or keep them chosen for the next device too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SendMode {
+    Single,
+    Multiple,
+}
+
+impl SendMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SendMode::Single => "single",
+            SendMode::Multiple => "multiple",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "single" => Some(SendMode::Single),
+            "multiple" => Some(SendMode::Multiple),
+            _ => None,
+        }
+    }
+}
+
+/// A failure saved by an older version, in today's words: GlideSend names no other app.
+fn reworded(error: &str) -> String {
+    const OLD: [(&str, &str); 2] = [
+        (
+            "Couldn't reach the device. Make sure GlideSend or LocalSend is open on it and it is on the same Wi-Fi.",
+            "Couldn't reach the device. Make sure GlideSend is open on it and it is on the same Wi-Fi.",
+        ),
+        (
+            "تعذّر الوصول إلى الجهاز. تأكد أن GlideSend أو LocalSend مفتوح عليه وأنه على نفس شبكة الواي فاي.",
+            "تعذّر الوصول إلى الجهاز. تأكد أن GlideSend مفتوح عليه وأنه على نفس شبكة الواي فاي.",
+        ),
+    ];
+    OLD.iter().find(|(old, _)| *old == error).map_or_else(|| error.to_string(), |(_, new)| (*new).to_string())
+}
+
+/// How many finished transfers the history keeps.
+pub const HISTORY_LIMIT: usize = 500;
+
+#[derive(Serialize, Deserialize)]
+struct StoredHistory {
+    version: u32,
+    contacts: Vec<PeerDevice>,
+    transfers: Vec<StoredTransfer>,
+    /// Connected and Disconnected lines (added in 0.5.3; older histories have none).
+    #[serde(default)]
+    links: Vec<LinkEvent>,
+    /// Joined and Left lines (added in 0.5.17; older histories have none).
+    #[serde(default)]
+    presence: Vec<PresenceEvent>,
+    /// "You joined" and "You left" (added in 0.5.20).
+    #[serde(default)]
+    me: Vec<PresenceEvent>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct StoredTransfer {
+    direction: TransferDirection,
+    peer: String,
+    files: Vec<TransferFile>,
+    status: TransferStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+    created: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    speed: Option<u64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    unverified: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AppState, LangChoice, QuickSave, SendMode, UiLang};
+
+    /// A transfer that stopped still shows how far it got after the app starts again.
+    #[test]
+    fn a_stopped_transfer_keeps_how_far_it_got_in_the_history() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        let mut st = fresh_state();
+        let file = |id: &str, size: u64, transferred: u64| TransferFile {
+            id: id.into(),
+            name: format!("{id}.bin"),
+            size,
+            transferred,
+            finished: transferred == size,
+            saved_path: None,
+            text: None,
+        };
+        let files = vec![file("a", 100, 100), file("b", 1000, 400), file("c", 50, 0)];
+        st.add_transfer(TransferDirection::Receiving, "abc".into(), files, TransferStatus::Failed);
+        let json = st.history_json();
+        assert!(!json.contains("\"transferred\":0"), "a zero was stored: {json}");
+
+        let mut again = fresh_state();
+        again.load_history(&json);
+        let t = again.transfers.first().expect("the stopped transfer");
+        assert_eq!((t.status, t.moved_bytes(), t.total_bytes()), (TransferStatus::Failed, 500, 1150));
+
+        // A history from before 0.5.6, with no such field, still loads.
+        let old = json.replace(",\"transferred\":400", "").replace(",\"transferred\":100", "");
+        assert!(!old.contains("transferred"), "{old}");
+        let mut older = fresh_state();
+        older.load_history(&old);
+        assert_eq!(older.transfers.first().map(|t| t.moved_bytes()), Some(100));
+    }
+    use std::net::{IpAddr, Ipv4Addr};
+    use std::path::PathBuf;
+    use glidesend_core::{PeerDevice, ProtocolType, RegisterDto};
+
+    /// A send of three files breaks after the first arrived and 30 of the second's 100 bytes
+    /// went out. Retry sends the second and third only; the receiver kept 25 bytes of the
+    /// second, so it goes on from there, and the speed counts only what this try moved.
+    #[test]
+    fn a_retry_sends_only_what_did_not_arrive_and_goes_on_from_what_was_kept() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        use std::time::{Duration, Instant};
+        use glidesend_core::{FileSource, QueuedFile, UploadProgressEvent};
+
+        let file = |name: &str, size: usize| {
+            QueuedFile::new(FileSource::Bytes {
+                data: vec![7u8; size].into(),
+                display_name: name.into(),
+                mime_type: "application/octet-stream".into(),
+            })
+        };
+        let sources = vec![file("a.bin", 50), file("b.bin", 100), file("c.bin", 10)];
+        let ids: Vec<String> = sources.iter().map(|q: &QueuedFile| q.id.clone()).collect();
+        let mut st = fresh_state();
+        let list = sources.iter().map(TransferFile::from_queued).collect();
+        let id = st.add_transfer(TransferDirection::Sending, "peer".into(), list, TransferStatus::Queued);
+        let t = st.transfer_mut(id).unwrap();
+        t.sources = sources;
+
+        let t0 = Instant::now();
+        assert_eq!(t.begin_try().len(), 3);
+        t.status = TransferStatus::Asking;
+        t.apply_upload_event(UploadProgressEvent::ReceiverAccepted { file_ids: ids.clone() }, t0);
+        t.apply_upload_event(
+            UploadProgressEvent::FileStarted {
+                file_id: ids[0].clone(),
+                file_name: "a.bin".into(),
+                total_bytes: 50,
+            },
+            t0,
+        );
+        t.apply_upload_event(UploadProgressEvent::FileFinished { file_id: ids[0].clone() }, t0);
+        t.apply_upload_event(
+            UploadProgressEvent::FileProgress { file_id: ids[1].clone(), sent_bytes: 30, total_bytes: 100 },
+            t0,
+        );
+        t.status = TransferStatus::Failed;
+
+        // The retry: the first file stays sent and is not sent again.
+        t.status = TransferStatus::Queued;
+        let left: Vec<String> = t.begin_try().into_iter().map(|q| q.id).collect();
+        assert_eq!(left, vec![ids[1].clone(), ids[2].clone()]);
+        assert_eq!(t.carried, 50);
+        assert_eq!(t.moved_bytes(), 50, "the second file's lost bytes still counted");
+
+        // The receiver was asked about the two files left; the first stays in the bubble.
+        t.status = TransferStatus::Asking;
+        t.apply_upload_event(UploadProgressEvent::ReceiverAccepted { file_ids: left.clone() }, t0);
+        assert_eq!(t.files.len(), 3);
+        assert_eq!(t.skipped, 0);
+        t.apply_upload_event(
+            UploadProgressEvent::FileResumed { file_id: ids[1].clone(), from_bytes: 25 },
+            t0,
+        );
+        assert_eq!(t.moved_bytes(), 75);
+        assert_eq!(t.carried, 75);
+        t.apply_upload_event(
+            UploadProgressEvent::FileStarted {
+                file_id: ids[1].clone(),
+                file_name: "b.bin".into(),
+                total_bytes: 100,
+            },
+            t0,
+        );
+        t.apply_upload_event(
+            UploadProgressEvent::FileProgress { file_id: ids[1].clone(), sent_bytes: 60, total_bytes: 100 },
+            t0,
+        );
+        // 75 bytes were there before this try: the speed counts the 35 that moved in 1 s.
+        assert_eq!(t.speed(t0 + Duration::from_secs(1)).map(|s| s.round() as u64), Some(35));
+
+        // The receiver takes only the second file this time; the third, declined, is not sent
+        // on the next retry.
+        t.apply_upload_event(UploadProgressEvent::ReceiverAccepted { file_ids: vec![ids[1].clone()] }, t0);
+        t.status = TransferStatus::Failed;
+        t.status = TransferStatus::Queued;
+        let next: Vec<String> = t.begin_try().into_iter().map(|q| q.id).collect();
+        assert_eq!(next, vec![ids[1].clone()]);
+    }
+
+    #[test]
+    fn system_language_picks_arabic_only_for_arabic_devices() {
+        let system = LangChoice::System;
+        assert_eq!(system.resolve(Some("ar")), UiLang::Ar);
+        assert_eq!(system.resolve(Some("ar-EG")), UiLang::Ar);
+        assert_eq!(system.resolve(Some("AR_SA")), UiLang::Ar);
+        assert_eq!(system.resolve(Some("en-US")), UiLang::En);
+        assert_eq!(system.resolve(Some("fr-FR")), UiLang::En);
+        // "arn" is another language, not Arabic.
+        assert_eq!(system.resolve(Some("arn-CL")), UiLang::En);
+        assert_eq!(system.resolve(None), UiLang::En);
+        // A language picked in Settings wins over the device's.
+        assert_eq!(LangChoice::Ar.resolve(Some("en-US")), UiLang::Ar);
+        assert_eq!(LangChoice::En.resolve(Some("ar-EG")), UiLang::En);
+        for choice in [LangChoice::System, LangChoice::Ar, LangChoice::En] {
+            assert_eq!(LangChoice::parse(choice.as_str()), Some(choice));
+        }
+    }
+
+    fn device(alias: &str, fingerprint: &str, last_octet: u8) -> PeerDevice {
+        PeerDevice {
+            alias: alias.into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: fingerprint.into(),
+            ip: IpAddr::V4(Ipv4Addr::new(192, 168, 1, last_octet)),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        }
+    }
+
+    /// The phone that showed its code opens the chat with the device that joined from it, once:
+    /// the device's later announcements and registrations there change nothing.
+    #[test]
+    fn a_device_joining_from_the_code_opens_its_chat_on_the_phone_that_showed_it() {
+        use crate::fastmode::{FastMode, FastNetwork};
+        let mut st = fresh_state();
+        let mut guest = device("Phone", "guest", 23);
+        guest.ip = IpAddr::V4(Ipv4Addr::new(192, 168, 49, 23));
+
+        // Fast Mode off: nothing happens.
+        st.found(guest.clone());
+        assert_eq!(st.guest_arrived, None);
+
+        st.peers.clear();
+        st.fast_mode = FastMode::On(FastNetwork {
+            ssid: "DIRECT-ab-GlideSend-ABCD".into(),
+            passphrase: "abcd-efgh-ijkm".into(),
+            mhz: Some(5180),
+            clients: 1,
+        });
+        // A device on the home Wi-Fi is no guest.
+        st.found(device("Laptop", "laptop", 40));
+        assert_eq!(st.guest_arrived, None);
+        st.found(guest.clone());
+        assert_eq!(st.guest_arrived.as_deref(), Some("guest"));
+        st.guest_arrived = None;
+        // The same device again at the same address (its announcements, its /register).
+        st.found(guest.clone());
+        assert_eq!(st.guest_arrived, None);
+        // It is on the home Wi-Fi too, and announces itself from both networks: its address
+        // goes back and forth, and its chat, closed, stays closed.
+        let mut at_home = guest.clone();
+        at_home.ip = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 23));
+        for _ in 0..3 {
+            st.found(at_home.clone());
+            st.found(guest.clone());
+            assert_eq!(st.guest_arrived, None);
+        }
+        // A new network: it joins that one, and its chat opens again.
+        if let FastMode::On(network) = &mut st.fast_mode {
+            network.ssid = "DIRECT-cd-GlideSend-EFGH".into();
+        }
+        st.found(at_home.clone());
+        assert_eq!(st.guest_arrived, None);
+        st.found(guest.clone());
+        assert_eq!(st.guest_arrived.as_deref(), Some("guest"));
+    }
+
+    /// A Fast Mode link shows in its chat: Connected when the device joins (or this phone joins
+    /// it), Disconnected when the link ends, and then the chat offers to connect again, the way
+    /// the link was made. The lines are kept with the history.
+    #[test]
+    fn the_chat_says_when_a_fast_mode_link_starts_and_ends() {
+        use crate::fastmode::{FastJoin, FastMode, FastNetwork};
+        let network = |clients| {
+            FastMode::On(FastNetwork {
+                ssid: "DIRECT-ab-GlideSend-ABCD".into(),
+                passphrase: "abcd-efgh-ijkm".into(),
+                mhz: Some(5180),
+                clients,
+            })
+        };
+        let lines = |st: &AppState, peer: &str| -> Vec<bool> {
+            st.link_events.iter().filter(|e| e.peer == peer).map(|e| e.connected).collect()
+        };
+        let mut st = fresh_state();
+        st.fast_mode_changed(network(0), FastJoin::Off);
+        let mut guest = device("Tablet", "guest", 23);
+        guest.ip = IpAddr::V4(Ipv4Addr::new(192, 168, 49, 23));
+        st.found(guest.clone());
+        st.fast_mode_changed(network(1), FastJoin::Off);
+        assert_eq!(st.link_with("guest"), Some(true));
+        assert_eq!(lines(&st, "guest"), [true]);
+        assert_eq!(st.reconnect_offer("guest"), None);
+
+        // It leaves: nobody is on the network.
+        st.fast_mode_changed(network(0), FastJoin::Off);
+        assert_eq!(st.link_with("guest"), None);
+        assert_eq!(lines(&st, "guest"), [true, false]);
+        assert!(st.reconnect_offer("guest").is_some_and(|e| e.hosted));
+
+        // It scans the same code again: connected again, and its chat opens again.
+        st.guest_arrived = None;
+        st.found(guest.clone());
+        st.fast_mode_changed(network(1), FastJoin::Off);
+        assert_eq!(st.guest_arrived.as_deref(), Some("guest"));
+        assert_eq!(lines(&st, "guest"), [true, false, true]);
+        // The network closes.
+        st.fast_mode_changed(FastMode::Off, FastJoin::Off);
+        assert_eq!(lines(&st, "guest"), [true, false, true, false]);
+
+        // This phone scans another phone's code, then leaves its network.
+        let joined = FastJoin::Joined {
+            ssid: "DIRECT-cd-GlideSend-EFGH".into(),
+            host: Ipv4Addr::new(192, 168, 49, 1),
+        };
+        st.fast_mode_changed(FastMode::Off, joined);
+        st.link_up("host", false);
+        st.link_up("host", false);
+        assert_eq!(lines(&st, "host"), [true]);
+        st.fast_mode_changed(FastMode::Off, FastJoin::Off);
+        assert_eq!(lines(&st, "host"), [true, false]);
+        assert!(st.reconnect_offer("host").is_some_and(|e| !e.hosted));
+
+        // Kept between runs, and cleared with the chat.
+        let mut restarted = fresh_state();
+        restarted.load_history(&st.history_json());
+        assert_eq!(restarted.link_events, st.link_events);
+        restarted.clear_chat("guest");
+        assert_eq!(lines(&restarted, "guest"), Vec::<bool>::new());
+        assert_eq!(lines(&restarted, "host"), [true, false]);
+    }
+
+    /// Progress came for every chunk and was drawn every time: the chat never settled, so
+    /// TalkBack and UI Automator could not read it (a running transfer's Cancel was not found).
+    #[test]
+    fn progress_is_drawn_at_most_four_times_a_second() {
+        use super::{TransferDirection, TransferStatus, SHOW_PROGRESS_EVERY};
+        use std::time::{Duration, Instant};
+        let mut st = fresh_state();
+        let id = st.add_transfer(TransferDirection::Sending, "peer".into(), Vec::new(), TransferStatus::Running);
+        let t = st.transfer_mut(id).unwrap();
+        let start = Instant::now();
+        assert!(t.progress_due(start), "the first report is drawn");
+        assert!(!t.progress_due(start + Duration::from_millis(10)));
+        assert!(!t.progress_due(start + SHOW_PROGRESS_EVERY - Duration::from_millis(1)));
+        assert!(t.progress_due(start + SHOW_PROGRESS_EVERY));
+        assert!(!t.progress_due(start + SHOW_PROGRESS_EVERY + Duration::from_millis(100)));
+    }
+
+    fn fresh_state() -> AppState {
+        let me = RegisterDto {
+            alias: "me".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "mine".into(),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        AppState::new(PathBuf::from("cfg"), me, Vec::new(), PathBuf::from("dl"))
+    }
+
+    #[test]
+    fn favorites_keep_their_newest_address_and_survive_a_restart() {
+        let mut st = fresh_state();
+        st.found(device("Phone", "aa", 10));
+        st.found(device("Laptop", "bb", 11));
+        assert!(st.toggle_favorite("aa"));
+        // A device nobody has seen cannot be a favorite.
+        assert!(!st.toggle_favorite("unknown"));
+        assert!(!st.is_favorite("unknown"));
+
+        // The favorite moves to a new address; the favorite follows it.
+        st.found(device("Phone", "aa", 20));
+        assert_eq!(st.favorites["aa"].ip, IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20)));
+
+        let saved = st.favorites_json();
+        let mut restarted = fresh_state();
+        restarted.load_favorites(&saved);
+        assert!(restarted.is_favorite("aa"));
+        assert!(!restarted.is_favorite("bb"));
+        // Its chat can be opened before it shows up on the network again.
+        assert_eq!(restarted.device("aa").map(|d| d.alias.as_str()), Some("Phone"));
+        restarted.load_favorites("not json");
+        assert_eq!(restarted.favorites.len(), 1);
+
+        // The heart again takes it off.
+        assert!(!restarted.toggle_favorite("aa"));
+        assert!(restarted.favorites.is_empty());
+    }
+
+    #[test]
+    fn a_sender_claiming_a_favorite_without_proof_is_marked_and_changes_nothing() {
+        use super::{TransferDirection, TransferStatus};
+        let mut st = fresh_state();
+        st.found(device("Laptop", "aa", 10));
+        assert!(st.toggle_favorite("aa"));
+        st.remember(device("Phone", "cc", 12));
+
+        // Someone else claims both, from another address, with no certificate for them.
+        assert!(st.note_sender(device("Impostor", "aa", 66), false));
+        assert!(!st.note_sender(device("Impostor", "cc", 66), false));
+        let where_sends_go = |st: &AppState, key: &str| st.device(key).map(|d| (d.alias.clone(), d.ip));
+        let at = |n| IpAddr::V4(Ipv4Addr::new(192, 168, 1, n));
+        assert_eq!(st.favorites["aa"].ip, at(10));
+        assert!(!st.contacts.contains_key("aa"), "the claimant was saved as a contact");
+        assert_eq!(where_sends_go(&st, "cc"), Some(("Phone".into(), at(12))));
+
+        // The favorite itself, proving it, moves as before; so does a contact.
+        assert!(!st.note_sender(device("Laptop", "aa", 30), true));
+        assert_eq!(st.favorites["aa"].ip, at(30));
+        assert!(!st.note_sender(device("Phone", "cc", 31), true));
+        assert_eq!(where_sends_go(&st, "cc"), Some(("Phone".into(), at(31))));
+        // A device seen for the first time is remembered, proven or not.
+        assert!(!st.note_sender(device("New", "dd", 40), false));
+        assert_eq!(where_sends_go(&st, "dd"), Some(("New".into(), at(40))));
+
+        // The mark stays with the transfer after a restart.
+        let id =
+            st.add_transfer(TransferDirection::Receiving, "aa".into(), Vec::new(), TransferStatus::Declined);
+        st.transfer_mut(id).unwrap().unverified = true;
+        let mut restarted = fresh_state();
+        restarted.load_history(&st.history_json());
+        assert!(restarted.transfers.iter().any(|t| t.peer == "aa" && t.unverified));
+    }
+
+    #[test]
+    fn clearing_a_chat_forgets_a_device_known_only_from_it() {
+        use super::{TransferDirection, TransferStatus};
+        let mut st = fresh_state();
+        for (alias, key) in [("Old phone", "aa"), ("Laptop", "bb"), ("Tablet", "cc")] {
+            st.remember(device(alias, key, 10));
+            st.add_transfer(TransferDirection::Receiving, key.into(), Vec::new(), TransferStatus::Done);
+        }
+        assert!(st.toggle_favorite("bb"));
+        st.found(device("Tablet", "cc", 10));
+
+        // Known only from its chat: gone from the list at once, as after a restart before.
+        assert!(st.clear_chat("aa"));
+        assert!(st.device("aa").is_none());
+        // A favorite stays, and so does a device on the network now.
+        assert!(!st.clear_chat("bb"));
+        assert!(st.device("bb").is_some());
+        st.clear_chat("cc");
+        assert!(st.device("cc").is_some());
+
+        // A restart shows the same list.
+        let mut restarted = fresh_state();
+        restarted.load_history(&st.history_json());
+        restarted.load_favorites(&st.favorites_json());
+        assert!(restarted.device("aa").is_none());
+        assert!(restarted.device("bb").is_some());
+    }
+
+    /// A device that did not answer one send is not asked again, two minutes each, about the
+    /// sends queued behind it: they end the same way, each with its Retry. Sends to another
+    /// device and sends already under way are left alone.
+    #[test]
+    fn sends_queued_for_a_device_that_did_not_answer_end_with_it() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        use glidesend_core::{FileSource, QueuedFile};
+        let queued = |st: &mut AppState, peer: &str, status: TransferStatus| {
+            let source = QueuedFile::new(FileSource::Bytes {
+                data: vec![1u8; 10].into(),
+                display_name: "f.bin".into(),
+                mime_type: "application/octet-stream".into(),
+            });
+            let id = st.add_transfer(
+                TransferDirection::Sending,
+                peer.into(),
+                vec![TransferFile::from_queued(&source)],
+                status,
+            );
+            st.transfer_mut(id).unwrap().sources = vec![source];
+            id
+        };
+        let mut st = fresh_state();
+        let first = queued(&mut st, "mac", TransferStatus::Failed);
+        let second = queued(&mut st, "mac", TransferStatus::Queued);
+        let third = queued(&mut st, "mac", TransferStatus::Queued);
+        let other = queued(&mut st, "tablet", TransferStatus::Queued);
+        let received =
+            st.add_transfer(TransferDirection::Receiving, "mac".into(), vec![], TransferStatus::Asking);
+
+        assert_eq!(st.end_queued_sends("mac", "Mac didn't answer within 2 minutes"), 2);
+        for id in [second, third] {
+            let t = st.transfer(id).unwrap();
+            assert_eq!(t.status, TransferStatus::Failed);
+            assert_eq!(t.error.as_deref(), Some("Mac didn't answer within 2 minutes"));
+            // What Retry needs is still there.
+            assert_eq!(t.sources.len(), 1);
+            assert!(!t.status.is_active());
+        }
+        assert_eq!(st.transfer(other).unwrap().status, TransferStatus::Queued);
+        assert_eq!(st.transfer(received).unwrap().status, TransferStatus::Asking);
+        assert_eq!(st.transfer(first).unwrap().error, None);
+        // Nothing left to end.
+        assert_eq!(st.end_queued_sends("mac", "again"), 0);
+    }
+
+    /// A device chosen in its chat's menu is received from without asking in every Quick Save
+    /// mode, alongside the favorites in Favorites mode, and stays chosen after a restart.
+    #[test]
+    fn a_device_chosen_in_its_chat_is_received_from_without_asking() {
+        let mut st = fresh_state();
+        st.found(device("Phone", "aa", 10));
+        st.found(device("Tablet", "bb", 11));
+        st.toggle_favorite("aa");
+        assert!(st.toggle_trusted("bb"));
+        st.quick_save = QuickSave::Off;
+        assert_eq!(st.quick_save_fingerprints(), vec!["bb".to_string()]);
+        st.quick_save = QuickSave::Favorites;
+        assert_eq!(st.quick_save_fingerprints(), vec!["aa".to_string(), "bb".to_string()]);
+        // A favorite that is also chosen is listed once.
+        assert!(st.toggle_trusted("aa"));
+        assert_eq!(st.quick_save_fingerprints(), vec!["aa".to_string(), "bb".to_string()]);
+
+        let mut again = fresh_state();
+        again.load_trusted(&st.trusted_json());
+        assert!(again.is_trusted("aa") && again.is_trusted("bb"));
+        assert_eq!(again.quick_save_fingerprints(), vec!["aa".to_string(), "bb".to_string()]);
+
+        // Asked again: back to the favorites only, and then nobody.
+        assert!(!st.toggle_trusted("bb"));
+        assert_eq!(st.quick_save_fingerprints(), vec!["aa".to_string()]);
+        assert!(!st.toggle_trusted("aa"));
+        st.quick_save = QuickSave::Off;
+        assert!(st.quick_save_fingerprints().is_empty());
+        again.load_trusted("not json");
+        assert_eq!(again.trusted.len(), 2);
+    }
+
+    #[test]
+    fn quick_save_lets_in_favorites_only_in_favorites_mode() {
+        let mut st = fresh_state();
+        st.found(device("Phone", "aa", 10));
+        st.toggle_favorite("aa");
+        st.quick_save = QuickSave::Off;
+        assert!(!st.accepts_everyone());
+        assert!(st.quick_save_fingerprints().is_empty());
+        st.quick_save = QuickSave::Favorites;
+        assert!(!st.accepts_everyone());
+        assert_eq!(st.quick_save_fingerprints(), vec!["aa".to_string()]);
+        st.quick_save = QuickSave::On;
+        assert!(st.accepts_everyone());
+        assert!(st.quick_save_fingerprints().is_empty());
+        for mode in [QuickSave::Off, QuickSave::Favorites, QuickSave::On] {
+            assert_eq!(QuickSave::parse(mode.as_str()), Some(mode));
+        }
+        for mode in [SendMode::Single, SendMode::Multiple] {
+            assert_eq!(SendMode::parse(mode.as_str()), Some(mode));
+        }
+    }
+
+    #[test]
+    fn a_message_is_one_text_and_arrives_when_accepted() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        use glidesend_core::FileDto;
+        let text = |id: &str, preview: Option<&str>, kind: &str| {
+            TransferFile::from_dto(&FileDto {
+                id: id.into(),
+                file_name: format!("{id}.txt"),
+                size: 5,
+                file_type: kind.into(),
+                sha256: None,
+                preview: preview.map(str::to_string),
+                modified: None,
+            })
+        };
+        let mut st = fresh_state();
+        let message = st.add_transfer(
+            TransferDirection::Receiving,
+            "aa".into(),
+            vec![text("m", Some("hello"), "text/plain")],
+            TransferStatus::Asking,
+        );
+        let two = st.add_transfer(
+            TransferDirection::Receiving,
+            "aa".into(),
+            vec![text("a", Some("one"), "text/plain"), text("b", Some("two"), "text/plain")],
+            TransferStatus::Asking,
+        );
+        let file = st.add_transfer(
+            TransferDirection::Receiving,
+            "aa".into(),
+            vec![text("f", Some("not shown"), "application/octet-stream")],
+            TransferStatus::Asking,
+        );
+        assert_eq!(st.transfer_mut(message).unwrap().message_text(), Some("hello"));
+        assert_eq!(st.transfer_mut(two).unwrap().message_text(), None);
+        assert_eq!(st.transfer_mut(file).unwrap().message_text(), None);
+
+        let t = st.transfer_mut(message).unwrap();
+        t.arrived(std::time::Instant::now());
+        assert_eq!(t.status, TransferStatus::Done);
+        assert!(t.files.iter().all(|f| f.finished && f.transferred == f.size));
+        assert!(t.finished.is_some());
+    }
+
+    /// A device that comes on the network says so in its chat once, however often it announces
+    /// itself; one that stops answering leaves the list and its chat says it left. Both lines are
+    /// kept for a device with history and dropped for one only ever seen on the network.
+    #[test]
+    fn a_device_joining_and_leaving_is_kept_in_its_chat() {
+        use super::{TransferDirection, TransferStatus};
+        let mut st = fresh_state();
+        let phone = device("S24", "phone", 20);
+        let stranger = device("Laptop", "stranger", 30);
+        st.found(phone.clone());
+        st.found(phone.clone());
+        st.found(stranger.clone());
+        let lines = |st: &AppState, key: &str| -> Vec<bool> {
+            st.presence_events.iter().filter(|e| e.peer == key).map(|e| e.online).collect()
+        };
+        assert_eq!(lines(&st, "phone"), [true]);
+
+        assert!(st.went_away("phone"));
+        assert!(!st.peers.contains_key("phone"));
+        assert!(!st.went_away("phone"), "it was gone already");
+        assert_eq!(lines(&st, "phone"), [true, false]);
+        st.found(phone.clone());
+        assert_eq!(lines(&st, "phone"), [true, false, true]);
+        assert!(st.presence_events.windows(2).all(|w| w[0].created <= w[1].created));
+
+        // Only the phone has history (a transfer, sent while it was only on the network); the
+        // stranger's lines are not saved. Going away, the phone stays in the list; the stranger
+        // does not.
+        st.add_transfer(TransferDirection::Sending, "phone".into(), Vec::new(), TransferStatus::Done);
+        assert!(st.history_json().contains("\"alias\":\"S24\""), "the phone is saved while online");
+        assert!(st.went_away("phone") && st.went_away("stranger"));
+        assert_eq!(st.device("phone").map(|d| d.alias.as_str()), Some("S24"));
+        assert!(st.device("stranger").is_none());
+        st.found(phone.clone());
+        let mut restarted = fresh_state();
+        restarted.load_history(&st.history_json());
+        assert_eq!(lines(&restarted, "phone"), [true, false, true, false, true]);
+        assert_eq!(restarted.device("phone").map(|d| d.alias.as_str()), Some("S24"));
+        assert!(lines(&restarted, "stranger").is_empty());
+
+        // A history from before 0.5.17, with no such lines, still loads.
+        let old = st.history_json().replace(",\"presence\":[", ",\"x\":[");
+        let mut older = fresh_state();
+        older.load_history(&old);
+        assert!(older.presence_events.is_empty());
+        assert_eq!(older.transfers.len(), 1);
+
+        // Clearing the chat clears its lines.
+        st.clear_chat("phone");
+        assert!(lines(&st, "phone").is_empty());
+    }
+
+    /// Only a device quiet for long enough is asked whether it is still there, and never one in
+    /// a transfer with this one; a device heard during the ask is not counted as gone.
+    #[test]
+    fn only_quiet_devices_are_asked_whether_they_are_there() {
+        use super::{TransferDirection, TransferStatus};
+        use std::time::{Duration, Instant};
+        let mut st = fresh_state();
+        for (name, octet) in [("a", 1), ("b", 2), ("c", 3)] {
+            st.found(device(name, name, octet));
+        }
+        let now = Instant::now();
+        let (quiet, open_quiet) = (Duration::from_secs(20), Duration::from_secs(5));
+        assert!(st.quiet_peers(now, quiet, open_quiet).is_empty(), "all were just heard");
+
+        let keys = |st: &AppState, at| -> Vec<String> {
+            st.quiet_peers(at, quiet, open_quiet).into_iter().map(|p| p.fingerprint).collect()
+        };
+        // The device whose chat is open is asked sooner.
+        st.open_chat = Some("a".into());
+        assert_eq!(keys(&st, now + Duration::from_secs(8)), ["a"]);
+        st.open_chat = None;
+        let later = now + Duration::from_secs(30);
+        assert_eq!(keys(&st, later), ["a", "b", "c"]);
+        st.add_transfer(TransferDirection::Receiving, "b".into(), Vec::new(), TransferStatus::Running);
+        assert_eq!(keys(&st, later), ["a", "c"]);
+
+        let asked = Instant::now();
+        assert!(!st.heard_since("c", asked));
+        st.found(device("c", "c", 3));
+        assert!(st.heard_since("c", asked));
+        assert_eq!(keys(&st, asked + Duration::from_secs(5)), Vec::<String>::new());
+    }
+
+    /// A failure saved before 0.5.18 named another app; it comes back in today's words.
+    #[test]
+    fn an_old_failure_comes_back_in_todays_words() {
+        use super::{TransferDirection, TransferStatus};
+        let mut st = fresh_state();
+        let id = st.add_transfer(TransferDirection::Sending, "p".into(), Vec::new(), TransferStatus::Failed);
+        st.transfer_mut(id).unwrap().error = Some(
+            "Couldn't reach the device. Make sure GlideSend or LocalSend is open on it and it is on the same Wi-Fi."
+                .into(),
+        );
+        let mut restarted = fresh_state();
+        restarted.load_history(&st.history_json());
+        let error = restarted.transfers[0].error.clone().unwrap_or_default();
+        assert!(!error.contains("LocalSend") && error.starts_with("Couldn't reach the device."), "{error}");
+    }
+
+    /// "You joined" and "You left" come once per change, show in a chat from its first line on,
+    /// and are kept with the history.
+    #[test]
+    fn this_device_joining_and_leaving_shows_in_its_chats() {
+        use super::{TransferDirection, TransferStatus};
+        let mut st = fresh_state();
+        assert!(!st.me_present(false), "a device that never joined cannot leave");
+        assert!(st.me_present(true));
+        assert!(!st.me_present(true), "already on");
+        // A chat that starts later does not show the earlier line.
+        let now = super::unix_now();
+        st.my_presence[0].created = now - 100;
+        let id = st.add_transfer(TransferDirection::Sending, "phone".into(), Vec::new(), TransferStatus::Done);
+        st.transfer_mut(id).unwrap().created = now - 50;
+        assert!(st.chat_presence("phone").is_empty());
+        st.my_presence[0].created = now - 50;
+        assert!(st.me_present(false));
+        let mine = |st: &AppState| -> Vec<bool> {
+            st.chat_presence("phone").iter().filter(|e| e.is_mine()).map(|e| e.online).collect()
+        };
+        assert_eq!(mine(&st), [true, false]);
+        // A chat with nothing in it shows none of them.
+        assert!(st.chat_presence("nobody").is_empty());
+
+        st.remember(device("S24", "phone", 20));
+        let mut restarted = fresh_state();
+        restarted.load_history(&st.history_json());
+        assert_eq!(mine(&restarted), [true, false]);
+        // The last run ended on a "You left": nothing to add.
+        restarted.ended_unseen(Some(now + 5));
+        assert_eq!(mine(&restarted), [true, false]);
+        // After a restart the first change is noted again.
+        assert!(restarted.me_present(true));
+
+        // A run that quit while seen gets its "You left" from when it was last up.
+        let mut after_quit = fresh_state();
+        after_quit.load_history(&restarted.history_json());
+        let joined = after_quit.my_presence.last().unwrap().created;
+        after_quit.ended_unseen(Some(joined + 20));
+        assert_eq!(mine(&after_quit), [true, false, true, false]);
+        assert_eq!(after_quit.my_presence.last().unwrap().created, joined + 20);
+        // A stamp from before that join says nothing about when it ended.
+        let mut no_stamp = fresh_state();
+        no_stamp.load_history(&restarted.history_json());
+        no_stamp.ended_unseen(Some(joined - 1));
+        no_stamp.ended_unseen(None);
+        assert_eq!(mine(&no_stamp), [true, false, true]);
     }
 }

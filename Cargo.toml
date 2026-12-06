@@ -5,9 +5,11 @@ members = [
     "crates/glidesend-cli",
     "crates/glidesend-app",
 ]
+# Patched dependencies, built through [patch.crates-io] below, not workspace members.
+exclude = ["vendor"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.21"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 authors = ["Mohamed Refaat <https://github.com/MohamedRef>"]
@@ -64,3 +66,11 @@ lto = "thin"
 codegen-units = 1
 strip = "symbols"
 panic = "abort"
+
+# Dioxus 0.7.10 with the fix for the screen that stops updating after Android freezes the app,
+# and tao 0.34.8 with upstream's fix for lost wake-ups on Android (see vendor/README.md).
+# Remove each once a release that Dioxus uses carries an equivalent fix.
+[patch.crates-io]
+dioxus-desktop = { path = "vendor/dioxus-desktop" }
+dioxus-interpreter-js = { path = "vendor/dioxus-interpreter-js" }
+tao = { path = "vendor/tao" }

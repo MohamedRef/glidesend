@@ -1,50 +1,244 @@
+mod actions;
+#[cfg(debug_assertions)]
+mod devpage;
+mod fastmode;
+mod fit;
+mod icons;
+mod notice;
 mod platform;
+mod savefolder;
+mod scanner;
 mod state;
 mod ui;
 
 use dioxus::prelude::*;
+use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
+use crate::actions::{save_history, send_files, sync_transfer_service};
+use crate::fastmode::{gained_address, new_credentials, Action, FastInput, FastModeGuest, FastModeHost};
 use crate::platform::{
-    init_platform_queue_channel, load_persisted_alias, resolve_private_config_dir,
-    set_transfer_service_active,
+    device_model, fast_mode_on_phone, init_platform_queue_channel, load_persisted_alias, load_pref,
+    move_to_gallery, resolve_private_config_dir, set_transfer_service_active, show_transfer_notice,
+    system_dark_mode, system_language, transfer_service_active, wifi_frequency, CAN_SAVE_TO_GALLERY,
 };
-use crate::state::{AppState, PendingPrompt, TransferItemProgress};
+use crate::state::{
+    AppState, LangChoice, QuickSave, SendMode, TransferDirection, TransferFile, TransferStatus, UiLang,
+    UiTheme,
+};
 use crate::ui::AppShell;
 use glidesend_core::discovery::local_ipv4_addresses;
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
     load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, ProtocolType, RegisterDto,
-    ServerConfig, ServerEvent, GlideSendClient, GlideSendServer, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+    ServerConfig, ServerEvent, GlideSendClient, GlideSendServer, TlsIdentity, TransferTuningConfig,
+    DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
 };
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
 
 fn main() {
     let _ = tracing_subscriber::fmt().with_env_filter("info").try_init();
+
+    #[cfg(feature = "desktop")]
+    {
+        use dioxus::desktop::{Config, LogicalSize, WindowBuilder};
+        let window = WindowBuilder::new()
+            .with_title("GlideSend")
+            .with_inner_size(LogicalSize::new(960.0, 680.0))
+            .with_min_inner_size(LogicalSize::new(400.0, 560.0));
+        // Files the system opens in GlideSend: Finder's Share menu (through the share
+        // extension) and Open With. They can come before the app is up, even as what starts it.
+        let config = Config::new().with_window(window).with_custom_event_handler(|event, _| {
+            if let dioxus::desktop::tao::event::Event::Opened { urls } = event {
+                crate::platform::hand_off_opened(urls.iter().filter_map(|url| url.to_file_path().ok()).collect());
+            }
+        });
+        dioxus::LaunchBuilder::new().with_cfg(config).launch(App);
+    }
+
+    #[cfg(not(feature = "desktop"))]
     dioxus::launch(App);
+}
+
+/// Picks the TCP port to receive on: 53317 when free, else the next free one. Another
+/// LocalSend app on the same computer usually holds 53317; peers learn the real port from
+/// our announcements and from `/info`.
+fn pick_receive_port(preferred: u16) -> u16 {
+    (preferred..preferred.saturating_add(10))
+        .find(|p| std::net::TcpListener::bind((Ipv4Addr::UNSPECIFIED, *p)).is_ok())
+        .unwrap_or(preferred)
 }
 
 #[component]
 fn App() -> Element {
     let mut app_state = use_signal(bootstrap_initial_state);
+    #[cfg(debug_assertions)]
+    devpage::use_dev_page();
+
+    // The device's language, for the "System" language: Android reports it at start and
+    // whenever it changes.
+    use_future(move || async move {
+        let mut lang_rx = system_language();
+        loop {
+            let tag = lang_rx.borrow_and_update().clone();
+            if app_state.peek().system_lang != tag {
+                let mut st = app_state.write();
+                st.system_lang = tag;
+                st.refresh_lang();
+            }
+            if lang_rx.changed().await.is_err() {
+                break;
+            }
+        }
+    });
+
+    // Android reports the system dark mode at start and whenever it changes.
+    use_future(move || async move {
+        let mut dark_rx = system_dark_mode();
+        loop {
+            let dark = *dark_rx.borrow_and_update();
+            if app_state.peek().system_dark != dark {
+                app_state.write().system_dark = dark;
+            }
+            if dark_rx.changed().await.is_err() {
+                break;
+            }
+        }
+    });
+
+    // Fast Mode (Android): the buttons and the phone's answers reach the state machines in
+    // fastmode.rs through one channel; they decide, and this task carries out what they return.
+    // The phone either opens its own network (host) or joins a scanned one (guest), not both.
+    use_future(move || async move {
+        let Some(mut inputs) = crate::fastmode::take_inputs() else {
+            return;
+        };
+        let mut host = FastModeHost::default();
+        let mut guest = FastModeGuest::default();
+        let mut tick = tokio::time::interval(Duration::from_secs(15));
+        let mut actions = if crate::platform::hosts_fast_mode() { host.on_launch() } else { Vec::new() };
+        loop {
+            for action in actions.drain(..) {
+                match action {
+                    Action::ScanNetwork { after } => {
+                        spawn(async move {
+                            tokio::time::sleep(after).await;
+                            crate::ui::start_network_scan(app_state);
+                        });
+                    }
+                    Action::QueryGroup { after } if !after.is_zero() => {
+                        spawn(async move {
+                            tokio::time::sleep(after).await;
+                            fast_mode_on_phone(&Action::QueryGroup { after: Duration::ZERO });
+                        });
+                    }
+                    Action::CheckJoin { after } => {
+                        spawn(async move {
+                            tokio::time::sleep(after).await;
+                            crate::fastmode::send(FastInput::JoinCheck);
+                        });
+                    }
+                    Action::FindHost { address } => crate::ui::find_fast_mode_host(app_state, address),
+                    other => fast_mode_on_phone(&other),
+                }
+            }
+            let changed = {
+                let st = app_state.peek();
+                st.fast_mode != *host.state() || st.fast_join != *guest.state()
+            };
+            if changed {
+                // Also ends the chats' links when the network closes or empties, or this phone
+                // leaves the one it joined.
+                let mut st = app_state.write();
+                st.fast_mode_changed(host.state().clone(), guest.state().clone());
+                crate::actions::save_history(&st);
+            }
+            actions = tokio::select! {
+                input = inputs.recv() => match input {
+                    Some(FastInput::Start) => {
+                        let mut next = guest.leave();
+                        next.extend(host.start(new_credentials(), wifi_frequency(), Instant::now()));
+                        next
+                    }
+                    Some(FastInput::Stop) => host.stop(),
+                    Some(FastInput::Join(network)) => {
+                        let mut next = host.stop();
+                        next.extend(guest.join(network, Instant::now()));
+                        next
+                    }
+                    Some(FastInput::Leave) => guest.leave(),
+                    Some(FastInput::JoinCheck) => guest.check(Instant::now()),
+                    Some(FastInput::Host(event)) => {
+                        let was_joined = matches!(guest.state(), crate::fastmode::FastJoin::Joined { .. });
+                        let mut next = guest.on_event(&event);
+                        if !was_joined && matches!(guest.state(), crate::fastmode::FastJoin::Joined { .. }) {
+                            // For the scanner's timings (logcat, `RustStdoutStderr`).
+                            let ms = guest.since_start().map_or(0, |d| d.as_millis());
+                            eprintln!("glidesend fast join: on the network after {ms} ms");
+                        }
+                        next.extend(host.on_event(event));
+                        next
+                    }
+                    None => break,
+                },
+                _ = tick.tick() => {
+                    let transferring = app_state.peek().transfers.iter().any(|t| t.status.is_active());
+                    host.tick(Instant::now(), transferring)
+                }
+            };
+        }
+    });
+
+    // This device's addresses, every 3 s. A new one means it joined another network (a phone's
+    // Fast Mode network, a hotspot), where multicast often does not get through, so that network
+    // is scanned at once.
+    use_future(move || async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(3));
+        loop {
+            tick.tick().await;
+            let Ok(now) = tokio::task::spawn_blocking(|| {
+                local_ipv4_addresses().into_iter().map(|ip| ip.to_string()).collect::<Vec<_>>()
+            })
+            .await
+            else {
+                continue;
+            };
+            let before = app_state.peek().local_ips.clone();
+            if now == before {
+                continue;
+            }
+            let joined = gained_address(&before, &now);
+            app_state.write().local_ips = now;
+            // A scan already running covers the old network only: start_network_scan then
+            // runs another one after it.
+            if joined && app_state.peek().tls_identity.is_some() {
+                crate::ui::start_network_scan(app_state);
+            }
+        }
+    });
 
     use_future(move || async move {
         let mut android_rx = init_platform_queue_channel();
-        let (cfg_dir, self_info, dest_dir, pin, tuning) = {
+        let (cfg_dir, self_info, save_to, pin, tuning) = {
             let st = app_state.peek();
+            let tree = st.save_folder.as_ref().and_then(|p| p.tree.clone());
             (
                 st.config_dir.clone(),
                 st.self_info.clone(),
-                st.destination_dir.clone(),
+                crate::savefolder::folder(&st.destination_dir, tree.as_deref()),
                 st.receive_pin.clone(),
                 st.tuning.clone(),
             )
         };
 
+        let (accept_everyone, accept_favorites) = {
+            let st = app_state.read();
+            (st.accepts_everyone(), st.quick_save_fingerprints())
+        };
         let Ok(identity) = load_or_create_tls_identity(&cfg_dir) else {
             return;
         };
@@ -56,88 +250,166 @@ fn App() -> Element {
             st.tls_identity = Some(identity.clone());
         }
 
+        updated_info.port = pick_receive_port(updated_info.port);
+        app_state.write().self_info.port = updated_info.port;
+
         let (srv_tx, mut srv_rx) = mpsc::unbounded_channel();
         let bind_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), updated_info.port);
         let server = GlideSendServer::new(
             ServerConfig {
                 bind_addr,
-                destination_dir: dest_dir,
+                destination_dir: save_to.dir,
+                documents: save_to.documents,
                 self_info: updated_info.clone(),
                 pin,
-                auto_accept: false,
+                auto_accept: accept_everyone,
                 tuning: tuning.clone(),
                 tls_identity: Some(identity.clone()),
                 session_idle_timeout: Duration::from_secs(60),
             },
             srv_tx,
         );
+        server.update_quick_save_from(accept_favorites).await;
         app_state.write().server_handle = Some(server.clone());
 
-        let srv_runner = server.clone();
-        tokio::spawn(async move {
-            let _ = srv_runner.serve().await;
+        // Receiving (the server and discovery) follows the Receive switch.
+        let (disc_tx, mut disc_rx) = mpsc::unbounded_channel();
+        spawn(async move {
+            while let Some(DiscoveryEvent::PeerDiscovered(peer)) = disc_rx.recv().await {
+                app_state.write().found(peer);
+            }
+        });
+        // Devices that stop answering leave the list, and their chats say they left.
+        spawn(watch_presence(app_state, tuning.clone(), identity.clone()));
+        spawn(run_receiving(app_state, server.clone(), updated_info, tuning, identity, disc_tx));
+
+        // Files from GlideSend's picker go to the chat that opened it; files shared from
+        // another app (on a computer: the Share menu, Open With) wait on the Devices page for
+        // the user to pick a device.
+        spawn(async move {
+            while let Some(batch) = android_rx.recv().await {
+                #[cfg(not(target_os = "android"))]
+                let batch = {
+                    let mut batch = batch;
+                    let opened = crate::platform::queue_dropped(std::mem::take(&mut batch.paths)).await;
+                    batch.files.extend(opened);
+                    batch
+                };
+                let target = if batch.from_picker { app_state.write().pick_target.take() } else { None };
+                match target {
+                    Some(peer) => send_files(app_state, peer, batch.files),
+                    None if batch.files.is_empty() => {}
+                    None => {
+                        let mut st = app_state.write();
+                        st.queue.extend(batch.files);
+                        st.tab = crate::state::ActiveTab::Devices;
+                        if !batch.from_picker {
+                            st.open_chat = None;
+                        }
+                    }
+                }
+            }
         });
 
-        let disc_bind = DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, updated_info.port, updated_info);
-        if let (Ok(disc), Ok(client)) = (disc_bind, GlideSendClient::new(tuning, Some(identity))) {
-            let (disc_tx, mut disc_rx) = mpsc::unbounded_channel();
-            tokio::spawn(async move {
-                disc.run_loop(disc_tx, client).await;
-            });
+        // The transfer notification follows the transfer once a second. The same tick stops
+        // the service a minute after the last transfer (notice::STAY_READY); until then the
+        // notification says GlideSend is ready for the next one.
+        if cfg!(target_os = "android") {
             spawn(async move {
-                while let Some(DiscoveryEvent::PeerDiscovered(peer)) = disc_rx.recv().await {
-                    app_state.write().peers.insert(peer.fingerprint.clone(), peer);
+                let mut tick = tokio::time::interval(Duration::from_secs(1));
+                let mut shown: Option<crate::notice::TransferNotice> = None;
+                let mut idle_since = None;
+                let mut ask_again_in = 0u32;
+                loop {
+                    tick.tick().await;
+                    if !transfer_service_active() {
+                        shown = None;
+                        idle_since = None;
+                        continue;
+                    }
+                    let now = std::time::Instant::now();
+                    let (needed, notice, lang, receiving) = {
+                        let st = app_state.peek();
+                        (
+                            crate::notice::needs_transfer_service(&st),
+                            crate::notice::compose(&st, now),
+                            st.lang,
+                            st.receiving,
+                        )
+                    };
+                    // Staying ready for the next transfer only makes sense while receiving.
+                    let keep = if receiving {
+                        crate::notice::keep_service(needed, &mut idle_since, now)
+                    } else {
+                        needed
+                    };
+                    if !keep {
+                        set_transfer_service_active(false);
+                        shown = None;
+                        idle_since = None;
+                        continue;
+                    }
+                    // Android refused the service (the app was in the background then): asked
+                    // again every few seconds while a transfer needs it, so it runs once it can.
+                    if needed && !crate::platform::transfer_service_running() {
+                        if ask_again_in == 0 {
+                            set_transfer_service_active(true);
+                            shown = None;
+                            ask_again_in = 5;
+                        }
+                        ask_again_in -= 1;
+                    }
+                    let notice = if needed { notice } else { Some(crate::notice::ready_notice(lang)) };
+                    if let Some(notice) = notice.filter(|n| shown.as_ref() != Some(n)) {
+                        show_transfer_notice(&notice);
+                        shown = Some(notice);
+                    }
                 }
             });
         }
 
-        spawn(async move {
-            while let Some(qf) = android_rx.recv().await {
-                let mut st = app_state.write();
-                st.queue.push(qf);
-                st.tab = crate::state::ActiveTab::Send;
-            }
-        });
-
-        while let Some(ev) = srv_rx.recv().await {
-            let mut st = app_state.write();
-            match ev {
-                ServerEvent::PeerRegistered(peer) => {
-                    st.peers.insert(peer.fingerprint.clone(), peer);
-                }
-                ServerEvent::IncomingTransferRequest { session_id, peer, files, decision_tx } => {
-                    st.pending_prompt = Some(PendingPrompt {
-                        session_id,
-                        peer_alias: peer.alias,
-                        files,
-                        decision_tx: Some(decision_tx),
+        while let Some(mut ev) = srv_rx.recv().await {
+            // Photos and videos move to the gallery (Android, when on) before the chat shows
+            // where they are; the move runs off the UI thread.
+            if let ServerEvent::FileCompleted { session_id, saved_path, .. } = &mut ev {
+                // Not into a folder the user picked (in Settings or for this request): the user
+                // chose where these go.
+                let to_gallery = {
+                    let st = app_state.read();
+                    let own_folder = st.transfers.iter().any(|t| {
+                        t.session_id.as_deref() == Some(session_id.as_str()) && t.save_to.is_some()
                     });
-                }
-                ServerEvent::FileProgress { file_id, file_name, received_bytes, total_bytes, .. } => {
-                    st.progress.insert(
-                        file_id,
-                        TransferItemProgress {
-                            file_name,
-                            transferred_bytes: received_bytes,
-                            total_bytes,
-                            finished: false,
-                        },
-                    );
-                }
-                ServerEvent::FileCompleted { file_id, saved_path, .. } => {
-                    if let Some(item) = st.progress.get_mut(&file_id) {
-                        item.transferred_bytes = item.total_bytes;
-                        item.finished = true;
+                    st.save_to_gallery && st.save_folder.is_none() && !own_folder
+                };
+                if CAN_SAVE_TO_GALLERY && to_gallery {
+                    let from = saved_path.clone();
+                    if let Ok(Some(moved)) = tokio::task::spawn_blocking(move || move_to_gallery(&from)).await
+                    {
+                        *saved_path = moved;
                     }
-                    let all_done = st.progress.values().all(|p| p.finished);
-                    if all_done {
-                        set_transfer_service_active(false);
-                    }
-                    st.status_banner = Some(format!("Saved: {}", saved_path.display()));
                 }
-                ServerEvent::SessionCancelled { .. } => {
-                    st.pending_prompt = None;
-                    set_transfer_service_active(false);
+            }
+            // Progress is drawn at its own pace (`Transfer::progress_due`), everything else at once.
+            let progress_of = match &ev {
+                ServerEvent::FileProgress { session_id, .. } => Some(session_id.clone()),
+                _ => None,
+            };
+            match progress_of {
+                Some(session) => {
+                    let now = std::time::Instant::now();
+                    let due = {
+                        #[allow(deprecated)]
+                        let mut st = app_state.write_silent();
+                        handle_server_event(&mut st, ev);
+                        st.received_mut(&session).is_some_and(|t| t.progress_due(now))
+                    };
+                    if due {
+                        drop(app_state.write());
+                    }
+                }
+                None => {
+                    let mut st = app_state.write();
+                    handle_server_event(&mut st, ev);
                 }
             }
         }
@@ -149,11 +421,467 @@ fn App() -> Element {
     }
 }
 
+/// Runs the server while the Receive switch is on, and discovery always: finding devices to send
+/// to does not depend on receiving, as in LocalSend. While receiving, discovery announces this
+/// device and answers others; while not, it only listens, so other devices neither list nor
+/// reach this one. A transfer coming in finishes before the server stops, because its next files
+/// arrive on new connections.
+async fn run_receiving(
+    mut app_state: Signal<AppState>,
+    server: GlideSendServer,
+    me: RegisterDto,
+    tuning: TransferTuningConfig,
+    identity: TlsIdentity,
+    disc_tx: mpsc::UnboundedSender<DiscoveryEvent>,
+) {
+    let mut wanted = crate::actions::receive_switch(app_state.peek().receiving);
+    let (err_tx, mut err_rx) = mpsc::unbounded_channel::<String>();
+    let mut serving: Option<tokio::task::JoinHandle<()>> = None;
+    // The discovery running now, and whether it announces this device.
+    let mut discovering: Option<(bool, Option<tokio::task::JoinHandle<()>>)> = None;
+    loop {
+        let on = *wanted.borrow_and_update();
+        if on && serving.is_none() {
+            app_state.write().server_error = None;
+            // The server runs on the tokio runtime; a failure (port taken, TLS error) comes back
+            // so the Devices page can say why receiving is off instead of failing silently.
+            let (srv, err_tx) = (server.clone(), err_tx.clone());
+            let task = tokio::spawn(async move {
+                if let Err(err) = srv.serve().await {
+                    let _ = err_tx.send(err.to_string());
+                }
+            });
+            // A server that cannot start (its port taken) fails at once: only one still up after
+            // a moment has joined, and every chat says "You joined".
+            tokio::time::sleep(SERVER_UP_WAIT).await;
+            if !task.is_finished() {
+                note_me(app_state, true);
+            }
+            serving = Some(task);
+        } else if !on {
+            if let Some(task) = serving.take() {
+                let incoming = |st: &AppState| {
+                    st.transfers
+                        .iter()
+                        .any(|t| t.direction == TransferDirection::Receiving && t.status.is_active())
+                };
+                while !*wanted.borrow() && incoming(&app_state.peek()) {
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+                if *wanted.borrow() {
+                    // Turned on again meanwhile: keep receiving.
+                    serving = Some(task);
+                    continue;
+                }
+                task.abort();
+                note_me(app_state, false);
+            }
+        }
+        if discovering.as_ref().map(|(announcing, _)| *announcing) != Some(on) {
+            if let Some((_, Some(task))) = discovering.take() {
+                task.abort();
+            }
+            discovering = Some((on, start_discovery(app_state, &me, on, &tuning, &identity, &disc_tx)));
+        }
+        tokio::select! {
+            changed = wanted.changed() => {
+                if changed.is_err() {
+                    return;
+                }
+            }
+            Some(err) = err_rx.recv() => {
+                app_state.write().server_error = Some(err);
+                note_me(app_state, false);
+            }
+        }
+    }
+}
+
+/// How long a new server gets to fail before it counts as up.
+const SERVER_UP_WAIT: Duration = Duration::from_millis(400);
+
+/// This device became visible to others, or stopped being: "You joined" or "You left" in every
+/// chat, kept with the history.
+fn note_me(mut app_state: Signal<AppState>, online: bool) {
+    let mut st = app_state.write();
+    if st.me_present(online) {
+        save_history(&st);
+        if online {
+            crate::actions::stamp_alive(&st.config_dir);
+        }
+    }
+}
+
+/// How often a device seen by others notes that it is still up, so a quit is dated in its
+/// next run's "You left".
+const ALIVE_EVERY: Duration = Duration::from_secs(30);
+
+/// Starts discovery: announcing this device and answering others when `announcing`, else only
+/// listening. Multicast always uses the standard port; announcements carry our real TCP port.
+/// Where it cannot start, a network scan lists the devices instead.
+fn start_discovery(
+    mut app_state: Signal<AppState>,
+    me: &RegisterDto,
+    announcing: bool,
+    tuning: &TransferTuningConfig,
+    identity: &TlsIdentity,
+    disc_tx: &mpsc::UnboundedSender<DiscoveryEvent>,
+) -> Option<tokio::task::JoinHandle<()>> {
+    match DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, me.clone()) {
+        Ok(disc) => {
+            app_state.write().discovery_error = None;
+            let disc = disc
+                .follow_alias(crate::actions::alias_updates(&app_state.peek().self_info.alias))
+                .announcing(announcing);
+            GlideSendClient::new(tuning.clone(), Some(identity.clone())).ok().map(|client| {
+                let tx = disc_tx.clone();
+                tokio::spawn(async move { disc.run_loop(tx, client).await })
+            })
+        }
+        Err(err) => {
+            app_state.write().discovery_error = Some(err.to_string());
+            crate::ui::start_network_scan(app_state);
+            None
+        }
+    }
+}
+
+/// How often the devices on the network are checked.
+const PRESENCE_TICK: Duration = Duration::from_secs(5);
+/// How long a device may stay quiet before it is asked whether it is still there. GlideSend
+/// announces itself every 30 s while receiving; other apps may only when they start.
+const PRESENCE_QUIET: Duration = Duration::from_secs(20);
+/// The same for the device whose chat is open: the person is looking at it, so it says Left
+/// within about 15 s.
+const PRESENCE_QUIET_OPEN: Duration = Duration::from_secs(5);
+/// How long one ask waits for the answer.
+pub const PRESENCE_WAIT: Duration = Duration::from_secs(3);
+/// Asks left unanswered in a row before a device counts as gone: one can be lost on a busy
+/// Wi-Fi.
+const PRESENCE_MISSES: u8 = 2;
+
+/// Keeps the devices on the network true. A device whose app closed, whose Receive switch went
+/// off or that left the Wi-Fi says nothing, so one that stays quiet is asked for its `/info`;
+/// after [`PRESENCE_MISSES`] unanswered asks it leaves the list and its chat says it left.
+/// Joined and Left lines are saved with the history as they come.
+async fn watch_presence(mut app_state: Signal<AppState>, tuning: TransferTuningConfig, identity: TlsIdentity) {
+    let Ok(client) = GlideSendClient::new(tuning, Some(identity)) else {
+        return;
+    };
+    let mut misses: HashMap<String, u8> = HashMap::new();
+    let mut saved = app_state.peek().presence_events.last().cloned();
+    let mut tick = tokio::time::interval(PRESENCE_TICK);
+    let mut stamped = Instant::now();
+    loop {
+        tick.tick().await;
+        let started = Instant::now();
+        if started.duration_since(stamped) >= ALIVE_EVERY {
+            stamped = started;
+            let st = app_state.peek();
+            if st.me_visible() {
+                crate::actions::stamp_alive(&st.config_dir);
+            }
+        }
+        let quiet = app_state.peek().quiet_peers(started, PRESENCE_QUIET, PRESENCE_QUIET_OPEN);
+        misses.retain(|key, _| quiet.iter().any(|p| p.fingerprint == *key));
+        let asks = quiet.iter().map(|p| client.probe(p.ip, p.port, PRESENCE_WAIT));
+        let answers = futures_util::future::join_all(asks).await;
+        for (peer, answer) in quiet.iter().zip(answers) {
+            let key = &peer.fingerprint;
+            match answer {
+                Some(found) if found.fingerprint == *key => {
+                    misses.remove(key);
+                    if app_state.peek().peers.get(key) == Some(&found) {
+                        // Nothing to show: only when it was heard changes.
+                        #[allow(deprecated)]
+                        app_state.write_silent().heard.insert(key.clone(), Instant::now());
+                    } else {
+                        app_state.write().found(found);
+                    }
+                }
+                other => {
+                    // Another device answers at that address now: it is listed in its own right.
+                    if let Some(found) = other {
+                        app_state.write().found(found);
+                    }
+                    // It announced itself while the ask was out.
+                    if app_state.peek().heard_since(key, started) {
+                        misses.remove(key);
+                        continue;
+                    }
+                    let missed = misses.entry(key.clone()).or_default();
+                    *missed += 1;
+                    if *missed >= PRESENCE_MISSES {
+                        misses.remove(key);
+                        app_state.write().went_away(key);
+                    }
+                }
+            }
+        }
+        let st = app_state.peek();
+        if st.presence_events.last() != saved.as_ref() {
+            saved = st.presence_events.last().cloned();
+            save_history(&st);
+        }
+    }
+}
+
+/// Applies what the server reports to the transfers. Every transfer is found by its session,
+/// so several devices may send at once.
+fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
+    let now = std::time::Instant::now();
+    match ev {
+        ServerEvent::PeerRegistered(peer) => st.found(peer),
+        ServerEvent::IncomingTransferRequest {
+            session_id,
+            peer,
+            proven,
+            files,
+            decision_tx,
+            continues,
+            room,
+        } => {
+            let key = peer.fingerprint.clone();
+            let unverified = st.note_sender(peer, proven);
+            let list: Vec<TransferFile> = files.iter().map(TransferFile::from_dto).collect();
+            // A sender going on with a transfer that stopped: its message here continues.
+            let id = match continues.and_then(|old| {
+                st.continue_received(&old, &key, session_id.clone(), list.clone(), TransferStatus::Asking)
+            }) {
+                Some(id) => id,
+                None => st.add_transfer(TransferDirection::Receiving, key, list, TransferStatus::Asking),
+            };
+            if let Some(t) = st.transfer_mut(id) {
+                t.session_id = Some(session_id);
+                t.answer = Some(decision_tx);
+                t.unverified = unverified;
+                t.room = room;
+            }
+            // Android destroys a background app's connections within seconds. The service
+            // keeps the sender's waiting request alive if the user steps away before answering.
+            sync_transfer_service(st);
+        }
+        ServerEvent::SessionStarted { session_id, peer, proven, files, continues } => {
+            let list: Vec<TransferFile> = files.iter().map(TransferFile::from_dto).collect();
+            match st.received_mut(&session_id) {
+                Some(t) => {
+                    t.status = TransferStatus::Running;
+                    t.take_files(list);
+                }
+                None => {
+                    // Quick Save: nobody was asked.
+                    let key = peer.fingerprint.clone();
+                    let unverified = st.note_sender(peer, proven);
+                    let id = match continues.and_then(|old| {
+                        st.continue_received(
+                            &old,
+                            &key,
+                            session_id.clone(),
+                            list.clone(),
+                            TransferStatus::Running,
+                        )
+                    }) {
+                        Some(id) => id,
+                        None => {
+                            st.add_transfer(TransferDirection::Receiving, key, list, TransferStatus::Running)
+                        }
+                    };
+                    if let Some(t) = st.transfer_mut(id) {
+                        t.session_id = Some(session_id);
+                        t.unverified = unverified;
+                    }
+                }
+            }
+            sync_transfer_service(st);
+        }
+        ServerEvent::FileResumed { session_id, file_id, from_bytes } => {
+            // Bytes a broken transfer of this file had left here: shown as there already, and
+            // not counted in this transfer's speed.
+            let Some(t) = st.received_mut(&session_id) else {
+                return;
+            };
+            if let Some(f) = t.files.iter_mut().find(|f| f.id == file_id) {
+                f.transferred = f.transferred.max(from_bytes);
+                t.carried += from_bytes;
+            }
+        }
+        ServerEvent::FileProgress { session_id, file_id, file_name, received_bytes, total_bytes } => {
+            let Some(t) = st.received_mut(&session_id) else {
+                return;
+            };
+            if !t.status.is_active() {
+                return;
+            }
+            // The speed counts from the first bytes.
+            t.started.get_or_insert(now);
+            match t.files.iter_mut().find(|f| f.id == file_id) {
+                // A file sent in parts reports from several connections at once, so an older,
+                // smaller count can arrive after a newer one: keep the largest.
+                Some(f) => {
+                    f.transferred = f.transferred.max(received_bytes);
+                    f.size = total_bytes;
+                }
+                None => t.files.push(TransferFile {
+                    id: file_id,
+                    name: file_name,
+                    size: total_bytes,
+                    transferred: received_bytes,
+                    finished: false,
+                    saved_path: None,
+                    text: None,
+                }),
+            }
+        }
+        ServerEvent::FileCompleted { session_id, file_id, saved_path } => {
+            let lang = st.lang;
+            let open_chat = st.open_chat.clone();
+            let Some(t) = st.received_mut(&session_id) else {
+                return;
+            };
+            t.started.get_or_insert(now);
+            match t.files.iter_mut().find(|f| f.id == file_id) {
+                Some(f) => {
+                    f.transferred = f.size;
+                    f.finished = true;
+                    f.saved_path = Some(saved_path);
+                }
+                // An empty file completes without any progress event before it.
+                None => t.files.push(TransferFile {
+                    id: file_id,
+                    name: saved_path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    size: 0,
+                    transferred: 0,
+                    finished: true,
+                    saved_path: Some(saved_path),
+                    text: None,
+                }),
+            }
+            if !t.files.iter().all(|f| f.finished) {
+                return;
+            }
+            t.status = TransferStatus::Done;
+            t.finished = Some(now);
+            let (peer, count, is_text) = (t.peer.clone(), t.files.len(), t.is_text());
+            // Said once the files are there, unless their chat is on screen anyway.
+            if open_chat.as_deref() != Some(peer.as_str()) {
+                let alias = st.alias_of(&peer);
+                st.status_banner = Some(match (lang, is_text) {
+                    (UiLang::Ar, true) => format!("رسالة من {alias}"),
+                    (UiLang::En, true) => format!("Message from {alias}"),
+                    (UiLang::Ar, false) => format!("وصلك {} من {alias}", files_word_ar(count)),
+                    (UiLang::En, false) if count == 1 => format!("1 file from {alias}"),
+                    (UiLang::En, false) => format!("{count} files from {alias}"),
+                });
+            }
+            sync_transfer_service(st);
+            save_history(st);
+        }
+        ServerEvent::MessageReceived { peer, proven, file } => {
+            // Quick Save took a message: it is in the chat at once, and nothing was saved.
+            let key = peer.fingerprint.clone();
+            let unverified = st.note_sender(peer, proven);
+            let id = st.add_transfer(
+                TransferDirection::Receiving,
+                key.clone(),
+                vec![TransferFile::from_dto(&file)],
+                TransferStatus::Done,
+            );
+            if let Some(t) = st.transfer_mut(id) {
+                t.arrived(now);
+                t.unverified = unverified;
+            }
+            if st.open_chat.as_deref() != Some(key.as_str()) {
+                let alias = st.alias_of(&key);
+                st.status_banner = Some(match st.lang {
+                    UiLang::Ar => format!("رسالة من {alias}"),
+                    UiLang::En => format!("Message from {alias}"),
+                });
+            }
+            save_history(st);
+        }
+        ServerEvent::SessionStopped { session_id } => {
+            // The sender broke it off; what arrived is kept for a while so that it can go on
+            // from there, in this same message (`continues`). It shows where it stopped.
+            let Some(t) = st.received_mut(&session_id) else {
+                return;
+            };
+            if t.status.is_active() {
+                t.status = TransferStatus::Failed;
+                t.error = None;
+                t.answer = None;
+                t.finished = None;
+                sync_transfer_service(st);
+                save_history(st);
+            }
+        }
+        ServerEvent::NoRoom { session_id, needed, room } => {
+            // Accepted, but the space went in the meantime (something else filled the disk).
+            let lang = st.lang;
+            let Some(t) = st.received_mut(&session_id) else {
+                return;
+            };
+            t.status = TransferStatus::Failed;
+            t.answer = None;
+            t.finished = None;
+            t.room = Some(room);
+            t.error = Some(match lang {
+                UiLang::Ar => format!(
+                    "مفيش مساحة كفاية هنا: محتاجين {}، والفاضي {}",
+                    crate::ui::format_size(needed),
+                    crate::ui::format_size(room)
+                ),
+                UiLang::En => format!(
+                    "Not enough space here: these files need {}, {} is free",
+                    crate::ui::format_size(needed),
+                    crate::ui::format_size(room)
+                ),
+            });
+            sync_transfer_service(st);
+            save_history(st);
+        }
+        ServerEvent::SessionCancelled { session_id } => {
+            // A request the sender gave up on or nobody answered in time, or a transfer the
+            // sender or this receiver stopped.
+            let Some(t) = st.received_mut(&session_id) else {
+                return;
+            };
+            if t.status.is_active() {
+                t.status = TransferStatus::Cancelled;
+                t.answer = None;
+                t.finished = None;
+                sync_transfer_service(st);
+                save_history(st);
+            }
+        }
+    }
+}
+
+fn files_word_ar(count: usize) -> String {
+    match count {
+        1 => "ملف".to_string(),
+        2 => "ملفين".to_string(),
+        3..=10 => format!("{count} ملفات"),
+        _ => format!("{count} ملف"),
+    }
+}
+
+/// A device type as Settings saves it ("mobile", "desktop", ...).
+pub fn parse_device_type(s: &str) -> Option<DeviceType> {
+    serde_json::from_value(serde_json::Value::String(s.to_string())).ok()
+}
+
 fn bootstrap_initial_state() -> AppState {
     let is_mobile = cfg!(target_os = "android") || cfg!(target_os = "ios");
     let cfg_dir = resolve_private_config_dir();
-    let alias =
-        load_persisted_alias(&cfg_dir).unwrap_or_else(|| format!("GlideSend-{}", std::env::consts::OS));
+    let lang_choice =
+        load_pref(&cfg_dir, "lang").and_then(|l| LangChoice::parse(&l)).unwrap_or(LangChoice::System);
+    let theme = load_pref(&cfg_dir, "theme").and_then(|t| UiTheme::parse(&t)).unwrap_or(UiTheme::System);
+    // The name others see: the one typed in, else the device's own name.
+    let own_name = crate::platform::own_name();
+    let alias = load_persisted_alias(&cfg_dir).unwrap_or_else(|| own_name.clone());
     let ips: Vec<String> = local_ipv4_addresses().into_iter().map(|ip| ip.to_string()).collect();
     let dest_dir = dirs::download_dir().unwrap_or_else(|| {
         if cfg!(target_os = "android") {
@@ -168,16 +896,323 @@ fn bootstrap_initial_state() -> AppState {
         }
     });
 
-    let self_info = RegisterDto {
-        alias,
-        version: PROTOCOL_VERSION.to_string(),
-        device_model: Some(std::env::consts::OS.to_string()),
-        device_type: Some(if is_mobile { DeviceType::Mobile } else { DeviceType::Desktop }),
-        fingerprint: "initializing".to_string(),
-        port: DEFAULT_PORT,
-        protocol: ProtocolType::Https,
-        download: false,
-    };
+    let self_info =
+        RegisterDto {
+            alias,
+            version: PROTOCOL_VERSION.to_string(),
+            // A saved model that is only what GlideSend used to show by itself (maker and model)
+            // gives way to the device's name.
+            device_model: Some(
+                load_pref(&cfg_dir, "device_model")
+                    .filter(|saved| Some(saved) != crate::platform::plain_device_model().as_ref())
+                    .unwrap_or_else(device_model),
+            ),
+            device_type: Some(
+                load_pref(&cfg_dir, "device_type")
+                    .and_then(|t| parse_device_type(&t))
+                    .unwrap_or(if is_mobile { DeviceType::Mobile } else { DeviceType::Desktop }),
+            ),
+            fingerprint: "initializing".to_string(),
+            port: DEFAULT_PORT,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
 
-    AppState::new(cfg_dir, self_info, ips, dest_dir)
+    let mut state = AppState::new(cfg_dir, self_info, ips, dest_dir);
+    state.own_name = own_name;
+    state.lang_choice = lang_choice;
+    state.system_lang = system_language().borrow().clone();
+    state.refresh_lang();
+    state.theme = theme;
+    state.quick_save = load_pref(&state.config_dir, "quick_save")
+        .and_then(|q| QuickSave::parse(&q))
+        .unwrap_or(QuickSave::Off);
+    state.send_mode = load_pref(&state.config_dir, "send_mode")
+        .and_then(|m| SendMode::parse(&m))
+        .unwrap_or(SendMode::Single);
+    state.save_to_gallery = load_pref(&state.config_dir, "save_to_gallery").as_deref() != Some("off");
+    restore_save_folder(&mut state);
+    state.keep_history = load_pref(&state.config_dir, "keep_history").as_deref() != Some("off");
+    // Off until the user turns it on: a device nobody is sending to need not listen, announce or
+    // keep the Wi-Fi passing multicast.
+    state.receiving = load_pref(&state.config_dir, "receive").as_deref() == Some("on");
+    match load_pref(&state.config_dir, "checksums").as_deref() {
+        Some("on") => state.tuning.checksum_mode = glidesend_core::ChecksumMode::VerifyIntegrity,
+        Some("off") => state.tuning.checksum_mode = glidesend_core::ChecksumMode::Disabled,
+        _ => {}
+    }
+    if let Some(n) = load_pref(&state.config_dir, "parallel_uploads").and_then(|n| n.parse::<usize>().ok()) {
+        state.tuning.parallel_files = n.clamp(1, 6);
+    }
+    crate::actions::load_favorites(&mut state);
+    if state.keep_history {
+        crate::actions::load_history(&mut state);
+    }
+    state
+}
+
+/// The folder picked in Settings → Save to, when it can still be used. One that cannot (a drive
+/// unplugged, access taken back on Android) stays picked, so it is used again once it is back;
+/// files go to the default folder meanwhile, and the user is told.
+fn restore_save_folder(state: &mut AppState) {
+    let picked = crate::savefolder::load(&state.config_dir);
+    crate::savefolder::keep_only(picked.as_ref());
+    let Some(picked) = picked else {
+        return;
+    };
+    if crate::savefolder::usable(&picked) {
+        state.destination_dir = picked.dir.clone();
+        state.save_folder = Some(picked);
+        return;
+    }
+    let (gone, here) = (picked.dir.display(), state.default_destination.display());
+    state.status_banner = Some(if state.lang == UiLang::Ar {
+        format!("مش قادر أحفظ في {gone} دلوقتي، فبحفظ في {here}")
+    } else {
+        format!("Can't save to {gone} right now, so files go to {here}")
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glidesend_core::{FileDto, PeerDevice, ProtocolType, RegisterDto};
+
+    /// A received file that goes on from what a broken transfer left: the receiving chat shows
+    /// those bytes as there already and its speed leaves them out.
+    #[test]
+    fn a_received_file_that_goes_on_counts_only_new_bytes_in_its_speed() {
+        let me = RegisterDto {
+            alias: "me".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "mine".into(),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let mut st = AppState::new(PathBuf::from("cfg"), me, Vec::new(), PathBuf::from("dl"));
+        let peer = PeerDevice {
+            alias: "Lab Mac".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "abc".into(),
+            ip: IpAddr::V4(Ipv4Addr::new(192, 168, 1, 4)),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let file = FileDto {
+            id: "f".into(),
+            file_name: "movie.mp4".into(),
+            size: 1000,
+            file_type: "video/mp4".into(),
+            sha256: None,
+            preview: None,
+            modified: None,
+        };
+        handle_server_event(
+            &mut st,
+            ServerEvent::SessionStarted {
+                session_id: "s".into(),
+                peer,
+                proven: true,
+                files: vec![file],
+                continues: None,
+            },
+        );
+        handle_server_event(
+            &mut st,
+            ServerEvent::FileResumed { session_id: "s".into(), file_id: "f".into(), from_bytes: 400 },
+        );
+        let t = st.received_mut("s").expect("the received transfer");
+        assert_eq!((t.carried, t.moved_bytes()), (400, 400));
+
+        handle_server_event(
+            &mut st,
+            ServerEvent::FileProgress {
+                session_id: "s".into(),
+                file_id: "f".into(),
+                file_name: "movie.mp4".into(),
+                received_bytes: 700,
+                total_bytes: 1000,
+            },
+        );
+        let t = st.received_mut("s").expect("the received transfer");
+        assert_eq!(t.moved_bytes(), 700);
+        // 300 new bytes over a second, not 700.
+        let one_second_on = t.started.expect("started") + Duration::from_secs(1);
+        assert_eq!(t.speed(one_second_on).map(|s| s.round() as u64), Some(300));
+    }
+
+    /// The sender breaks a transfer off after one of its two files and 400 bytes of the other:
+    /// its message shows where it stopped. The sender's Retry asks for the second file again;
+    /// that request, its progress and its end all land in the same message, which moves to the
+    /// end of the chat, and no second message appears.
+    #[test]
+    fn a_retried_transfer_goes_on_in_the_message_it_stopped_in() {
+        let me = RegisterDto {
+            alias: "me".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "mine".into(),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let mut st = AppState::new(PathBuf::from("cfg"), me, Vec::new(), PathBuf::from("dl"));
+        st.keep_history = false;
+        let mac = || PeerDevice {
+            alias: "Lab Mac".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "abc".into(),
+            ip: IpAddr::V4(Ipv4Addr::new(192, 168, 1, 4)),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let file = |id: &str, name: &str, size: u64| FileDto {
+            id: id.into(),
+            file_name: name.into(),
+            size,
+            file_type: "application/octet-stream".into(),
+            sha256: None,
+            preview: None,
+            modified: None,
+        };
+        let (notes, movie) = (file("a", "notes.pdf", 100), file("b", "movie.mp4", 1000));
+        let started =
+            |session: &str, files: Vec<FileDto>, continues: Option<&str>| ServerEvent::SessionStarted {
+                session_id: session.into(),
+                peer: mac(),
+                proven: true,
+                files,
+                continues: continues.map(str::to_string),
+            };
+
+        handle_server_event(&mut st, started("s1", vec![notes.clone(), movie.clone()], None));
+        handle_server_event(
+            &mut st,
+            ServerEvent::FileCompleted {
+                session_id: "s1".into(),
+                file_id: "a".into(),
+                saved_path: "dl/notes.pdf".into(),
+            },
+        );
+        handle_server_event(
+            &mut st,
+            ServerEvent::FileProgress {
+                session_id: "s1".into(),
+                file_id: "b".into(),
+                file_name: "movie.mp4".into(),
+                received_bytes: 400,
+                total_bytes: 1000,
+            },
+        );
+        handle_server_event(&mut st, ServerEvent::SessionStopped { session_id: "s1".into() });
+        let stopped = st.received_mut("s1").expect("the stopped transfer");
+        assert_eq!((stopped.status, stopped.moved_bytes()), (TransferStatus::Failed, 500));
+        let id = stopped.id;
+        // Something else arrives in the meantime.
+        st.add_transfer(TransferDirection::Receiving, "abc".into(), Vec::new(), TransferStatus::Done);
+
+        let (decision_tx, _answer) = tokio::sync::oneshot::channel();
+        handle_server_event(
+            &mut st,
+            ServerEvent::IncomingTransferRequest {
+                session_id: "s2".into(),
+                peer: mac(),
+                proven: true,
+                files: vec![movie.clone()],
+                decision_tx,
+                continues: Some("s1".into()),
+                room: None,
+            },
+        );
+        assert_eq!(st.transfers.len(), 2, "a second message appeared");
+        let t = st.transfers.last().expect("a transfer");
+        assert_eq!((t.id, t.status), (id, TransferStatus::Asking));
+        let names: Vec<&str> = t.files.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["notes.pdf", "movie.mp4"]);
+
+        handle_server_event(&mut st, started("s2", vec![movie], Some("s1")));
+        handle_server_event(
+            &mut st,
+            ServerEvent::FileResumed { session_id: "s2".into(), file_id: "b".into(), from_bytes: 400 },
+        );
+        let t = st.received_mut("s2").expect("the continued transfer");
+        assert_eq!((t.id, t.status, t.moved_bytes(), t.carried), (id, TransferStatus::Running, 500, 500));
+        handle_server_event(
+            &mut st,
+            ServerEvent::FileCompleted {
+                session_id: "s2".into(),
+                file_id: "b".into(),
+                saved_path: "dl/movie.mp4".into(),
+            },
+        );
+        assert_eq!(st.transfers.len(), 2);
+        let t = st.transfers.last().expect("a transfer");
+        assert_eq!((t.id, t.status, t.moved_bytes()), (id, TransferStatus::Done, 1100));
+        assert!(t.files.iter().all(|f| f.finished));
+    }
+
+    /// A transfer that the receiver cancels stays cancelled, and a later send of the same file
+    /// is a new message.
+    #[test]
+    fn a_cancelled_transfer_is_not_continued() {
+        let me = RegisterDto {
+            alias: "me".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "mine".into(),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let mut st = AppState::new(PathBuf::from("cfg"), me, Vec::new(), PathBuf::from("dl"));
+        st.keep_history = false;
+        let peer = PeerDevice {
+            alias: "Lab Mac".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "abc".into(),
+            ip: IpAddr::V4(Ipv4Addr::new(192, 168, 1, 4)),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let movie = FileDto {
+            id: "b".into(),
+            file_name: "movie.mp4".into(),
+            size: 1000,
+            file_type: "video/mp4".into(),
+            sha256: None,
+            preview: None,
+            modified: None,
+        };
+        for session in ["s1", "s2"] {
+            handle_server_event(
+                &mut st,
+                ServerEvent::SessionStarted {
+                    session_id: session.into(),
+                    peer: peer.clone(),
+                    proven: true,
+                    files: vec![movie.clone()],
+                    continues: None,
+                },
+            );
+            if session == "s1" {
+                handle_server_event(&mut st, ServerEvent::SessionCancelled { session_id: "s1".into() });
+            }
+        }
+        let statuses: Vec<TransferStatus> = st.transfers.iter().map(|t| t.status).collect();
+        assert_eq!(statuses, [TransferStatus::Cancelled, TransferStatus::Running]);
+    }
 }

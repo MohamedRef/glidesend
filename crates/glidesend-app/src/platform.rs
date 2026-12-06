@@ -1,21 +1,37 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 
 use glidesend_core::{FileSource, QueuedFile};
 
+/// Files picked or shared on Android, or opened in GlideSend on a computer (the Share menu,
+/// Open With), delivered together once all of them are open.
+#[derive(Debug, Default)]
+pub struct PickedBatch {
+    /// From GlideSend's own picker (else shared from another app).
+    pub from_picker: bool,
+    pub files: Vec<QueuedFile>,
+    /// Computer: files and folders handed over by the system, opened when the batch is
+    /// handled ([`queue_dropped`]).
+    #[cfg_attr(target_os = "android", allow(dead_code))]
+    pub paths: Vec<PathBuf>,
+}
+
 #[derive(Default)]
-struct AndroidQueueHub {
-    sender: Option<mpsc::UnboundedSender<QueuedFile>>,
-    early_buffer: Vec<QueuedFile>,
+struct QueueHub {
+    sender: Option<mpsc::UnboundedSender<PickedBatch>>,
+    early_buffer: Vec<PickedBatch>,
+    /// Files of the batch still being opened.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pending: Vec<QueuedFile>,
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     private_files_dir: Option<PathBuf>,
 }
 
-static ANDROID_QUEUE_HUB: OnceLock<Mutex<AndroidQueueHub>> = OnceLock::new();
+static QUEUE_HUB: OnceLock<Mutex<QueueHub>> = OnceLock::new();
 
-fn hub() -> &'static Mutex<AndroidQueueHub> {
-    ANDROID_QUEUE_HUB.get_or_init(|| Mutex::new(AndroidQueueHub::default()))
+fn hub() -> &'static Mutex<QueueHub> {
+    QUEUE_HUB.get_or_init(|| Mutex::new(QueueHub::default()))
 }
 
 /// Returns the app's private configuration directory (never shared storage!) for storing
@@ -36,27 +52,101 @@ pub fn resolve_private_config_dir() -> PathBuf {
     dirs::config_dir().or_else(dirs::data_local_dir).unwrap_or_else(std::env::temp_dir).join("glidesend")
 }
 
+/// The alias the user typed, if any. "GlideSend-android" and the like were GlideSend's own
+/// default before it used the device's name, not a choice.
 pub fn load_persisted_alias(config_dir: &Path) -> Option<String> {
     let raw = std::fs::read_to_string(config_dir.join("alias.txt")).ok()?;
     let trimmed = raw.trim();
+    (!trimmed.is_empty() && trimmed != old_default_alias()).then(|| trimmed.to_string())
+}
+
+/// Keeps the alias the user typed; an empty one goes back to the device's own name.
+pub fn save_persisted_alias(config_dir: &Path, alias: &str) {
+    let trimmed = alias.trim();
+    let file = config_dir.join("alias.txt");
     if trimmed.is_empty() {
-        None
+        let _ = std::fs::remove_file(file);
     } else {
-        Some(trimmed.to_string())
+        let _ = std::fs::create_dir_all(config_dir);
+        let _ = std::fs::write(file, trimmed.as_bytes());
     }
 }
 
-pub fn save_persisted_alias(config_dir: &Path, alias: &str) {
-    let trimmed = alias.trim();
-    if !trimmed.is_empty() {
-        let _ = std::fs::create_dir_all(config_dir);
-        let _ = std::fs::write(config_dir.join("alias.txt"), trimmed.as_bytes());
-    }
+fn old_default_alias() -> String {
+    format!("GlideSend-{}", std::env::consts::OS)
+}
+
+/// What this device is called when the user has not named it: the name it goes by on its own
+/// ([`system_device_name`]), else its maker and model, else "GlideSend-<system>".
+pub fn own_name() -> String {
+    system_device_name().or_else(plain_device_model).unwrap_or_else(old_default_alias)
+}
+
+/// The name the device has in its own settings: on Android, Settings › About › Device name (the
+/// one Bluetooth and Quick Share show); on a Mac, the computer name (System Settings › General ›
+/// Sharing); elsewhere the computer's host name.
+pub fn system_device_name() -> Option<String> {
+    #[cfg(target_os = "android")]
+    let name = android_device_name();
+    #[cfg(target_os = "macos")]
+    let name = std::process::Command::new("/usr/sbin/scutil")
+        .args(["--get", "ComputerName"])
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .and_then(|out| String::from_utf8(out.stdout).ok());
+    #[cfg(not(any(target_os = "android", target_os = "macos")))]
+    let name = std::env::var("COMPUTERNAME").ok().or_else(|| std::fs::read_to_string("/etc/hostname").ok());
+    name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty())
 }
 
 /// Notifies Android's `TransferForegroundService` to hold a wake-lock / foreground notification
 /// strictly while a send or receive transfer is active.
+/// Whether the app last asked for the transfer service to run.
+static TRANSFER_SERVICE_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn transfer_service_active() -> bool {
+    TRANSFER_SERVICE_ON.load(std::sync::atomic::Ordering::Acquire)
+}
+
+/// Shows `notice` in the transfer service's notification (Android only).
+pub fn show_transfer_notice(notice: &crate::notice::TransferNotice) {
+    #[cfg(target_os = "android")]
+    {
+        // The status bar's arrow moves only while bytes do; waiting and ready are still.
+        let direction = match (notice.sending, notice.permille >= 0) {
+            (true, true) => "send",
+            (false, true) => "receive",
+            (true, false) => "send-wait",
+            (false, false) => "receive-wait",
+        };
+        let permille = notice.permille.to_string();
+        call_activity_string_method(
+            "updateGlideSendTransferNotice",
+            &[direction, &notice.title, &notice.text, &notice.details, &permille],
+        );
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = notice;
+    }
+}
+
+/// Whether Android runs the transfer service now: it may have refused the start (Android 12+
+/// refuses one while the app is in the background). Always true elsewhere.
+pub fn transfer_service_running() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_strings("glideSendTransferServiceRunning", &[]).as_deref() == Some("yes")
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        true
+    }
+}
+
 pub fn set_transfer_service_active(active: bool) {
+    TRANSFER_SERVICE_ON.store(active, std::sync::atomic::Ordering::Release);
     #[cfg(target_os = "android")]
     {
         let method = if active { "startGlideSendTransferService" } else { "stopGlideSendTransferService" };
@@ -68,11 +158,11 @@ pub fn set_transfer_service_active(active: bool) {
     }
 }
 
-pub fn init_platform_queue_channel() -> mpsc::UnboundedReceiver<QueuedFile> {
+pub fn init_platform_queue_channel() -> mpsc::UnboundedReceiver<PickedBatch> {
     let (tx, rx) = mpsc::unbounded_channel();
     if let Ok(mut guard) = hub().lock() {
-        for queued in guard.early_buffer.drain(..) {
-            let _ = tx.send(queued);
+        for batch in guard.early_buffer.drain(..) {
+            let _ = tx.send(batch);
         }
         guard.sender = Some(tx);
     }
@@ -82,29 +172,227 @@ pub fn init_platform_queue_channel() -> mpsc::UnboundedReceiver<QueuedFile> {
 #[cfg(target_os = "android")]
 fn enqueue_from_jni(file: QueuedFile) {
     if let Ok(mut guard) = hub().lock() {
-        if let Some(tx) = &guard.sender {
-            if tx.send(file.clone()).is_ok() {
-                return;
-            }
-        }
-        guard.early_buffer.push(file);
+        guard.pending.push(file);
     }
 }
 
-pub async fn pick_media_or_files_zero_copy() -> Vec<QueuedFile> {
+/// Hands over the files opened since the last batch. An empty batch from the picker means it
+/// was closed without a choice.
+#[cfg(target_os = "android")]
+fn finish_batch(from_picker: bool) {
+    if let Ok(mut guard) = hub().lock() {
+        let batch = PickedBatch { from_picker, files: std::mem::take(&mut guard.pending), paths: Vec::new() };
+        deliver(&mut guard, batch);
+    }
+}
+
+/// Computer: files and folders the system opened in GlideSend (Finder's Share menu through
+/// the share extension, Open With). They wait on the Devices page for a device, as files
+/// shared on Android do. Called on the main thread, before the app may be listening.
+#[cfg_attr(target_os = "android", allow(dead_code))]
+pub fn hand_off_opened(paths: Vec<PathBuf>) {
+    if paths.is_empty() {
+        return;
+    }
+    if let Ok(mut guard) = hub().lock() {
+        deliver(&mut guard, PickedBatch { from_picker: false, files: Vec::new(), paths });
+    }
+}
+
+/// Sends `batch` to the app, or keeps it until the app listens (a share that started it).
+fn deliver(hub: &mut QueueHub, batch: PickedBatch) {
+    let unsent = match &hub.sender {
+        Some(tx) => tx.send(batch).err().map(|mpsc::error::SendError(batch)| batch),
+        None => Some(batch),
+    };
+    if let Some(batch) = unsent {
+        hub.early_buffer.push(batch);
+    }
+}
+
+/// Whether this platform can pick a whole folder.
+pub const CAN_PICK_FOLDER: bool = true;
+
+/// Whether this platform can send installed apps (Android: their APKs, as LocalSend does).
+pub const CAN_PICK_APPS: bool = cfg!(target_os = "android");
+
+/// An installed app, for the App button.
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct InstalledApp {
+    pub label: String,
+    pub package: String,
+    /// The installed APK (the base APK of a split app).
+    pub path: PathBuf,
+    pub size: u64,
+    #[serde(default)]
+    pub system: bool,
+    /// A small PNG, base64.
+    #[serde(default)]
+    pub icon: Option<String>,
+}
+
+/// The apps with a launcher icon, by name. Empty where apps cannot be sent.
+pub async fn installed_apps() -> Vec<InstalledApp> {
     #[cfg(target_os = "android")]
     {
-        let _ = hub();
-        call_activity_void_method("launchGlideSendMediaPicker");
+        let json = tokio::task::spawn_blocking(|| call_activity_returning_string("listGlideSendApps"))
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        let mut apps: Vec<InstalledApp> = serde_json::from_str(&json).unwrap_or_default();
+        apps.sort_by_key(|a| a.label.to_lowercase());
+        apps
+    }
+    #[cfg(not(target_os = "android"))]
+    {
         Vec::new()
+    }
+}
+
+/// An app's APK, named after the app ("Maps.apk"), ready to send.
+pub async fn queue_app(app: &InstalledApp) -> Option<QueuedFile> {
+    let base: String = app
+        .label
+        .chars()
+        .map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c })
+        .collect();
+    let base = base.trim();
+    let name = if base.is_empty() { format!("{}.apk", app.package) } else { format!("{base}.apk") };
+    FileSource::from_path_with_name(app.path.clone(), name).await.ok().map(QueuedFile::new)
+}
+
+/// GlideSend's own APK, to give the app to a phone that does not have it: the installed APK, on
+/// Android only ("Send GlideSend" is a phone's button). None elsewhere, and for an Android app
+/// installed in parts, which no single file can install.
+pub fn own_apk() -> Option<PathBuf> {
+    #[cfg(target_os = "android")]
+    {
+        let path = with_activity(|env, activity| {
+            let info = env
+                .call_method(activity, "getApplicationInfo", "()Landroid/content/pm/ApplicationInfo;", &[])?
+                .l()?;
+            let splits = env.get_field(&info, "splitSourceDirs", "[Ljava/lang/String;")?.l()?;
+            if !splits.is_null() {
+                let splits: jni::objects::JObjectArray<'_> = splits.into();
+                if env.get_array_length(&splits)? > 0 {
+                    return Ok(None);
+                }
+            }
+            let dir: jni::objects::JString<'_> =
+                env.get_field(&info, "sourceDir", "Ljava/lang/String;")?.l()?.into();
+            let dir: String = env.get_string(&dir)?.into();
+            Ok(Some(PathBuf::from(dir)))
+        })
+        .flatten()?;
+        path.is_file().then_some(path)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        None
+    }
+}
+
+/// GlideSend's own APK under the name it goes out with, ready to send or to share by link.
+pub async fn queue_own_apk(name: String) -> Option<QueuedFile> {
+    let path = own_apk()?;
+    FileSource::from_path_with_name(path, name).await.ok().map(QueuedFile::new)
+}
+
+/// Opens Android's share sheet with GlideSend's own APK as `file_name` (Quick Share, Bluetooth,
+/// a chat app...). Waits for the copy the sheet needs; true once the sheet is up. Off Android
+/// there is no such sheet.
+pub async fn share_own_app(file_name: &str, chooser_title: &str) -> bool {
+    #[cfg(target_os = "android")]
+    {
+        let (name, title) = (file_name.to_string(), chooser_title.to_string());
+        let asked = tokio::task::spawn_blocking(move || {
+            call_activity_string_method("shareGlideSendApp", &[&name, &title]);
+        })
+        .await;
+        if asked.is_err() {
+            return false;
+        }
+        // Copying an APK of tens of MB takes well under a second; ten seconds is the limit.
+        for _ in 0..100 {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            match call_activity_returning_string("glideSendAppShareAnswer").as_deref() {
+                Some("copying") => {}
+                Some("shown") => return true,
+                other => {
+                    eprintln!("glidesend share app: {}", other.unwrap_or("no answer"));
+                    return false;
+                }
+            }
+        }
+        false
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (file_name, chooser_title);
+        false
+    }
+}
+
+/// True where the system has a share sheet GlideSend can hand its own APK to.
+pub const CAN_SHARE_APP_SHEET: bool = cfg!(target_os = "android");
+
+/// Picks files. On Android this opens the system picker; the files arrive later through
+/// `init_platform_queue_channel` as one batch, read straight from their descriptors (no copy).
+pub async fn pick_files() -> Vec<QueuedFile> {
+    #[cfg(target_os = "android")]
+    {
+        launch_android_picker("launchGlideSendFilePicker")
     }
 
     #[cfg(not(target_os = "android"))]
     {
         let picked = rfd::AsyncFileDialog::new().pick_files().await.unwrap_or_default();
-        let mut out = Vec::with_capacity(picked.len());
-        for handle in picked {
-            if let Ok(src) = FileSource::from_path(handle.path().to_path_buf()).await {
+        queue_paths(picked.iter().map(|h| h.path().to_path_buf()).collect()).await
+    }
+}
+
+/// Picks photos and videos (the Photo Picker on Android, a filtered file dialog elsewhere).
+pub async fn pick_media() -> Vec<QueuedFile> {
+    #[cfg(target_os = "android")]
+    {
+        launch_android_picker("launchGlideSendMediaPicker")
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
+        const MEDIA_EXTENSIONS: &[&str] = &[
+            "jpg", "jpeg", "png", "gif", "heic", "heif", "webp", "bmp", "tif", "tiff", "raw", "dng", "mp4",
+            "mov", "m4v", "avi", "mkv", "webm", "3gp",
+        ];
+        let picked = rfd::AsyncFileDialog::new()
+            .add_filter("Photos & videos", MEDIA_EXTENSIONS)
+            .pick_files()
+            .await
+            .unwrap_or_default();
+        queue_paths(picked.iter().map(|h| h.path().to_path_buf()).collect()).await
+    }
+}
+
+/// Picks a folder and queues every file in it as `folder/sub/file`, so the receiver keeps
+/// the structure (LocalSend names folder files the same way).
+pub async fn pick_folder() -> Vec<QueuedFile> {
+    #[cfg(target_os = "android")]
+    {
+        launch_android_picker("launchGlideSendFolderPicker")
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
+        let Some(handle) = rfd::AsyncFileDialog::new().pick_folder().await else {
+            return Vec::new();
+        };
+        let root = handle.path().to_path_buf();
+        let entries =
+            tokio::task::spawn_blocking(move || collect_folder_files(&root)).await.unwrap_or_default();
+        let mut out = Vec::with_capacity(entries.len());
+        for (path, rel_name) in entries {
+            if let Ok(src) = FileSource::from_path_with_name(path, rel_name).await {
                 out.push(QueuedFile::new(src));
             }
         }
@@ -112,8 +400,593 @@ pub async fn pick_media_or_files_zero_copy() -> Vec<QueuedFile> {
     }
 }
 
+/// Files and folders dragged in from Finder or handed over by the system: a file as itself,
+/// a folder as every file in it named `folder/sub/file`, as the Folder button does.
+#[cfg(not(target_os = "android"))]
+pub async fn queue_dropped(paths: Vec<PathBuf>) -> Vec<QueuedFile> {
+    let entries = tokio::task::spawn_blocking(move || {
+        let mut entries = Vec::new();
+        for path in paths {
+            if path.is_dir() {
+                entries.extend(collect_folder_files(&path).into_iter().map(|(file, name)| (file, Some(name))));
+            } else if path.is_file() {
+                entries.push((path, None));
+            }
+        }
+        entries
+    })
+    .await
+    .unwrap_or_default();
+    let mut out = Vec::with_capacity(entries.len());
+    for (path, name) in entries {
+        let source = match name {
+            Some(name) => FileSource::from_path_with_name(path, name).await,
+            None => FileSource::from_path(path).await,
+        };
+        if let Ok(src) = source {
+            out.push(QueuedFile::new(src));
+        }
+    }
+    out
+}
+
+/// Android: nothing is dragged in from a file manager; shared files come through the picker hub.
 #[cfg(target_os = "android")]
-fn call_activity_void_method(method_name: &str) {
+pub async fn queue_dropped(_paths: Vec<PathBuf>) -> Vec<QueuedFile> {
+    Vec::new()
+}
+
+#[cfg(not(target_os = "android"))]
+async fn queue_paths(paths: Vec<PathBuf>) -> Vec<QueuedFile> {
+    let mut out = Vec::with_capacity(paths.len());
+    for path in paths {
+        if let Ok(src) = FileSource::from_path(path).await {
+            out.push(QueuedFile::new(src));
+        }
+    }
+    out
+}
+
+/// Walks `root` without following symlinks and returns (path, "root/sub/file") pairs.
+#[cfg(not(target_os = "android"))]
+fn collect_folder_files(root: &Path) -> Vec<(PathBuf, String)> {
+    let base = root.parent().unwrap_or(root);
+    let mut out = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+            let path = entry.path();
+            if file_type.is_dir() {
+                stack.push(path);
+            } else if file_type.is_file() && entry.file_name() != ".DS_Store" {
+                let rel = path
+                    .strip_prefix(base)
+                    .unwrap_or(&path)
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                out.push((path, rel));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.1.cmp(&b.1));
+    out
+}
+
+#[cfg(target_os = "android")]
+fn launch_android_picker(activity_method: &str) -> Vec<QueuedFile> {
+    let _ = hub();
+    call_activity_void_method(activity_method);
+    Vec::new()
+}
+
+/// What to show for a set of saved files: the file itself when there is one, otherwise the
+/// deepest folder that holds all of them (a sent folder keeps its structure, so files can sit in
+/// subfolders of the save folder).
+fn saved_location(paths: &[PathBuf]) -> Option<(PathBuf, bool)> {
+    match paths {
+        [] => None,
+        [only] => Some((only.clone(), true)),
+        [first, rest @ ..] => {
+            let mut common = first.parent()?.to_path_buf();
+            for path in rest {
+                while !path.starts_with(&common) {
+                    common = common.parent()?.to_path_buf();
+                }
+            }
+            Some((common, false))
+        }
+    }
+}
+
+/// Shows received files in the system file manager: Finder (the file selected when there is
+/// one), Explorer, the desktop's file manager, or on Android the Files app or any other file
+/// manager the user picks (`chooser_title` heads that list). `failure_message` is shown on
+/// Android when nothing can open it.
+pub fn open_saved_location(
+    paths: &[PathBuf],
+    chooser_title: &str,
+    failure_message: &str,
+) -> Result<(), String> {
+    let Some((target, is_file)) = saved_location(paths) else {
+        return Ok(());
+    };
+    // A single file: its folder, where the platform cannot select the file itself.
+    let folder = if is_file { target.parent().unwrap_or(&target) } else { &target };
+    #[cfg(target_os = "android")]
+    {
+        call_activity_string_method(
+            "openGlideSendFolder",
+            &[&folder.to_string_lossy(), chooser_title, failure_message],
+        );
+        Ok(())
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (chooser_title, failure_message);
+        let mut command = if cfg!(target_os = "macos") {
+            let mut c = std::process::Command::new("open");
+            if is_file {
+                c.arg("-R");
+            }
+            c.arg(&target);
+            c
+        } else if cfg!(windows) {
+            let mut c = std::process::Command::new("explorer");
+            if is_file {
+                let mut select = std::ffi::OsString::from("/select,");
+                select.push(&target);
+                c.arg(select);
+            } else {
+                c.arg(&target);
+            }
+            c
+        } else {
+            let mut c = std::process::Command::new("xdg-open");
+            c.arg(folder);
+            c
+        };
+        let mut child = command.spawn().map_err(|e| e.to_string())?;
+        // Reap the helper when it exits, so it does not linger as a zombie process.
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+        Ok(())
+    }
+}
+
+/// The system dark mode as Android last reported it (`None` until it does, and always on other
+/// platforms, where the WebView's `prefers-color-scheme` already follows the system).
+fn system_dark_sender() -> &'static watch::Sender<Option<bool>> {
+    static SENDER: OnceLock<watch::Sender<Option<bool>>> = OnceLock::new();
+    SENDER.get_or_init(|| watch::channel(None).0)
+}
+
+/// Follows the system dark mode, for the "System" theme. `MainActivity` reports it at start and
+/// on every configuration change (it handles `uiMode` changes itself instead of re-creating).
+pub fn system_dark_mode() -> watch::Receiver<Option<bool>> {
+    system_dark_sender().subscribe()
+}
+
+/// The device's language tag ("ar-EG", "en-US"). Android reports it at start and on every
+/// configuration change, with the dark mode; elsewhere it is read once from the system.
+fn system_lang_sender() -> &'static watch::Sender<Option<String>> {
+    static SENDER: OnceLock<watch::Sender<Option<String>>> = OnceLock::new();
+    SENDER.get_or_init(|| {
+        #[cfg(target_os = "android")]
+        let first = None;
+        #[cfg(not(target_os = "android"))]
+        let first = sys_locale::get_locale();
+        watch::channel(first).0
+    })
+}
+
+/// Follows the device's language, for the "System" language.
+pub fn system_language() -> watch::Receiver<Option<String>> {
+    system_lang_sender().subscribe()
+}
+
+/// What other devices show under this device's name (LocalSend's `deviceModel`). On Android, the
+/// name the phone goes by (Settings › About › Device name, the one Bluetooth and Quick Share
+/// show) without its owner's name, with the maker in front: "Samsung S24 Ultra" for "Muhammed's
+/// S24 Ultra". A phone with no name gives its maker and model, "Samsung SM-S928B".
+pub fn device_model() -> String {
+    #[cfg(target_os = "android")]
+    {
+        let (maker, model) = (android_build_field("MANUFACTURER"), android_build_field("MODEL"));
+        if let Some(label) = model_label(android_device_name().as_deref(), maker.as_deref(), model.as_deref())
+        {
+            return label;
+        }
+    }
+    std::env::consts::OS.to_string()
+}
+
+/// What GlideSend showed before it read the device's name: the maker and model
+/// ("Samsung SM-X730"). A saved model equal to it was never typed by anyone.
+pub fn plain_device_model() -> Option<String> {
+    #[cfg(target_os = "android")]
+    return model_label(
+        None,
+        android_build_field("MANUFACTURER").as_deref(),
+        android_build_field("MODEL").as_deref(),
+    );
+    #[cfg(not(target_os = "android"))]
+    None
+}
+
+/// The label for a device from its name (`device_name`), maker and model; see [`device_model`].
+/// Possessives are dropped from the name ("Muhammed's Tab S11" → "Tab S11"): the model part is
+/// what tells devices apart, and the owner's name stays on the phone.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn model_label(name: Option<&str>, maker: Option<&str>, model: Option<&str>) -> Option<String> {
+    let clean = |text: Option<&str>| text.map(str::trim).filter(|t| !t.is_empty()).map(str::to_string);
+    let maker = clean(maker).map(|maker| {
+        let mut chars = maker.chars();
+        match chars.next() {
+            Some(first) => first.to_uppercase().chain(chars).collect::<String>(),
+            None => maker,
+        }
+    });
+    let with_maker = |label: String| match &maker {
+        Some(maker) if !label.to_lowercase().starts_with(&maker.to_lowercase()) => format!("{maker} {label}"),
+        _ => label,
+    };
+    if let Some(name) = clean(name) {
+        let without_owner = ["'s ", "\u{2019}s "]
+            .iter()
+            .filter_map(|mark| name.split_once(mark).map(|(_, rest)| rest.trim()))
+            .find(|rest| !rest.is_empty())
+            .map(str::to_string);
+        return Some(with_maker(without_owner.unwrap_or(name)));
+    }
+    clean(model).map(with_maker).or(maker)
+}
+
+/// The device's name as Android shows it (`Settings.Global.DEVICE_NAME`, Android 7.1 and later),
+/// readable without a permission.
+#[cfg(target_os = "android")]
+fn android_device_name() -> Option<String> {
+    with_activity(|env, activity| {
+        use jni::objects::JValue;
+        let resolver = env
+            .call_method(activity, "getContentResolver", "()Landroid/content/ContentResolver;", &[])?
+            .l()?;
+        let key = env.new_string("device_name")?;
+        let value = env
+            .call_static_method(
+                "android/provider/Settings$Global",
+                "getString",
+                "(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;",
+                &[JValue::Object(&resolver), JValue::Object(&key)],
+            )?
+            .l()?;
+        if value.is_null() {
+            return Ok(None);
+        }
+        let text: String = env.get_string(&value.into())?.into();
+        Ok(Some(text))
+    })
+    .flatten()
+}
+
+#[cfg(target_os = "android")]
+fn android_build_field(field: &str) -> Option<String> {
+    let ctx = ndk_context::android_context();
+    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok()?;
+    let mut env = vm.attach_current_thread().ok()?;
+    let value = env.get_static_field("android/os/Build", field, "Ljava/lang/String;");
+    let Ok(value) = value else {
+        clear_java_exception(&env);
+        return None;
+    };
+    let jstr: jni::objects::JString<'_> = value.l().ok()?.into();
+    let text: String = env.get_string(&jstr).ok()?.into();
+    let text = text.trim().to_string();
+    (!text.is_empty()).then_some(text)
+}
+
+/// A failed JNI call leaves its Java exception pending, and the next JNI call on this thread
+/// would then abort the app. Log and clear it.
+#[cfg(target_os = "android")]
+fn clear_java_exception(env: &jni::JNIEnv<'_>) {
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_describe();
+        let _ = env.exception_clear();
+    }
+}
+
+/// Puts `text` on the system clipboard. False where that did not work.
+pub fn copy_text(text: &str) -> bool {
+    #[cfg(target_os = "android")]
+    {
+        android_copy_text(text).is_some()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::io::Write;
+        // pbcopy reads the bytes in the locale's encoding, which a GUI app may not have set.
+        let child = std::process::Command::new("pbcopy")
+            .env("LC_CTYPE", "UTF-8")
+            .stdin(std::process::Stdio::piped())
+            .spawn();
+        let Ok(mut child) = child else {
+            return false;
+        };
+        let written = child.stdin.take().is_some_and(|mut stdin| stdin.write_all(text.as_bytes()).is_ok());
+        child.wait().is_ok_and(|status| status.success()) && written
+    }
+    #[cfg(not(any(target_os = "android", target_os = "macos")))]
+    {
+        let _ = text;
+        false
+    }
+}
+
+/// The text on the system clipboard, if there is any.
+pub fn clipboard_text() -> Option<String> {
+    #[cfg(target_os = "android")]
+    {
+        android_clipboard_text()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let out = std::process::Command::new("pbpaste").env("LC_CTYPE", "UTF-8").output().ok()?;
+        let text = String::from_utf8(out.stdout).ok()?;
+        (out.status.success() && !text.trim().is_empty()).then_some(text)
+    }
+    #[cfg(not(any(target_os = "android", target_os = "macos")))]
+    {
+        None
+    }
+}
+
+/// The link a message holds, when the whole message is one http(s) link.
+pub fn link_in(text: &str) -> Option<&str> {
+    let t = text.trim();
+    let lower = t.get(..8).unwrap_or(t).to_ascii_lowercase();
+    let web = lower.starts_with("http://") || lower.starts_with("https://");
+    (web && t.len() > 8 && t.len() <= 4096 && !t.chars().any(char::is_whitespace)).then_some(t)
+}
+
+/// Opens a link from a message in the browser. Only http(s) links: a message comes from
+/// another device and could name anything.
+pub fn open_link(text: &str) -> bool {
+    let Some(url) = link_in(text) else {
+        return false;
+    };
+    #[cfg(target_os = "android")]
+    {
+        android_open_link(url).is_some()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(url).status().is_ok_and(|s| s.success())
+    }
+    #[cfg(not(any(target_os = "android", target_os = "macos")))]
+    {
+        let _ = url;
+        false
+    }
+}
+
+/// Runs `f` with a JNI environment and the activity, clearing any Java exception it leaves.
+#[cfg(target_os = "android")]
+fn with_activity<T>(
+    f: impl for<'a> FnOnce(&mut jni::JNIEnv<'a>, &jni::objects::JObject<'a>) -> jni::errors::Result<T>,
+) -> Option<T> {
+    let ctx = ndk_context::android_context();
+    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok()?;
+    let mut env = vm.attach_current_thread().ok()?;
+    let activity =
+        std::mem::ManuallyDrop::new(unsafe { jni::objects::JObject::from_raw(ctx.context().cast()) });
+    let result = f(&mut env, &activity);
+    if result.is_err() {
+        clear_java_exception(&env);
+    }
+    result.ok()
+}
+
+/// Calls `method_name()` on the activity and returns the string it gives back.
+#[cfg(target_os = "android")]
+fn call_activity_returning_string(method_name: &str) -> Option<String> {
+    with_activity(|env, activity| {
+        let value = env.call_method(activity, method_name, "()Ljava/lang/String;", &[])?.l()?;
+        let jstr: jni::objects::JString<'_> = value.into();
+        let text: String = env.get_string(&jstr)?.into();
+        Ok(text)
+    })
+}
+
+#[cfg(target_os = "android")]
+fn clipboard_manager<'a>(
+    env: &mut jni::JNIEnv<'a>,
+    activity: &jni::objects::JObject<'a>,
+) -> jni::errors::Result<jni::objects::JObject<'a>> {
+    let name = env.new_string("clipboard")?;
+    env.call_method(
+        activity,
+        "getSystemService",
+        "(Ljava/lang/String;)Ljava/lang/Object;",
+        &[jni::objects::JValue::Object(&name)],
+    )?
+    .l()
+}
+
+#[cfg(target_os = "android")]
+fn android_copy_text(text: &str) -> Option<()> {
+    use jni::objects::JValue;
+    with_activity(|env, activity| {
+        let manager = clipboard_manager(env, activity)?;
+        let label = env.new_string("GlideSend")?;
+        let value = env.new_string(text)?;
+        let clip = env
+            .call_static_method(
+                "android/content/ClipData",
+                "newPlainText",
+                "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;",
+                &[JValue::Object(&label), JValue::Object(&value)],
+            )?
+            .l()?;
+        env.call_method(
+            &manager,
+            "setPrimaryClip",
+            "(Landroid/content/ClipData;)V",
+            &[JValue::Object(&clip)],
+        )?;
+        Ok(())
+    })
+}
+
+#[cfg(target_os = "android")]
+fn android_clipboard_text() -> Option<String> {
+    use jni::objects::{JString, JValue};
+    with_activity(|env, activity| {
+        let manager = clipboard_manager(env, activity)?;
+        let clip = env.call_method(&manager, "getPrimaryClip", "()Landroid/content/ClipData;", &[])?.l()?;
+        if clip.is_null() || env.call_method(&clip, "getItemCount", "()I", &[])?.i()? < 1 {
+            return Ok(None);
+        }
+        let item = env
+            .call_method(&clip, "getItemAt", "(I)Landroid/content/ClipData$Item;", &[JValue::Int(0)])?
+            .l()?;
+        let chars = env
+            .call_method(
+                &item,
+                "coerceToText",
+                "(Landroid/content/Context;)Ljava/lang/CharSequence;",
+                &[JValue::Object(activity)],
+            )?
+            .l()?;
+        if chars.is_null() {
+            return Ok(None);
+        }
+        let jstr: JString<'_> = env.call_method(&chars, "toString", "()Ljava/lang/String;", &[])?.l()?.into();
+        let text: String = env.get_string(&jstr)?.into();
+        Ok((!text.trim().is_empty()).then_some(text))
+    })
+    .flatten()
+}
+
+#[cfg(target_os = "android")]
+fn android_open_link(url: &str) -> Option<()> {
+    android_start("android.intent.action.VIEW", url)
+}
+
+/// Whether Android lets GlideSend use the camera (`Context.checkSelfPermission`); `None` where
+/// there is no such permission to ask about.
+pub fn camera_allowed() -> Option<bool> {
+    #[cfg(target_os = "android")]
+    return with_activity(|env, activity| {
+        use jni::objects::JValue;
+        const PERMISSION_GRANTED: i32 = 0;
+        let name = env.new_string("android.permission.CAMERA")?;
+        let answer = env
+            .call_method(activity, "checkSelfPermission", "(Ljava/lang/String;)I", &[JValue::Object(&name)])?
+            .i()?;
+        Ok(answer == PERMISSION_GRANTED)
+    });
+    #[cfg(not(target_os = "android"))]
+    None
+}
+
+/// Asks Android for the Camera permission (its own prompt, through `MainActivity`) and waits
+/// for the answer: true once allowed. A prompt dismissed with Back is a no. Off Android there is
+/// nothing to ask.
+pub async fn ask_camera() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_void_method("askGlideSendCamera");
+        // A person may take a while to answer; after two minutes it counts as a no.
+        for _ in 0..1200 {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            match call_activity_returning_string("glideSendCameraAnswer").as_deref() {
+                Some("asking") => {}
+                Some("granted") => return true,
+                _ => return false,
+            }
+        }
+        false
+    }
+    #[cfg(not(target_os = "android"))]
+    true
+}
+
+/// Opens GlideSend's page in Android's settings (App info), where its permissions are allowed.
+pub fn open_app_settings() -> bool {
+    #[cfg(target_os = "android")]
+    return with_activity(|env, activity| {
+        let package: jni::objects::JString<'_> =
+            env.call_method(activity, "getPackageName", "()Ljava/lang/String;", &[])?.l()?.into();
+        let package: String = env.get_string(&package)?.into();
+        Ok(package)
+    })
+    .and_then(|package| {
+        android_start("android.settings.APPLICATION_DETAILS_SETTINGS", &format!("package:{package}"))
+    })
+    .is_some();
+    #[cfg(not(target_os = "android"))]
+    false
+}
+
+/// Starts what Android has for `action` on `uri`, in a task of its own.
+#[cfg(target_os = "android")]
+fn android_start(action: &str, uri: &str) -> Option<()> {
+    use jni::objects::JValue;
+    const FLAG_ACTIVITY_NEW_TASK: i32 = 0x1000_0000;
+    with_activity(|env, activity| {
+        let text = env.new_string(uri)?;
+        let uri = env
+            .call_static_method(
+                "android/net/Uri",
+                "parse",
+                "(Ljava/lang/String;)Landroid/net/Uri;",
+                &[JValue::Object(&text)],
+            )?
+            .l()?;
+        let action = env.new_string(action)?;
+        let intent = env.new_object(
+            "android/content/Intent",
+            "(Ljava/lang/String;Landroid/net/Uri;)V",
+            &[JValue::Object(&action), JValue::Object(&uri)],
+        )?;
+        env.call_method(
+            &intent,
+            "addFlags",
+            "(I)Landroid/content/Intent;",
+            &[JValue::Int(FLAG_ACTIVITY_NEW_TASK)],
+        )?;
+        env.call_method(
+            activity,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&intent)],
+        )?;
+        Ok(())
+    })
+}
+
+/// Small UI preferences (language, theme), one file each in the private config dir.
+pub fn load_pref(config_dir: &Path, key: &str) -> Option<String> {
+    let raw = std::fs::read_to_string(config_dir.join(format!("pref-{key}.txt"))).ok()?;
+    let value = raw.trim();
+    (!value.is_empty()).then(|| value.to_string())
+}
+
+pub fn save_pref(config_dir: &Path, key: &str, value: &str) {
+    let _ = std::fs::create_dir_all(config_dir);
+    let _ = std::fs::write(config_dir.join(format!("pref-{key}.txt")), value.as_bytes());
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn call_activity_void_method(method_name: &str) {
     let ctx = ndk_context::android_context();
     let Ok(vm) = (unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }) else {
         return;
@@ -123,7 +996,65 @@ fn call_activity_void_method(method_name: &str) {
     };
     let activity =
         std::mem::ManuallyDrop::new(unsafe { jni::objects::JObject::from_raw(ctx.context().cast()) });
-    let _ = env.call_method(&*activity, method_name, "()V", &[]);
+    if env.call_method(&*activity, method_name, "()V", &[]).is_err() {
+        clear_java_exception(&env);
+    }
+}
+
+/// Calls `method_name(String, String, ...)` on the activity (returning void).
+#[cfg(target_os = "android")]
+fn call_activity_string_method(method_name: &str, args: &[&str]) {
+    let ctx = ndk_context::android_context();
+    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }) else {
+        return;
+    };
+    let Ok(mut env) = vm.attach_current_thread() else {
+        return;
+    };
+    let activity =
+        std::mem::ManuallyDrop::new(unsafe { jni::objects::JObject::from_raw(ctx.context().cast()) });
+    let mut strings = Vec::with_capacity(args.len());
+    for arg in args {
+        match env.new_string(arg) {
+            Ok(s) => strings.push(s),
+            Err(_) => {
+                clear_java_exception(&env);
+                return;
+            }
+        }
+    }
+    let values: Vec<jni::objects::JValue<'_, '_>> =
+        strings.iter().map(|s| jni::objects::JValue::Object(s)).collect();
+    let signature = format!("({})V", "Ljava/lang/String;".repeat(args.len()));
+    if env.call_method(&*activity, method_name, &signature, &values).is_err() {
+        clear_java_exception(&env);
+    }
+}
+
+/// Calls `method_name(String, ...)` on the activity and returns the string it gives back.
+#[cfg(target_os = "android")]
+pub(crate) fn call_activity_strings(method_name: &str, args: &[&str]) -> Option<String> {
+    with_activity(|env, activity| {
+        let mut strings = Vec::with_capacity(args.len());
+        for arg in args {
+            strings.push(env.new_string(arg)?);
+        }
+        let values: Vec<jni::objects::JValue<'_, '_>> =
+            strings.iter().map(|s| jni::objects::JValue::Object(s)).collect();
+        let signature = format!("({})Ljava/lang/String;", "Ljava/lang/String;".repeat(args.len()));
+        let value = env.call_method(activity, method_name, &signature, &values)?.l()?;
+        if value.is_null() {
+            return Ok(String::new());
+        }
+        let jstr: jni::objects::JString<'_> = value.into();
+        let text: String = env.get_string(&jstr)?.into();
+        // Each call may run on a long-lived worker thread: free the local references now.
+        for s in strings {
+            env.delete_local_ref(s)?;
+        }
+        env.delete_local_ref(jstr)?;
+        Ok(text)
+    })
 }
 
 #[cfg(target_os = "android")]
@@ -133,12 +1064,49 @@ fn query_android_files_dir_via_jni() -> Option<PathBuf> {
     let mut env = vm.attach_current_thread().ok()?;
     let context_obj =
         std::mem::ManuallyDrop::new(unsafe { jni::objects::JObject::from_raw(ctx.context().cast()) });
-    let files_dir_obj =
-        env.call_method(&*context_obj, "getFilesDir", "()Ljava/io/File;", &[]).ok()?.l().ok()?;
-    let path_jstr: jni::objects::JString<'_> =
-        env.call_method(files_dir_obj, "getAbsolutePath", "()Ljava/lang/String;", &[]).ok()?.l().ok()?.into();
+    let files_dir_obj = match env.call_method(&*context_obj, "getFilesDir", "()Ljava/io/File;", &[]) {
+        Ok(value) => value.l().ok()?,
+        Err(_) => {
+            clear_java_exception(&env);
+            return None;
+        }
+    };
+    let path_obj = match env.call_method(files_dir_obj, "getAbsolutePath", "()Ljava/lang/String;", &[]) {
+        Ok(value) => value.l().ok()?,
+        Err(_) => {
+            clear_java_exception(&env);
+            return None;
+        }
+    };
+    let path_jstr: jni::objects::JString<'_> = path_obj.into();
     let path_str: String = env.get_string(&path_jstr).ok()?.into();
     Some(PathBuf::from(path_str))
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnNightModeChanged<'local>(
+    _env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    night: jni::sys::jboolean,
+) {
+    system_dark_sender().send_replace(Some(night != 0));
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnLanguageChanged<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    tag: jni::objects::JString<'local>,
+) {
+    let Ok(tag) = env.get_string(&tag).map(String::from) else {
+        clear_java_exception(&env);
+        return;
+    };
+    if !tag.is_empty() {
+        system_lang_sender().send_replace(Some(tag));
+    }
 }
 
 #[cfg(target_os = "android")]
@@ -184,4 +1152,277 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnMedia
 
     let source = FileSource::AndroidFd { fd: Arc::new(owned_fd), display_name: name, size, mime_type: mime };
     enqueue_from_jni(QueuedFile::new(source));
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnBatchDone<'local>(
+    _env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    from_picker: jni::sys::jboolean,
+) {
+    finish_batch(from_picker != 0);
+}
+
+/// Android keeps received photos and videos in the gallery when asked (LocalSend's "Save media
+/// to gallery"): they move from the download folder into Pictures/GlideSend.
+/// Fast Mode's network is opened by an Android phone (Wi-Fi Direct); a computer joins it.
+pub const CAN_HOST_FAST_MODE: bool = cfg!(target_os = "android");
+
+/// Whether this device shows the screens for opening a Fast Mode network: Android, or a debug
+/// build playing the phone (`GLIDESEND_DEV_FAST_MODE`, see devpage.rs).
+pub fn hosts_fast_mode() -> bool {
+    #[cfg(all(debug_assertions, not(target_os = "android")))]
+    if crate::devpage::hosts_fast_mode() {
+        return true;
+    }
+    CAN_HOST_FAST_MODE
+}
+
+/// Android: holds Wi-Fi's multicast lock while the app is in front only when receiving is on
+/// (discovery needs it; without it the Wi-Fi chip drops multicast and saves battery).
+pub fn hold_multicast(on: bool) {
+    #[cfg(target_os = "android")]
+    call_activity_string_method("setGlideSendReceiving", &[if on { "1" } else { "0" }]);
+    #[cfg(not(target_os = "android"))]
+    let _ = on;
+}
+
+/// Has the phone carry out a Fast Mode action (`FastModeHost.kt`, through `MainActivity`). Each
+/// call only posts to the main thread; the answer comes back as an event.
+pub fn fast_mode_on_phone(action: &crate::fastmode::Action) {
+    #[cfg(target_os = "android")]
+    {
+        use crate::fastmode::Action;
+        match action {
+            Action::Create { ssid, passphrase, band } => {
+                call_activity_string_method("startGlideSendFastMode", &[ssid, passphrase, &band.as_arg()])
+            }
+            Action::QueryGroup { .. } => call_activity_void_method("queryGlideSendFastMode"),
+            Action::Remove => call_activity_void_method("stopGlideSendFastMode"),
+            Action::Join { ssid, passphrase } => {
+                call_activity_string_method("joinGlideSendFastMode", &[ssid, passphrase])
+            }
+            Action::QueryLink => call_activity_void_method("queryGlideSendFastLink"),
+            Action::Leave => call_activity_void_method("leaveGlideSendFastMode"),
+            // Carried out in Rust (main.rs).
+            Action::ScanNetwork { .. } | Action::CheckJoin { .. } | Action::FindHost { .. } => {}
+        }
+    }
+    #[cfg(all(debug_assertions, not(target_os = "android")))]
+    crate::devpage::fake_phone(action);
+    #[cfg(not(any(target_os = "android", debug_assertions)))]
+    let _ = action;
+}
+
+/// The frequency (MHz) of the Wi-Fi network this device is on, where the platform says
+/// (Android); Fast Mode opens its network on the same channel.
+pub fn wifi_frequency() -> Option<u32> {
+    #[cfg(target_os = "android")]
+    return call_activity_returning_string("glideSendWifiFrequency")
+        .and_then(|mhz| mhz.trim().parse::<u32>().ok())
+        .filter(|mhz| *mhz > 0);
+    #[cfg(not(target_os = "android"))]
+    None
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_FastModeHost_nativeOnFastModeEvent<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    json: jni::objects::JString<'local>,
+) {
+    let Ok(json) = env.get_string(&json).map(String::from) else {
+        clear_java_exception(&env);
+        return;
+    };
+    if let Some(event) = crate::fastmode::parse_event(&json) {
+        crate::fastmode::send(crate::fastmode::FastInput::Host(event));
+    }
+}
+
+pub const CAN_SAVE_TO_GALLERY: bool = cfg!(target_os = "android");
+
+const GALLERY_DIR: &str = "/storage/emulated/0/Pictures/GlideSend";
+
+/// Moves a received photo or video into the gallery folder; `None` leaves it where it is
+/// (not media, not Android, or the move failed).
+pub fn move_to_gallery(file: &Path) -> Option<PathBuf> {
+    if !CAN_SAVE_TO_GALLERY || !is_media_file(file) {
+        return None;
+    }
+    let dir = Path::new(GALLERY_DIR);
+    std::fs::create_dir_all(dir).ok()?;
+    let target = free_path(dir, file.file_name()?.to_str()?)?;
+    std::fs::rename(file, &target).ok()?;
+    Some(target)
+}
+
+/// Photos and videos, by file name extension.
+pub fn is_media_file(path: &Path) -> bool {
+    const MEDIA: [&str; 17] = [
+        "jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "dng", "avif", "mp4", "mov", "m4v",
+        "3gp", "mkv", "webm", "avi",
+    ];
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| MEDIA.iter().any(|m| m.eq_ignore_ascii_case(e)))
+}
+
+/// `dir/name`, or `dir/name (2).ext`, `(3)` and so on when that is taken.
+pub fn free_path(dir: &Path, name: &str) -> Option<PathBuf> {
+    let first = dir.join(name);
+    if !first.exists() {
+        return Some(first);
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => (stem, format!(".{ext}")),
+        _ => (name, String::new()),
+    };
+    (2..10_000).map(|n| dir.join(format!("{stem} ({n}){ext}"))).find(|p| !p.exists())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_media_goes_to_the_gallery_under_a_free_name() {
+        use super::{free_path, is_media_file};
+        use std::path::Path;
+        assert!(is_media_file(Path::new("/d/IMG_1.JPG")));
+        assert!(is_media_file(Path::new("clip.mp4")));
+        assert!(!is_media_file(Path::new("notes.txt")));
+        assert!(!is_media_file(Path::new("app.apk")));
+        assert!(!is_media_file(Path::new("jpg")));
+
+        let dir = std::env::temp_dir().join(format!("ss_gallery_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(free_path(&dir, "a.jpg"), Some(dir.join("a.jpg")));
+        std::fs::write(dir.join("a.jpg"), b"1").unwrap();
+        assert_eq!(free_path(&dir, "a.jpg"), Some(dir.join("a (2).jpg")));
+        std::fs::write(dir.join("a (2).jpg"), b"2").unwrap();
+        assert_eq!(free_path(&dir, "a.jpg"), Some(dir.join("a (3).jpg")));
+        std::fs::write(dir.join(".hidden"), b"3").unwrap();
+        assert_eq!(free_path(&dir, ".hidden"), Some(dir.join(".hidden (2)")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_whole_web_links_open() {
+        use super::link_in;
+        assert_eq!(link_in("https://example.com/a?b=1"), Some("https://example.com/a?b=1"));
+        assert_eq!(link_in("  HTTP://example.com  "), Some("HTTP://example.com"));
+        assert_eq!(link_in("look at https://example.com"), None);
+        assert_eq!(link_in("file:///etc/passwd"), None);
+        assert_eq!(link_in("javascript:alert(1)"), None);
+        assert_eq!(link_in("intent://scan#Intent;end"), None);
+        assert_eq!(link_in("https://"), None);
+        assert_eq!(link_in("مرحبا"), None);
+    }
+
+    use super::saved_location;
+    use std::path::PathBuf;
+
+    #[test]
+    fn saved_location_picks_the_file_or_the_common_folder() {
+        let p = |s: &str| PathBuf::from(s);
+        assert_eq!(saved_location(&[]), None);
+        assert_eq!(saved_location(&[p("/d/GlideSend/a.jpg")]), Some((p("/d/GlideSend/a.jpg"), true)));
+        assert_eq!(
+            saved_location(&[p("/d/GlideSend/a.jpg"), p("/d/GlideSend/b.jpg")]),
+            Some((p("/d/GlideSend"), false))
+        );
+        // A sent folder keeps its structure: the common folder is the one that holds it all.
+        assert_eq!(
+            saved_location(&[p("/d/GlideSend/Trip/x.jpg"), p("/d/GlideSend/Trip/day2/y.jpg")]),
+            Some((p("/d/GlideSend/Trip"), false))
+        );
+        assert_eq!(
+            saved_location(&[p("/d/GlideSend/Trip/x.jpg"), p("/d/GlideSend/z.txt")]),
+            Some((p("/d/GlideSend"), false))
+        );
+    }
+}
+
+#[cfg(test)]
+mod alias_tests {
+    use super::{load_persisted_alias, old_default_alias, save_persisted_alias};
+
+    /// A typed name is kept; clearing it goes back to the device's own name, and GlideSend's old
+    /// default ("GlideSend-android") never counts as typed.
+    #[test]
+    fn a_typed_alias_is_kept_and_cleared() {
+        let dir = std::env::temp_dir().join(format!("ss_alias_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(load_persisted_alias(&dir), None);
+        save_persisted_alias(&dir, "  Living room  ");
+        assert_eq!(load_persisted_alias(&dir).as_deref(), Some("Living room"));
+        save_persisted_alias(&dir, "");
+        assert_eq!(load_persisted_alias(&dir), None);
+        save_persisted_alias(&dir, &old_default_alias());
+        assert_eq!(load_persisted_alias(&dir), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod model_label_tests {
+    use super::model_label;
+
+    /// The phone's own name, without its owner, with the maker: as the user asked, "Samsung S24
+    /// Ultra" and "Samsung Tab S11" rather than "Samsung SM-S928B" and "Samsung SM-X730".
+    #[test]
+    fn the_device_shows_by_its_name_without_its_owner() {
+        let samsung = |name: Option<&str>, model: &str| model_label(name, Some("samsung"), Some(model));
+        assert_eq!(samsung(Some("Muhammed's S24 Ultra"), "SM-S928B").as_deref(), Some("Samsung S24 Ultra"));
+        assert_eq!(samsung(Some("Muhammed\u{2019}s Tab S11"), "SM-X730").as_deref(), Some("Samsung Tab S11"));
+        assert_eq!(
+            samsung(Some("Galaxy S24 Ultra"), "SM-S928B").as_deref(),
+            Some("Samsung Galaxy S24 Ultra")
+        );
+        assert_eq!(
+            samsung(Some("Samsung Galaxy Tab S11"), "SM-X730").as_deref(),
+            Some("Samsung Galaxy Tab S11")
+        );
+        // No name: the maker and the model, as before.
+        assert_eq!(samsung(None, "SM-X730").as_deref(), Some("Samsung SM-X730"));
+        assert_eq!(samsung(Some("  "), "SM-X730").as_deref(), Some("Samsung SM-X730"));
+        // A name that is only an owner's keeps it whole.
+        assert_eq!(samsung(Some("Muhammed's "), "SM-X730").as_deref(), Some("Samsung Muhammed's"));
+        assert_eq!(
+            model_label(Some("Pixel 9"), Some("Google"), Some("Pixel 9")).as_deref(),
+            Some("Google Pixel 9")
+        );
+        assert_eq!(model_label(None, None, None), None);
+    }
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+mod opened_tests {
+    use super::{hand_off_opened, init_platform_queue_channel, queue_dropped};
+
+    /// Files and folders from Finder (a drop, the Share menu, Open With): a file goes as
+    /// itself, a folder as every file in it named `folder/sub/file`; what is not there is left
+    /// out.
+    #[tokio::test]
+    async fn dropped_files_and_folders_are_queued_by_name() {
+        let base = std::env::temp_dir().join(format!("ss_drop_{}", uuid::Uuid::new_v4()));
+        let folder = base.join("Trip");
+        std::fs::create_dir_all(folder.join("day 1")).unwrap();
+        std::fs::write(base.join("notes.txt"), b"hello").unwrap();
+        std::fs::write(folder.join("day 1/beach.jpg"), b"jpg").unwrap();
+        std::fs::write(folder.join("plan.md"), b"md").unwrap();
+        std::fs::write(folder.join(".DS_Store"), b"x").unwrap();
+
+        let queued = queue_dropped(vec![base.join("notes.txt"), folder.clone(), base.join("gone.bin")]).await;
+        let names: Vec<&str> = queued.iter().map(|q| q.source.display_name()).collect();
+        assert_eq!(names, ["notes.txt", "Trip/day 1/beach.jpg", "Trip/plan.md"]);
+
+        // Opened before the app listens (the share that started it): kept, then delivered.
+        hand_off_opened(vec![base.join("notes.txt")]);
+        let mut rx = init_platform_queue_channel();
+        let batch = rx.try_recv().expect("the opened files wait for the app");
+        assert!(!batch.from_picker);
+        assert_eq!(batch.paths, [base.join("notes.txt")]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

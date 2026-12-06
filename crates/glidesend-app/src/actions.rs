@@ -1,0 +1,684 @@
+//! What the app does with transfers, apart from showing them: sending (one send at a time to
+//! each device, any number of devices at once), answering requests, cancelling, trying again,
+//! keeping the Android transfer service and the saved history in step.
+
+use dioxus::prelude::*;
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+use tokio::sync::mpsc;
+
+use crate::platform::{set_transfer_service_active, transfer_service_active};
+use crate::state::{AppState, TransferDirection, TransferFile, TransferStatus, UiLang};
+use crate::ui::format_size;
+use glidesend_core::{
+    IncomingSessionDecision, QueuedFile, GlideSendClient, GlideSendError, UploadProgressEvent,
+};
+
+/// Starts the Android transfer service when a transfer needs it. Stopping is left to the
+/// notification loop in `main.rs`, which keeps the service up for
+/// [`crate::notice::STAY_READY`] after the last transfer so the next one can still come in.
+pub fn sync_transfer_service(st: &AppState) {
+    let needed = crate::notice::needs_transfer_service(st);
+    if needed && !transfer_service_active() {
+        set_transfer_service_active(true);
+    } else if !needed && transfer_service_active() && !cfg!(target_os = "android") {
+        set_transfer_service_active(false);
+    }
+}
+
+/// Saves the history in the background. Saves never run at the same time, and a slow one
+/// never overwrites a newer one.
+pub fn save_history(st: &AppState) {
+    static LAST_SAVED: Mutex<u64> = Mutex::new(0);
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let generation = NEXT.fetch_add(1, Ordering::AcqRel);
+    // With "Save to history" off nothing is kept on disk: an empty history replaces the file.
+    let json = if st.keep_history { st.history_json() } else { String::new() };
+    let dir = st.config_dir.clone();
+    std::thread::spawn(move || {
+        let mut last = LAST_SAVED.lock().unwrap_or_else(|p| p.into_inner());
+        if *last > generation {
+            return;
+        }
+        *last = generation;
+        if json.is_empty() {
+            let _ = std::fs::remove_file(dir.join("history.json"));
+            return;
+        }
+        let _ = std::fs::create_dir_all(&dir);
+        let tmp = dir.join("history.json.tmp");
+        if std::fs::write(&tmp, json).is_ok() {
+            let _ = std::fs::rename(&tmp, dir.join("history.json"));
+        }
+    });
+}
+
+pub fn load_history(st: &mut AppState) {
+    if let Ok(json) = std::fs::read_to_string(st.config_dir.join("history.json")) {
+        st.load_history(&json);
+    }
+    let alive_at = std::fs::read_to_string(st.config_dir.join(ALIVE_FILE)).ok().and_then(|s| s.trim().parse().ok());
+    st.ended_unseen(alive_at);
+}
+
+/// Holds when this device was last up and seen by others: where the last run ended, for its
+/// "You left" line when it quit without noting one.
+const ALIVE_FILE: &str = "seen-until";
+
+/// Notes that this device is up and seen by others now.
+pub fn stamp_alive(dir: &std::path::Path) {
+    let file = dir.join(ALIVE_FILE);
+    let now = crate::state::unix_now().to_string();
+    std::thread::spawn(move || {
+        let _ = std::fs::write(file, now);
+    });
+}
+
+/// Saves the favorites (a small file, written whole when the heart is tapped).
+pub fn save_favorites(st: &AppState) {
+    let dir = &st.config_dir;
+    let _ = std::fs::create_dir_all(dir);
+    let tmp = dir.join("favorites.json.tmp");
+    if std::fs::write(&tmp, st.favorites_json()).is_ok() {
+        let _ = std::fs::rename(&tmp, dir.join("favorites.json"));
+    }
+}
+
+pub fn load_favorites(st: &mut AppState) {
+    if let Ok(json) = std::fs::read_to_string(st.config_dir.join("favorites.json")) {
+        st.load_favorites(&json);
+    }
+    if let Ok(json) = std::fs::read_to_string(st.config_dir.join("trusted.json")) {
+        st.load_trusted(&json);
+    }
+}
+
+/// Saves the devices received from without asking (written whole when one is changed).
+pub fn save_trusted(st: &AppState) {
+    let dir = &st.config_dir;
+    let _ = std::fs::create_dir_all(dir);
+    let tmp = dir.join("trusted.json.tmp");
+    if std::fs::write(&tmp, st.trusted_json()).is_ok() {
+        let _ = std::fs::rename(&tmp, dir.join("trusted.json"));
+    }
+}
+
+/// Tells the server who is accepted without asking, after Quick Save or the favorites change.
+pub fn sync_quick_save(app_state: Signal<AppState>) {
+    let (server, everyone, favorites) = {
+        let st = app_state.read();
+        (st.server_handle.clone(), st.accepts_everyone(), st.quick_save_fingerprints())
+    };
+    if let Some(server) = server {
+        // Detached: the component that asked may be gone by the time this runs (a favorite
+        // removed in the Favorites dialog takes its row away), and a task of its would go too.
+        spawn_detached(async move {
+            server.update_auto_accept(everyone).await;
+            server.update_quick_save_from(favorites).await;
+        });
+    }
+}
+
+/// Puts `files` in the chat with `peer` and sends them as soon as that device is free.
+pub fn send_files(mut app_state: Signal<AppState>, peer: String, files: Vec<QueuedFile>) {
+    if files.is_empty() {
+        return;
+    }
+    {
+        let mut st = app_state.write();
+        let list = files.iter().map(TransferFile::from_queued).collect();
+        let id = st.add_transfer(TransferDirection::Sending, peer.clone(), list, TransferStatus::Queued);
+        if let Some(t) = st.transfer_mut(id) {
+            t.sources = files;
+        }
+        sync_transfer_service(&st);
+    }
+    start_next_send(app_state, &peer);
+}
+
+fn alias_sender() -> &'static tokio::sync::watch::Sender<String> {
+    static ALIAS: std::sync::OnceLock<tokio::sync::watch::Sender<String>> = std::sync::OnceLock::new();
+    ALIAS.get_or_init(|| tokio::sync::watch::channel(String::new()).0)
+}
+
+/// This device's alias as it changes, for the announcements (main.rs), starting at `now`.
+pub fn alias_updates(now: &str) -> tokio::sync::watch::Receiver<String> {
+    let alias = alias_sender();
+    if alias.borrow().is_empty() {
+        alias.send_replace(now.to_string());
+    }
+    alias.subscribe()
+}
+
+fn receive_wanted() -> &'static tokio::sync::watch::Sender<bool> {
+    static WANTED: std::sync::OnceLock<tokio::sync::watch::Sender<bool>> = std::sync::OnceLock::new();
+    WANTED.get_or_init(|| tokio::sync::watch::channel(true).0)
+}
+
+/// The Receive switch for the task that runs receiving (main.rs), starting at `initial`.
+pub fn receive_switch(initial: bool) -> tokio::sync::watch::Receiver<bool> {
+    let wanted = receive_wanted();
+    wanted.send_replace(initial);
+    crate::platform::hold_multicast(initial);
+    wanted.subscribe()
+}
+
+/// Renames this device as others see it. Empty, or the device's own name, follows the device's
+/// own name from then on.
+pub fn set_alias(mut app_state: Signal<AppState>, typed: &str) {
+    let typed = typed.trim();
+    let (alias, kept, cfg_dir, server) = {
+        let mut st = app_state.write();
+        // What is kept as typed: nothing when it is the device's own name.
+        let kept = if typed == st.own_name { "" } else { typed };
+        let alias = if kept.is_empty() { st.own_name.clone() } else { kept.to_string() };
+        st.self_info.alias = alias.clone();
+        (alias, kept.to_string(), st.config_dir.clone(), st.server_handle.clone())
+    };
+    crate::platform::save_persisted_alias(&cfg_dir, &kept);
+    alias_sender().send_replace(alias.clone());
+    if let Some(server) = server {
+        spawn_detached(async move { server.update_alias(alias).await });
+    }
+}
+
+/// Turns receiving on or off, and remembers it. Off, other devices neither see nor reach this
+/// one, and Android's Wi-Fi need not pass on multicast (the lock is let go), which saves battery.
+pub fn set_receiving(mut app_state: Signal<AppState>, on: bool) {
+    let dir = {
+        let mut st = app_state.write();
+        if st.receiving == on {
+            return;
+        }
+        st.receiving = on;
+        st.config_dir.clone()
+    };
+    crate::platform::save_pref(&dir, "receive", if on { "on" } else { "off" });
+    crate::platform::hold_multicast(on);
+    receive_wanted().send_replace(on);
+}
+
+/// Runs work that must not stop when the screen that started it closes: a transfer, a scan.
+/// Dioxus's `spawn` ties a task to the component it is called from and drops the task when
+/// that component goes away. Manual sending's dialog closes right after it starts a send, which
+/// left the send at "Waiting to accept" with nothing behind it (found on the tablet). These
+/// tasks belong to the app's root instead.
+pub fn spawn_detached(work: impl std::future::Future<Output = ()> + 'static) {
+    dioxus::dioxus_core::spawn_forever(work);
+}
+
+/// Starts the oldest queued send to `peer` unless a send to it is still running. A receiver
+/// takes one transfer at a time from each device.
+pub fn start_next_send(mut app_state: Signal<AppState>, peer: &str) {
+    let next = {
+        let mut st = app_state.write();
+        let busy = st.transfers.iter().any(|t| {
+            t.peer == peer
+                && t.direction == TransferDirection::Sending
+                && matches!(t.status, TransferStatus::Asking | TransferStatus::Running)
+        });
+        if busy {
+            return;
+        }
+        let next = st.transfers.iter_mut().find(|t| {
+            t.peer == peer && t.direction == TransferDirection::Sending && t.status == TransferStatus::Queued
+        });
+        // Marked here, before the task runs, so a second call cannot start it twice.
+        next.map(|t| {
+            t.status = TransferStatus::Asking;
+            t.id
+        })
+    };
+    if let Some(id) = next {
+        spawn_detached(run_send(app_state, id));
+    }
+}
+
+async fn run_send(mut app_state: Signal<AppState>, id: u64) {
+    let prepared = {
+        let mut st = app_state.write();
+        let lang = st.lang;
+        let (self_info, tuning, identity) =
+            (st.self_info.clone(), st.tuning.clone(), st.tls_identity.clone());
+        let Some(peer_key) = st.transfer(id).map(|t| t.peer.clone()) else {
+            return;
+        };
+        let device = st.device(&peer_key).cloned();
+        let Some(t) = st.transfer_mut(id) else {
+            return;
+        };
+        match device {
+            None => {
+                t.status = TransferStatus::Failed;
+                t.error = Some(text(lang, "الجهاز ده مش معروف عنوانه.", "This device's address is unknown."));
+                None
+            }
+            Some(device) => {
+                let cancel = Arc::new(AtomicBool::new(false));
+                t.cancel = Some(cancel.clone());
+                t.error = None;
+                // The room the receiver had last time is no longer known.
+                t.room = None;
+                t.pin_required = false;
+                t.started = None;
+                t.finished = None;
+                let left = t.begin_try();
+                Some((self_info, tuning, identity, device, left, t.pin.take(), cancel, peer_key))
+            }
+        }
+    };
+    let Some((self_info, tuning, identity, device, files, pin, cancel, peer_key)) = prepared else {
+        let st = app_state.read();
+        sync_transfer_service(&st);
+        save_history(&st);
+        return;
+    };
+    let alias = device.alias.clone();
+    // This try, told apart from a later one of the same transfer by its cancel flag.
+    let this_try = cancel.clone();
+    sync_transfer_service(&app_state.read());
+
+    let result = match GlideSendClient::new(tuning.clone(), identity.clone()) {
+        Ok(client) => {
+            let (progress_tx, mut progress_rx) = mpsc::unbounded_channel();
+            spawn(async move {
+                while let Some(event) = progress_rx.recv().await {
+                    apply_send_progress(app_state, id, event);
+                }
+            });
+            client.send_files(&self_info, &device, files, pin.as_deref(), cancel, Some(progress_tx)).await
+        }
+        Err(err) => Err(err),
+    };
+
+    // The device did not answer: it may have gone (closed app, Receive off, other Wi-Fi).
+    if matches!(&result, Err(err) if unreachable(err)) {
+        spawn(still_there(app_state, peer_key.clone(), tuning, identity));
+    }
+    {
+        let mut st = app_state.write();
+        let lang = st.lang;
+        let mut wants_pin = false;
+        let mut unanswered = None;
+        let mine = |t: &crate::state::Transfer| t.cancel.as_ref().is_some_and(|c| Arc::ptr_eq(c, &this_try));
+        if let Some(t) = st.transfer_mut(id).filter(|t| mine(t)) {
+            t.cancel = None;
+            // Cancelled from the chat already: the outcome no longer matters.
+            if t.status.is_active() {
+                let now = Instant::now();
+                match result {
+                    Ok(()) => {
+                        t.status = TransferStatus::Done;
+                        for f in &mut t.files {
+                            f.finished = true;
+                        }
+                        t.finished.get_or_insert(now);
+                        t.sources.clear();
+                    }
+                    Err(GlideSendError::Cancelled) => t.status = TransferStatus::Cancelled,
+                    Err(GlideSendError::Rejected) => t.status = TransferStatus::Declined,
+                    Err(GlideSendError::NoAnswer) => {
+                        let text = match lang {
+                            UiLang::Ar => format!("{alias} ماردّش في خلال دقيقتين"),
+                            UiLang::En => format!("{alias} didn't answer within 2 minutes"),
+                        };
+                        t.status = TransferStatus::Failed;
+                        t.error = Some(text.clone());
+                        unanswered = Some(text);
+                    }
+                    Err(GlideSendError::InsufficientStorage(Some(room))) => {
+                        let needed: u64 = t.files.iter().filter(|f| !f.finished).map(|f| f.size).sum();
+                        let (room_text, needed_text) = (format_size(room), format_size(needed));
+                        t.status = TransferStatus::Failed;
+                        t.room = Some(room);
+                        t.error = Some(match lang {
+                            UiLang::Ar => format!(
+                                "{alias} فيه {room_text} بس فاضيين، والملفات دي محتاجة {needed_text}"
+                            ),
+                            UiLang::En => {
+                                format!("{alias} has only {room_text} free; these files need {needed_text}")
+                            }
+                        });
+                    }
+                    Err(GlideSendError::PinRequired) => {
+                        t.status = TransferStatus::Failed;
+                        t.pin_required = true;
+                        wants_pin = true;
+                    }
+                    Err(err) => {
+                        t.status = TransferStatus::Failed;
+                        t.error = Some(describe_error(lang, &err));
+                    }
+                }
+                if t.status != TransferStatus::Done {
+                    t.finished = None;
+                }
+            }
+        }
+        if wants_pin {
+            st.pin_for = Some(id);
+        }
+        // Nobody there: the sends waiting behind this one are not asked about one by one.
+        if let Some(text) = unanswered {
+            st.end_queued_sends(&peer_key, &text);
+        }
+        sync_transfer_service(&st);
+        save_history(&st);
+    }
+    start_next_send(app_state, &peer_key);
+}
+
+/// Applies what a send reports. Progress is drawn at its own pace
+/// ([`crate::state::Transfer::progress_due`]), everything else at once.
+fn apply_send_progress(mut app_state: Signal<AppState>, id: u64, event: UploadProgressEvent) {
+    let now = Instant::now();
+    if !matches!(event, UploadProgressEvent::FileProgress { .. }) {
+        if let Some(t) = app_state.write().transfer_mut(id) {
+            t.apply_upload_event(event, now);
+        }
+        return;
+    }
+    let due = {
+        #[allow(deprecated)]
+        let mut st = app_state.write_silent();
+        st.transfer_mut(id).is_some_and(|t| {
+            t.apply_upload_event(event, now);
+            t.progress_due(now)
+        })
+    };
+    if due {
+        drop(app_state.write());
+    }
+}
+
+/// Answers a request waiting here.
+pub fn answer_request(app_state: Signal<AppState>, id: u64, accept: bool) {
+    answer_request_for(app_state, id, if accept { None } else { Some(HashSet::new()) });
+}
+
+/// Answers a request: `None` takes every file, `Some(ids)` only those (none declines).
+pub fn answer_request_for(mut app_state: Signal<AppState>, id: u64, only: Option<HashSet<String>>) {
+    let mut st = app_state.write();
+    let server = st.server_handle.clone();
+    let Some(t) = st.transfer_mut(id) else {
+        return;
+    };
+    let Some(answer) = t.answer.take() else {
+        return;
+    };
+    // A folder picked for this request alone: the server must know it before the answer.
+    if let (Some(server), Some((picked, _)), Some(session)) = (&server, &t.save_to, &t.session_id) {
+        server.use_folder_for(session, crate::savefolder::folder(&picked.dir, picked.tree.as_deref()));
+    }
+    let decision = match only {
+        None => IncomingSessionDecision::AcceptAll,
+        Some(ids) => {
+            // The request asks only about files that have not arrived; those that came on an
+            // earlier try of a continued transfer stay in the message whatever is chosen.
+            let asked: HashSet<String> = t.files.iter().filter(|f| !f.finished).map(|f| f.id.clone()).collect();
+            let ids: HashSet<String> = ids.into_iter().filter(|id| asked.contains(id)).collect();
+            if ids.is_empty() {
+                IncomingSessionDecision::Reject
+            } else if ids.len() == asked.len() {
+                IncomingSessionDecision::AcceptAll
+            } else {
+                let before = t.files.len();
+                t.files.retain(|f| f.finished || ids.contains(&f.id));
+                t.skipped += before - t.files.len();
+                IncomingSessionDecision::AcceptSelected(ids)
+            }
+        }
+    };
+    let accept = !matches!(decision, IncomingSessionDecision::Reject);
+    if answer.send(decision).is_err() {
+        // The sender left before the answer.
+        t.status = TransferStatus::Cancelled;
+    } else if accept && t.is_message() {
+        // The text came with the request; the receiver answers 204 and nothing is uploaded.
+        t.arrived(Instant::now());
+    } else if accept {
+        t.status = TransferStatus::Running;
+    } else {
+        t.status = TransferStatus::Declined;
+    }
+    let over = !t.status.is_active();
+    sync_transfer_service(&st);
+    if over {
+        save_history(&st);
+    }
+}
+
+/// Stops a transfer: a send at once, a receive on this side (the sender sees it refused).
+pub fn cancel_transfer(mut app_state: Signal<AppState>, id: u64) {
+    let (server, session, peer, winding_down) = {
+        let mut st = app_state.write();
+        let server = st.server_handle.clone();
+        let Some(t) = st.transfer_mut(id) else {
+            return;
+        };
+        if !t.status.is_active() {
+            return;
+        }
+        if let Some(answer) = t.answer.take() {
+            let _ = answer.send(IncomingSessionDecision::Reject);
+        }
+        if let Some(cancel) = &t.cancel {
+            cancel.store(true, Ordering::Release);
+        }
+        // A send whose task still runs starts the next one when it has ended: until then the
+        // receiver still has its session open and would turn the next one away as busy.
+        let winding_down = t.cancel.is_some();
+        t.status = TransferStatus::Cancelled;
+        t.finished = None;
+        let session = (t.direction == TransferDirection::Receiving).then(|| t.session_id.clone()).flatten();
+        let peer = t.peer.clone();
+        sync_transfer_service(&st);
+        save_history(&st);
+        (server, session, peer, winding_down)
+    };
+    if let (Some(server), Some(session)) = (server, session) {
+        spawn_detached(async move { server.cancel_session(&session).await });
+    }
+    if !winding_down {
+        start_next_send(app_state, &peer);
+    }
+}
+
+/// Sends a failed, refused or cancelled send again, with `pin` when the receiver wants one.
+pub fn send_again(mut app_state: Signal<AppState>, id: u64, pin: Option<String>) {
+    let peer = {
+        let mut st = app_state.write();
+        let Some(t) = st.transfer_mut(id) else {
+            return;
+        };
+        // Not while the cancelled try is still winding down.
+        if t.direction != TransferDirection::Sending
+            || t.status.is_active()
+            || t.sources.is_empty()
+            || t.cancel.is_some()
+        {
+            return;
+        }
+        t.status = TransferStatus::Queued;
+        t.error = None;
+        t.pin_required = false;
+        t.pin = pin;
+        t.created = crate::state::unix_now();
+        // A retried send moves to the end of the chat, as a new message would.
+        let peer = t.peer.clone();
+        if let Some(pos) = st.transfers.iter().position(|t| t.id == id) {
+            let moved = st.transfers.remove(pos);
+            st.transfers.push(moved);
+        }
+        sync_transfer_service(&st);
+        peer
+    };
+    start_next_send(app_state, &peer);
+}
+
+/// Sends again only the files in `keep` (with those that already arrived): a send the receiver
+/// had no room for, cut down to what fits there.
+pub fn send_only(mut app_state: Signal<AppState>, id: u64, keep: HashSet<String>) {
+    {
+        let mut st = app_state.write();
+        let Some(t) = st.transfer_mut(id) else {
+            return;
+        };
+        if t.direction != TransferDirection::Sending || t.status.is_active() || t.cancel.is_some() {
+            return;
+        }
+        let stays = |f: &TransferFile| f.finished || keep.contains(&f.id);
+        let gone: HashSet<String> = t.files.iter().filter(|f| !stays(f)).map(|f| f.id.clone()).collect();
+        if gone.len() == t.files.len() {
+            return;
+        }
+        t.files.retain(|f| !gone.contains(&f.id));
+        t.sources.retain(|q| !gone.contains(&q.id));
+        t.dropped += gone.len();
+        t.room = None;
+    }
+    send_again(app_state, id, None);
+}
+
+fn text(lang: UiLang, ar: &str, en: &str) -> String {
+    match lang {
+        UiLang::Ar => ar.to_string(),
+        UiLang::En => en.to_string(),
+    }
+}
+
+/// Why a send failed, in words for the chat.
+/// The device did not answer at all: its app closed or stopped receiving, it left the Wi-Fi, or
+/// the address is old.
+fn unreachable(err: &GlideSendError) -> bool {
+    matches!(err, GlideSendError::Http(err) if err.is_connect() || err.is_timeout())
+}
+
+/// A send could not reach `key`: it is asked once more, and if it does not answer it leaves the
+/// devices on the network at once and its chat says it left (the failed send was the first
+/// miss), instead of showing it online until the next check.
+async fn still_there(
+    mut app_state: Signal<AppState>,
+    key: String,
+    tuning: glidesend_core::TransferTuningConfig,
+    identity: Option<glidesend_core::TlsIdentity>,
+) {
+    let Some(peer) = app_state.peek().peers.get(&key).cloned() else {
+        return;
+    };
+    let Ok(client) = GlideSendClient::new(tuning, identity) else {
+        return;
+    };
+    let asked = Instant::now();
+    match client.probe(peer.ip, peer.port, crate::PRESENCE_WAIT).await {
+        Some(found) if found.fingerprint == key => app_state.write().found(found),
+        _ => {
+            let mut st = app_state.write();
+            if !st.heard_since(&key, asked) && st.went_away(&key) {
+                save_history(&st);
+            }
+        }
+    }
+}
+
+fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
+    match err {
+        GlideSendError::SessionBusy => text(
+            lang,
+            "الجهاز التاني مشغول بنقل تاني. جرب كمان شوية.",
+            "The other device is busy with another transfer. Try again in a moment.",
+        ),
+        GlideSendError::InsufficientStorage(_) => text(
+            lang,
+            "مفيش مساحة كفاية على الجهاز التاني.",
+            "The receiver does not have enough free storage.",
+        ),
+        GlideSendError::TooManyPinAttempts => text(
+            lang,
+            "محاولات PIN غلط كتير. استنى شوية وجرب تاني.",
+            "Too many wrong PINs. Wait a little and try again.",
+        ),
+        GlideSendError::Stalled(_) => text(
+            lang,
+            "الاتصال اتقطع: مفيش حاجة اتبعتت لمدة دقيقتين. جرّب تاني.",
+            "The connection was lost: nothing could be sent for 2 minutes. Try again.",
+        ),
+        // The device did not answer at all: closed app, other network, or an old address.
+        err if unreachable(err) => text(
+            lang,
+            "تعذّر الوصول إلى الجهاز. تأكد أن GlideSend مفتوح عليه وأنه على نفس شبكة الواي فاي.",
+            "Couldn't reach the device. Make sure GlideSend is open on it and it is on the same Wi-Fi.",
+        ),
+        GlideSendError::Http(_) => text(
+            lang,
+            "انقطع الاتصال بالجهاز أثناء الإرسال. جرّب مرة تانية.",
+            "The connection to the device broke off. Try again.",
+        ),
+        other => {
+            let detail = other.to_string();
+            match lang {
+                UiLang::Ar => format!("ماوصلش: {detail}"),
+                UiLang::En => format!("Not delivered: {detail}"),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn an_unreachable_device_gets_plain_words() {
+        // A port that was free a moment ago: nothing answers there.
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let err = reqwest::Client::new().get(format!("http://127.0.0.1:{port}/")).send().await.unwrap_err();
+        let words = describe_error(UiLang::En, &GlideSendError::Http(err));
+        assert!(words.starts_with("Couldn't reach the device."), "{words}");
+        assert!(!words.contains("http"), "{words}");
+    }
+
+    #[tokio::test]
+    async fn work_started_by_a_closing_dialog_keeps_running() {
+        use std::time::Duration;
+        static DETACHED: AtomicBool = AtomicBool::new(false);
+        static SCOPED: AtomicBool = AtomicBool::new(false);
+        static OPEN: GlobalSignal<bool> = Signal::global(|| true);
+
+        #[component]
+        fn Dialog() -> Element {
+            use_hook(|| {
+                spawn_detached(async {
+                    tokio::time::sleep(Duration::from_millis(30)).await;
+                    DETACHED.store(true, Ordering::SeqCst);
+                });
+                spawn(async {
+                    tokio::time::sleep(Duration::from_millis(30)).await;
+                    SCOPED.store(true, Ordering::SeqCst);
+                });
+            });
+            rsx! { div {} }
+        }
+        fn app() -> Element {
+            rsx! {
+                if *OPEN.read() {
+                    Dialog {}
+                }
+            }
+        }
+
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        // The dialog closes while its work is still under way, as Manual sending's does.
+        dom.in_runtime(|| *OPEN.write() = false);
+        for _ in 0..10 {
+            let _ = tokio::time::timeout(Duration::from_millis(20), dom.wait_for_work()).await;
+            dom.render_immediate(&mut dioxus::dioxus_core::NoOpMutations);
+        }
+        assert!(DETACHED.load(Ordering::SeqCst), "the detached work did not finish");
+        // The reason for spawn_detached: a plain spawn dies with its component.
+        assert!(!SCOPED.load(Ordering::SeqCst), "a plain spawn outlived its component");
+    }
+}
