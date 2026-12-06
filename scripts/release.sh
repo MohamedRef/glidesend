@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# One release: a new version, then the Android APK and the macOS app built from the same code.
+# The Mac app that runs from dist/macos is then replaced and reopened.
+#
+#   scripts/release.sh [patch|minor|major]      (patch when left out)
+#
+# Every release gets its own Semantic Version (MAJOR.MINOR.PATCH, in Cargo.toml's
+# [workspace.package]); no two builds share one. `patch` for fixes (0.5.1 -> 0.5.2), `minor` for
+# new features (0.5.2 -> 0.6.0), `major` for a change that breaks compatibility (0.6.0 -> 1.0.0).
+# The version is what people see: the app's Settings, Android's versionName, macOS's
+# CFBundleShortVersionString and the file names, which follow LocalSend's releases:
+#
+#   dist/android/GlideSend-0.5.1-android-arm64v8.apk
+#   dist/macos/GlideSend-0.5.1-macos-arm64.dmg
+#
+# Android's versionCode and macOS's CFBundleVersion are worked out from it by the bundle scripts,
+# MAJOR * 10000 + MINOR * 100 + PATCH (0.5.1 -> 501): they only go up, and are not shown.
+#
+# Signing the APK needs ANDROID_KEYSTORE_PATH and ANDROID_KEYSTORE_PASS (see android-bundle.sh).
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+kind="${1:-patch}"
+current="$(sed -n '/^\[workspace.package\]/,/^\[/ s/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+if [[ ! "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+  echo "ERROR: no MAJOR.MINOR.PATCH version in Cargo.toml's [workspace.package] (found '$current')" >&2
+  exit 1
+fi
+major="${BASH_REMATCH[1]}"
+minor="${BASH_REMATCH[2]}"
+patch="${BASH_REMATCH[3]}"
+case "$kind" in
+  major) major=$((major + 1)); minor=0; patch=0 ;;
+  minor) minor=$((minor + 1)); patch=0 ;;
+  patch) patch=$((patch + 1)) ;;
+  *)
+    echo "Usage: scripts/release.sh [patch|minor|major]" >&2
+    exit 1
+    ;;
+esac
+if ((minor > 99 || patch > 99)); then
+  echo "ERROR: MINOR and PATCH stay below 100 (the versionCode is MAJOR * 10000 + MINOR * 100 + PATCH)" >&2
+  exit 1
+fi
+version="$major.$minor.$patch"
+
+# A release without its APK is no release: stop before anything changes.
+if [[ -z "${ANDROID_KEYSTORE_PATH:-}" || -z "${ANDROID_KEYSTORE_PASS:-}" ]]; then
+  echo "ERROR: set ANDROID_KEYSTORE_PATH and ANDROID_KEYSTORE_PASS to sign the APK" >&2
+  exit 1
+fi
+
+# Only the version line of [workspace.package]; the crates take it from there. A build that
+# fails puts the old version back, so the next try does not skip a number.
+sed -i '' "/^\[workspace.package\]/,/^\[/ s/^version = \"$current\"/version = \"$version\"/" Cargo.toml
+restore_version() {
+  sed -i '' "/^\[workspace.package\]/,/^\[/ s/^version = \"$version\"/version = \"$current\"/" Cargo.toml
+  echo "Build failed: Cargo.toml is back at $current" >&2
+}
+trap restore_version ERR
+echo "=== GlideSend $current -> $version ==="
+
+./scripts/android-bundle.sh
+./scripts/macos-bundle.sh
+trap - ERR
+
+# Replace the Mac app that runs from dist/macos with the new one.
+app="$ROOT_DIR/dist/macos/GlideSend.app"
+running="$(pgrep -f "^$app/Contents/MacOS/" || true)"
+if [[ -n "$running" ]]; then
+  kill $running
+  for _ in $(seq 1 20); do
+    pgrep -f "^$app/Contents/MacOS/" > /dev/null || break
+    sleep 0.25
+  done
+fi
+# Right after the old app quits, LaunchServices can still refuse to open it (error -600).
+open "$app" || { sleep 2; open "$app"; }
+
+echo "=== GlideSend $version ready ==="
+ls -1 "$ROOT_DIR"/dist/android/GlideSend-"$version"-android-*.apk "$ROOT_DIR"/dist/macos/GlideSend-"$version"-macos-*.dmg
