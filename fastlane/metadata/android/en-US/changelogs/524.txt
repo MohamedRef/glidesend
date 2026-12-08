@@ -1,0 +1,1 @@
+• Notifications pop up on Android now, and what is sent while GlideSend is in the background reaches it: while Receive is on, a quiet "ready to receive" notification keeps Android from freezing the app. Turning Receive off removes it.

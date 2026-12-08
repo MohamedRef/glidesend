@@ -1,0 +1,2 @@
+• Folder trees in a chat have lines joining each file to its folder, as in a file manager.
+• Received files say where they were saved, such as "Saved in Download › GlideSend".

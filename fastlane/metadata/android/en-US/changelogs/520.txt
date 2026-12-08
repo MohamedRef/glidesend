@@ -1,0 +1,1 @@
+• "You joined" and "You left" in chats: every chat shows when this device became visible to others, and when it stopped.

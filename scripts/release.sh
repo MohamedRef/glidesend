@@ -46,6 +46,16 @@ if ((minor > 99 || patch > 99)); then
 fi
 version="$major.$minor.$patch"
 
+# Its short notes, which the app shows after the update (What's new) and F-Droid beside it.
+code=$((major * 10000 + minor * 100 + patch))
+for locale in en-US ar; do
+  note="fastlane/metadata/android/$locale/changelogs/$code.txt"
+  if [[ ! -s "$note" ]]; then
+    echo "ERROR: write $note first: $version's What's new ($locale, 500 characters at most)" >&2
+    exit 1
+  fi
+done
+
 # A release without its APK is no release: stop before anything changes.
 if [[ -z "${ANDROID_KEYSTORE_PATH:-}" || -z "${ANDROID_KEYSTORE_PASS:-}" ]]; then
   echo "ERROR: set ANDROID_KEYSTORE_PATH and ANDROID_KEYSTORE_PASS to sign the APK" >&2

@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.5.25 (2026-12-08)
+
+### Added
+- **Forward.** A finished message in a chat can go on to another device: **Forward** under it
+  opens the devices on the network now (but the one it is with); a tap sends it there and opens
+  that chat, where it shows as any send does. A text goes as a text; received files go from
+  where they were saved, with their folders (a 16-file, 4-level folder came through identical);
+  sent files go from where they were sent, while the app still holds them (not after a
+  restart). Received files that are no longer where they were saved are left out, and the
+  banner says how many.
+- **A notification opens its chat.** Tapping one opens GlideSend on the chat with the device it
+  is about, also when the tap starts the app. On Android the device goes in the notification's
+  intent (each notification its own); on a Mac in the notification's identifier, read by a
+  notification-centre delegate, and the window comes up even if it was minimized. Notifications
+  on a Mac are grouped by device.
+
+## 0.5.24 (2026-12-08)
+
+### Fixed
+- **Android: notifications for what arrives in the background, for real.** Android freezes an
+  app in the background within seconds unless a service of its own runs, and a frozen app takes
+  no connections, so a send to GlideSend in the background waited until it was opened again (in
+  front, where nothing is announced). The service that kept GlideSend up a minute after each
+  transfer now stays up the whole time Receive is on, with its quiet "GlideSend is ready to
+  receive · Receive is on" notification; turning Receive off stops it. Its wake lock is taken
+  only while bytes move (renewed each minute, let go a minute after they stop), so waiting costs
+  no battery.
+- **Android: the notifications pop up.** 0.5.23's "Received" channel had default importance,
+  which on Samsung shows only an icon in the status bar. The channel is now high importance
+  (shown on screen); 0.5.23's channel is removed.
+
+## 0.5.23 (2026-12-08)
+
+### Added
+- **Notifications for what arrives in the background.** While GlideSend is not in front, a
+  request waiting for an answer, files or a folder that arrived, a text, and a text copied by
+  *Copy texts automatically* each come as a notification: who, and what (the text's first line,
+  the files' names and size). Tapping it opens GlideSend. In front, the screen says it and
+  nothing pops up. On a Mac the system asks once, as receiving first starts, whether GlideSend
+  may notify; on Android they go in a "Received" channel of their own. **Settings → General →
+  Notifications** turns them off (on by default).
+- **What's new after an update.** The first start of a new version shows the short notes of
+  every release since the version that ran before on that device, newest first, on a timeline
+  ("0.5.21 → 0.5.23 · 2 updates"): the newest open, older ones folded with how many changes
+  each holds. A new install shows nothing. **Settings → Other → What's new** shows every
+  release's note at any time. The notes are the English and Arabic files under
+  `fastlane/metadata/android/*/changelogs/<versionCode>.txt` (500 characters at most), the same
+  files F-Droid shows, baked in at build time; the release script stops when the new version
+  has none.
+
+## 0.5.22 (2026-12-08)
+
+### Added
+- **Copy texts automatically**, a switch in each chat's ⋮ menu, off by default. With it on, every
+  text that device sends goes to the clipboard as it arrives, and its bubble says "Copied".
+  Its texts are taken without asking (files still ask, unless *Receive without asking* is on),
+  and turning the switch on takes a text already waiting. A long text, which goes as a file
+  (`message.txt`), is copied whole once saved: 2.7 MB (28,000 lines, English and Arabic)
+  came through byte for byte on a Mac. On Android a text past what its clipboard holds as
+  text (about 400 KB here) goes there as a link to a copy of the text, which apps paste as
+  text. Texts sent as files are taken without asking up to 32 MB; a bigger one asks.
+
 ## 0.5.21 (2026-12-06)
 
 ### Added

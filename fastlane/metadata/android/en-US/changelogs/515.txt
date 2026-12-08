@@ -1,0 +1,3 @@
+• Receive is off until you turn it on, and sending never needs it.
+• Back steps back inside the app.
+• Your name and tags on the main card, and a Fast Mode strip in the chat.

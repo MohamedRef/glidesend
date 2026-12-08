@@ -1,0 +1,2 @@
+• Forward: a text or files in a chat can go on to another device nearby. Tap Forward under the message and pick the device; received folders keep their folders.
+• Tapping a notification opens the chat it is about, on Android and on a Mac.

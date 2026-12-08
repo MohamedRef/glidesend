@@ -1,0 +1,2 @@
+• Folders show as their tree in a chat. A big tree shows its top, and "… more" opens all of it.
+• While a request waits, tap a folder to leave all its files out, or take them back.

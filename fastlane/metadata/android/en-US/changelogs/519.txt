@@ -1,0 +1,2 @@
+• Day dividers in chats: Today, Yesterday, the weekday, or the date.
+• "Left" shows sooner for the device whose chat is open.

@@ -1,0 +1,1 @@
+• Copy texts automatically: a switch in each chat's ⋮ menu. With it on, every text that device sends goes straight to your clipboard, however long it is, and its bubble says "Copied".

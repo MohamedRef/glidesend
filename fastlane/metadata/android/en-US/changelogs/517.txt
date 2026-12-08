@@ -1,0 +1,2 @@
+• Disconnect a device from its chat.
+• Chats say when a device joined or left, and a device that goes offline is noticed sooner.
