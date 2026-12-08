@@ -1,0 +1,3 @@
+• Long-press a device (right-click on a Mac) to pick it, then tap others. Pick to send files to all of them, add them to favorites, pin them to the top, or delete their chats.
+• Chips above the list: All, Online, Favorites.
+• Your own name shows in full at the top.

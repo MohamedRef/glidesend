@@ -1,0 +1,3 @@
+• Devices on the network come first in the list.
+• Reconnect leaves the list a few minutes after a link drops; the chat still has it.
+• Long device names show in full, on two lines when needed.

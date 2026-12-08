@@ -1,0 +1,3 @@
+• Opening the app is smooth: no white flash, no unstyled moment, and nothing slides in at the start.
+• Settings: a notification style (Detailed, Compact, Minimal, Private) and a Pop up with sound switch.
+• On a Mac, the Dock icon shows a progress bar while files move.

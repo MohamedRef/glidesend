@@ -1,0 +1,2 @@
+• Picked devices all look picked: the last one you touched no longer keeps a darker colour.
+• Buttons and rows no longer stay highlighted after you tap them on a phone or tablet.

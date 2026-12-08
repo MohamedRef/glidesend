@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.5.29 (2026-12-08)
+
+### Fixed
+- **Every picked device shows as picked.** On a phone or tablet the web view keeps the hover
+  state on the last thing a finger touched, and the list's hover colour came later in the
+  stylesheet than the picked one, so the last row touched turned dark again while it was still
+  picked. Hover colours now apply only where a pointer really hovers (a mouse or trackpad), for
+  every row, menu item and button, so nothing stays highlighted after a tap; with a mouse a
+  picked row stays picked under the pointer, a shade lighter.
+
+## 0.5.28 (2026-12-08)
+
+### Added
+- **Pick devices in the list.** A long press on a device (a right-click on a computer) picks
+  it, as in a chat list: its picture turns into a check, and a bar takes the list's head with
+  how many are picked. Taps then pick or unpick others; Back, Escape or the cross ends it, and
+  so does unpicking the last. The bar acts on all of them at once: **Select all** (those shown),
+  **Send** (the files waiting in the card, or files picked then, to each picked device on the
+  network; one opens its chat), **Favorites** (added, or removed when all are), **Pin to the
+  top** (pinned chats come right after requests and running transfers, the latest pinned first,
+  with a pin mark; kept between runs) and **Delete** (asks first: the messages go, the files
+  stay where they are, and a device on the network or a favorite stays listed).
+- **Filter chips** over the list: **All**, **Online** and **Favorites**, with how many each
+  shows, and a word when a chip shows nobody.
+
+### Fixed
+- **This device's own name shows in full** on the card at the top, on more lines when it needs
+  them, instead of "Muhamme…".
+
+## 0.5.27 (2026-12-08)
+
+### Changed
+- **Devices on the network come first.** The list puts a request waiting, then a transfer
+  running, then the devices on the network, then the rest; the latest chat first within each.
+  A device off the network with a newer chat no longer sits above one you can send to now.
+- **Reconnect leaves the list after three minutes.** After a Fast Mode link drops, the list
+  offers Reconnect for three minutes (the list looks again every half minute while one may be
+  up); the chat keeps offering it as long as nothing links the two.
+
+### Fixed
+- **Long device names show in full** in the list, on a second line when they need one, instead
+  of being cut ("Muham…" beside its time and Reconnect).
+
+## 0.5.26 (2026-12-08)
+
+### Fixed
+- **Opening the app is smooth.** The stylesheet was a link Dioxus adds only after the first
+  render, which the window already shows: for a moment the page was unstyled, then it jumped
+  into place. The stylesheet is now in the page's head, with the theme's background, so the
+  first paint is the finished page, dark or light as it will be (Android's web view also shows
+  the window's own background, not white, until it draws). And the page no longer slides up,
+  nor every device row in, at the start: entrance animations end at once until a moment after
+  the page has drawn (the page's own frames, so a slow cold start counts), and play for what
+  comes later. They end rather than being switched off, so none replays when opening ends.
+
+### Added
+- **Notification style** in Settings, under Notifications: **Detailed** (who, file names and
+  sizes, the text itself, opening up to more lines), **Compact** (who and one short line),
+  **Minimal** (who and what, without names or text) and **Private** (only that something came).
+- **Pop up with sound**, on by default: off, notifications go quietly to the list (Android: a
+  low-importance channel of their own; a Mac: no sound, and from macOS 12 no banner).
+- **A Mac shows transfer progress on the Dock icon**, a bar while bytes move, gone when they
+  stop. Android shows it in the transfer notification, as before; notifications on a Mac
+  cannot carry a bar.
+
 ## 0.5.25 (2026-12-08)
 
 ### Added
