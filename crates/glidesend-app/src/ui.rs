@@ -25,7 +25,7 @@ use crate::notice::NoteStyle;
 use crate::platform::{
     clipboard_text, copy_text, hosts_fast_mode, installed_apps, link_in, open_link, open_saved_location,
     own_apk, pick_files, pick_folder, pick_media, queue_app, queue_dropped, queue_own_apk, save_pref,
-    share_own_app, InstalledApp, CAN_PICK_APPS, CAN_PICK_FOLDER, CAN_SAVE_TO_GALLERY, CAN_SHARE_APP_SHEET,
+    share_own_app, InstalledApp, CAN_PICK_FOLDER, CAN_SAVE_TO_GALLERY, CAN_SHARE_APP_SHEET,
 };
 use crate::state::{
     ActiveTab, AppState, Clip, LangChoice, LinkEvent, PresenceEvent, QuickSave, SendMode, Transfer,
@@ -633,7 +633,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
     let mut apps_open = use_signal(|| false);
     let mut share_app_open = use_signal(|| false);
     // Whether this device has its own APK to give: the Android app only.
-    let has_own_apk = use_hook(|| own_apk().is_some());
+    let has_own_apk = use_hook(|| own_apk().is_some() || crate::platform::draws_phone());
     let mut favorites_open = use_signal(|| false);
     let mut send_menu_open = use_signal(|| false);
     let mut troubleshoot_open = use_signal(|| false);
@@ -944,7 +944,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                             span { {tr(is_ar, "مجلد", "Folder")} }
                         }
                     }
-                    if CAN_PICK_APPS {
+                    if crate::platform::picks_apps() {
                         button {
                             class: "send-chip",
                             title: tr(is_ar, "تطبيقات متثبتة", "Installed apps"),

@@ -79,6 +79,9 @@ fn old_default_alias() -> String {
 /// What this device is called when the user has not named it: the name it goes by on its own
 /// ([`system_device_name`]), else its maker and model, else "GlideSend-<system>".
 pub fn own_name() -> String {
+    if let Some((name, _)) = played_phone() {
+        return name;
+    }
     system_device_name().or_else(plain_device_model).unwrap_or_else(old_default_alias)
 }
 
@@ -484,6 +487,29 @@ pub const CAN_PICK_FOLDER: bool = true;
 /// Whether this platform can send installed apps (Android: their APKs, as LocalSend does).
 pub const CAN_PICK_APPS: bool = cfg!(target_os = "android");
 
+/// The name and model of the phone a debug build on a computer draws (`GLIDESEND_DEV_PHONE`,
+/// see devpage.rs); always `None` on a phone and in release builds.
+fn played_phone() -> Option<(String, String)> {
+    #[cfg(all(debug_assertions, not(target_os = "android")))]
+    {
+        crate::devpage::played_phone()
+    }
+    #[cfg(not(all(debug_assertions, not(target_os = "android"))))]
+    {
+        None
+    }
+}
+
+/// Whether the screens are a phone's: Android, or a debug build drawing one.
+pub fn draws_phone() -> bool {
+    cfg!(target_os = "android") || played_phone().is_some()
+}
+
+/// Whether the App tile shows (installed apps can be sent).
+pub fn picks_apps() -> bool {
+    CAN_PICK_APPS || played_phone().is_some()
+}
+
 /// An installed app, for the App button.
 #[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub struct InstalledApp {
@@ -867,6 +893,9 @@ pub fn system_language() -> watch::Receiver<Option<String>> {
 /// show) without its owner's name, with the maker in front: "Samsung S24 Ultra" for "Muhammed's
 /// S24 Ultra". A phone with no name gives its maker and model, "Samsung SM-S928B".
 pub fn device_model() -> String {
+    if let Some((_, model)) = played_phone() {
+        return model;
+    }
     #[cfg(target_os = "android")]
     {
         let (maker, model) = (android_build_field("MANUFACTURER"), android_build_field("MODEL"));

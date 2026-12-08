@@ -9,6 +9,11 @@
 //! looked at without a phone: a frequency in MHz (`5180`, `2412`) opens a network on it, and
 //! `denied` refuses the permission. Joining a scanned network succeeds, with the other phone at
 //! 192.0.2.1 (an address kept for documentation, where nothing answers).
+//!
+//! With `GLIDESEND_DEV_PHONE` set to `name|model` ("Galaxy S24 Ultra|Samsung S24 Ultra"), a
+//! computer draws what an Android phone draws: that name and model on the top card, the App
+//! tile and Send GlideSend, to look at the phone's screens (and take screenshots of them) without
+//! a phone. What only a phone can do behind those buttons does nothing here.
 
 use dioxus::prelude::*;
 use std::path::PathBuf;
@@ -30,6 +35,14 @@ fn fake_fast_mode() -> Option<String> {
 pub fn picked_folder() -> Option<Option<PathBuf>> {
     let dir = std::env::var_os("GLIDESEND_DEV_PICK_FOLDER")?;
     Some((dir != "-").then(|| PathBuf::from(dir)))
+}
+
+/// The name and model of the phone this debug build draws (`GLIDESEND_DEV_PHONE`).
+#[cfg(not(target_os = "android"))]
+pub fn played_phone() -> Option<(String, String)> {
+    let value = std::env::var("GLIDESEND_DEV_PHONE").ok()?;
+    let (name, model) = value.split_once('|').unwrap_or((value.as_str(), value.as_str()));
+    Some((name.trim().to_string(), model.trim().to_string()))
 }
 
 /// Whether this debug build shows the phone's Fast Mode screens.
