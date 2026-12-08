@@ -78,6 +78,8 @@ PROGUARD_RULES = """
     public java.lang.String glideSendDocRename(java.lang.String, java.lang.String, java.lang.String);
     public java.lang.String glideSendDocRemove(java.lang.String, java.lang.String);
     public java.lang.String glideSendDocList(java.lang.String);
+    public java.lang.String glideSendCopyLongText(java.lang.String);
+    public java.lang.String glideSendNotify(java.lang.String, java.lang.String, java.lang.String);
     public java.lang.String glideSendDocFree(java.lang.String);
 }
 """
@@ -335,6 +337,8 @@ def patch_main_activity(main_kt_path: Path) -> None:
         "import android.webkit.WebView",
         "import androidx.activity.OnBackPressedCallback",
         "import dev.glidesend.app.AppSharer",
+        "import dev.glidesend.app.ClipText",
+        "import dev.glidesend.app.Notifier",
         "import dev.glidesend.app.FastModeHost",
         "import dev.glidesend.app.FolderOpener",
         "import dev.glidesend.app.RestartActivity",
@@ -380,6 +384,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
         val fromHistory = ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (savedInstanceState == null && !fromHistory) {
             glideSendBridge.handleIncomingShareIntent(intent)
+            Notifier.openChatFrom(intent)
         }
         ZeroCopyPickerBridge.reportNightMode(resources.configuration)
         // Back goes one step back in the app: the page closes its topmost layer (scanner,
@@ -504,6 +509,11 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     fun glideSendDocList(tree: String): String = SaveFolder.list(this, tree)
 
+    // A received text too long for the clipboard as text (Rust, platform.rs `copy_any_text`).
+    fun glideSendCopyLongText(text: String): String = ClipText.copyAsFile(this, text)
+
+    fun glideSendNotify(title: String, body: String, peer: String): String = Notifier.post(this, title, body, peer)
+
     fun glideSendDocFree(tree: String): String = SaveFolder.freeSpace(this, tree)
 
     override fun onDestroy() {
@@ -523,6 +533,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
         if (::glideSendBridge.isInitialized) {
             glideSendBridge.handleIncomingShareIntent(intent)
         }
+        Notifier.openChatFrom(intent)
     }
 
     fun launchGlideSendMediaPicker() {

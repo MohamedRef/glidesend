@@ -14,8 +14,10 @@ import android.os.PowerManager
 import android.util.Log
 
 /**
- * Started ONLY while an incoming or outgoing transfer session is active, and stopped immediately
- * once the transfer completes or cancels. Implements `onTimeout` for Android 15 `dataSync` limits.
+ * Runs while a transfer is active, and all the time Receive is on: without a service of its own
+ * Android freezes GlideSend in the background within seconds, and a frozen app takes no
+ * connections. Stopped by Rust once neither holds. Implements `onTimeout` for Android 15 `dataSync`
+ * limits. The wake lock is held only while bytes move, so staying ready costs no battery.
  *
  * Its notification shows the transfer: Rust sends what to show about once a second (title,
  * one line, the expanded details and the progress), see [update].
@@ -35,19 +37,8 @@ class TransferForegroundService : Service() {
             return START_NOT_STICKY
         }
         running = true
-        acquireTransferWakeLock()
+        if (latest?.moving == true) acquireWakeLock(applicationContext)
         return START_NOT_STICKY
-    }
-
-    private fun acquireTransferWakeLock() {
-        if (wakeLock?.isHeld == true) return
-        val pm = applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GlideSend::ActiveTransfer")
-            .apply {
-                setReferenceCounted(false)
-                acquire(WAKE_LOCK_FOR)
-            }
-        wakeLockRenewed = System.currentTimeMillis()
     }
 
     private fun startAsForeground() {
@@ -110,6 +101,17 @@ class TransferForegroundService : Service() {
          */
         fun isRunning(): Boolean = running
 
+        private fun acquireWakeLock(context: Context) {
+            if (wakeLock?.isHeld == true) return
+            val pm = context.applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GlideSend::ActiveTransfer")
+                .apply {
+                    setReferenceCounted(false)
+                    acquire(WAKE_LOCK_FOR)
+                }
+            wakeLockRenewed = System.currentTimeMillis()
+        }
+
         fun startForTransfer(context: Context) {
             val intent = Intent(context, TransferForegroundService::class.java)
             try {
@@ -139,12 +141,20 @@ class TransferForegroundService : Service() {
         fun update(context: Context, notice: Notice) {
             latest = notice
             if (!running) return
-            // A transfer longer than the wake lock's time keeps it: renewed once a minute while
-            // bytes move (acquiring again restarts its time).
+            // Held while bytes move, and renewed once a minute so that a transfer longer than the
+            // wake lock's time keeps it (acquiring again restarts its time). Waiting for the next
+            // transfer holds none.
             val now = System.currentTimeMillis()
-            if (notice.moving && now - wakeLockRenewed > 60_000L) {
-                wakeLock?.let { if (it.isHeld) it.acquire(WAKE_LOCK_FOR) }
-                wakeLockRenewed = now
+            if (notice.moving) {
+                if (wakeLock?.isHeld != true) {
+                    acquireWakeLock(context)
+                } else if (now - wakeLockRenewed > 60_000L) {
+                    wakeLock?.acquire(WAKE_LOCK_FOR)
+                    wakeLockRenewed = now
+                }
+            } else if (wakeLock?.isHeld == true && now - wakeLockRenewed > 60_000L) {
+                // A minute without bytes moving: the transfer ended, or waits for an answer.
+                wakeLock?.release()
             }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             try {
