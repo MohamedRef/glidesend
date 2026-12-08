@@ -311,7 +311,10 @@ struct UnfinishedFile {
 impl UnfinishedFile {
     /// Whether this is what `owner` left of the file `dto`: same name, size and change time.
     fn is_for(&self, owner: &str, dto: &FileDto) -> bool {
-        self.owner == owner && self.file_name == dto.file_name && self.size == dto.size && self.modified == dto.modified
+        self.owner == owner
+            && self.file_name == dto.file_name
+            && self.size == dto.size
+            && self.modified == dto.modified
     }
 
     /// The ranges on disk, sorted and merged.
@@ -1049,15 +1052,12 @@ async fn keep_unfinished(shared: &Arc<SharedServerState>, files: Vec<UnfinishedF
         let mut kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
         let mut dropped = Vec::new();
         for file in files {
-            if let Some(pos) = kept
-                .iter()
-                .position(|k| {
-                    k.owner == file.owner
-                        && k.file_name == file.file_name
-                        && k.size == file.size
-                        && k.modified == file.modified
-                })
-            {
+            if let Some(pos) = kept.iter().position(|k| {
+                k.owner == file.owner
+                    && k.file_name == file.file_name
+                    && k.size == file.size
+                    && k.modified == file.modified
+            }) {
                 dropped.push(kept.remove(pos));
             }
             kept.push(file);
@@ -1092,7 +1092,11 @@ async fn forget_unfinished(shared: &Arc<SharedServerState>, expired: impl Fn(&Un
 /// ranges of it on disk. None when there is none, or nothing of it is on disk.
 /// Bytes of `files` that a broken transfer from `owner` left on disk here, which going on takes
 /// up: they need no new room.
-fn kept_bytes<'a>(shared: &SharedServerState, owner: Option<&str>, files: impl Iterator<Item = &'a FileDto>) -> u64 {
+fn kept_bytes<'a>(
+    shared: &SharedServerState,
+    owner: Option<&str>,
+    files: impl Iterator<Item = &'a FileDto>,
+) -> u64 {
     let Some(owner) = owner else {
         return 0;
     };
@@ -1112,9 +1116,7 @@ async fn take_unfinished(
 ) -> Option<(UnfinishedFile, Vec<(u64, u64)>)> {
     let file = {
         let mut kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
-        let pos = kept
-            .iter()
-            .position(|k| k.is_for(owner, dto))?;
+        let pos = kept.iter().position(|k| k.is_for(owner, dto))?;
         kept.remove(pos)
     };
     let have = file.ranges_on_disk();
@@ -1300,7 +1302,8 @@ async fn handle_prepare_upload(
     };
     // The folder the user picked for this request, else the usual one as it is now.
     // A transfer going on from one that broke off goes on in that one's folder.
-    let chosen = shared.folder_for.lock().unwrap_or_else(|p| p.into_inner()).remove(&session_id).map(|(f, _)| f);
+    let chosen =
+        shared.folder_for.lock().unwrap_or_else(|p| p.into_inner()).remove(&session_id).map(|(f, _)| f);
     let earlier = continues.as_deref().and_then(|old| {
         let kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
         kept.iter().find(|f| f.session_id == old).map(|f| f.folder.clone())
@@ -1380,7 +1383,8 @@ async fn handle_prepare_upload(
     let replaced: Vec<ActiveUploadSession> = match admission {
         Admission::Busy => {
             drop(session_guard);
-            give_back_unfinished(&shared, owner.as_deref(), &accepted_files, &folder, parted, &taken_from).await;
+            give_back_unfinished(&shared, owner.as_deref(), &accepted_files, &folder, parted, &taken_from)
+                .await;
             return not_started(StatusCode::CONFLICT);
         }
         Admission::Open { replace } => replace.iter().filter_map(|id| session_guard.remove(id)).collect(),
@@ -1800,7 +1804,13 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         let written = Arc::new(AtomicU64::new(0));
         parted.in_flight.push(InFlightPart { start: offset, end, written: written.clone() });
         session.last_activity = Instant::now();
-        (parted.file.clone(), parted.progress.clone(), session.folder.clone(), parted.temp_path.clone(), written)
+        (
+            parted.file.clone(),
+            parted.progress.clone(),
+            session.folder.clone(),
+            parted.temp_path.clone(),
+            written,
+        )
     };
 
     let mut writer = FileWriter::create_at(file, offset, WRITE_QUEUE_CHUNKS, written.clone());
@@ -1957,7 +1967,8 @@ async fn handle_prepare_download(
             let now = Instant::now();
             sessions.retain(|_, exp| *exp > now);
             while sessions.len() >= MAX_WEB_SHARE_SESSIONS {
-                let Some(oldest) = sessions.iter().min_by_key(|(_, exp)| **exp).map(|(id, _)| id.clone()) else {
+                let Some(oldest) = sessions.iter().min_by_key(|(_, exp)| **exp).map(|(id, _)| id.clone())
+                else {
                     break;
                 };
                 sessions.remove(&oldest);

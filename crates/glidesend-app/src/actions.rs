@@ -62,7 +62,8 @@ pub fn load_history(st: &mut AppState) {
     if let Ok(json) = std::fs::read_to_string(st.config_dir.join("history.json")) {
         st.load_history(&json);
     }
-    let alive_at = std::fs::read_to_string(st.config_dir.join(ALIVE_FILE)).ok().and_then(|s| s.trim().parse().ok());
+    let alive_at =
+        std::fs::read_to_string(st.config_dir.join(ALIVE_FILE)).ok().and_then(|s| s.trim().parse().ok());
     st.ended_unseen(alive_at);
 }
 
@@ -208,10 +209,12 @@ pub fn forward(mut app_state: Signal<AppState>, id: u64, to: String) {
             match item {
                 ForwardItem::Text(text) => files.push(QueuedFile::new(FileSource::from_text_message(text))),
                 ForwardItem::Sent(file) => files.push(file),
-                ForwardItem::Saved { path, name } => match FileSource::from_path_with_name(path, name).await {
-                    Ok(source) => files.push(QueuedFile::new(source)),
-                    Err(_) => missing += 1,
-                },
+                ForwardItem::Saved { path, name } => {
+                    match FileSource::from_path_with_name(path, name).await {
+                        Ok(source) => files.push(QueuedFile::new(source)),
+                        Err(_) => missing += 1,
+                    }
+                }
             }
         }
         if missing > 0 {
@@ -443,9 +446,9 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                         t.status = TransferStatus::Failed;
                         t.room = Some(room);
                         t.error = Some(match lang {
-                            UiLang::Ar => format!(
-                                "{alias} فيه {room_text} بس فاضيين، والملفات دي محتاجة {needed_text}"
-                            ),
+                            UiLang::Ar => {
+                                format!("{alias} فيه {room_text} بس فاضيين، والملفات دي محتاجة {needed_text}")
+                            }
                             UiLang::En => {
                                 format!("{alias} has only {room_text} free; these files need {needed_text}")
                             }
@@ -526,7 +529,8 @@ pub fn answer_request_for(mut app_state: Signal<AppState>, id: u64, only: Option
         Some(ids) => {
             // The request asks only about files that have not arrived; those that came on an
             // earlier try of a continued transfer stay in the message whatever is chosen.
-            let asked: HashSet<String> = t.files.iter().filter(|f| !f.finished).map(|f| f.id.clone()).collect();
+            let asked: HashSet<String> =
+                t.files.iter().filter(|f| !f.finished).map(|f| f.id.clone()).collect();
             let ids: HashSet<String> = ids.into_iter().filter(|id| asked.contains(id)).collect();
             if ids.is_empty() {
                 IncomingSessionDecision::Reject

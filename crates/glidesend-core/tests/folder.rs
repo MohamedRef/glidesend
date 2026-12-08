@@ -53,7 +53,12 @@ impl Provider {
 
     fn calls(&self, verb: &str) -> Vec<String> {
         let prefix = format!("{verb} ");
-        self.calls.lock().unwrap().iter().filter_map(|c| c.strip_prefix(&prefix).map(str::to_string)).collect()
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|c| c.strip_prefix(&prefix).map(str::to_string))
+            .collect()
     }
 }
 
@@ -156,7 +161,8 @@ async fn send(port: u16, files: &[(&str, Vec<u8>)]) -> Result<(), GlideSendError
     for (i, (name, data)) in files.iter().enumerate() {
         let on_disk = src.join(format!("{i}.bin"));
         std::fs::write(&on_disk, data).unwrap();
-        queued.push(QueuedFile::new(FileSource::from_path_with_name(on_disk, name.to_string()).await.unwrap()));
+        queued
+            .push(QueuedFile::new(FileSource::from_path_with_name(on_disk, name.to_string()).await.unwrap()));
     }
     let target = PeerDevice {
         alias: "phone".into(),
@@ -174,7 +180,9 @@ async fn send(port: u16, files: &[(&str, Vec<u8>)]) -> Result<(), GlideSendError
 }
 
 fn bytes(len: usize, seed: u8) -> Vec<u8> {
-    (0..len).map(|i| (i as u32).wrapping_mul(2_654_435_761).wrapping_add(seed as u32).to_le_bytes()[2]).collect()
+    (0..len)
+        .map(|i| (i as u32).wrapping_mul(2_654_435_761).wrapping_add(seed as u32).to_le_bytes()[2])
+        .collect()
 }
 
 /// Whole files, a file inside a folder, a name sent twice and a file large enough to go as
@@ -189,9 +197,12 @@ async fn files_go_through_the_provider_and_nowhere_else() {
     let notes = b"bring the charger".to_vec();
     let photo = bytes(300_000, 1);
     let film = bytes(40 * MIB + 77, 2);
-    send(port, &[("notes.txt", notes.clone()), ("Trip/day 1/photo.jpg", photo.clone()), ("film.mp4", film.clone())])
-        .await
-        .expect("first transfer");
+    send(
+        port,
+        &[("notes.txt", notes.clone()), ("Trip/day 1/photo.jpg", photo.clone()), ("film.mp4", film.clone())],
+    )
+    .await
+    .expect("first transfer");
     send(port, &[("notes.txt", b"second copy".to_vec())]).await.expect("second transfer");
 
     let store = &provider.store;
@@ -307,7 +318,10 @@ async fn one_request_can_go_to_a_folder_of_its_own() {
     assert_eq!(std::fs::metadata(provider.store.join("Holiday/clip.mp4")).unwrap().len(), 3 * MIB as u64);
     assert!(!usual.join("Holiday").exists(), "the first request also went to the usual folder");
     assert_eq!(std::fs::read(usual.join("receipt.pdf")).unwrap(), b"paid");
-    assert!(!provider.store.join("receipt.pdf").exists(), "the second request went to the first one's folder");
+    assert!(
+        !provider.store.join("receipt.pdf").exists(),
+        "the second request went to the first one's folder"
+    );
 }
 
 /// A file that arrives whole but cannot be given its name fails the send, whether it came in

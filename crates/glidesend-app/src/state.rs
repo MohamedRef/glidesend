@@ -11,8 +11,8 @@ use tokio::sync::oneshot;
 use crate::fastmode::{FastJoin, FastMode};
 
 use glidesend_core::{
-    ChecksumMode, DeviceType, FileDto, IncomingSessionDecision, PeerDevice, ProtocolType, QueuedFile, RegisterDto,
-    GlideSendServer, TlsIdentity, TransferTuningConfig, UploadProgressEvent,
+    ChecksumMode, DeviceType, FileDto, IncomingSessionDecision, PeerDevice, ProtocolType, QueuedFile,
+    RegisterDto, GlideSendServer, TlsIdentity, TransferTuningConfig, UploadProgressEvent,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -902,7 +902,11 @@ impl AppState {
             .values()
             .filter(|p| {
                 let busy = self.transfers.iter().any(|t| t.peer == p.fingerprint && t.status.is_active());
-                let limit = if self.open_chat.as_deref() == Some(p.fingerprint.as_str()) { open_quiet } else { quiet };
+                let limit = if self.open_chat.as_deref() == Some(p.fingerprint.as_str()) {
+                    open_quiet
+                } else {
+                    quiet
+                };
                 let recent = self.heard.get(&p.fingerprint).is_some_and(|at| now.duration_since(*at) < limit);
                 !busy && !recent
             })
@@ -948,7 +952,8 @@ impl AppState {
     /// The Joined and Left lines a chat shows: its device's, and this device's own from the
     /// chat's first line on (a new chat does not show all of this device's past), in time order.
     pub fn chat_presence(&self, key: &str) -> Vec<PresenceEvent> {
-        let mut lines: Vec<PresenceEvent> = self.presence_events.iter().filter(|e| e.peer == key).cloned().collect();
+        let mut lines: Vec<PresenceEvent> =
+            self.presence_events.iter().filter(|e| e.peer == key).cloned().collect();
         let first = self
             .transfers
             .iter()
@@ -1328,13 +1333,16 @@ impl AppState {
             transfers.iter().map(|t| t.peer.as_str()).chain(links.iter().map(|e| e.peer.as_str())).collect();
         keys.sort_unstable();
         keys.dedup();
-        let contacts: Vec<PeerDevice> = keys.into_iter().filter_map(|key| self.device(key)).cloned().collect();
+        let contacts: Vec<PeerDevice> =
+            keys.into_iter().filter_map(|key| self.device(key)).cloned().collect();
         // Joined and Left lines of the devices kept: a device only ever seen on the network is
         // not kept for them.
         let kept: Vec<&PresenceEvent> = self
             .presence_events
             .iter()
-            .filter(|e| contacts.iter().any(|c| c.fingerprint == e.peer) || self.favorites.contains_key(&e.peer))
+            .filter(|e| {
+                contacts.iter().any(|c| c.fingerprint == e.peer) || self.favorites.contains_key(&e.peer)
+            })
             .collect();
         let presence: Vec<PresenceEvent> =
             kept[kept.len().saturating_sub(HISTORY_LIMIT)..].iter().map(|e| (*e).clone()).collect();
@@ -1804,7 +1812,8 @@ mod tests {
         use super::{TransferDirection, TransferStatus, SHOW_PROGRESS_EVERY};
         use std::time::{Duration, Instant};
         let mut st = fresh_state();
-        let id = st.add_transfer(TransferDirection::Sending, "peer".into(), Vec::new(), TransferStatus::Running);
+        let id =
+            st.add_transfer(TransferDirection::Sending, "peer".into(), Vec::new(), TransferStatus::Running);
         let t = st.transfer_mut(id).unwrap();
         let start = Instant::now();
         assert!(t.progress_due(start), "the first report is drawn");
@@ -2220,7 +2229,8 @@ mod tests {
         // A chat that starts later does not show the earlier line.
         let now = super::unix_now();
         st.my_presence[0].created = now - 100;
-        let id = st.add_transfer(TransferDirection::Sending, "phone".into(), Vec::new(), TransferStatus::Done);
+        let id =
+            st.add_transfer(TransferDirection::Sending, "phone".into(), Vec::new(), TransferStatus::Done);
         st.transfer_mut(id).unwrap().created = now - 50;
         assert!(st.chat_presence("phone").is_empty());
         st.my_presence[0].created = now - 50;
@@ -2262,7 +2272,9 @@ mod tests {
     /// other devices' texts are left alone.
     #[test]
     fn a_device_whose_texts_are_copied_gets_them_to_the_clipboard() {
-        use super::{Clip, ClipJob, TransferDirection, TransferFile, TransferStatus, AUTO_COPY_MAX, LONG_TEXT_NAME};
+        use super::{
+            Clip, ClipJob, TransferDirection, TransferFile, TransferStatus, AUTO_COPY_MAX, LONG_TEXT_NAME,
+        };
         use std::path::PathBuf;
         use std::time::Instant;
         let file = |name: &str, size: u64, text: Option<&str>| TransferFile {
@@ -2277,7 +2289,8 @@ mod tests {
         let mut st = fresh_state();
         assert!(st.toggle_auto_copy("phone"));
         let asking = |st: &mut AppState, peer: &str, files: Vec<TransferFile>| {
-            let id = st.add_transfer(TransferDirection::Receiving, peer.into(), files, TransferStatus::Asking);
+            let id =
+                st.add_transfer(TransferDirection::Receiving, peer.into(), files, TransferStatus::Asking);
             st.transfer_mut(id).unwrap().answer = Some(tokio::sync::oneshot::channel().0);
             id
         };
@@ -2304,7 +2317,10 @@ mod tests {
         let jobs = st.take_clip_jobs();
         assert_eq!(
             jobs,
-            vec![(short, ClipJob::Text("hello".into())), (long, ClipJob::File(PathBuf::from("/d/message.txt")))]
+            vec![
+                (short, ClipJob::Text("hello".into())),
+                (long, ClipJob::File(PathBuf::from("/d/message.txt")))
+            ]
         );
         assert!(!st.has_clip_waiting() && st.take_clip_jobs().is_empty(), "each text is copied once");
         st.clip_done(short, true);
@@ -2367,13 +2383,20 @@ mod tests {
         assert!(st.transfer(received).unwrap().can_forward());
 
         // Sent files go on from their sources, as new files; after a restart there are none.
-        let sent = st.add_transfer(TransferDirection::Sending, "laptop".into(), vec![file("x", None, None)], TransferStatus::Done);
+        let sent = st.add_transfer(
+            TransferDirection::Sending,
+            "laptop".into(),
+            vec![file("x", None, None)],
+            TransferStatus::Done,
+        );
         assert!(!st.transfer(sent).unwrap().can_forward());
         assert!(st.forwardable(sent).is_empty());
         let source = QueuedFile::new(FileSource::from_text_message("abc"));
         st.transfer_mut(sent).unwrap().sources = vec![source.clone()];
         let items = st.forwardable(sent);
-        assert!(matches!(&items[..], [ForwardItem::Sent(q)] if q.source == source.source && q.id != source.id));
+        assert!(
+            matches!(&items[..], [ForwardItem::Sent(q)] if q.source == source.source && q.id != source.id)
+        );
         assert!(st.transfer(sent).unwrap().can_forward());
 
         // Nothing goes on before it is done.

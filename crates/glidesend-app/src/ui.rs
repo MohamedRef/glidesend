@@ -15,11 +15,11 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::actions::{
-    answer_request, answer_request_for, cancel_transfer, copy_arrived_texts, forward, save_auto_copy, save_favorites,
-    save_history, save_trusted, send_again, send_files, send_only, sync_quick_save,
+    answer_request, answer_request_for, cancel_transfer, copy_arrived_texts, forward, save_auto_copy,
+    save_favorites, save_history, save_trusted, send_again, send_files, send_only, sync_quick_save,
 };
-use crate::fit;
 use crate::fastmode::{on_fast_mode_network, FastInput, FastJoin, FastMode, JoinError, StopReason};
+use crate::fit;
 use crate::icons::{Emblem, Ic, Icon};
 use crate::notice::NoteStyle;
 use crate::platform::{
@@ -1305,11 +1305,16 @@ fn PickBar(
 
 /// Sends to the picked devices on the network the files waiting in the card, or, with none,
 /// the files picked now.
-fn send_to_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec<String>>>, keys: Vec<String>) {
+fn send_to_picked(
+    mut app_state: Signal<AppState>,
+    mut picked: Signal<Option<Vec<String>>>,
+    keys: Vec<String>,
+) {
     spawn(async move {
         let (online, waiting, is_ar) = {
             let st = app_state.peek();
-            let online: Vec<String> = keys.iter().filter(|k| st.peers.contains_key(k.as_str())).cloned().collect();
+            let online: Vec<String> =
+                keys.iter().filter(|k| st.peers.contains_key(k.as_str())).cloned().collect();
             let waiting = if st.web_share_active { Vec::new() } else { st.queue.clone() };
             (online, waiting, st.lang == UiLang::Ar)
         };
@@ -1349,7 +1354,11 @@ fn send_to_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec
 }
 
 /// Adds the picked devices to the favorites, or takes them off when all are.
-fn favorite_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec<String>>>, keys: &[String]) {
+fn favorite_picked(
+    mut app_state: Signal<AppState>,
+    mut picked: Signal<Option<Vec<String>>>,
+    keys: &[String],
+) {
     {
         let mut st = app_state.write();
         let is_ar = st.lang == UiLang::Ar;
@@ -1375,8 +1384,14 @@ fn pin_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec<Str
         let is_ar = st.lang == UiLang::Ar;
         let on = st.toggle_pins(keys);
         save_pref(&st.config_dir, "pinned", &st.pinned.join(" "));
-        st.status_banner =
-            Some(if on { tr(is_ar, "اتثبتت فوق.", "Pinned to the top.") } else { tr(is_ar, "اتشال التثبيت.", "Unpinned.") }.to_string());
+        st.status_banner = Some(
+            if on {
+                tr(is_ar, "اتثبتت فوق.", "Pinned to the top.")
+            } else {
+                tr(is_ar, "اتشال التثبيت.", "Unpinned.")
+            }
+            .to_string(),
+        );
     }
     picked.set(None);
 }
@@ -2782,7 +2797,8 @@ impl SpaceView {
                 let out: HashSet<String> =
                     sizes.iter().map(|f| &f.0).filter(|id| !pick.ids.contains(id)).cloned().collect();
                 let on = out == *left_out;
-                let label = format!("{} ({} · {})", tr(is_ar, ar, en), pick.ids.len(), format_size(pick.bytes));
+                let label =
+                    format!("{} ({} · {})", tr(is_ar, ar, en), pick.ids.len(), format_size(pick.bytes));
                 picks.push((label, out, on));
             };
             if many == big {
@@ -2796,13 +2812,21 @@ impl SpaceView {
             let extra = format_size(selected - room);
             Some(match (is_ar, picks.is_empty()) {
                 (true, false) => format!("مش هيكفي: زيادة {extra} عن المساحة الفاضية. سيب ملفات، أو اختار:"),
-                (false, false) => format!("Doesn't fit: {extra} more than the free space. Leave files out, or pick:"),
+                (false, false) => {
+                    format!("Doesn't fit: {extra} more than the free space. Leave files out, or pick:")
+                }
                 (true, true) => format!("مش هيكفي: فضّي {extra} على الجهاز ده، وبعدين خلّيه يبعت تاني."),
-                (false, true) => format!("Doesn't fit: free up {extra} on this device, then have it sent again."),
+                (false, true) => {
+                    format!("Doesn't fit: free up {extra} on this device, then have it sent again.")
+                }
             })
         } else if b.total > room {
             let spare = format_size(room - selected);
-            Some(if is_ar { format!("كده يكفي، وهيفضل {spare} فاضي.") } else { format!("Fits now, with {spare} to spare.") })
+            Some(if is_ar {
+                format!("كده يكفي، وهيفضل {spare} فاضي.")
+            } else {
+                format!("Fits now, with {spare} to spare.")
+            })
         } else {
             None
         };
@@ -3219,7 +3243,10 @@ fn chat_items(bubbles: Vec<Bubble>, lines: Vec<LinkEvent>, presence: Vec<Presenc
     let mut items: Vec<(u64, u8, ChatItem)> =
         bubbles.into_iter().map(|b| (b.created, 2, ChatItem::Bubble(b))).collect();
     items.extend(
-        lines.into_iter().enumerate().map(|(n, e)| (e.created, if e.connected { 1 } else { 3 }, ChatItem::Link(n, e))),
+        lines
+            .into_iter()
+            .enumerate()
+            .map(|(n, e)| (e.created, if e.connected { 1 } else { 3 }, ChatItem::Link(n, e))),
     );
     items.extend(
         presence
@@ -3817,7 +3844,11 @@ enum TreeRow {
         /// Where it was saved, once a file under it was.
         saved: Option<PathBuf>,
     },
-    File { file: TransferFile, name: String, depth: usize },
+    File {
+        file: TransferFile,
+        name: String,
+        depth: usize,
+    },
 }
 
 impl TreeRow {
@@ -3885,7 +3916,11 @@ fn file_tree(files: &[TransferFile]) -> Option<Vec<TreeRow>> {
             let at = match node.folders.iter().position(|n| n.name == *dir) {
                 Some(at) => at,
                 None => {
-                    let path = if node.path.is_empty() { (*dir).to_string() } else { format!("{}/{dir}", node.path) };
+                    let path = if node.path.is_empty() {
+                        (*dir).to_string()
+                    } else {
+                        format!("{}/{dir}", node.path)
+                    };
                     node.folders.push(TreeNode { name: (*dir).to_string(), path, ..TreeNode::default() });
                     node.folders.len() - 1
                 }
@@ -3906,7 +3941,8 @@ fn tree_rows(node: &TreeNode, depth: usize, files: &[TransferFile], rows: &mut V
         let under: Vec<&TransferFile> = under.into_iter().map(|i| &files[i]).collect();
         // A saved file's folder is as many steps up as the file sits below this folder.
         let saved = under.iter().find_map(|f| {
-            let below = f.name.strip_prefix(folder.path.as_str())?.split('/').filter(|p| !p.is_empty()).count();
+            let below =
+                f.name.strip_prefix(folder.path.as_str())?.split('/').filter(|p| !p.is_empty()).count();
             f.saved_path.as_ref()?.ancestors().nth(below).map(Path::to_path_buf)
         });
         rows.push(TreeRow::Folder {
@@ -4962,7 +4998,8 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
     // The field holds a typed name; the device's own name shows as its placeholder.
     let (initial_alias, own_name) = {
         let st = app_state.read();
-        let typed = if st.self_info.alias != st.own_name { st.self_info.alias.clone() } else { String::new() };
+        let typed =
+            if st.self_info.alias != st.own_name { st.self_info.alias.clone() } else { String::new() };
         (typed, st.own_name.clone())
     };
     let initial_pin = app_state.read().receive_pin.clone().unwrap_or_default();
@@ -4996,7 +5033,8 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| dest.display().to_string());
     let dest_full = dest.display().to_string();
-    let dest_label = if picked_folder { dest_name } else { tr(is_ar, "التنزيلات", "Downloads").to_string() };
+    let dest_label =
+        if picked_folder { dest_name } else { tr(is_ar, "التنزيلات", "Downloads").to_string() };
 
     rsx! {
         div { class: "tab list-view settings",
@@ -5360,8 +5398,12 @@ fn note_style_hint(style: NoteStyle, is_ar: bool) -> &'static str {
             "Who sent it, file names and sizes, the text itself; it opens up to more lines",
         ),
         NoteStyle::Compact => tr(is_ar, "مين بعت وسطر واحد قصير", "Who sent it and one short line"),
-        NoteStyle::Minimal => tr(is_ar, "مين بعت وإيه، من غير أسماء ولا نص", "Who sent what, without names or text"),
-        NoteStyle::Private => tr(is_ar, "بس إن فيه جديد: لا مين ولا إيه", "Only that something came: not who, not what"),
+        NoteStyle::Minimal => {
+            tr(is_ar, "مين بعت وإيه، من غير أسماء ولا نص", "Who sent what, without names or text")
+        }
+        NoteStyle::Private => {
+            tr(is_ar, "بس إن فيه جديد: لا مين ولا إيه", "Only that something came: not who, not what")
+        }
     }
 }
 
@@ -5414,8 +5456,12 @@ fn set_request_folder(
 fn unsupported_folder(mut app_state: Signal<AppState>) {
     let is_ar = app_state.read().lang == UiLang::Ar;
     app_state.write().status_banner = Some(
-        tr(is_ar, "اختار مجلد من مساحة الجهاز أو كارت الذاكرة", "Pick a folder on this device's storage or an SD card")
-            .to_string(),
+        tr(
+            is_ar,
+            "اختار مجلد من مساحة الجهاز أو كارت الذاكرة",
+            "Pick a folder on this device's storage or an SD card",
+        )
+        .to_string(),
     );
 }
 
@@ -5434,7 +5480,8 @@ async fn change_save_folder(app_state: Signal<AppState>) {
 fn set_save_folder(mut app_state: Signal<AppState>, picked: Option<crate::savefolder::Picked>) {
     let (server, folder) = {
         let mut st = app_state.write();
-        st.destination_dir = picked.as_ref().map_or_else(|| st.default_destination.clone(), |p| p.dir.clone());
+        st.destination_dir =
+            picked.as_ref().map_or_else(|| st.default_destination.clone(), |p| p.dir.clone());
         crate::savefolder::store(&st.config_dir, picked.as_ref());
         let tree = picked.as_ref().and_then(|p| p.tree.as_deref());
         let folder = crate::savefolder::folder(&st.destination_dir, tree);
@@ -5625,7 +5672,12 @@ fn WhatsNewDialog(mut app_state: Signal<AppState>) -> Element {
         Some(from) => format!(
             "\u{2066}{from} → {}\u{2069} · {}",
             shown.to,
-            count_word(shown.notes.len(), is_ar, ("update", "updates"), ["تحديث واحد", "تحديثين", "تحديثات", "تحديث"])
+            count_word(
+                shown.notes.len(),
+                is_ar,
+                ("update", "updates"),
+                ["تحديث واحد", "تحديثين", "تحديثات", "تحديث"]
+            )
         ),
         None => format!("GlideSend {}", shown.to),
     };
@@ -5716,7 +5768,8 @@ fn ForwardDialog(app_state: Signal<AppState>, id: u64, is_ar: bool, mut open: Si
     let what = if t.is_text() {
         count_word(t.files.len(), is_ar, ("text", "texts"), ["رسالة واحدة", "رسالتين", "رسايل", "رسالة"])
     } else {
-        let files = count_word(t.files.len(), is_ar, ("file", "files"), ["ملف واحد", "ملفين", "ملفات", "ملف"]);
+        let files =
+            count_word(t.files.len(), is_ar, ("file", "files"), ["ملف واحد", "ملفين", "ملفات", "ملف"]);
         format!("{files} · {}", format_size(t.total_bytes()))
     };
     let targets = st.forward_targets(&t.peer);
@@ -5795,8 +5848,20 @@ fn day_label(day: LocalDay, today: LocalDay, is_ar: bool) -> String {
     const DAYS_AR: [&str; 7] = ["الحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
     const MONTHS_EN: [&str; 12] =
         ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const MONTHS_AR: [&str; 12] =
-        ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    const MONTHS_AR: [&str; 12] = [
+        "يناير",
+        "فبراير",
+        "مارس",
+        "أبريل",
+        "مايو",
+        "يونيو",
+        "يوليو",
+        "أغسطس",
+        "سبتمبر",
+        "أكتوبر",
+        "نوفمبر",
+        "ديسمبر",
+    ];
     let weekday = usize::try_from(day.wday).unwrap_or(0) % 7;
     let month = usize::try_from(day.month - 1).unwrap_or(0) % 12;
     match (today.number - day.number, is_ar) {
@@ -5804,7 +5869,9 @@ fn day_label(day: LocalDay, today: LocalDay, is_ar: bool) -> String {
         (1, _) => tr(is_ar, "امبارح", "Yesterday").to_string(),
         (2..=6, true) => DAYS_AR[weekday].to_string(),
         (2..=6, false) => DAYS_EN[weekday].to_string(),
-        (_, true) if day.year == today.year => format!("{} {} {}", DAYS_AR[weekday], day.mday, MONTHS_AR[month]),
+        (_, true) if day.year == today.year => {
+            format!("{} {} {}", DAYS_AR[weekday], day.mday, MONTHS_AR[month])
+        }
         (_, false) if day.year == today.year => {
             format!("{} {} {}", &DAYS_EN[weekday][..3], day.mday, MONTHS_EN[month])
         }
@@ -5868,7 +5935,8 @@ mod tests {
             created: wall - ago,
         };
         // The Mac, off the network, has the latest chat; the tablet's link dropped 4 min ago.
-        st.link_events = vec![event("tab", false, 4 * 60), event("phone", true, 100), event("old-mac", false, 10)];
+        st.link_events =
+            vec![event("tab", false, 4 * 60), event("phone", true, 100), event("old-mac", false, 10)];
 
         let rows = device_rows(&st, Instant::now(), wall);
         let order: Vec<&str> = rows.iter().map(|r| r.key.as_str()).collect();
@@ -5929,16 +5997,26 @@ mod tests {
                 let closes = (line.contains("class: \"scrim\"") || line.contains("class: \"menu-scrim\""))
                     && line.contains("onclick");
                 if closes {
-                    assert!(line.contains("\"data-back\": \"2\""), "{file}:{}: a dialog Back does not close", n + 1);
+                    assert!(
+                        line.contains("\"data-back\": \"2\""),
+                        "{file}:{}: a dialog Back does not close",
+                        n + 1
+                    );
                 }
             }
         }
         let scanner = include_str!("scanner.rs");
         let close = scanner.find("scan-close\",").expect("the scanner's close button");
-        assert!(scanner[close..close + 80].contains("\"data-back\": \"3\""), "the scanner is not closed by Back");
+        assert!(
+            scanner[close..close + 80].contains("\"data-back\": \"3\""),
+            "the scanner is not closed by Back"
+        );
         let ui = include_str!("ui.rs");
         let chat_back = ui.find("class: \"icon-btn chat-back\",").expect("the chat's back arrow");
-        assert!(ui[chat_back..chat_back + 80].contains("\"data-back\": \"1\""), "a chat is not closed by Back");
+        assert!(
+            ui[chat_back..chat_back + 80].contains("\"data-back\": \"1\""),
+            "a chat is not closed by Back"
+        );
     }
 
     /// An animation that never ends keeps the WebView drawing every frame: the main card's halo
@@ -5955,7 +6033,10 @@ mod tests {
             .collect();
         assert_eq!(
             endless,
-            ["animation: spin 1s linear infinite;", "animation: scan-sweep 1.7s ease-in-out infinite alternate;"],
+            [
+                "animation: spin 1s linear infinite;",
+                "animation: scan-sweep 1.7s ease-in-out infinite alternate;"
+            ],
             "a new endless animation; make it end, or tie it to something that does"
         );
     }
@@ -6019,14 +6100,13 @@ mod tests {
             .map(|item| match item {
                 ChatItem::Bubble(b) => format!("m{}", b.id),
                 ChatItem::Link(_, e) => format!("{}{}", if e.connected { "on" } else { "off" }, e.created),
-                ChatItem::Presence(_, e) => format!("{}{}", if e.online { "joined" } else { "left" }, e.created),
+                ChatItem::Presence(_, e) => {
+                    format!("{}{}", if e.online { "joined" } else { "left" }, e.created)
+                }
                 ChatItem::Day(n, _) => format!("day{n}"),
             })
             .collect();
-        assert_eq!(
-            order,
-            ["joined100", "on100", "m1", "m2", "off100", "left100", "on150", "m3", "left170"]
-        );
+        assert_eq!(order, ["joined100", "on100", "m1", "m2", "off100", "left100", "on150", "m3", "left170"]);
     }
 
     /// A day divider says Today, Yesterday, the weekday within a week, then the date, with the
@@ -6100,7 +6180,9 @@ mod tests {
     fn tree_lines(rows: &[TreeRow]) -> Vec<String> {
         rows.iter()
             .map(|r| match r {
-                TreeRow::Folder { name, depth, ids, size, .. } => format!("d{depth} {name} {}/{size}", ids.len()),
+                TreeRow::Folder { name, depth, ids, size, .. } => {
+                    format!("d{depth} {name} {}/{size}", ids.len())
+                }
                 TreeRow::File { name, depth, .. } => format!("f{depth} {name}"),
             })
             .collect()
@@ -6177,7 +6259,10 @@ mod tests {
             .collect();
         assert_eq!(
             saved,
-            [Some(PathBuf::from("/home/me/Downloads/Trip")), Some(PathBuf::from("/home/me/Downloads/Trip/day1"))]
+            [
+                Some(PathBuf::from("/home/me/Downloads/Trip")),
+                Some(PathBuf::from("/home/me/Downloads/Trip/day1"))
+            ]
         );
     }
 
@@ -6208,7 +6293,10 @@ mod tests {
         );
         // Under "src", the last folder, no line runs down at its level.
         let lines = guide_lines(&guides[6]);
-        assert_eq!(lines, vec![("tree-guide tree-end", format!("inset-inline-start: {}px;", TREE_STEP * 3 / 2))]);
+        assert_eq!(
+            lines,
+            vec![("tree-guide tree-end", format!("inset-inline-start: {}px;", TREE_STEP * 3 / 2))]
+        );
         // "api" goes on: a line through, then a straight branch with the line going on.
         let lines: Vec<&str> = guide_lines(&guides[2]).into_iter().map(|(class, _)| class).collect();
         assert_eq!(lines, ["tree-guide", "tree-guide", "tree-elbow"]);
@@ -6266,7 +6354,13 @@ mod tests {
             saved_path: None,
             text: None,
         };
-        let files = vec![file("a", 4 * GB), file("b", 3 * GB), file("c", 2 * GB), file("d", GB / 2), file("e", GB / 2)];
+        let files = vec![
+            file("a", 4 * GB),
+            file("b", 3 * GB),
+            file("c", 2 * GB),
+            file("d", GB / 2),
+            file("e", GB / 2),
+        ];
         let asked = Bubble {
             id: 1,
             sending: false,
@@ -6294,7 +6388,10 @@ mod tests {
         assert!(v.note.as_deref().is_some_and(|n| n.starts_with("Doesn't fit")), "{:?}", v.note);
         let labels: Vec<&str> = v.picks.iter().map(|p| p.0.as_str()).collect();
         assert!(labels[0].starts_with("Most files (3 · "), "{labels:?}");
-        assert!(labels[1].starts_with("Most data (2 · ") || labels[1].starts_with("Most data (3 · "), "{labels:?}");
+        assert!(
+            labels[1].starts_with("Most data (2 · ") || labels[1].starts_with("Most data (3 · "),
+            "{labels:?}"
+        );
         assert!(v.picks.iter().all(|p| !p.2), "a pick shows as chosen before any tap");
 
         for (_, out, _) in &v.picks {

@@ -374,7 +374,8 @@ mod tests {
     #[tokio::test]
     async fn announcements_carry_a_new_alias() {
         let (rename, alias) = watch::channel("Tab S11".to_string());
-        let service = DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, 0, self_info()).unwrap().follow_alias(alias);
+        let service =
+            DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, 0, self_info()).unwrap().follow_alias(alias);
         assert_eq!(service.info().alias, "Tab S11");
         rename.send_replace("Living room".into());
         assert_eq!(service.info().alias, "Living room");

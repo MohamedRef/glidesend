@@ -448,7 +448,8 @@ fn App() -> Element {
                     let permille = {
                         let st = app_state.peek();
                         if crate::notice::needs_transfer_service(&st) {
-                            crate::notice::compose(&st, Instant::now()).map_or(crate::notice::NO_BAR, |n| n.permille)
+                            crate::notice::compose(&st, Instant::now())
+                                .map_or(crate::notice::NO_BAR, |n| n.permille)
                         } else {
                             crate::notice::NO_BAR
                         }
@@ -471,9 +472,10 @@ fn App() -> Element {
                 // chose where these go.
                 let to_gallery = {
                     let st = app_state.read();
-                    let own_folder = st.transfers.iter().any(|t| {
-                        t.session_id.as_deref() == Some(session_id.as_str()) && t.save_to.is_some()
-                    });
+                    let own_folder = st
+                        .transfers
+                        .iter()
+                        .any(|t| t.session_id.as_deref() == Some(session_id.as_str()) && t.save_to.is_some());
                     st.save_to_gallery && st.save_folder.is_none() && !own_folder
                 };
                 if CAN_SAVE_TO_GALLERY && to_gallery {
@@ -680,7 +682,11 @@ const PRESENCE_MISSES: u8 = 2;
 /// off or that left the Wi-Fi says nothing, so one that stays quiet is asked for its `/info`;
 /// after [`PRESENCE_MISSES`] unanswered asks it leaves the list and its chat says it left.
 /// Joined and Left lines are saved with the history as they come.
-async fn watch_presence(mut app_state: Signal<AppState>, tuning: TransferTuningConfig, identity: TlsIdentity) {
+async fn watch_presence(
+    mut app_state: Signal<AppState>,
+    tuning: TransferTuningConfig,
+    identity: TlsIdentity,
+) {
     let Ok(client) = GlideSendClient::new(tuning, Some(identity)) else {
         return;
     };

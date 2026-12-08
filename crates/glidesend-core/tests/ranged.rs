@@ -891,6 +891,9 @@ async fn a_changed_file_starts_over() {
         send_one(&client, &me, &over_https(&rx, working.port), &path, Arc::new(AtomicBool::new(false))).await;
     outcome.expect("the second send failed");
     assert_eq!(resumed, None, "went on from the old file's bytes");
-    assert!(std::fs::read(dest.join("disk.img")).unwrap() == changed, "the saved file is not the changed one");
+    assert!(
+        std::fs::read(dest.join("disk.img")).unwrap() == changed,
+        "the saved file is not the changed one"
+    );
     assert!(working.sent.load(Ordering::SeqCst) >= size, "not all of the changed file crossed");
 }

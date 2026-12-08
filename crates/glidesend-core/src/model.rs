@@ -513,7 +513,8 @@ mod tests {
         let quiet = r#"{"alias":"a","version":"2.1","fingerprint":"f","port":53317,"protocol":"https","announce":false}"#;
         assert!(!serde_json::from_str::<MulticastAnnouncementDto>(quiet).unwrap().wants_answer());
         // Only the current name is sent.
-        let sent = serde_json::to_string(&serde_json::from_str::<MulticastAnnouncementDto>(both).unwrap()).unwrap();
+        let sent =
+            serde_json::to_string(&serde_json::from_str::<MulticastAnnouncementDto>(both).unwrap()).unwrap();
         assert!(sent.contains("\"announce\":true") && !sent.contains("announcement"));
     }
 
@@ -525,7 +526,8 @@ mod tests {
         assert_eq!(read("Server"), DeviceType::Server);
         assert_eq!(read("watch"), DeviceType::Desktop);
         assert_eq!(serde_json::to_string(&DeviceType::Headless).unwrap(), "\"headless\"");
-        let reg = r#"{"alias":"a","version":"2.1","deviceType":"tv","fingerprint":"f","port":1,"protocol":"http"}"#;
+        let reg =
+            r#"{"alias":"a","version":"2.1","deviceType":"tv","fingerprint":"f","port":1,"protocol":"http"}"#;
         assert_eq!(serde_json::from_str::<RegisterDto>(reg).unwrap().device_type, Some(DeviceType::Desktop));
     }
 }

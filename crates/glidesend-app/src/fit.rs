@@ -61,7 +61,8 @@ fn best_sum(files: &[(String, u64)], room: u64) -> Option<Pick> {
         return None;
     }
     // Rounded up: a pick of whole units never exceeds the room.
-    let weight: Vec<usize> = files.iter().map(|(_, size)| size.div_ceil(unit).min(cap as u64 + 1) as usize).collect();
+    let weight: Vec<usize> =
+        files.iter().map(|(_, size)| size.div_ceil(unit).min(cap as u64 + 1) as usize).collect();
     let words = cap / 64 + 1;
     let mut reach = vec![false; cap + 1];
     reach[0] = true;
@@ -136,8 +137,7 @@ mod tests {
         for room in [0, 1, 4096, 50_000_000, 123_456_789, 2 * GB] {
             for pick in [most_files(&offered, room), most_data(&offered, room)] {
                 assert!(pick.bytes <= room, "room {room}: {}", pick.bytes);
-                let sum: u64 =
-                    offered.iter().filter(|(id, _)| pick.ids.contains(id)).map(|(_, s)| s).sum();
+                let sum: u64 = offered.iter().filter(|(id, _)| pick.ids.contains(id)).map(|(_, s)| s).sum();
                 assert_eq!(sum, pick.bytes);
             }
         }

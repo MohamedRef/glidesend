@@ -26,10 +26,8 @@ const PREF: &str = "save_folder";
 pub fn load(config_dir: &Path) -> Option<Picked> {
     let saved = load_pref(config_dir, PREF)?;
     let (dir, tree) = saved.split_once('\t').unwrap_or((saved.as_str(), ""));
-    (!dir.is_empty()).then(|| Picked {
-        dir: PathBuf::from(dir),
-        tree: (!tree.is_empty()).then(|| tree.to_string()),
-    })
+    (!dir.is_empty())
+        .then(|| Picked { dir: PathBuf::from(dir), tree: (!tree.is_empty()).then(|| tree.to_string()) })
 }
 
 /// Saves the picked folder; `None` goes back to the default.

@@ -297,7 +297,8 @@ impl GlideSendClient {
                 Ok(resp) => {
                     let peer = Self::peer_from_info(resp, ip, port, ProtocolType::Https).await?;
                     let pinned = self.http_for(&peer).ok()?;
-                    let proof = pinned.get(format!("https://{host}:{port}{path}")).timeout(timeout).send().await;
+                    let proof =
+                        pinned.get(format!("https://{host}:{port}{path}")).timeout(timeout).send().await;
                     return proof.ok()?.status().is_success().then_some(peer);
                 }
                 // No host there at all: don't wait a second time for plain HTTP.
@@ -618,8 +619,7 @@ impl GlideSendClient {
                         }
                         UploadJob::Part { file, offset, length } => {
                             upload_file_part(
-                                &client, &base, &sid, file, offset, length, io_chunk, cancel, prog,
-                                &pulse,
+                                &client, &base, &sid, file, offset, length, io_chunk, cancel, prog, &pulse,
                             )
                             .await
                         }

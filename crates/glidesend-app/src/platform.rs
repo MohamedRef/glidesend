@@ -139,7 +139,8 @@ pub fn notify(note: &crate::notice::Shown, peer: &str, popup: bool) -> bool {
             .map(|(_, word)| *word)
             .collect::<Vec<_>>()
             .join(",");
-        call_activity_strings("glideSendNotify", &[&note.title, &note.body, peer, &how]).as_deref() == Some("ok")
+        call_activity_strings("glideSendNotify", &[&note.title, &note.body, peer, &how]).as_deref()
+            == Some("ok")
     }
     #[cfg(target_os = "macos")]
     {
@@ -254,8 +255,8 @@ mod mac_alerts {
     use objc2::{define_class, msg_send, AllocAnyThread};
     use objc2_foundation::{NSBundle, NSError, NSString};
     use objc2_user_notifications::{
-        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationInterruptionLevel, UNNotificationRequest,
-        UNNotificationResponse, UNNotificationSound, UNUserNotificationCenter,
+        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationInterruptionLevel,
+        UNNotificationRequest, UNNotificationResponse, UNNotificationSound, UNUserNotificationCenter,
         UNUserNotificationCenterDelegate,
     };
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -357,11 +358,8 @@ mod mac_alerts {
         }
         // Grouped by device in Notification Centre.
         content.setThreadIdentifier(&NSString::from_str(peer));
-        let id = format!(
-            "{ID_PREFIX}{}-{}#{peer}",
-            std::process::id(),
-            NEXT_ID.fetch_add(1, Ordering::Relaxed)
-        );
+        let id =
+            format!("{ID_PREFIX}{}-{}#{peer}", std::process::id(), NEXT_ID.fetch_add(1, Ordering::Relaxed));
         let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
             &NSString::from_str(&id),
             &content,
@@ -678,7 +676,8 @@ pub async fn queue_dropped(paths: Vec<PathBuf>) -> Vec<QueuedFile> {
         let mut entries = Vec::new();
         for path in paths {
             if path.is_dir() {
-                entries.extend(collect_folder_files(&path).into_iter().map(|(file, name)| (file, Some(name))));
+                entries
+                    .extend(collect_folder_files(&path).into_iter().map(|(file, name)| (file, Some(name))));
             } else if path.is_file() {
                 entries.push((path, None));
             }

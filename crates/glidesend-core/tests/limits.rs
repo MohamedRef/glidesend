@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::server::{ANSWER_WAIT, NO_ANSWER_HEADER};
 use glidesend_core::{
-    DeviceType, FileSource, PeerDevice, ProtocolType, QueuedFile, RegisterDto, GlideSendClient, GlideSendError,
-    TransferTuningConfig,
+    DeviceType, FileSource, PeerDevice, ProtocolType, QueuedFile, RegisterDto, GlideSendClient,
+    GlideSendError, TransferTuningConfig,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -67,7 +67,9 @@ async fn read_request(conn: &mut TcpStream, with_body: bool) -> Option<(String, 
     if with_body {
         let length: usize = head
             .lines()
-            .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_string()))
+            .find_map(|l| {
+                l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_string())
+            })
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
         while body.len() < length {
@@ -223,7 +225,8 @@ async fn cancelling_a_waiting_send_ends_it_at_once() {
         tokio::time::sleep(Duration::from_millis(300)).await;
         flag.store(true, Ordering::SeqCst);
     });
-    let (result, took) = send(receiver.port, tuning(Duration::from_secs(60), Duration::from_secs(60)), cancel).await;
+    let (result, took) =
+        send(receiver.port, tuning(Duration::from_secs(60), Duration::from_secs(60)), cancel).await;
     assert!(matches!(result, Err(GlideSendError::Cancelled)), "{result:?}");
     assert!(took < Duration::from_secs(2), "took {took:?}");
     tokio::time::sleep(Duration::from_millis(300)).await;

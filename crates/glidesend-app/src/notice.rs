@@ -209,7 +209,12 @@ pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
         })
     } else {
         // A folder picked for this request alone, else the usual one.
-        Some(lead.save_to.as_ref().map(|(picked, _)| picked.dir.clone()).unwrap_or_else(|| st.destination_dir.clone()))
+        Some(
+            lead.save_to
+                .as_ref()
+                .map(|(picked, _)| picked.dir.clone())
+                .unwrap_or_else(|| st.destination_dir.clone()),
+        )
     };
     let place = match (folder, sending) {
         (Some(dir), true) => tr(&format!("من: {}", ltr(&dir)), &format!("From: {}", ltr(&dir))),
@@ -262,7 +267,8 @@ pub enum NoteStyle {
 }
 
 impl NoteStyle {
-    pub const ALL: [NoteStyle; 4] = [NoteStyle::Detailed, NoteStyle::Compact, NoteStyle::Minimal, NoteStyle::Private];
+    pub const ALL: [NoteStyle; 4] =
+        [NoteStyle::Detailed, NoteStyle::Compact, NoteStyle::Minimal, NoteStyle::Private];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -357,7 +363,11 @@ fn names_line(t: &Transfer, ar: bool) -> String {
     let mut line = names.join(if ar { "، " } else { ", " });
     let rest = t.files.len().saturating_sub(NAMED);
     if rest > 0 {
-        line.push_str(&if ar { format!(" و{} كمان", files_ar(rest)) } else { format!(" and {rest} more") });
+        line.push_str(&if ar {
+            format!(" و{} كمان", files_ar(rest))
+        } else {
+            format!(" and {rest} more")
+        });
     }
     format!("{line} ({})", format_size(t.total_bytes()))
 }
@@ -599,7 +609,12 @@ mod tests {
         assert!(wants_service(&st));
         // Receive off: only while a transfer needs it.
         st.receiving = false;
-        let id = st.add_transfer(TransferDirection::Sending, "mac".into(), vec![file("a", 0, 1)], TransferStatus::Running);
+        let id = st.add_transfer(
+            TransferDirection::Sending,
+            "mac".into(),
+            vec![file("a", 0, 1)],
+            TransferStatus::Running,
+        );
         assert!(wants_service(&st));
         st.transfer_mut(id).unwrap().status = TransferStatus::Done;
         assert!(!wants_service(&st));
@@ -725,7 +740,8 @@ mod tests {
         let text = |body: &str| TransferFile { text: Some(body.into()), ..file("message.txt", 0, 5) };
         let mut st = state(UiLang::En);
         let asking = |st: &mut AppState, peer: &str, files: Vec<TransferFile>| {
-            let id = st.add_transfer(TransferDirection::Receiving, peer.into(), files, TransferStatus::Asking);
+            let id =
+                st.add_transfer(TransferDirection::Receiving, peer.into(), files, TransferStatus::Asking);
             st.transfer_mut(id).unwrap().answer = Some(tokio::sync::oneshot::channel().0);
             id
         };
@@ -754,7 +770,9 @@ mod tests {
         st.clip_done(copied, true);
         assert_eq!(
             st.take_alerts(),
-            [Alert { title: "Copied from Galaxy".into(), body: "Meet at 6…".into(), peer: "galaxy".into() }]
+            [Alert {
+                title: "Copied from Galaxy".into(), body: "Meet at 6…".into(), peer: "galaxy".into()
+            }]
         );
 
         // A text from any other device asks, then arrives as a text.
@@ -765,7 +783,11 @@ mod tests {
         assert_eq!(
             st.take_alerts(),
             [
-                Alert { title: "Mac wants to send you a text".into(), body: "hello".into(), peer: "mac".into() },
+                Alert {
+                    title: "Mac wants to send you a text".into(),
+                    body: "hello".into(),
+                    peer: "mac".into()
+                },
                 Alert { title: "Text from Mac".into(), body: "hello".into(), peer: "mac".into() },
             ]
         );
@@ -795,7 +817,12 @@ mod tests {
         assert_eq!(st.take_alerts()[0].body, format!("A long text, {}", format_size(2 * MIB)));
 
         // Sent transfers are not news; with notifications off nothing waits.
-        let sent = st.add_transfer(TransferDirection::Sending, "mac".into(), vec![file("x", 1, 1)], TransferStatus::Done);
+        let sent = st.add_transfer(
+            TransferDirection::Sending,
+            "mac".into(),
+            vec![file("x", 1, 1)],
+            TransferStatus::Done,
+        );
         st.alert_arrival(sent);
         st.notifications = false;
         st.alert_arrival(done);
@@ -807,12 +834,16 @@ mod tests {
     fn each_notification_style_tells_as_much_as_it_says() {
         let alert = Alert {
             title: "Text from Mac".into(),
-            body: "The meeting moved to Thursday at six, room 4, bring the printed slides and the charger…".into(),
+            body: "The meeting moved to Thursday at six, room 4, bring the printed slides and the charger…"
+                .into(),
             peer: "mac".into(),
         };
         let shown = |style| alert.shown(style, UiLang::En);
 
-        assert_eq!(shown(NoteStyle::Detailed), Shown { title: alert.title.clone(), body: alert.body.clone(), expand: true });
+        assert_eq!(
+            shown(NoteStyle::Detailed),
+            Shown { title: alert.title.clone(), body: alert.body.clone(), expand: true }
+        );
         // One short line, still marked as cut.
         let compact = shown(NoteStyle::Compact);
         assert_eq!(compact.title, "Text from Mac");
@@ -822,7 +853,10 @@ mod tests {
         let short = Alert { body: "hello".into(), ..alert.clone() };
         assert_eq!(short.shown(NoteStyle::Compact, UiLang::En).body, "hello");
         // Who and what, nothing of the text.
-        assert_eq!(shown(NoteStyle::Minimal), Shown { title: "Text from Mac".into(), body: String::new(), expand: false });
+        assert_eq!(
+            shown(NoteStyle::Minimal),
+            Shown { title: "Text from Mac".into(), body: String::new(), expand: false }
+        );
         // Neither who nor what.
         let private = shown(NoteStyle::Private);
         assert_eq!(private.title, "GlideSend");
