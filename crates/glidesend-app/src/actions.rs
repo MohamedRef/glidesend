@@ -144,8 +144,12 @@ pub fn post_alerts(app_state: Signal<AppState>) {
     if crate::platform::in_front() {
         return;
     }
+    let (style, popup, lang) = {
+        let st = app_state.peek();
+        (st.note_style, st.note_popup, st.lang)
+    };
     for alert in alerts {
-        crate::platform::notify(&alert.title, &alert.body, &alert.peer);
+        crate::platform::notify(&alert.shown(style, lang), &alert.peer, popup);
     }
 }
 

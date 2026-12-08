@@ -534,6 +534,9 @@ pub struct AppState {
     /// The system dark mode where the platform reports it (Android); `None` leaves the
     /// "System" theme to the WebView's `prefers-color-scheme`.
     pub system_dark: Option<bool>,
+    /// The first moment after the app opens, while what is on screen shows without entrance
+    /// animations.
+    pub opening: bool,
     pub config_dir: PathBuf,
     pub self_info: RegisterDto,
     /// The device's own name ([`crate::platform::own_name`]): the alias when none is typed.
@@ -558,12 +561,18 @@ pub struct AppState {
     pub receive_link: bool,
     /// Whether what arrives while the app is not in front comes as a notification.
     pub notifications: bool,
+    /// How much a notification tells.
+    pub note_style: crate::notice::NoteStyle,
+    /// Notifications pop up on screen with a sound; off, they go quietly to the list.
+    pub note_popup: bool,
     /// Notifications waiting to go out (see [`AppState::alert_request`]); never kept.
     pub alerts: Vec<crate::notice::Alert>,
     /// The "What's new" window, while it is open.
     pub whats_new: Option<crate::whatsnew::WhatsNew>,
     /// Devices marked with the heart, with their last known address, by fingerprint.
     pub favorites: HashMap<String, PeerDevice>,
+    /// Chats pinned to the top of the list, the latest pinned first (saved as pref `pinned`).
+    pub pinned: Vec<String>,
     /// Devices whose transfers are received without asking, whatever Quick Save says (set in
     /// their chat's menu), by fingerprint. Only a sender whose certificate proves it counts.
     pub trusted: HashSet<String>,
@@ -646,6 +655,7 @@ impl AppState {
             system_lang: None,
             theme: UiTheme::System,
             system_dark: None,
+            opening: true,
             config_dir,
             own_name: self_info.alias.clone(),
             self_info,
@@ -661,9 +671,12 @@ impl AppState {
             keep_history: true,
             receive_link: false,
             notifications: true,
+            note_style: crate::notice::NoteStyle::Detailed,
+            note_popup: true,
             alerts: Vec::new(),
             whats_new: None,
             favorites: HashMap::new(),
+            pinned: Vec::new(),
             trusted: HashSet::new(),
             auto_copy: HashSet::new(),
             tuning: TransferTuningConfig::default(),
@@ -1364,6 +1377,53 @@ impl AppState {
             self.is_favorite(key) || self.is_trusted(key) || self.transfers.iter().any(|t| t.peer == key);
         !keep && self.contacts.remove(key).is_some()
     }
+
+    /// Deletes the chats with `keys` from the list: their finished messages (the files stay
+    /// where they are), their pin and their automatic copying. A device stays listed while it is
+    /// on the network, a favorite, or received from without asking. Returns how many left.
+    pub fn delete_chats(&mut self, keys: &[String]) -> usize {
+        let mut gone = 0;
+        for key in keys {
+            self.clear_chat(key);
+            self.pinned.retain(|k| k != key);
+            self.auto_copy.remove(key);
+            if !self.peers.contains_key(key) && !self.contacts.contains_key(key) {
+                gone += 1;
+                if self.open_chat.as_deref() == Some(key.as_str()) {
+                    self.open_chat = None;
+                }
+            }
+        }
+        gone
+    }
+
+    /// Pins the chats with `keys` to the top of the list, in the order given, or unpins them
+    /// when all already are. Returns whether they are pinned now.
+    pub fn toggle_pins(&mut self, keys: &[String]) -> bool {
+        let pin = keys.iter().any(|k| !self.pinned.contains(k));
+        if pin {
+            for key in keys.iter().rev() {
+                if !self.pinned.contains(key) {
+                    self.pinned.insert(0, key.clone());
+                }
+            }
+        } else {
+            self.pinned.retain(|k| !keys.contains(k));
+        }
+        pin
+    }
+
+    /// Adds the devices with `keys` to the favorites, or takes them off when all already are.
+    /// Returns whether they are favorites now.
+    pub fn toggle_favorites(&mut self, keys: &[String]) -> bool {
+        let add = keys.iter().any(|k| !self.is_favorite(k));
+        for key in keys {
+            if self.is_favorite(key) != add {
+                self.toggle_favorite(key);
+            }
+        }
+        add
+    }
 }
 
 /// Who is accepted without asking, as in LocalSend: nobody, the favorites, or everyone.
@@ -1830,6 +1890,48 @@ mod tests {
         let mut restarted = fresh_state();
         restarted.load_history(&st.history_json());
         assert!(restarted.transfers.iter().any(|t| t.peer == "aa" && t.unverified));
+    }
+
+    #[test]
+    fn picked_chats_are_deleted_pinned_and_made_favorites_together() {
+        use super::{TransferDirection, TransferStatus};
+        let mut st = fresh_state();
+        for (alias, key) in [("Old phone", "aa"), ("Laptop", "bb"), ("Tablet", "cc"), ("TV", "dd")] {
+            st.remember(device(alias, key, 10));
+            st.add_transfer(TransferDirection::Receiving, key.into(), Vec::new(), TransferStatus::Done);
+        }
+        let keys = |list: &[&str]| list.iter().map(|k| k.to_string()).collect::<Vec<_>>();
+
+        // Favorites: all on when any was off, all off once all were on.
+        assert!(st.toggle_favorite("aa"));
+        assert!(st.toggle_favorites(&keys(&["aa", "bb"])));
+        assert!(st.is_favorite("aa") && st.is_favorite("bb"));
+        assert!(!st.toggle_favorites(&keys(&["aa", "bb"])));
+        assert!(!st.is_favorite("aa") && !st.is_favorite("bb"));
+
+        // Pins: the latest pinned on top, in the order picked; unpinned together.
+        assert!(st.toggle_pins(&keys(&["cc"])));
+        assert!(st.toggle_pins(&keys(&["aa", "bb"])));
+        assert_eq!(st.pinned, keys(&["aa", "bb", "cc"]));
+        assert!(st.toggle_pins(&keys(&["bb", "dd"])), "one of them was not pinned");
+        assert_eq!(st.pinned, keys(&["dd", "aa", "bb", "cc"]));
+        assert!(!st.toggle_pins(&keys(&["aa", "dd"])));
+        assert_eq!(st.pinned, keys(&["bb", "cc"]));
+
+        // Deleting: the messages go, and so do the pin and automatic copying; a device known
+        // only from its chat leaves the list (and its open chat closes), a favorite and a
+        // device on the network stay.
+        assert!(st.toggle_auto_copy("bb"));
+        assert!(st.toggle_favorite("cc"));
+        st.found(device("TV", "dd", 11));
+        st.open_chat = Some("bb".into());
+        let gone = st.delete_chats(&keys(&["bb", "cc", "dd"]));
+        assert_eq!(gone, 1);
+        assert!(st.device("bb").is_none() && st.open_chat.is_none());
+        assert!(st.device("cc").is_some() && st.device("dd").is_some());
+        assert!(!st.transfers.iter().any(|t| ["bb", "cc", "dd"].contains(&t.peer.as_str())));
+        assert!(st.transfers.iter().any(|t| t.peer == "aa"), "a chat not picked is left alone");
+        assert!(st.pinned.is_empty() && !st.auto_copy.contains("bb"));
     }
 
     #[test]

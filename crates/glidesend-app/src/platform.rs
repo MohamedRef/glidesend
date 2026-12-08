@@ -126,21 +126,93 @@ pub fn prepare_notifications() {
     mac_alerts::ask();
 }
 
-/// Shows a notification with `title` and `body` about the device `peer`, whose chat a tap on it
-/// opens. False where it could not go out, or (Android) where the app was in front after all.
-pub fn notify(title: &str, body: &str, peer: &str) -> bool {
+/// Shows `note` about the device `peer`, whose chat a tap on it opens. With `popup` it comes on
+/// screen with a sound; without, it goes quietly to the notification list. False where it could
+/// not go out, or (Android) where the app was in front after all.
+pub fn notify(note: &crate::notice::Shown, peer: &str, popup: bool) -> bool {
     #[cfg(target_os = "android")]
     {
-        call_activity_strings("glideSendNotify", &[title, body, peer]).as_deref() == Some("ok")
+        // What Notifier.kt reads: "expand" lets the body open up, "popup" picks the loud channel.
+        let how = [(note.expand, "expand"), (popup, "popup")]
+            .iter()
+            .filter(|(on, _)| *on)
+            .map(|(_, word)| *word)
+            .collect::<Vec<_>>()
+            .join(",");
+        call_activity_strings("glideSendNotify", &[&note.title, &note.body, peer, &how]).as_deref() == Some("ok")
     }
     #[cfg(target_os = "macos")]
     {
-        mac_alerts::post(title, body, peer)
+        mac_alerts::post(&note.title, &note.body, peer, popup)
     }
     #[cfg(not(any(target_os = "android", target_os = "macos")))]
     {
-        let _ = (title, body, peer);
+        let _ = (note, peer, popup);
         false
+    }
+}
+
+/// The progress of what moves now on the Dock icon, as a bar: `permille` 0–1000, or below 0 for
+/// none (a Mac; Android shows it in the transfer notification).
+pub fn show_dock_progress(permille: i32) {
+    #[cfg(target_os = "macos")]
+    mac_dock::show(permille);
+    #[cfg(not(target_os = "macos"))]
+    let _ = permille;
+}
+
+/// The Dock icon with a progress bar over its lower part while something moves.
+#[cfg(target_os = "macos")]
+mod mac_dock {
+    use objc2::rc::Retained;
+    use objc2::{MainThreadMarker, MainThreadOnly};
+    use objc2_app_kit::{NSApplication, NSImageView, NSProgressIndicator, NSProgressIndicatorStyle};
+    use objc2_foundation::{NSPoint, NSRect, NSSize};
+    use std::cell::RefCell;
+
+    thread_local! {
+        static BAR: RefCell<Option<Retained<NSProgressIndicator>>> = const { RefCell::new(None) };
+    }
+
+    pub fn show(permille: i32) {
+        // AppKit only from the main thread, where the app's tasks run.
+        let Some(mtm) = MainThreadMarker::new() else { return };
+        let app = NSApplication::sharedApplication(mtm);
+        let tile = app.dockTile();
+        if permille < 0 {
+            if BAR.with_borrow_mut(Option::take).is_some() {
+                tile.setContentView(None);
+                tile.display();
+                tracing::info!("progress bar taken off the Dock icon");
+            }
+            return;
+        }
+        let bar = BAR.with_borrow_mut(|slot| {
+            slot.get_or_insert_with(|| {
+                let size = tile.size();
+                let icon = NSImageView::new(mtm);
+                icon.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), size));
+                icon.setImage(app.applicationIconImage().as_deref());
+                let bar = NSProgressIndicator::initWithFrame(
+                    NSProgressIndicator::alloc(mtm),
+                    NSRect::new(
+                        NSPoint::new(size.width * 0.1, size.height * 0.06),
+                        NSSize::new(size.width * 0.8, size.height * 0.16),
+                    ),
+                );
+                bar.setStyle(NSProgressIndicatorStyle::Bar);
+                bar.setIndeterminate(false);
+                bar.setMinValue(0.0);
+                bar.setMaxValue(1000.0);
+                icon.addSubview(&bar);
+                tile.setContentView(Some(&icon));
+                tracing::info!("progress bar on the Dock icon");
+                bar
+            })
+            .clone()
+        });
+        bar.setDoubleValue(f64::from(permille.min(1000)));
+        tile.display();
     }
 }
 
@@ -182,7 +254,7 @@ mod mac_alerts {
     use objc2::{define_class, msg_send, AllocAnyThread};
     use objc2_foundation::{NSBundle, NSError, NSString};
     use objc2_user_notifications::{
-        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationRequest,
+        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationInterruptionLevel, UNNotificationRequest,
         UNNotificationResponse, UNNotificationSound, UNUserNotificationCenter,
         UNUserNotificationCenterDelegate,
     };
@@ -267,7 +339,7 @@ mod mac_alerts {
         );
     }
 
-    pub fn post(title: &str, body: &str, peer: &str) -> bool {
+    pub fn post(title: &str, body: &str, peer: &str, popup: bool) -> bool {
         if !in_bundle() {
             return false;
         }
@@ -276,7 +348,13 @@ mod mac_alerts {
         let content = UNMutableNotificationContent::new();
         content.setTitle(&NSString::from_str(title));
         content.setBody(&NSString::from_str(body));
-        content.setSound(Some(&UNNotificationSound::defaultSound()));
+        if popup {
+            content.setSound(Some(&UNNotificationSound::defaultSound()));
+        } else if content.respondsToSelector(objc2::sel!(setInterruptionLevel:)) {
+            // Quietly into Notification Centre, no banner (macOS 12 and later; 11 has no level,
+            // so there it comes without a sound only).
+            content.setInterruptionLevel(UNNotificationInterruptionLevel::Passive);
+        }
         // Grouped by device in Notification Centre.
         content.setThreadIdentifier(&NSString::from_str(peer));
         let id = format!(

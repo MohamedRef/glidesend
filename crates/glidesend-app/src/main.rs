@@ -39,23 +39,69 @@ use glidesend_core::{
     DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
 };
 
-const MAIN_CSS: Asset = asset!("/assets/main.css");
+/// The page's look. It goes into the page's head so the first paint already has it: a stylesheet
+/// link is only added after the first render, which the window already shows, so the page used
+/// to flash unstyled and then jump into place.
+const MAIN_CSS: &str = include_str!("../assets/main.css");
+
+#[cfg(feature = "desktop")]
+use dioxus::desktop::Config as ShellConfig;
+#[cfg(not(feature = "desktop"))]
+use dioxus::mobile::Config as ShellConfig;
+
+/// The light and dark page backgrounds of main.css (`--surface`).
+const LIGHT_GROUND: (u8, u8, u8) = (0xf4, 0xfb, 0xf8);
+const DARK_GROUND: (u8, u8, u8) = (0x0e, 0x15, 0x13);
+
+/// The page's head: the theme's background, then the look. The background is in place from the
+/// very first paint, in the theme the app opens in, instead of a white page until the app draws.
+fn page_head(theme: UiTheme) -> String {
+    let css = |(r, g, b): (u8, u8, u8)| format!("html{{background:#{r:02x}{g:02x}{b:02x}}}");
+    let ground = match theme {
+        UiTheme::Light => css(LIGHT_GROUND),
+        UiTheme::Dark => css(DARK_GROUND),
+        UiTheme::System => {
+            format!("{}@media (prefers-color-scheme:dark){{{}}}", css(LIGHT_GROUND), css(DARK_GROUND))
+        }
+    };
+    format!("<style>{ground}</style><style>{MAIN_CSS}</style>")
+}
+
+/// What the window opens with, the same on Android and the Mac: the look in the page's head and,
+/// on Android, a web view that shows the window's own background (light or dark with the
+/// system) or the chosen theme's until the page draws, instead of white.
+fn shell_config() -> ShellConfig {
+    let theme = load_pref(&resolve_private_config_dir(), "theme")
+        .and_then(|t| UiTheme::parse(&t))
+        .unwrap_or(UiTheme::System);
+    let config = ShellConfig::new().with_custom_head(page_head(theme));
+    if !cfg!(target_os = "android") {
+        return config;
+    }
+    let ((r, g, b), alpha) = match theme {
+        UiTheme::Light => (LIGHT_GROUND, 255),
+        UiTheme::Dark => (DARK_GROUND, 255),
+        UiTheme::System => ((0, 0, 0), 0),
+    };
+    config.with_background_color((r, g, b, alpha))
+}
 
 fn main() {
     let _ = tracing_subscriber::fmt().with_env_filter("info").try_init();
 
     #[cfg(feature = "desktop")]
     {
-        use dioxus::desktop::{Config, LogicalSize, WindowBuilder};
+        use dioxus::desktop::{LogicalSize, WindowBuilder};
         let window = WindowBuilder::new()
             .with_title("GlideSend")
             .with_inner_size(LogicalSize::new(960.0, 680.0))
             .with_min_inner_size(LogicalSize::new(400.0, 560.0));
+        // A tap on one of GlideSend's notifications opens its chat, also when it starts the app.
+        crate::platform::listen_for_alert_taps();
         // Files the system opens in GlideSend: Finder's Share menu (through the share
         // extension) and Open With. They can come before the app is up, even as what starts it.
-        crate::platform::listen_for_alert_taps();
         // Whether the window is in front decides whether news comes as a notification.
-        let config = Config::new().with_window(window).with_custom_event_handler(|event, _| {
+        let config = shell_config().with_window(window).with_custom_event_handler(|event, _| {
             use dioxus::desktop::tao::event::{Event, WindowEvent};
             match event {
                 Event::Opened { urls } => crate::platform::hand_off_opened(
@@ -71,7 +117,7 @@ fn main() {
     }
 
     #[cfg(not(feature = "desktop"))]
-    dioxus::launch(App);
+    dioxus::LaunchBuilder::new().with_cfg(shell_config()).launch(App);
 }
 
 /// Picks the TCP port to receive on: 53317 when free, else the next free one. Another
@@ -391,6 +437,32 @@ fn App() -> Element {
             });
         }
 
+        // A Mac shows how far the bytes on their way are on the Dock icon: the bar of Android's
+        // transfer notification, there while they move.
+        if cfg!(target_os = "macos") {
+            spawn(async move {
+                let mut tick = tokio::time::interval(Duration::from_millis(500));
+                let mut shown = crate::notice::NO_BAR;
+                loop {
+                    tick.tick().await;
+                    let permille = {
+                        let st = app_state.peek();
+                        if crate::notice::needs_transfer_service(&st) {
+                            crate::notice::compose(&st, Instant::now()).map_or(crate::notice::NO_BAR, |n| n.permille)
+                        } else {
+                            crate::notice::NO_BAR
+                        }
+                    };
+                    // Waiting for an answer moves nothing: no bar.
+                    let permille = if permille < 0 { crate::notice::NO_BAR } else { permille };
+                    if permille != shown {
+                        crate::platform::show_dock_progress(permille);
+                        shown = permille;
+                    }
+                }
+            });
+        }
+
         while let Some(mut ev) = srv_rx.recv().await {
             // Photos and videos move to the gallery (Android, when on) before the chat shows
             // where they are; the move runs off the UI thread.
@@ -439,8 +511,21 @@ fn App() -> Element {
         }
     });
 
+    // Right after opening, what is on screen is simply there: entrance animations are for what
+    // comes later. The page and every row used to slide in at once. Opening ends a moment after
+    // the page has drawn, not after a fixed time: a phone starting cold draws late, and a window
+    // not on screen (hidden, a locked Mac) draws nothing until it shows.
+    use_future(move || async move {
+        let _ = document::eval(
+            "await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+             await new Promise((r) => setTimeout(r, 400));
+             return true;",
+        )
+        .await;
+        app_state.write().opening = false;
+    });
+
     rsx! {
-        document::Stylesheet { href: MAIN_CSS }
         AppShell { app_state }
     }
 }
@@ -960,6 +1045,8 @@ fn bootstrap_initial_state() -> AppState {
     state.own_name = own_name;
     state.lang_choice = lang_choice;
     state.system_lang = system_language().borrow().clone();
+    // Known before the first render when Android has already told, so it opens in its theme.
+    state.system_dark = *system_dark_mode().borrow();
     state.refresh_lang();
     state.theme = theme;
     state.quick_save = load_pref(&state.config_dir, "quick_save")
@@ -972,6 +1059,13 @@ fn bootstrap_initial_state() -> AppState {
     restore_save_folder(&mut state);
     state.keep_history = load_pref(&state.config_dir, "keep_history").as_deref() != Some("off");
     state.notifications = load_pref(&state.config_dir, "notifications").as_deref() != Some("off");
+    state.note_style = load_pref(&state.config_dir, "note_style")
+        .and_then(|s| crate::notice::NoteStyle::parse(&s))
+        .unwrap_or_default();
+    state.note_popup = load_pref(&state.config_dir, "note_popup").as_deref() != Some("off");
+    state.pinned = load_pref(&state.config_dir, "pinned")
+        .map(|keys| keys.split_whitespace().map(String::from).collect())
+        .unwrap_or_default();
     state.whats_new = whats_new;
     // Off until the user turns it on: a device nobody is sending to need not listen, announce or
     // keep the Wi-Fi passing multicast.

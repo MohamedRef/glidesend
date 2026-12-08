@@ -33,11 +33,29 @@ libc = "0.2"
 rfd = "0.15"
 sys-locale = "0.3"
 
-# Notifications on a Mac (UserNotifications), through the objc2 crates tao already uses.
+# Notifications and the Dock icon's progress bar on a Mac (UserNotifications, AppKit), through
+# the objc2 crates tao already uses.
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSBundle", "NSError", "NSString"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSApplication",
+    "NSControl",
+    "NSDockTile",
+    "NSImage",
+    "NSImageView",
+    "NSProgressIndicator",
+    "NSResponder",
+    "NSView",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSBundle",
+    "NSError",
+    "NSGeometry",
+    "NSString",
+] }
 objc2-user-notifications = { version = "0.3", default-features = false, features = [
     "std",
     "bitflags",

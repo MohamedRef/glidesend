@@ -247,6 +247,78 @@ pub struct Alert {
     pub peer: String,
 }
 
+/// How much a notification tells, chosen in Settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NoteStyle {
+    /// Who, what by name and size, the text itself; it opens up to several lines.
+    #[default]
+    Detailed,
+    /// Who and what in one short line.
+    Compact,
+    /// Who and what kind, without names or text.
+    Minimal,
+    /// Only that something came: not who, not what.
+    Private,
+}
+
+impl NoteStyle {
+    pub const ALL: [NoteStyle; 4] = [NoteStyle::Detailed, NoteStyle::Compact, NoteStyle::Minimal, NoteStyle::Private];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            NoteStyle::Detailed => "detailed",
+            NoteStyle::Compact => "compact",
+            NoteStyle::Minimal => "minimal",
+            NoteStyle::Private => "private",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|style| style.as_str() == value)
+    }
+}
+
+/// A notification as it goes out, in the chosen style.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shown {
+    pub title: String,
+    /// Empty for none.
+    pub body: String,
+    /// The body may open up to several lines.
+    pub expand: bool,
+}
+
+/// The longest a compact notification's line runs.
+const COMPACT_CHARS: usize = 60;
+
+impl Alert {
+    /// This alert in `style`.
+    pub fn shown(&self, style: NoteStyle, lang: UiLang) -> Shown {
+        let title = self.title.clone();
+        match style {
+            NoteStyle::Detailed => Shown { title, body: self.body.clone(), expand: true },
+            NoteStyle::Compact => {
+                let line = self.body.lines().next().unwrap_or("").trim_end_matches('…');
+                let mut body: String = line.chars().take(COMPACT_CHARS).collect();
+                if body.chars().count() < self.body.chars().count() {
+                    body.push('…');
+                }
+                Shown { title, body, expand: false }
+            }
+            NoteStyle::Minimal => Shown { title, body: String::new(), expand: false },
+            NoteStyle::Private => Shown {
+                title: "GlideSend".into(),
+                body: if lang == UiLang::Ar {
+                    "فيه جديد. افتح GlideSend تشوفه".into()
+                } else {
+                    "Something new. Open GlideSend to see it".into()
+                },
+                expand: false,
+            },
+        }
+    }
+}
+
 /// The longest a text's first line runs in a notification.
 const PREVIEW_CHARS: usize = 140;
 
@@ -729,5 +801,37 @@ mod tests {
         st.alert_arrival(done);
         st.alert_request(request);
         assert!(st.take_alerts().is_empty());
+    }
+
+    #[test]
+    fn each_notification_style_tells_as_much_as_it_says() {
+        let alert = Alert {
+            title: "Text from Mac".into(),
+            body: "The meeting moved to Thursday at six, room 4, bring the printed slides and the charger…".into(),
+            peer: "mac".into(),
+        };
+        let shown = |style| alert.shown(style, UiLang::En);
+
+        assert_eq!(shown(NoteStyle::Detailed), Shown { title: alert.title.clone(), body: alert.body.clone(), expand: true });
+        // One short line, still marked as cut.
+        let compact = shown(NoteStyle::Compact);
+        assert_eq!(compact.title, "Text from Mac");
+        assert_eq!(compact.body, "The meeting moved to Thursday at six, room 4, bring the prin…");
+        assert!(!compact.expand);
+        // A short body stays whole, without a mark.
+        let short = Alert { body: "hello".into(), ..alert.clone() };
+        assert_eq!(short.shown(NoteStyle::Compact, UiLang::En).body, "hello");
+        // Who and what, nothing of the text.
+        assert_eq!(shown(NoteStyle::Minimal), Shown { title: "Text from Mac".into(), body: String::new(), expand: false });
+        // Neither who nor what.
+        let private = shown(NoteStyle::Private);
+        assert_eq!(private.title, "GlideSend");
+        assert!(!private.body.contains("Mac") && !private.body.contains("meeting"));
+        assert!(!alert.shown(NoteStyle::Private, UiLang::Ar).body.contains("Mac"));
+
+        for style in NoteStyle::ALL {
+            assert_eq!(NoteStyle::parse(style.as_str()), Some(style));
+        }
+        assert_eq!(NoteStyle::parse("loud"), None);
     }
 }

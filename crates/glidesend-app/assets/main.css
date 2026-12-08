@@ -183,8 +183,12 @@ button:disabled {
   border-radius: 4px;
 }
 
-:hover::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--on-surface) 22%, transparent);
+/* Hover colours only where a pointer really hovers: a touch screen keeps :hover on the
+   last thing a finger touched, which then looks picked or stuck. */
+@media (hover: hover) {
+  :hover::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--on-surface) 22%, transparent);
+  }
 }
 
 ::-webkit-scrollbar-track {
@@ -266,13 +270,15 @@ button:disabled {
   pointer-events: none;
 }
 
-.rail-item:hover .nav-pill::after,
-.navbar-item:hover .nav-pill::after,
-.icon-btn:hover::after,
-.text-btn:hover::after,
-.elevated-btn:hover::after,
-.segment:hover::after {
-  opacity: 0.08;
+@media (hover: hover) {
+  .rail-item:hover .nav-pill::after,
+  .navbar-item:hover .nav-pill::after,
+  .icon-btn:hover::after,
+  .text-btn:hover::after,
+  .elevated-btn:hover::after,
+  .segment:hover::after {
+    opacity: 0.08;
+  }
 }
 
 .rail-item:active .nav-pill::after,
@@ -444,6 +450,21 @@ button:disabled {
     opacity: 1;
     transform: none;
   }
+}
+
+/* Right after the app opens, what is on screen is simply there. The animations end at once
+   rather than being switched off: switched back on, they would all play when opening ends. */
+.app.opening .tab,
+.app.opening .chat-pane,
+.app.opening .device-row,
+.app.opening .bubble,
+.app.opening .fast-card,
+.app.opening .selection-card,
+.app.opening .request-banner,
+.app.opening .scrim,
+.app.opening .dialog {
+  animation-duration: 0s;
+  animation-delay: 0s;
 }
 
 .fade-in {
@@ -657,8 +678,10 @@ button:disabled {
   padding: 0 16px 0 24px;
 }
 
-.elevated-btn:hover {
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px 2px rgba(0, 0, 0, 0.15);
+@media (hover: hover) {
+  .elevated-btn:hover {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px 2px rgba(0, 0, 0, 0.15);
+  }
 }
 
 .elevated-btn.primary {
@@ -1042,10 +1065,11 @@ button:disabled {
   cursor: pointer;
 }
 
+/* The whole name, on more lines when it needs them. */
 .me-alias-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .me-alias .icon {
@@ -1140,8 +1164,10 @@ button:disabled {
   cursor: pointer;
 }
 
-.send-chip:hover {
-  filter: brightness(0.96);
+@media (hover: hover) {
+  .send-chip:hover {
+    filter: brightness(0.96);
+  }
 }
 
 .send-chip .icon {
@@ -1165,8 +1191,10 @@ button:disabled {
   cursor: pointer;
 }
 
-.share-app-row:hover {
-  background: var(--surface-container);
+@media (hover: hover) {
+  .share-app-row:hover {
+    background: var(--surface-container);
+  }
 }
 
 .share-app-text {
@@ -1228,8 +1256,10 @@ button:disabled {
   gap: 4px;
 }
 
-.share-app-options .app-row:hover:not(:disabled) {
-  background: var(--secondary-container);
+@media (hover: hover) {
+  .share-app-options .app-row:hover:not(:disabled) {
+    background: var(--secondary-container);
+  }
 }
 
 .share-app-options .app-row:disabled {
@@ -1268,6 +1298,109 @@ button:disabled {
   flex: 1;
 }
 
+/* ---------- Picking devices, and the chips that filter the list ---------- */
+
+/* A long press picks a device; the bar takes the list's head while some are picked. */
+.pick-bar {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  border-radius: 16px;
+  margin-inline: 8px;
+  padding-inline: 4px;
+}
+
+.pick-bar .title-medium {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pick-bar {
+  margin-bottom: 8px;
+}
+
+.pick-bar .icon-btn {
+  color: inherit;
+}
+
+.pick-bar .icon-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.device-row.picked,
+.device-row.picked:hover {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+@media (hover: hover) {
+  .device-row.picked:hover {
+    background: color-mix(in srgb, var(--on-secondary-container) 8%, var(--secondary-container));
+  }
+}
+
+.device-avatar.picked {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* Held down on a phone: no callout, no text picked, the press is the app's. */
+.device-row {
+  -webkit-touch-callout: none;
+}
+
+.pin-mark {
+  transform: rotate(45deg);
+}
+
+.list-filters {
+  display: flex;
+  gap: 8px;
+  padding: 0 15px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filter-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 8px;
+  background: none;
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.filter-chip.on {
+  padding-inline-start: 8px;
+  border-color: transparent;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.filter-count {
+  font-size: 12px;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.list-empty {
+  padding: 28px 24px;
+  text-align: center;
+  color: var(--on-surface-variant);
+}
+
+.text-btn.danger {
+  color: var(--error);
+}
+
 .device-rows {
   display: flex;
   flex-direction: column;
@@ -1288,8 +1421,10 @@ button:disabled {
   animation: tile-in 240ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
-.device-row:hover {
-  background: var(--surface-container);
+@media (hover: hover) {
+  .device-row:hover {
+    background: var(--surface-container);
+  }
 }
 
 .device-row.selected {
@@ -1309,8 +1444,10 @@ button:disabled {
   cursor: default;
 }
 
-.device-row.placeholder:hover {
-  background: none;
+@media (hover: hover) {
+  .device-row.placeholder:hover {
+    background: none;
+  }
 }
 
 .device-avatar {
@@ -1380,14 +1517,13 @@ button:disabled {
   gap: 8px;
 }
 
+/* The whole name, on a second line when it needs one. */
 .device-row-title {
   flex: 1;
   min-width: 0;
   font-size: 16px;
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .device-row-time {
@@ -1647,8 +1783,10 @@ button:disabled {
   cursor: pointer;
 }
 
-.file-line.openable:hover {
-  background: color-mix(in srgb, var(--surface) 85%, transparent);
+@media (hover: hover) {
+  .file-line.openable:hover {
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+  }
 }
 
 .file-icon {
@@ -2351,8 +2489,10 @@ button:disabled {
   cursor: pointer;
 }
 
-.menu-item:hover {
-  background: var(--surface-container-high);
+@media (hover: hover) {
+  .menu-item:hover {
+    background: var(--surface-container-high);
+  }
 }
 
 .menu-check {
@@ -2377,8 +2517,10 @@ button:disabled {
   white-space: normal;
 }
 
-.chat-menu .menu-item:hover {
-  background: var(--surface-container-highest, var(--surface-container));
+@media (hover: hover) {
+  .chat-menu .menu-item:hover {
+    background: var(--surface-container-highest, var(--surface-container));
+  }
 }
 
 .menu-icon {
@@ -3341,8 +3483,10 @@ a {
   color: var(--on-surface-variant);
 }
 
-.tree-fold:hover {
-  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+@media (hover: hover) {
+  .tree-fold:hover {
+    background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+  }
 }
 
 .tree-fold.open svg {
@@ -3530,8 +3674,10 @@ a {
   cursor: pointer;
 }
 
-.release-head:hover {
-  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+@media (hover: hover) {
+  .release-head:hover {
+    background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+  }
 }
 
 .release-version {
@@ -3596,9 +3742,14 @@ a {
   cursor: pointer;
 }
 
-.forward-target:hover,
 .forward-target:focus-visible {
   background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+}
+
+@media (hover: hover) {
+  .forward-target:hover {
+    background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+  }
 }
 
 .forward-icon {

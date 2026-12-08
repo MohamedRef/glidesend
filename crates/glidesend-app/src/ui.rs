@@ -21,6 +21,7 @@ use crate::actions::{
 use crate::fit;
 use crate::fastmode::{on_fast_mode_network, FastInput, FastJoin, FastMode, JoinError, StopReason};
 use crate::icons::{Emblem, Ic, Icon};
+use crate::notice::NoteStyle;
 use crate::platform::{
     clipboard_text, copy_text, hosts_fast_mode, installed_apps, link_in, open_link, open_saved_location,
     own_apk, pick_files, pick_folder, pick_media, queue_app, queue_dropped, queue_own_apk, save_pref,
@@ -71,7 +72,7 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
                     if (e.target.closest && e.target.closest('input, textarea, select')) return;
                     if (e.key === 'Escape') {
                         const scrim = document.querySelector('.scrim, .menu-scrim');
-                        const target = scrim || document.querySelector('[data-decline]');
+                        const target = scrim || document.querySelector('[data-pick-close]') || document.querySelector('[data-decline]');
                         if (target) { target.click(); e.preventDefault(); }
                     } else if (e.key === 'Enter' && !document.querySelector('.scrim')) {
                         const accept = document.querySelector('[data-accept]:not([disabled])');
@@ -107,6 +108,7 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
     };
     let current_tab = st.tab;
     let banner = st.status_banner.clone();
+    let app_class = if st.opening { "app opening" } else { "app" };
     drop(st);
 
     let destinations = [
@@ -115,7 +117,7 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
     ];
 
     rsx! {
-        div { class: "app", "data-theme": "{theme}", dir: "{dir}", lang: if is_ar { "ar" } else { "en" },
+        div { class: "{app_class}", "data-theme": "{theme}", dir: "{dir}", lang: if is_ar { "ar" } else { "en" },
             nav { class: "rail",
                 div { class: "rail-title", "GlideSend" }
                 for (tab , icon , label) in destinations {
@@ -427,6 +429,8 @@ struct DeviceRow {
     /// A request from this device waits for an answer.
     asking: bool,
     favorite: bool,
+    /// Pinned to the top: its place among the pinned (0 first).
+    pinned: Option<usize>,
     /// Shown while the device is on the network: its model and how it is reached.
     model: Option<String>,
     https: Option<bool>,
@@ -437,6 +441,48 @@ struct DeviceRow {
     linked: bool,
 }
 
+/// Which devices the list shows: the chips above it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ListFilter {
+    All,
+    Online,
+    Favorites,
+}
+
+impl ListFilter {
+    fn shows(self, row: &DeviceRow) -> bool {
+        match self {
+            ListFilter::All => true,
+            ListFilter::Online => row.online,
+            ListFilter::Favorites => row.favorite,
+        }
+    }
+}
+
+/// How long a press lasts before it picks the device instead of opening it.
+const LONG_PRESS_MS: u64 = 450;
+
+/// Picks or unpicks `key`; picking ends with the last one unpicked.
+fn toggle_pick(mut picked: Signal<Option<Vec<String>>>, key: &str) {
+    let mut keys = picked.peek().clone().unwrap_or_default();
+    match keys.iter().position(|k| k == key) {
+        Some(i) => {
+            keys.remove(i);
+        }
+        None => keys.push(key.to_string()),
+    }
+    picked.set((!keys.is_empty()).then_some(keys));
+}
+
+/// A long press (or a right-click) starts picking with `key`, or adds it.
+fn start_pick(mut picked: Signal<Option<Vec<String>>>, key: &str) {
+    let mut keys = picked.peek().clone().unwrap_or_default();
+    if !keys.iter().any(|k| k == key) {
+        keys.push(key.to_string());
+    }
+    picked.set(Some(keys));
+}
+
 /// A transfer's percent for accessibility services, in steps of ten. Every change of what they
 /// read is an event to them; whole percents changed several times a second and kept them from
 /// ever seeing the screen settle.
@@ -444,7 +490,14 @@ fn spoken_percent(pct: f64) -> u32 {
     ((pct.clamp(0.0, 100.0) / 10.0).floor() * 10.0) as u32
 }
 
-fn device_rows(st: &AppState, now: Instant) -> Vec<DeviceRow> {
+/// How long the list offers Reconnect after a Fast Mode link drops; the chat offers it as long as
+/// nothing links the two.
+const RECONNECT_IN_LIST_SECS: u64 = 3 * 60;
+
+/// The devices, with what is going on first, then the pinned chats, then those on the network,
+/// then the rest; within each, the latest chat first. `wall` is the time now in seconds since
+/// 1970.
+fn device_rows(st: &AppState, now: Instant, wall: u64) -> Vec<DeviceRow> {
     let is_ar = st.lang == UiLang::Ar;
     let mut keys: Vec<&String> = st.peers.keys().chain(st.contacts.keys()).collect();
     keys.sort();
@@ -517,18 +570,25 @@ fn device_rows(st: &AppState, now: Instant) -> Vec<DeviceRow> {
             progress,
             asking,
             favorite: st.is_favorite(key),
+            pinned: st.pinned.iter().position(|k| k == key),
             model: dev.device_model.clone().filter(|m| !m.trim().is_empty()),
             https: st.peers.get(key.as_str()).map(|p| p.protocol == ProtocolType::Https),
-            reconnect: st.reconnect_offer(key).map(|e| e.hosted),
+            reconnect: st
+                .reconnect_offer(key)
+                .filter(|e| wall.saturating_sub(e.created) < RECONNECT_IN_LIST_SECS)
+                .map(|e| e.hosted),
             linked: st.link_with(key).is_some(),
         });
     }
     rows.sort_by(|a, b| {
+        // Pinned before the rest, the latest pinned first.
+        let pin = |r: &DeviceRow| r.pinned.map_or(usize::MAX, |rank| rank);
         b.asking
             .cmp(&a.asking)
             .then(b.busy.cmp(&a.busy))
-            .then(b.time.cmp(&a.time))
+            .then(pin(a).cmp(&pin(b)))
             .then(b.online.cmp(&a.online))
+            .then(b.time.cmp(&a.time))
             .then(a.alias.to_lowercase().cmp(&b.alias.to_lowercase()))
     });
     rows
@@ -589,7 +649,29 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
         tap_device(app_state, key);
     });
     let mut scan_open = use_signal(|| false);
+    // Reconnect leaves the list a few minutes after a link drops: while one may still be up, the
+    // list looks again every half minute.
+    let mut list_clock = use_signal(crate::state::unix_now);
+    use_future(move || async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(30));
+        loop {
+            tick.tick().await;
+            let wall = crate::state::unix_now();
+            let offered = app_state
+                .peek()
+                .link_events
+                .iter()
+                .any(|e| !e.connected && wall.saturating_sub(e.created) <= RECONNECT_IN_LIST_SECS + 30);
+            if offered {
+                list_clock.set(wall);
+            }
+        }
+    });
     let info_for = use_signal(|| None::<String>);
+    // Devices picked by a long press (None: not picking), the chip that filters the list, and
+    // the question before picked chats are deleted.
+    let mut picked = use_signal(|| None::<Vec<String>>);
+    let mut filter = use_signal(|| ListFilter::All);
     let mut show_info = use_signal(|| false);
     // Renaming this device from its card: the name being typed, while the field is open.
     let mut renaming = use_signal(|| None::<String>);
@@ -613,12 +695,20 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
     let discovery_off = st.discovery_error.is_some();
     let has_queue = !st.queue.is_empty();
     let open = st.open_chat.clone();
-    let rows = device_rows(&st, Instant::now());
+    let all_rows = device_rows(&st, Instant::now(), list_clock().max(crate::state::unix_now()));
     let fast_running = st.fast_mode.is_running();
     let fast_join = st.fast_join.clone();
     // Joined from a scanned code, this phone keeps its own Wi-Fi beside the Fast Mode network.
     let on_phone_network = !fast_running && !fast_join.is_active() && on_fast_mode_network(&st.local_ips);
     drop(st);
+
+    let online_count = all_rows.iter().filter(|r| r.online).count();
+    let favorite_count = all_rows.iter().filter(|r| r.favorite).count();
+    let any_rows = !all_rows.is_empty();
+    let shown = filter();
+    let rows: Vec<DeviceRow> = all_rows.into_iter().filter(|r| shown.shows(r)).collect();
+    let picking = picked();
+    let visible_keys: Vec<String> = rows.iter().map(|r| r.key.clone()).collect();
 
     // Receiving off is the user's choice, not a failure: the server's error only counts while on.
     let server_error = server_error.filter(|_| receiving);
@@ -891,6 +981,9 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 SelectionCard { app_state }
             }
 
+            if let Some(keys) = picking.clone() {
+                PickBar { app_state, picked, keys, visible: visible_keys.clone() }
+            } else {
             div { class: "devices-head",
                 div { class: "title-medium", {tr(is_ar, "الأجهزة", "Devices")} }
                 button {
@@ -963,6 +1056,37 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                     }
                 }
             }
+            }
+
+            if any_rows {
+                div { class: "list-filters", role: "tablist",
+                    for (choice, ar, en, count) in [
+                        (ListFilter::All, "الكل", "All", None),
+                        (ListFilter::Online, "أونلاين", "Online", Some(online_count)),
+                        (ListFilter::Favorites, "المفضلة", "Favorites", Some(favorite_count)),
+                    ] {
+                        button {
+                            key: "{en}",
+                            class: if shown == choice { "filter-chip on" } else { "filter-chip" },
+                            role: "tab",
+                            "aria-selected": if shown == choice { "true" } else { "false" },
+                            "data-filter": "{en}",
+                            onclick: move |_| {
+                                // What is picked stays what is shown.
+                                filter.set(choice);
+                                picked.set(None);
+                            },
+                            if shown == choice {
+                                Icon { name: Ic::Check, size: 18 }
+                            }
+                            span { {tr(is_ar, ar, en)} }
+                            if let Some(n) = count {
+                                span { class: "filter-count", "{n}" }
+                            }
+                        }
+                    }
+                }
+            }
 
             if discovery_off && receiving {
                 div { class: "notice",
@@ -992,7 +1116,19 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 }
             }
 
-            if rows.is_empty() {
+            if rows.is_empty() && any_rows {
+                div { class: "list-empty",
+                    if shown == ListFilter::Favorites {
+                        {if cfg!(any(target_os = "android", target_os = "ios")) {
+                            tr(is_ar, "مفيش مفضلة لسه. دوس مطوّل على جهاز وبعدين على القلب.", "No favorites yet. Long-press a device, then tap the heart.")
+                        } else {
+                            tr(is_ar, "مفيش مفضلة لسه. دوس كليك يمين على جهاز وبعدين على القلب.", "No favorites yet. Right-click a device, then click the heart.")
+                        }}
+                    } else {
+                        {tr(is_ar, "مفيش أجهزة على الشبكة دلوقتي.", "No devices on the network right now.")}
+                    }
+                }
+            } else if rows.is_empty() {
                 div { class: "device-row placeholder",
                     span { class: "device-avatar cycling",
                         Icon { name: Ic::Mobile, size: 28 }
@@ -1008,7 +1144,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
             } else {
                 div { class: "device-rows",
                     for row in rows {
-                        DeviceRowView { key: "{row.key}", app_state, selected: open.as_deref() == Some(row.key.as_str()), row, info_for, fast_open, scan_open }
+                        DeviceRowView { key: "{row.key}", app_state, selected: open.as_deref() == Some(row.key.as_str()), row, info_for, fast_open, scan_open, picked }
                     }
                 }
             }
@@ -1049,6 +1185,221 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
     }
 }
 
+/// The bar over the list while devices are picked: how many, and what to do with them all at
+/// once. Back, Escape or the cross ends picking.
+#[component]
+fn PickBar(
+    app_state: Signal<AppState>,
+    mut picked: Signal<Option<Vec<String>>>,
+    keys: Vec<String>,
+    visible: Vec<String>,
+) -> Element {
+    let mut confirm_delete = use_signal(|| false);
+    let st = app_state.read();
+    let is_ar = st.lang == UiLang::Ar;
+    let all_favorite = keys.iter().all(|k| st.is_favorite(k));
+    let all_pinned = keys.iter().all(|k| st.pinned.contains(k));
+    let any_online = keys.iter().any(|k| st.peers.contains_key(k.as_str()));
+    drop(st);
+    let count = keys.len();
+    let all_picked = visible.iter().all(|k| keys.contains(k));
+    let send_keys = keys.clone();
+    let fav_keys = keys.clone();
+    let pin_keys = keys.clone();
+    let delete_keys = keys.clone();
+    rsx! {
+        div { class: "devices-head pick-bar",
+            button {
+                class: "icon-btn",
+                "data-back": "2",
+                "data-pick-close": "",
+                title: tr(is_ar, "خلّص التحديد", "Done"),
+                onclick: move |_| picked.set(None),
+                Icon { name: Ic::Close }
+            }
+            div { class: "title-medium", "aria-live": "polite",
+                if is_ar { "اخترت {count}" } else { "{count} selected" }
+            }
+            if !all_picked {
+                button {
+                    class: "icon-btn",
+                    title: tr(is_ar, "اختار الكل", "Select all"),
+                    onclick: move |_| picked.set(Some(visible.clone())),
+                    Icon { name: Ic::SelectAll }
+                }
+            }
+            button {
+                class: "icon-btn",
+                "data-pick-send": "",
+                disabled: !any_online,
+                title: if any_online {
+                    tr(is_ar, "ابعت ملفات للأجهزة دي", "Send files to them")
+                } else {
+                    tr(is_ar, "مفيش منهم حد على الشبكة", "None of them is on the network")
+                },
+                onclick: move |_| send_to_picked(app_state, picked, send_keys.clone()),
+                Icon { name: Ic::Send }
+            }
+            button {
+                class: if all_favorite { "icon-btn selected" } else { "icon-btn" },
+                "data-pick-favorite": "",
+                title: if all_favorite {
+                    tr(is_ar, "شيل من المفضلة", "Remove from favorites")
+                } else {
+                    tr(is_ar, "ضيف للمفضلة", "Add to favorites")
+                },
+                onclick: move |_| favorite_picked(app_state, picked, &fav_keys),
+                Icon { name: if all_favorite { Ic::Favorite } else { Ic::FavoriteBorder } }
+            }
+            button {
+                class: if all_pinned { "icon-btn selected" } else { "icon-btn" },
+                "data-pick-pin": "",
+                title: if all_pinned { tr(is_ar, "شيل التثبيت", "Unpin") } else { tr(is_ar, "ثبّت فوق", "Pin to the top") },
+                onclick: move |_| pin_picked(app_state, picked, &pin_keys),
+                Icon { name: Ic::Pin }
+            }
+            button {
+                class: "icon-btn",
+                "data-pick-delete": "",
+                title: tr(is_ar, "امسح", "Delete"),
+                onclick: move |_| confirm_delete.set(true),
+                Icon { name: Ic::Delete }
+            }
+        }
+        if confirm_delete() {
+            div { class: "scrim", "data-back": "2", onclick: move |_| confirm_delete.set(false),
+                div { class: "dialog", onclick: move |ev| ev.stop_propagation(),
+                    div { class: "dialog-title",
+                        if count == 1 {
+                            {tr(is_ar, "تمسح المحادثة دي؟", "Delete this chat?")}
+                        } else if is_ar {
+                            "تمسح {count} محادثات؟"
+                        } else {
+                            "Delete {count} chats?"
+                        }
+                    }
+                    div { class: "muted",
+                        {tr(
+                            is_ar,
+                            "الرسايل هتتمسح من الجهاز ده، والملفات نفسها هتفضل مكانها. الأجهزة اللي على الشبكة أو في المفضلة هتفضل في القايمة من غير رسايل.",
+                            "Their messages go from this device; the files themselves stay where they are. Devices on the network or in your favorites stay in the list, without messages.",
+                        )}
+                    }
+                    div { class: "dialog-actions",
+                        button { class: "text-btn", onclick: move |_| confirm_delete.set(false), {tr(is_ar, "إلغاء", "Cancel")} }
+                        button {
+                            class: "text-btn danger",
+                            "data-confirm-delete": "",
+                            onclick: move |_| {
+                                confirm_delete.set(false);
+                                delete_picked(app_state, picked, &delete_keys);
+                            },
+                            {tr(is_ar, "امسح", "Delete")}
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Sends to the picked devices on the network the files waiting in the card, or, with none,
+/// the files picked now.
+fn send_to_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec<String>>>, keys: Vec<String>) {
+    spawn(async move {
+        let (online, waiting, is_ar) = {
+            let st = app_state.peek();
+            let online: Vec<String> = keys.iter().filter(|k| st.peers.contains_key(k.as_str())).cloned().collect();
+            let waiting = if st.web_share_active { Vec::new() } else { st.queue.clone() };
+            (online, waiting, st.lang == UiLang::Ar)
+        };
+        if online.is_empty() {
+            return;
+        }
+        let files = if waiting.is_empty() { pick_files().await } else { waiting.clone() };
+        if files.is_empty() {
+            return;
+        }
+        if !waiting.is_empty() {
+            app_state.write().queue.clear();
+        }
+        picked.set(None);
+        for key in &online {
+            send_files(app_state, key.clone(), files.clone());
+        }
+        if let [only] = online.as_slice() {
+            open_chat(app_state, only.clone());
+            return;
+        }
+        let left_out = keys.len() - online.len();
+        let mut note = if is_ar {
+            format!("بيبعت لـ {} أجهزة.", online.len())
+        } else {
+            format!("Sending to {} devices.", online.len())
+        };
+        if left_out > 0 {
+            note.push_str(&if is_ar {
+                format!(" {left_out} مش على الشبكة ماتبعتلهمش.")
+            } else {
+                format!(" {left_out} off the network were left out.")
+            });
+        }
+        app_state.write().status_banner = Some(note);
+    });
+}
+
+/// Adds the picked devices to the favorites, or takes them off when all are.
+fn favorite_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec<String>>>, keys: &[String]) {
+    {
+        let mut st = app_state.write();
+        let is_ar = st.lang == UiLang::Ar;
+        let on = st.toggle_favorites(keys);
+        save_favorites(&st);
+        st.status_banner = Some(
+            if on {
+                tr(is_ar, "اتضافوا للمفضلة.", "Added to favorites.")
+            } else {
+                tr(is_ar, "اتشالوا من المفضلة.", "Removed from favorites.")
+            }
+            .to_string(),
+        );
+    }
+    sync_quick_save(app_state);
+    picked.set(None);
+}
+
+/// Pins the picked chats to the top of the list, or unpins them when all are.
+fn pin_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec<String>>>, keys: &[String]) {
+    {
+        let mut st = app_state.write();
+        let is_ar = st.lang == UiLang::Ar;
+        let on = st.toggle_pins(keys);
+        save_pref(&st.config_dir, "pinned", &st.pinned.join(" "));
+        st.status_banner =
+            Some(if on { tr(is_ar, "اتثبتت فوق.", "Pinned to the top.") } else { tr(is_ar, "اتشال التثبيت.", "Unpinned.") }.to_string());
+    }
+    picked.set(None);
+}
+
+/// Deletes the picked chats (see [`AppState::delete_chats`]).
+fn delete_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec<String>>>, keys: &[String]) {
+    {
+        let mut st = app_state.write();
+        let is_ar = st.lang == UiLang::Ar;
+        st.delete_chats(keys);
+        crate::actions::save_history(&st);
+        save_auto_copy(&st);
+        save_pref(&st.config_dir, "pinned", &st.pinned.join(" "));
+        st.status_banner = Some(match (keys.len(), is_ar) {
+            (1, true) => "اتمسحت المحادثة.".to_string(),
+            (1, false) => "Chat deleted.".to_string(),
+            (n, true) => format!("اتمسحت {n} محادثات."),
+            (n, false) => format!("{n} chats deleted."),
+        });
+    }
+    picked.set(None);
+}
+
 #[component]
 fn DeviceRowView(
     app_state: Signal<AppState>,
@@ -1057,24 +1408,74 @@ fn DeviceRowView(
     mut info_for: Signal<Option<String>>,
     mut fast_open: Signal<bool>,
     mut scan_open: Signal<bool>,
+    picked: Signal<Option<Vec<String>>>,
 ) -> Element {
+    // A press in progress (its number, 0 for none), and whether it became a long press: the
+    // click that follows a long press is not a tap.
+    let mut press = use_signal(|| 0u64);
+    let mut held = use_signal(|| false);
     let key = row.key.clone();
+    let press_key = row.key.clone();
+    let menu_key = row.key.clone();
     let info_key = row.key.clone();
     let is_ar = app_state.read().lang == UiLang::Ar;
     let time = row.time.map(|t| clock(t, is_ar));
     let spoken_line = row.spoken.is_some();
-    let class = match (selected, row.asking) {
-        (true, _) => "device-row selected",
-        (false, true) => "device-row asking",
+    let picking = picked.read().is_some();
+    let is_picked = picked.read().as_ref().is_some_and(|keys| keys.contains(&row.key));
+    let class = match (is_picked, selected, row.asking) {
+        (true, _, _) => "device-row picked",
+        (false, true, _) => "device-row selected",
+        (false, false, true) => "device-row asking",
         _ => "device-row",
     };
     rsx! {
         div { class: "device-row-wrap",
         button {
             class,
-            onclick: move |_| tap_device(app_state, key.clone()),
-            span { class: "device-avatar",
-                Icon { name: row.icon, size: 28 }
+            "aria-pressed": picking.then_some(if is_picked { "true" } else { "false" }),
+            onclick: move |_| {
+                if held() {
+                    held.set(false);
+                } else if picked.peek().is_some() {
+                    toggle_pick(picked, &key);
+                } else {
+                    tap_device(app_state, key.clone());
+                }
+            },
+            // Held down: the device is picked, as in a chat list. A right-click picks it at once.
+            onpointerdown: move |ev| {
+                held.set(false);
+                if ev.trigger_button().is_some_and(|b| b != dioxus::html::input_data::MouseButton::Primary) {
+                    return;
+                }
+                static PRESSES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                let n = PRESSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                press.set(n);
+                let key = press_key.clone();
+                spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(LONG_PRESS_MS)).await;
+                    if *press.peek() == n {
+                        press.set(0);
+                        held.set(true);
+                        start_pick(picked, &key);
+                    }
+                });
+            },
+            onpointerup: move |_| press.set(0),
+            onpointercancel: move |_| press.set(0),
+            onpointerleave: move |_| press.set(0),
+            oncontextmenu: move |ev| {
+                ev.prevent_default();
+                press.set(0);
+                start_pick(picked, &menu_key);
+            },
+            span { class: if is_picked { "device-avatar picked" } else { "device-avatar" },
+                if is_picked {
+                    Icon { name: Ic::Check, size: 28 }
+                } else {
+                    Icon { name: row.icon, size: 28 }
+                }
                 if row.online {
                     span { class: "online-dot" }
                 }
@@ -1082,6 +1483,11 @@ fn DeviceRowView(
             span { class: "device-row-body",
                 span { class: "device-row-top",
                     span { class: "device-row-title", "{row.alias}" }
+                    if row.pinned.is_some() {
+                        span { class: "fav-mark pin-mark", title: tr(is_ar, "متثبتة فوق", "Pinned"),
+                            Icon { name: Ic::Pin, size: 14 }
+                        }
+                    }
                     if row.favorite {
                         span { class: "fav-mark", title: tr(is_ar, "في المفضلة", "In favorites"),
                             Icon { name: Ic::Favorite, size: 14 }
@@ -1122,7 +1528,7 @@ fn DeviceRowView(
         }
         // Connect again from the list too: the code shown again, or the scanner. The chat and
         // its history stay the device's.
-        if let Some(hosted) = row.reconnect {
+        if let Some(hosted) = row.reconnect.filter(|_| !picking) {
             button {
                 class: "row-again",
                 title: if hosted { tr(is_ar, "اعرض الكود تاني", "Show your code again") } else { tr(is_ar, "صوّر الكود تاني", "Scan the code again") },
@@ -1142,7 +1548,7 @@ fn DeviceRowView(
         }
         // Linked now: end the link from the list too, as the chat's Fast Mode switch does. Not
         // while a transfer with it runs (that would cut it).
-        if row.linked {
+        if row.linked && !picking {
             button {
                 class: "row-again row-unlink",
                 disabled: row.busy,
@@ -1161,11 +1567,13 @@ fn DeviceRowView(
                 span { {tr(is_ar, "اقطع الاتصال", "Disconnect")} }
             }
         }
-        button {
-            class: "icon-btn row-info",
-            title: tr(is_ar, "معلومات الجهاز", "Device info"),
-            onclick: move |_| info_for.set(Some(info_key.clone())),
-            Icon { name: Ic::Info, size: 20 }
+        if !picking {
+            button {
+                class: "icon-btn row-info",
+                title: tr(is_ar, "معلومات الجهاز", "Device info"),
+                onclick: move |_| info_for.set(Some(info_key.clone())),
+                Icon { name: Ic::Info, size: 20 }
+            }
         }
         }
     }
@@ -4572,6 +4980,8 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
     let save_to_gallery = st.save_to_gallery;
     let keep_history = st.keep_history;
     let notifications = st.notifications;
+    let note_style = st.note_style;
+    let note_popup = st.note_popup;
     let receive_link = st.receive_link;
     let device_type = st.self_info.device_type;
     let device_model_now = st.self_info.device_model.clone().unwrap_or_default();
@@ -4647,6 +5057,41 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                             crate::platform::prepare_notifications();
                         }
                     },
+                }
+                if notifications {
+                    SettingsEntry {
+                        label: tr(is_ar, "شكل الإشعار", "Notification style"),
+                        description: note_style_hint(note_style, is_ar),
+                        select {
+                            class: "dropdown",
+                            "data-note-style": "",
+                            value: note_style.as_str(),
+                            onchange: move |ev| {
+                                if let Some(next) = NoteStyle::parse(&ev.value()) {
+                                    let mut s = app_state.write();
+                                    s.note_style = next;
+                                    save_pref(&s.config_dir, "note_style", next.as_str());
+                                }
+                            },
+                            for style in NoteStyle::ALL {
+                                option { value: style.as_str(), selected: style == note_style, {note_style_name(style, is_ar)} }
+                            }
+                        }
+                    }
+                    BooleanEntry {
+                        label: tr(is_ar, "تظهر على الشاشة بصوت", "Pop up with sound"),
+                        description: tr(
+                            is_ar,
+                            "لو مقفولة، الإشعارات بتروح لقايمة الإشعارات من غير صوت",
+                            "Off: they go quietly to the notification list",
+                        ),
+                        value: note_popup,
+                        on_change: move |v: bool| {
+                            let mut st = app_state.write();
+                            st.note_popup = v;
+                            save_pref(&st.config_dir, "note_popup", if v { "on" } else { "off" });
+                        },
+                    }
                 }
             }
 
@@ -4893,6 +5338,30 @@ fn BooleanEntry(
                 }
             }
         }
+    }
+}
+
+/// A notification style's name in Settings.
+fn note_style_name(style: NoteStyle, is_ar: bool) -> &'static str {
+    match style {
+        NoteStyle::Detailed => tr(is_ar, "بالتفاصيل", "Detailed"),
+        NoteStyle::Compact => tr(is_ar, "مختصر", "Compact"),
+        NoteStyle::Minimal => tr(is_ar, "بسيط", "Minimal"),
+        NoteStyle::Private => tr(is_ar, "خاص", "Private"),
+    }
+}
+
+/// What a notification in `style` tells, under its name in Settings.
+fn note_style_hint(style: NoteStyle, is_ar: bool) -> &'static str {
+    match style {
+        NoteStyle::Detailed => tr(
+            is_ar,
+            "مين بعت، وأسماء الملفات وحجمها، ونص الرسالة، وتتفتح لأكتر من سطر",
+            "Who sent it, file names and sizes, the text itself; it opens up to more lines",
+        ),
+        NoteStyle::Compact => tr(is_ar, "مين بعت وسطر واحد قصير", "Who sent it and one short line"),
+        NoteStyle::Minimal => tr(is_ar, "مين بعت وإيه، من غير أسماء ولا نص", "Who sent what, without names or text"),
+        NoteStyle::Private => tr(is_ar, "بس إن فيه جديد: لا مين ولا إيه", "Only that something came: not who, not what"),
     }
 }
 
@@ -5355,6 +5824,101 @@ fn first_chars(text: &str, n: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Devices on the network come first, the latest chat first among them; then the rest.
+    /// Reconnect leaves a row a few minutes after the link dropped, and stays in the chat.
+    #[test]
+    fn the_list_puts_devices_on_the_network_first_and_lets_reconnect_go() {
+        use crate::state::LinkEvent;
+        use glidesend_core::model::PROTOCOL_VERSION;
+        let device = |alias: &str| PeerDevice {
+            alias: alias.into(),
+            version: PROTOCOL_VERSION.into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: alias.to_lowercase().replace(' ', "-"),
+            ip: IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
+            port: DEFAULT_PORT,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let me = device("Me");
+        let me = glidesend_core::RegisterDto {
+            alias: me.alias,
+            version: me.version,
+            device_model: None,
+            device_type: None,
+            fingerprint: me.fingerprint,
+            port: DEFAULT_PORT,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let mut st = AppState::new("/cfg".into(), me, Vec::new(), "/dl".into());
+        for alias in ["Old Mac", "Tab", "Phone"] {
+            st.remember(device(alias));
+        }
+        for alias in ["Tab", "Phone"] {
+            st.peers.insert(device(alias).fingerprint, device(alias));
+        }
+        let wall = 1_800_000_000;
+        let event = |peer: &str, connected: bool, ago: u64| LinkEvent {
+            peer: peer.into(),
+            connected,
+            hosted: true,
+            created: wall - ago,
+        };
+        // The Mac, off the network, has the latest chat; the tablet's link dropped 4 min ago.
+        st.link_events = vec![event("tab", false, 4 * 60), event("phone", true, 100), event("old-mac", false, 10)];
+
+        let rows = device_rows(&st, Instant::now(), wall);
+        let order: Vec<&str> = rows.iter().map(|r| r.key.as_str()).collect();
+        assert_eq!(order, ["phone", "tab", "old-mac"]);
+        let reconnect = |key: &str| rows.iter().find(|r| r.key == key).unwrap().reconnect;
+        assert_eq!(reconnect("old-mac"), Some(true), "a link that just dropped is offered again");
+        assert_eq!(reconnect("tab"), None, "minutes later the list lets it go");
+        assert!(st.reconnect_offer("tab").is_some(), "the chat still offers it");
+
+        // A pinned chat comes before the devices on the network, the latest pinned first.
+        st.pinned = vec!["old-mac".into(), "tab".into()];
+        let order: Vec<String> = device_rows(&st, Instant::now(), wall).into_iter().map(|r| r.key).collect();
+        assert_eq!(order, ["old-mac", "tab", "phone"]);
+    }
+
+    /// The chips above the list show every device, those on the network, or the favorites.
+    #[test]
+    fn the_chips_filter_the_list() {
+        let row = |key: &str, online: bool, favorite: bool, pinned: Option<usize>, time: u64| DeviceRow {
+            key: key.into(),
+            alias: key.into(),
+            icon: Ic::Mobile,
+            online,
+            address: None,
+            line: String::new(),
+            time: Some(time),
+            busy: false,
+            spoken: None,
+            progress: None,
+            asking: false,
+            favorite,
+            pinned,
+            model: None,
+            https: None,
+            reconnect: None,
+            linked: false,
+        };
+        let rows = [
+            row("phone", true, false, None, 50),
+            row("old-pc", false, true, Some(1), 10),
+            row("tv", false, false, Some(0), 5),
+            row("tab", true, true, None, 90),
+        ];
+        let shown = |filter: ListFilter| -> Vec<&str> {
+            rows.iter().filter(|r| filter.shows(r)).map(|r| r.key.as_str()).collect()
+        };
+        assert_eq!(shown(ListFilter::Online), ["phone", "tab"]);
+        assert_eq!(shown(ListFilter::Favorites), ["old-pc", "tab"]);
+        assert_eq!(shown(ListFilter::All).len(), 4);
+    }
 
     /// Back closed the whole app from the scanner and from a chat. Every layer a person closes
     /// must carry its `data-back` rank (see `install_back`), or Back walks past it out of the app.
