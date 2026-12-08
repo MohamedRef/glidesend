@@ -8,6 +8,9 @@
   headless device named after its operating system.
 - **The README has screenshots** (`docs/screenshots/`), taken from a demo setup with made-up
   devices, and is reorganised: features, performance, security, install, build and layout.
+- **Debug builds can draw a phone's screens on a computer:** `GLIDESEND_DEV_PHONE="name|model"`
+  shows that name and model on the top card, the App tile and Send GlideSend, as Android does.
+  The README's phone-size screenshots use it.
 
 ## 0.5.29 (2026-12-08)
 
