@@ -10,12 +10,18 @@ import android.content.Intent
 import android.os.Build
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Posts the news of something received while GlideSend is not on screen. Rust composes the words. */
+/**
+ * Posts the news of something received while GlideSend is not on screen. Rust composes the words
+ * in the style chosen in Settings, and says how it goes out.
+ */
 object Notifier {
     // High importance, so that each one pops up on screen. A channel's importance cannot change
     // once made: 0.5.23's quieter channel (status bar only) is removed and this one replaces it.
     private const val CHANNEL_ID = "glidesend_arrivals"
     private const val OLD_CHANNEL_ID = "glidesend_received"
+
+    // With "Pop up with sound" off: into the list only, without a sound.
+    private const val QUIET_CHANNEL_ID = "glidesend_arrivals_quiet"
 
     /** The device whose chat a tap on the notification opens, in the intent that opens the app. */
     private const val EXTRA_CHAT = "dev.glidesend.app.OPEN_CHAT"
@@ -23,8 +29,12 @@ object Notifier {
     // Clear of the transfer service's own notification id.
     private val nextId = AtomicInteger(2000)
 
+    /**
+     * `how` lists words: "expand" lets a long body open up to several lines, "popup" sends it on
+     * the channel that pops up with a sound. An empty `body` shows the title alone.
+     */
     @android.annotation.TargetApi(Build.VERSION_CODES.O)
-    fun post(activity: Activity, title: String, body: String, peer: String): String {
+    fun post(activity: Activity, title: String, body: String, peer: String, how: String): String {
         if (activity.hasWindowFocus()) return "in-front"
         // Channels came with Android 8, as for the transfer notification.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return "old"
@@ -33,20 +43,31 @@ object Notifier {
             if (manager.getNotificationChannel(OLD_CHANNEL_ID) != null) {
                 manager.deleteNotificationChannel(OLD_CHANNEL_ID)
             }
-            if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            val words = how.split(',')
+            val popup = "popup" in words
+            val channel = if (popup) CHANNEL_ID else QUIET_CHANNEL_ID
+            if (manager.getNotificationChannel(channel) == null) {
                 manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "Received", NotificationManager.IMPORTANCE_HIGH).apply {
-                        description = "Requests, files and texts that arrive while GlideSend is in the background"
+                    if (popup) {
+                        NotificationChannel(CHANNEL_ID, "Received", NotificationManager.IMPORTANCE_HIGH).apply {
+                            description = "Requests, files and texts that arrive while GlideSend is in the background"
+                        }
+                    } else {
+                        NotificationChannel(QUIET_CHANNEL_ID, "Received quietly", NotificationManager.IMPORTANCE_LOW).apply {
+                            description = "The same, without popping up or a sound"
+                        }
                     },
                 )
             }
-            val builder = Notification.Builder(activity, CHANNEL_ID)
+            val builder = Notification.Builder(activity, channel)
                 .setSmallIcon(R.drawable.ic_stat_glidesend)
                 .setContentTitle(title)
-                .setContentText(body)
-                .setStyle(Notification.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_MESSAGE)
+            if (body.isNotEmpty()) {
+                builder.setContentText(body)
+                if ("expand" in words) builder.setStyle(Notification.BigTextStyle().bigText(body))
+            }
             val id = nextId.getAndIncrement()
             openChat(activity, id, peer)?.let { builder.setContentIntent(it) }
             manager.notify(id, builder.build())

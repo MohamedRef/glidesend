@@ -79,7 +79,7 @@ PROGUARD_RULES = """
     public java.lang.String glideSendDocRemove(java.lang.String, java.lang.String);
     public java.lang.String glideSendDocList(java.lang.String);
     public java.lang.String glideSendCopyLongText(java.lang.String);
-    public java.lang.String glideSendNotify(java.lang.String, java.lang.String, java.lang.String);
+    public java.lang.String glideSendNotify(java.lang.String, java.lang.String, java.lang.String, java.lang.String);
     public java.lang.String glideSendDocFree(java.lang.String);
 }
 """
@@ -314,8 +314,11 @@ def patch_gradle(app_dir: Path) -> None:
 
     rules = app_dir / "proguard-rules.pro"
     current = rules.read_text(encoding="utf-8") if rules.exists() else ""
-    if PROGUARD_MARKER not in current:
-        rules.write_text(current.rstrip() + "\n" + PROGUARD_RULES, encoding="utf-8")
+    # The block goes last; one from an older build (a method's arguments changed) is replaced,
+    # or R8 would strip what Rust now calls.
+    if PROGUARD_RULES.strip() not in current:
+        kept = current.split(PROGUARD_MARKER)[0]
+        rules.write_text(kept.rstrip() + "\n" + PROGUARD_RULES, encoding="utf-8")
 
 
 def patch_main_activity(main_kt_path: Path) -> None:
@@ -512,7 +515,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
     // A received text too long for the clipboard as text (Rust, platform.rs `copy_any_text`).
     fun glideSendCopyLongText(text: String): String = ClipText.copyAsFile(this, text)
 
-    fun glideSendNotify(title: String, body: String, peer: String): String = Notifier.post(this, title, body, peer)
+    fun glideSendNotify(title: String, body: String, peer: String, how: String): String = Notifier.post(this, title, body, peer, how)
 
     fun glideSendDocFree(tree: String): String = SaveFolder.freeSpace(this, tree)
 
