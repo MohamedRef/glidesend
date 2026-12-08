@@ -26,6 +26,14 @@ struct Cli {
     #[arg(long, help = "Use plain HTTP instead of HTTPS")]
     no_https: bool,
 
+    /// The model other devices show for this one (the operating system's name by default)
+    #[arg(long)]
+    device_model: Option<String>,
+
+    /// What other devices show this one as: mobile, desktop, web, headless or server
+    #[arg(long, default_value = "headless", value_parser = parse_device_type)]
+    device_type: DeviceType,
+
     #[command(subcommand)]
     command: Commands,
 }
@@ -113,6 +121,17 @@ async fn main() {
     }
 }
 
+fn parse_device_type(name: &str) -> Result<DeviceType, String> {
+    match name.to_ascii_lowercase().as_str() {
+        "mobile" => Ok(DeviceType::Mobile),
+        "desktop" => Ok(DeviceType::Desktop),
+        "web" => Ok(DeviceType::Web),
+        "headless" => Ok(DeviceType::Headless),
+        "server" => Ok(DeviceType::Server),
+        _ => Err(format!("{name}: use mobile, desktop, web, headless or server")),
+    }
+}
+
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt().with_env_filter("info").init();
     let cli = Cli::parse();
@@ -123,8 +142,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let self_info = RegisterDto {
         alias: cli.alias.clone(),
         version: PROTOCOL_VERSION.to_string(),
-        device_model: Some(std::env::consts::OS.to_string()),
-        device_type: Some(DeviceType::Headless),
+        device_model: Some(cli.device_model.clone().unwrap_or_else(|| std::env::consts::OS.to_string())),
+        device_type: Some(cli.device_type),
         fingerprint: identity.fingerprint.clone(),
         port: cli.port,
         protocol,
