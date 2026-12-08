@@ -1,10 +1,12 @@
-# Fast Mode (a direct Wi-Fi link, like SHAREit)
+# Fast Mode
 
-Status: **built and tried on an Android tablet** (Samsung SM-X730, Android 17) with a MacBook,
-2026-12-04. Between them it is **2.4× faster Mac → tablet and 3.5× faster tablet → Mac** than
-the home router (78.0 and 81.9 MB/s against 32.7 and 23.2; "Measured" below). Not yet tried:
-another Android phone joining by the QR code, Android 12 and older (the location permission),
-and a phone or router whose Wi-Fi is on 2.4 GHz.
+Fast Mode lets an Android device create a direct Wi-Fi network for file sharing. Show its QR
+code to a nearby device or enter the displayed network name and password in Wi-Fi settings.
+GlideSend discovers peers after they join.
+
+In tests with a Samsung SM-X730 tablet and a MacBook on 2026-12-04, the direct link transferred
+files at 78.0 MB/s from Mac to tablet and 81.9 MB/s from tablet to Mac. See the measurements
+below for the home-router baseline and channel details.
 
 ## What is built
 

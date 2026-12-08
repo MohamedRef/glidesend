@@ -13,3 +13,10 @@ icon = ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/i
 [bundle.macos]
 bundle_name = "GlideSend"
 minimum_system_version = "11.0"
+
+[linux]
+categories = ["Network", "FileTransfer"]
+
+[linux.deb]
+depends = ["libgtk-3-0 (>= 3.24.0)", "libwebkit2gtk-4.1-0", "libxdo3"]
+section = "net"

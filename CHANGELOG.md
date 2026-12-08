@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- Retried multi-connection transfers report 100% only once, after the receiver acknowledges
+  every part.
+
 ### Added
 - **The command-line tool can say what it is:** `--device-model` and `--device-type` (mobile,
   desktop, web, headless or server) set how it shows on other devices; before, it was always a

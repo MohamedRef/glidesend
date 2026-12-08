@@ -14,16 +14,15 @@ Automatically patches Dioxus's generated Android Gradle project (`MainActivity.k
   (`askGlideSendCamera` / `glideSendCameraAnswer`) before the page opens the camera, because
   wry takes a dismissed prompt for yes; a camera is not required to install the app
 - `compileSdk` raised to 35 when dx generates less: `Service.onTimeout(startId, fgsType)`, which
-  the transfer service overrides for Android 15's `dataSync` limit, exists from API 35 on. Only
-  the SDK compiled against changes; `targetSdk` stays as dx wrote it.
+  the transfer service overrides for Android 15's `dataSync` limit, exists from API 35 on. The target SDK is unchanged.
 - Saving received files to a folder the user picks (`SaveFolder`): `pickGlideSendSaveFolder` /
   `glideSendSaveFolderAnswer`, and the file work Rust does there through the folder's document
   provider (`glideSendSaveFolderUsable`, `keepOnlyGlideSendSaveFolder`, `glideSendDocCreate`,
   `glideSendDocRename`, `glideSendDocRemove`, `glideSendDocList`, `glideSendDocFree`)
 - Sharing the app itself (`shareGlideSendApp` / `glideSendAppShareAnswer`, `AppSharer`): its own
   APK copied to the cache and offered to the system share sheet through a `FileProvider`
-- `versionCode` worked out from the version dx writes as `versionName` (MAJOR.MINOR.PATCH):
-  MAJOR * 10000 + MINOR * 100 + PATCH, so 0.5.1 is 501 (dx always writes 1).
+- `versionCode` worked out from the Gradle project’s `versionName` (MAJOR.MINOR.PATCH):
+  MAJOR * 10000 + MINOR * 100 + PATCH, so 0.5.1 is 501.
 - R8 keep rules for the members Rust reaches over JNI by name (release builds minify).
 - One activity for the whole process: `singleTask` (a share from another app reaches the running
   activity through `onNewIntent` instead of opening a second one), configuration changes handled

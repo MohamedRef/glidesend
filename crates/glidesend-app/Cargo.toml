@@ -5,6 +5,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[lib]
+path = "src/android.rs"
+crate-type = ["cdylib"]
+
 [features]
 default = ["desktop"]
 desktop = ["dioxus/desktop"]

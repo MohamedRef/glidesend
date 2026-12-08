@@ -1,67 +1,54 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# GlideSend Android APK Builder (Dioxus 0.7 + 16 KB Page Alignment + Auto-Wired Zero-Copy Bridge)
+# Build GlideSend for Android from Cargo and Gradle sources.
 # Note: Gradle `assembleRelease` without a release signingConfig outputs `app-release-unsigned.apk`.
 # To install on a device, either pass signing env vars (`ANDROID_KEYSTORE_PATH`, `ANDROID_KEY_ALIAS`,
 # `ANDROID_KEYSTORE_PASS`) to sign automatically via `apksigner`, or build debug (`assembleDebug`).
 # A signed release APK is copied to dist/android/GlideSend-<version>-android-<abi>.apk.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT_DIR/crates/glidesend-app"
+cd "$ROOT_DIR"
 
-export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384"
-
-# dx regenerates its Gradle files on every bundle but keeps any other file in the project, so the
-# Kotlin copied in by an earlier run would be compiled against dx's fresh (unpatched) build
-# files. Start from a clean generated project each time.
-DX_ANDROID_DIR="$ROOT_DIR/target/dx/glidesend-app/release/android"
-rm -rf "$DX_ANDROID_DIR"
-
-# Gradle on JDK 21 where it is installed: Android lint fails on JDK 25's four-part version
-# ("25.0.5.1", in lintVitalAnalyzeRelease). GLIDESEND_JAVA_HOME picks another.
+# Prefer JDK 21 where macOS can locate it. On Linux, use the configured JAVA_HOME.
 if [[ -n "${GLIDESEND_JAVA_HOME:-}" ]]; then
   export JAVA_HOME="$GLIDESEND_JAVA_HOME"
-elif JDK21="$(/usr/libexec/java_home -v 21 2>/dev/null)"; then
+elif [[ "$(uname -s)" == Darwin ]] && JDK21="$(/usr/libexec/java_home -v 21 2>/dev/null)"; then
   export JAVA_HOME="$JDK21"
 fi
 
-echo "[1/3] Generating Dioxus 0.7 Android project & compiling arm64-v8a Rust library..."
-dx bundle --platform android --release --no-default-features --features mobile
+GRADLE_ROOT="$ROOT_DIR/target/android"
+SRC_MAIN_DIR="$GRADLE_ROOT/app/src/main"
+export WRY_ANDROID_PACKAGE=dev.dioxus.main
+export WRY_ANDROID_LIBRARY=main
+export WRY_ANDROID_KOTLIN_FILES_OUT_DIR="$SRC_MAIN_DIR/kotlin/dev/dioxus/main"
+mkdir -p "$GRADLE_ROOT"
+cp -R android/gradle/. "$GRADLE_ROOT/"
 
-MANIFEST_PATH="$(
-  find "$DX_ANDROID_DIR" \
-    -path "*/build/*" -prune -o \
-    -path "*/src/main/AndroidManifest.xml" -print | head -n 1
-)"
+VERSION="$(sed -n '/^\[workspace.package\]/,/^\[/ s/^version = "\(.*\)"$/\1/p' Cargo.toml)"
+sed "s/@version@/$VERSION/" android/gradle/app/build.gradle.kts > "$GRADLE_ROOT/app/build.gradle.kts"
 
-if [[ -z "${MANIFEST_PATH:-}" || ! -f "$MANIFEST_PATH" ]]; then
-  echo "ERROR: Could not locate generated */src/main/AndroidManifest.xml under target/dx" >&2
-  exit 1
-fi
+echo "[1/3] Compiling the arm64 Android library and generating Wry's Kotlin bindings"
+export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384"
+# Use a stable target directory so source and generated bindings share a consistent location.
+export CARGO_TARGET_DIR="$ROOT_DIR/target"
+cargo ndk --target arm64-v8a --platform 24 build --locked --release -p glidesend-app \
+  --no-default-features --features mobile --lib
+NATIVE_DIR="$SRC_MAIN_DIR/jniLibs/arm64-v8a"
+mkdir -p "$NATIVE_DIR"
+cp "$CARGO_TARGET_DIR/aarch64-linux-android/release/libglidesend_app.so" "$NATIVE_DIR/libmain.so"
 
-SRC_MAIN_DIR="$(dirname "$MANIFEST_PATH")"
-
-# Walk up parent directories from src/main until we find the Gradle wrapper (`gradlew`).
-GRADLE_ROOT="$SRC_MAIN_DIR"
-while [[ "$GRADLE_ROOT" != "/" && ! -f "$GRADLE_ROOT/gradlew" ]]; do
-  GRADLE_ROOT="$(dirname "$GRADLE_ROOT")"
-done
-
-if [[ ! -f "$GRADLE_ROOT/gradlew" ]]; then
-  echo "ERROR: Could not locate ./gradlew above $SRC_MAIN_DIR" >&2
-  exit 1
-fi
-
-echo "[2/3] Auto-patching MainActivity.kt, AndroidManifest.xml & ZeroCopyPickerBridge..."
+echo "[2/3] Adding GlideSend's Android resources and Kotlin bridge"
 python3 "$ROOT_DIR/scripts/patch_android_project.py" "$ROOT_DIR" "$SRC_MAIN_DIR"
 
 GRADLE_TASK="${GLIDESEND_GRADLE_TASK:-assembleRelease}"
-echo "[3/3] Running ./gradlew $GRADLE_TASK in $GRADLE_ROOT..."
-(cd "$GRADLE_ROOT" && ./gradlew "$GRADLE_TASK")
+GRADLE_CMD="${GLIDESEND_GRADLE:-gradle}"
+echo "[3/3] Running $GRADLE_CMD $GRADLE_TASK"
+(cd "$GRADLE_ROOT" && "$GRADLE_CMD" --no-daemon "$GRADLE_TASK")
 
-UNSIGNED_APK="$(find "$GRADLE_ROOT" -path "*/outputs/apk/*" -name "*-unsigned.apk" | head -n 1)"
-if [[ -n "${UNSIGNED_APK:-}" && -n "${ANDROID_KEYSTORE_PATH:-}" ]]; then
+UNSIGNED_APK="$GRADLE_ROOT/app/build/outputs/apk/release/app-release-unsigned.apk"
+if [[ "$GRADLE_TASK" == assembleRelease && -n "${ANDROID_KEYSTORE_PATH:-}" ]]; then
+  [[ -f "$UNSIGNED_APK" ]]
   : "${ANDROID_KEYSTORE_PASS:?set ANDROID_KEYSTORE_PASS to the keystore password}"
   SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
   BUILD_TOOLS="$(ls -d "$SDK_DIR"/build-tools/* 2>/dev/null | sort -V | tail -n 1)"
@@ -83,7 +70,6 @@ if [[ -n "${UNSIGNED_APK:-}" && -n "${ANDROID_KEYSTORE_PATH:-}" ]]; then
   rm -f "$SIGNED_APK.aligned"
   "$BUILD_TOOLS/apksigner" verify "$SIGNED_APK"
 
-  VERSION="$(sed -n 's/.*versionName *= *"\(.*\)".*/\1/p' "$SRC_MAIN_DIR/../../build.gradle.kts" | head -n 1)"
   # Named as LocalSend names its releases: GlideSend-<version>-android-<abi>.apk, the ABI as
   # LocalSend writes it (arm64-v8a -> arm64v8, armeabi-v7a -> arm32v7, x86_64 -> x64).
   ABIS="$(unzip -Z1 "$SIGNED_APK" | sed -n 's|^lib/\([^/]*\)/.*|\1|p' | sort -u \
@@ -94,7 +80,7 @@ if [[ -n "${UNSIGNED_APK:-}" && -n "${ANDROID_KEYSTORE_PATH:-}" ]]; then
   cp "$SIGNED_APK" "$DIST_APK"
   echo "Signed APK ready: $DIST_APK"
 else
-  if [[ -n "${UNSIGNED_APK:-}" ]]; then
+  if [[ "$GRADLE_TASK" == assembleRelease && -f "$UNSIGNED_APK" ]]; then
     echo "NOTE: no ANDROID_KEYSTORE_PATH set, so the release APK is unsigned and will not install." >&2
   fi
   find "$GRADLE_ROOT" -path "*/outputs/apk/*" -name "*.apk" -print

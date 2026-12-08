@@ -1,6 +1,7 @@
-# Benchmarks: GlideSend 0.4 vs GlideSend 0.3 vs official LocalSend
+# Transfer benchmarks
 
-Measured on 2026-12-04. "LocalSend" is the official `localsend-cli` 1.19.0 built in release mode
+The synthetic benchmarks compare GlideSend 0.4 and 0.3 with LocalSend on 2026-12-04.
+"LocalSend" is the official `localsend-cli` 1.19.0 built in release mode
 from the upstream repository (it uses the same Rust core as the app). Every transfer is HTTPS with
 mutual TLS, exactly as between real devices.
 

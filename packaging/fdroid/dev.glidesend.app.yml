@@ -1,0 +1,40 @@
+Categories:
+  - File Transfer
+License: Apache-2.0
+AuthorName: Mohamed Refaat
+SourceCode: https://github.com/MohamedRef/glidesend
+IssueTracker: https://github.com/MohamedRef/glidesend/issues
+Changelog: https://github.com/MohamedRef/glidesend/blob/HEAD/CHANGELOG.md
+
+RepoType: git
+Repo: https://github.com/MohamedRef/glidesend.git
+
+Builds:
+  - versionName: 0.5.29
+    versionCode: 529
+    commit: v0.5.29
+    output: target/android/app/build/outputs/apk/release/app-release-unsigned.apk
+    sudo:
+      - apt-get update
+      - apt-get install -y openjdk-21-jdk-headless
+    srclibs:
+      - rustup@1.28.2
+    # Dioxus’s 460×460 raw RGBA fallback icon is artwork, with no executable code.
+    scanignore:
+      - vendor/dioxus-desktop/src/assets/default_icon.bin
+    build:
+      - export CARGO_HOME="$PWD/.cargo-home" RUSTUP_HOME="$PWD/.rustup-home"
+      - $$rustup$$/rustup-init.sh -y --default-toolchain none --no-modify-path
+      - source "$CARGO_HOME/env"
+      - rustup show
+      - rustup target add aarch64-linux-android
+      - cargo install cargo-ndk --version 4.1.2 --locked
+      - export GLIDESEND_JAVA_HOME="$(dirname "$(dirname "$(find /usr/lib/jvm -path '*/java-21-openjdk-*/bin/javac' -print -quit)")")"
+      - export ANDROID_NDK_HOME=$$NDK$$
+      - ./scripts/android-bundle.sh
+    ndk: 29.0.14206865
+
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 0.5.29
+CurrentVersionCode: 529

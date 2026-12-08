@@ -736,10 +736,12 @@ async fn upload_file_part(
             let n = chunk.len() as u64;
             counted.fetch_add(n, Ordering::Relaxed);
             let sent = shared.sent.fetch_add(n, Ordering::Relaxed) + n;
-            if let Some(tx) = &prog {
+            // Bytes queued for the network can still be lost before the receiver acknowledges
+            // this part. Report full progress only once all parts have been acknowledged.
+            if let Some(tx) = prog.as_ref().filter(|_| sent < total_bytes) {
                 let _ = tx.send(UploadProgressEvent::FileProgress {
                     file_id: file_id.clone(),
-                    sent_bytes: sent.min(total_bytes),
+                    sent_bytes: sent,
                     total_bytes,
                 });
             }
@@ -762,6 +764,11 @@ async fn upload_file_part(
                 pulse.beat();
                 if file.parts_left.fetch_sub(1, Ordering::AcqRel) == 1 {
                     if let Some(tx) = &progress_tx {
+                        let _ = tx.send(UploadProgressEvent::FileProgress {
+                            file_id: qf.id.clone(),
+                            sent_bytes: total_bytes,
+                            total_bytes,
+                        });
                         let _ = tx.send(UploadProgressEvent::FileFinished { file_id: qf.id.clone() });
                     }
                 }
