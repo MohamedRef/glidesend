@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **The command-line tool can say what it is:** `--device-model` and `--device-type` (mobile,
+  desktop, web, headless or server) set how it shows on other devices; before, it was always a
+  headless device named after its operating system.
+- **The README has screenshots** (`docs/screenshots/`), taken from a demo setup with made-up
+  devices, and is reorganised: features, performance, security, install, build and layout.
+
 ## 0.5.29 (2026-12-08)
 
 ### Fixed
