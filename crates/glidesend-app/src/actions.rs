@@ -10,20 +10,23 @@ use std::time::Instant;
 use tokio::sync::mpsc;
 
 use crate::platform::{set_transfer_service_active, transfer_service_active};
-use crate::state::{AppState, TransferDirection, TransferFile, TransferStatus, UiLang};
+use crate::state::{AppState, ClipJob, ForwardItem, TransferDirection, TransferFile, TransferStatus, UiLang};
 use crate::ui::format_size;
 use glidesend_core::{
-    IncomingSessionDecision, QueuedFile, GlideSendClient, GlideSendError, UploadProgressEvent,
+    FileSource, IncomingSessionDecision, QueuedFile, GlideSendClient, GlideSendError, UploadProgressEvent,
 };
 
-/// Starts the Android transfer service when a transfer needs it. Stopping is left to the
-/// notification loop in `main.rs`, which keeps the service up for
-/// [`crate::notice::STAY_READY`] after the last transfer so the next one can still come in.
+/// Starts the Android service when a transfer needs it, or as Receive goes on (see
+/// [`crate::notice::wants_service`]). Stopping is left to the notification loop in `main.rs`.
 pub fn sync_transfer_service(st: &AppState) {
-    let needed = crate::notice::needs_transfer_service(st);
-    if needed && !transfer_service_active() {
+    let wanted = if cfg!(target_os = "android") {
+        crate::notice::wants_service(st)
+    } else {
+        crate::notice::needs_transfer_service(st)
+    };
+    if wanted && !transfer_service_active() {
         set_transfer_service_active(true);
-    } else if !needed && transfer_service_active() && !cfg!(target_os = "android") {
+    } else if !wanted && transfer_service_active() && !cfg!(target_os = "android") {
         set_transfer_service_active(false);
     }
 }
@@ -93,6 +96,71 @@ pub fn load_favorites(st: &mut AppState) {
     if let Ok(json) = std::fs::read_to_string(st.config_dir.join("trusted.json")) {
         st.load_trusted(&json);
     }
+    if let Ok(json) = std::fs::read_to_string(st.config_dir.join("auto-copy.json")) {
+        st.load_auto_copy(&json);
+    }
+}
+
+/// Saves the devices whose texts are copied as they arrive.
+pub fn save_auto_copy(st: &AppState) {
+    let dir = &st.config_dir;
+    let _ = std::fs::create_dir_all(dir);
+    let tmp = dir.join("auto-copy.json.tmp");
+    if std::fs::write(&tmp, st.auto_copy_json()).is_ok() {
+        let _ = std::fs::rename(&tmp, dir.join("auto-copy.json"));
+    }
+}
+
+/// For the devices whose texts are copied: takes their texts waiting here without asking, and
+/// puts the texts that arrived on the clipboard. Reading a long text and the clipboard run off
+/// the UI thread.
+pub fn copy_arrived_texts(mut app_state: Signal<AppState>) {
+    let waiting = app_state.peek().texts_to_take();
+    for id in waiting {
+        answer_request(app_state, id, true);
+    }
+    if !app_state.peek().has_clip_waiting() {
+        return;
+    }
+    let jobs = app_state.write().take_clip_jobs();
+    for (id, job) in jobs {
+        spawn(async move {
+            let copied = tokio::task::spawn_blocking(move || copy_to_clipboard(&job)).await.unwrap_or(false);
+            app_state.write().clip_done(id, copied);
+            post_alerts(app_state);
+        });
+    }
+}
+
+/// Sends out the notifications waiting, while the app is not in front. Those that come while it
+/// is in front are dropped: the screen says it already.
+pub fn post_alerts(app_state: Signal<AppState>) {
+    if app_state.peek().alerts.is_empty() {
+        return;
+    }
+    // Nothing on screen depends on the queue.
+    #[allow(deprecated)]
+    let alerts = app_state.write_silent().take_alerts();
+    if crate::platform::in_front() {
+        return;
+    }
+    for alert in alerts {
+        crate::platform::notify(&alert.title, &alert.body, &alert.peer);
+    }
+}
+
+/// Puts one text on the clipboard, whatever its length.
+fn copy_to_clipboard(job: &ClipJob) -> bool {
+    match job {
+        ClipJob::Text(text) => crate::platform::copy_any_text(text),
+        ClipJob::File(path) => match std::fs::read(path) {
+            Ok(bytes) => crate::platform::copy_any_text(&String::from_utf8_lossy(&bytes)),
+            Err(err) => {
+                tracing::warn!("could not read the text to copy at {}: {err}", path.display());
+                false
+            }
+        },
+    }
 }
 
 /// Saves the devices received from without asking (written whole when one is changed).
@@ -119,6 +187,41 @@ pub fn sync_quick_save(app_state: Signal<AppState>) {
             server.update_quick_save_from(favorites).await;
         });
     }
+}
+
+/// Sends what the message `id` holds on to the device `to`, in the chat with that device (see
+/// [`AppState::forwardable`]). Saved files that are no longer where they were saved are left
+/// out, and the banner says how many.
+pub fn forward(mut app_state: Signal<AppState>, id: u64, to: String) {
+    let items = app_state.peek().forwardable(id);
+    if items.is_empty() {
+        return;
+    }
+    spawn_detached(async move {
+        let mut files = Vec::with_capacity(items.len());
+        let mut missing = 0usize;
+        for item in items {
+            match item {
+                ForwardItem::Text(text) => files.push(QueuedFile::new(FileSource::from_text_message(text))),
+                ForwardItem::Sent(file) => files.push(file),
+                ForwardItem::Saved { path, name } => match FileSource::from_path_with_name(path, name).await {
+                    Ok(source) => files.push(QueuedFile::new(source)),
+                    Err(_) => missing += 1,
+                },
+            }
+        }
+        if missing > 0 {
+            let mut st = app_state.write();
+            let ar = st.lang == UiLang::Ar;
+            st.status_banner = Some(match (ar, files.is_empty()) {
+                (true, true) => "الملفات دي مابقتش في المكان اللي اتحفظت فيه".to_string(),
+                (false, true) => "These files are no longer where they were saved".to_string(),
+                (true, false) => format!("{missing} ملف مابقاش في المكان اللي اتحفظ فيه، واتبعت الباقي"),
+                (false, false) => format!("{missing} file(s) no longer where they were saved; sent the rest"),
+            });
+        }
+        send_files(app_state, to, files);
+    });
 }
 
 /// Puts `files` in the chat with `peer` and sends them as soon as that device is free.
@@ -198,6 +301,8 @@ pub fn set_receiving(mut app_state: Signal<AppState>, on: bool) {
     crate::platform::save_pref(&dir, "receive", if on { "on" } else { "off" });
     crate::platform::hold_multicast(on);
     receive_wanted().send_replace(on);
+    // Turned on in front, where Android allows starting the service that keeps it receiving.
+    sync_transfer_service(&app_state.peek());
 }
 
 /// Runs work that must not stop when the screen that started it closes: a transfer, a scan.
@@ -444,6 +549,8 @@ pub fn answer_request_for(mut app_state: Signal<AppState>, id: u64, only: Option
         t.status = TransferStatus::Declined;
     }
     let over = !t.status.is_active();
+    // A message taken from a device whose texts are copied goes to the clipboard.
+    st.note_text_arrived(id);
     sync_transfer_service(&st);
     if over {
         save_history(&st);

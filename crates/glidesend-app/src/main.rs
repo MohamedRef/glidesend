@@ -10,6 +10,7 @@ mod savefolder;
 mod scanner;
 mod state;
 mod ui;
+mod whatsnew;
 
 use dioxus::prelude::*;
 use std::collections::HashMap;
@@ -52,9 +53,18 @@ fn main() {
             .with_min_inner_size(LogicalSize::new(400.0, 560.0));
         // Files the system opens in GlideSend: Finder's Share menu (through the share
         // extension) and Open With. They can come before the app is up, even as what starts it.
+        crate::platform::listen_for_alert_taps();
+        // Whether the window is in front decides whether news comes as a notification.
         let config = Config::new().with_window(window).with_custom_event_handler(|event, _| {
-            if let dioxus::desktop::tao::event::Event::Opened { urls } = event {
-                crate::platform::hand_off_opened(urls.iter().filter_map(|url| url.to_file_path().ok()).collect());
+            use dioxus::desktop::tao::event::{Event, WindowEvent};
+            match event {
+                Event::Opened { urls } => crate::platform::hand_off_opened(
+                    urls.iter().filter_map(|url| url.to_file_path().ok()).collect(),
+                ),
+                Event::WindowEvent { event: WindowEvent::Focused(front), .. } => {
+                    crate::platform::set_in_front(*front)
+                }
+                _ => {}
             }
         });
         dioxus::LaunchBuilder::new().with_cfg(config).launch(App);
@@ -105,6 +115,28 @@ fn App() -> Element {
                 app_state.write().system_dark = dark;
             }
             if dark_rx.changed().await.is_err() {
+                break;
+            }
+        }
+    });
+
+    // A tap on a notification opens the chat it is about, also when the tap started the app. On a
+    // computer the window comes up as well (macOS brings the app forward, not a minimized window).
+    use_future(move || async move {
+        let mut taps = crate::platform::chat_requests();
+        loop {
+            let peer = taps.borrow_and_update().clone();
+            if let Some(peer) = peer {
+                crate::ui::open_chat(app_state, peer);
+                #[cfg(feature = "desktop")]
+                {
+                    let window = dioxus::desktop::window();
+                    window.set_minimized(false);
+                    window.set_visible(true);
+                    window.set_focus();
+                }
+            }
+            if taps.changed().await.is_err() {
                 break;
             }
         }
@@ -311,47 +343,38 @@ fn App() -> Element {
             }
         });
 
-        // The transfer notification follows the transfer once a second. The same tick stops
-        // the service a minute after the last transfer (notice::STAY_READY); until then the
-        // notification says GlideSend is ready for the next one.
+        // The transfer notification follows the transfer once a second. The same tick stops the
+        // service once nothing wants it (notice::wants_service): while Receive is on it stays,
+        // and its notification says GlideSend is ready for the next transfer.
         if cfg!(target_os = "android") {
             spawn(async move {
                 let mut tick = tokio::time::interval(Duration::from_secs(1));
                 let mut shown: Option<crate::notice::TransferNotice> = None;
-                let mut idle_since = None;
                 let mut ask_again_in = 0u32;
                 loop {
                     tick.tick().await;
                     if !transfer_service_active() {
                         shown = None;
-                        idle_since = None;
                         continue;
                     }
                     let now = std::time::Instant::now();
-                    let (needed, notice, lang, receiving) = {
+                    let (needed, wanted, notice, lang) = {
                         let st = app_state.peek();
                         (
                             crate::notice::needs_transfer_service(&st),
+                            crate::notice::wants_service(&st),
                             crate::notice::compose(&st, now),
                             st.lang,
-                            st.receiving,
                         )
                     };
-                    // Staying ready for the next transfer only makes sense while receiving.
-                    let keep = if receiving {
-                        crate::notice::keep_service(needed, &mut idle_since, now)
-                    } else {
-                        needed
-                    };
-                    if !keep {
+                    if !wanted {
                         set_transfer_service_active(false);
                         shown = None;
-                        idle_since = None;
                         continue;
                     }
                     // Android refused the service (the app was in the background then): asked
-                    // again every few seconds while a transfer needs it, so it runs once it can.
-                    if needed && !crate::platform::transfer_service_running() {
+                    // again every few seconds while it is wanted, so it runs once it can.
+                    if !crate::platform::transfer_service_running() {
                         if ask_again_in == 0 {
                             set_transfer_service_active(true);
                             shown = None;
@@ -408,8 +431,9 @@ fn App() -> Element {
                     }
                 }
                 None => {
-                    let mut st = app_state.write();
-                    handle_server_event(&mut st, ev);
+                    handle_server_event(&mut app_state.write(), ev);
+                    crate::actions::copy_arrived_texts(app_state);
+                    crate::actions::post_alerts(app_state);
                 }
             }
         }
@@ -503,7 +527,14 @@ const SERVER_UP_WAIT: Duration = Duration::from_millis(400);
 /// This device became visible to others, or stopped being: "You joined" or "You left" in every
 /// chat, kept with the history.
 fn note_me(mut app_state: Signal<AppState>, online: bool) {
+    // A Mac asks once whether GlideSend may notify; asked as receiving starts, so that the
+    // first thing received can already come as one.
+    if online && app_state.peek().notifications {
+        crate::platform::prepare_notifications();
+    }
     let mut st = app_state.write();
+    // Receive on: the Android service keeps GlideSend from being frozen in the background.
+    crate::actions::sync_transfer_service(&st);
     if st.me_present(online) {
         save_history(&st);
         if online {
@@ -657,6 +688,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 t.unverified = unverified;
                 t.room = room;
             }
+            st.alert_request(id);
             // Android destroys a background app's connections within seconds. The service
             // keeps the sender's waiting request alive if the user steps away before answering.
             sync_transfer_service(st);
@@ -764,7 +796,9 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             }
             t.status = TransferStatus::Done;
             t.finished = Some(now);
-            let (peer, count, is_text) = (t.peer.clone(), t.files.len(), t.is_text());
+            let (id, peer, count, is_text) = (t.id, t.peer.clone(), t.files.len(), t.is_text());
+            st.note_text_arrived(id);
+            st.alert_arrival(id);
             // Said once the files are there, unless their chat is on screen anyway.
             if open_chat.as_deref() != Some(peer.as_str()) {
                 let alias = st.alias_of(&peer);
@@ -793,6 +827,8 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 t.arrived(now);
                 t.unverified = unverified;
             }
+            st.note_text_arrived(id);
+            st.alert_arrival(id);
             if st.open_chat.as_deref() != Some(key.as_str()) {
                 let alias = st.alias_of(&key);
                 st.status_banner = Some(match st.lang {
@@ -876,6 +912,8 @@ pub fn parse_device_type(s: &str) -> Option<DeviceType> {
 fn bootstrap_initial_state() -> AppState {
     let is_mobile = cfg!(target_os = "android") || cfg!(target_os = "ios");
     let cfg_dir = resolve_private_config_dir();
+    // Before this run writes anything there: a first start is told apart from an update by it.
+    let whats_new = crate::whatsnew::at_start(&cfg_dir);
     let lang_choice =
         load_pref(&cfg_dir, "lang").and_then(|l| LangChoice::parse(&l)).unwrap_or(LangChoice::System);
     let theme = load_pref(&cfg_dir, "theme").and_then(|t| UiTheme::parse(&t)).unwrap_or(UiTheme::System);
@@ -933,6 +971,8 @@ fn bootstrap_initial_state() -> AppState {
     state.save_to_gallery = load_pref(&state.config_dir, "save_to_gallery").as_deref() != Some("off");
     restore_save_folder(&mut state);
     state.keep_history = load_pref(&state.config_dir, "keep_history").as_deref() != Some("off");
+    state.notifications = load_pref(&state.config_dir, "notifications").as_deref() != Some("off");
+    state.whats_new = whats_new;
     // Off until the user turns it on: a device nobody is sending to need not listen, announce or
     // keep the Wi-Fi passing multicast.
     state.receiving = load_pref(&state.config_dir, "receive").as_deref() == Some("on");

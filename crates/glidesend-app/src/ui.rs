@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::actions::{
-    answer_request, answer_request_for, cancel_transfer, save_favorites, save_history, save_trusted,
-    send_again, send_files, send_only, sync_quick_save,
+    answer_request, answer_request_for, cancel_transfer, copy_arrived_texts, forward, save_auto_copy, save_favorites,
+    save_history, save_trusted, send_again, send_files, send_only, sync_quick_save,
 };
 use crate::fit;
 use crate::fastmode::{on_fast_mode_network, FastInput, FastJoin, FastMode, JoinError, StopReason};
@@ -27,8 +27,8 @@ use crate::platform::{
     share_own_app, InstalledApp, CAN_PICK_APPS, CAN_PICK_FOLDER, CAN_SAVE_TO_GALLERY, CAN_SHARE_APP_SHEET,
 };
 use crate::state::{
-    ActiveTab, AppState, LangChoice, LinkEvent, PresenceEvent, QuickSave, SendMode, Transfer, TransferDirection,
-    TransferFile, TransferStatus, UiLang, UiTheme,
+    ActiveTab, AppState, Clip, LangChoice, LinkEvent, PresenceEvent, QuickSave, SendMode, Transfer,
+    TransferDirection, TransferFile, TransferStatus, UiLang, UiTheme,
 };
 use futures_util::StreamExt;
 use glidesend_core::{
@@ -138,6 +138,7 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
 
             RequestBanner { app_state }
             PinDialog { app_state }
+            WhatsNewDialog { app_state }
 
             if let Some(msg) = banner {
                 Snackbar { key: "{msg}", app_state, msg, is_ar }
@@ -222,7 +223,7 @@ fn install_back() {
 }
 
 /// Opens the chat with `key`.
-fn open_chat(mut app_state: Signal<AppState>, key: String) {
+pub fn open_chat(mut app_state: Signal<AppState>, key: String) {
     let mut st = app_state.write();
     st.open_chat = Some(key);
     st.tab = ActiveTab::Devices;
@@ -2287,6 +2288,10 @@ struct Bubble {
     dropped: usize,
     /// The folder picked for this request alone (its name), if any.
     save_to: Option<String>,
+    /// A received text on its way to the clipboard.
+    clip: Clip,
+    /// It can be sent on to another device (see `Transfer::forwardable`).
+    can_forward: bool,
 }
 
 impl Bubble {
@@ -2308,6 +2313,8 @@ impl Bubble {
             room: t.room,
             dropped: t.dropped,
             save_to: t.save_to.as_ref().map(|(p, _)| folder_name(&p.dir)),
+            clip: t.clip,
+            can_forward: t.can_forward(),
             // Not while the cancelled try is still winding down (its task clears `cancel`).
             can_retry: t.direction == TransferDirection::Sending
                 && !t.sources.is_empty()
@@ -2475,6 +2482,17 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
             "Off: you are asked before anything it sends arrives.",
         ),
     };
+    let copies = app_state.read().copies_texts(&peer);
+    let copy_peer = peer.clone();
+    let copy_hint = if copies {
+        tr(
+            is_ar,
+            "شغّال: أي رسالة منه تتنسخ أول ما توصل، مهما كانت طويلة.",
+            "On: each text it sends goes to the clipboard as it arrives, however long.",
+        )
+    } else {
+        tr(is_ar, "مقفول: بتنسخ رسايله بإيدك.", "Off: you copy its texts yourself.")
+    };
 
     rsx! {
         div { class: "chat",
@@ -2543,6 +2561,25 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                                 }
                                 span {
                                     class: if trusted { "switch on" } else { "switch" },
+                                    "aria-hidden": "true",
+                                    span { class: "switch-thumb" }
+                                }
+                            }
+                            button {
+                                class: "menu-item menu-toggle",
+                                role: "menuitemcheckbox",
+                                "aria-checked": if copies { "true" } else { "false" },
+                                "data-auto-copy": "1",
+                                onclick: move |_| toggle_auto_copy(app_state, &copy_peer),
+                                span { class: if copies { "menu-icon on" } else { "menu-icon" },
+                                    Icon { name: Ic::Copy, size: 22 }
+                                }
+                                span { class: "menu-text",
+                                    span { class: "menu-title", {tr(is_ar, "انسخ رسايله على طول", "Copy texts automatically")} }
+                                    span { class: "menu-hint", "{copy_hint}" }
+                                }
+                                span {
+                                    class: if copies { "switch on" } else { "switch" },
                                     "aria-hidden": "true",
                                     span { class: "switch-thumb" }
                                 }
@@ -2850,6 +2887,9 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, is_ar: bool, alias: String
     let mut expanded = use_signal(|| false);
     // The whole folder tree, in its own window.
     let mut tree_open = use_signal(|| false);
+    // The devices to forward it to, in their own window.
+    let mut forward_open = use_signal(|| false);
+    let can_forward = b.can_forward;
     // Files of an incoming request that the user left out (tapped off).
     let mut left_out = use_signal(HashSet::<String>::new);
     let id = b.id;
@@ -3199,6 +3239,27 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, is_ar: bool, alias: String
                     span { class: "bubble-status", dir: "auto", "{status_text}" }
                     span { class: "bubble-time", "{time}" }
                 }
+                match b.clip {
+                    Clip::Copied => rsx! {
+                        div { class: "bubble-meta clip-mark",
+                            Icon { name: Ic::Copy, size: 14 }
+                            span { {tr(is_ar, "اتنسخت", "Copied")} }
+                        }
+                    },
+                    Clip::Waiting | Clip::Copying => rsx! {
+                        div { class: "bubble-meta clip-mark",
+                            Icon { name: Ic::Copy, size: 14 }
+                            span { {tr(is_ar, "بنسخها…", "Copying…")} }
+                        }
+                    },
+                    Clip::Failed => rsx! {
+                        div { class: "bubble-meta clip-mark failed",
+                            Icon { name: Ic::Copy, size: 14 }
+                            span { {tr(is_ar, "ماعرفتش أنسخها", "Couldn't copy it")} }
+                        }
+                    },
+                    Clip::None => rsx! {},
+                }
                 if let Some((place, full)) = saved_where {
                     div { class: "bubble-meta saved-where", title: "{full}",
                         Icon { name: Ic::Folder, size: 14 }
@@ -3224,9 +3285,18 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, is_ar: bool, alias: String
                             Icon { name: Ic::Copy, size: 18 }
                             span { {tr(is_ar, "نسخ", "Copy")} }
                         }
+                        if can_forward {
+                            button {
+                                class: "text-btn plain",
+                                "data-forward": "{id}",
+                                onclick: move |_| forward_open.set(true),
+                                Icon { name: Ic::Forward, size: 18 }
+                                span { {tr(is_ar, "حوّل", "Forward")} }
+                            }
+                        }
                     }
                 }
-                if b.status.is_active() || b.can_retry || (b.status == TransferStatus::Done && !saved.is_empty()) {
+                if b.status.is_active() || b.can_retry || (b.status == TransferStatus::Done && !saved.is_empty()) || (can_forward && !is_text) {
                     div { class: "bubble-actions",
                         if b.status == TransferStatus::Done && !saved.is_empty() {
                             button {
@@ -3240,6 +3310,15 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, is_ar: bool, alias: String
                                         {tr(is_ar, "افتح المجلد", "Open folder")}
                                     }
                                 }
+                            }
+                        }
+                        if can_forward && !is_text {
+                            button {
+                                class: "text-btn plain",
+                                "data-forward": "{id}",
+                                onclick: move |_| forward_open.set(true),
+                                Icon { name: Ic::Forward, size: 18 }
+                                span { {tr(is_ar, "حوّل", "Forward")} }
                             }
                         }
                         if let Some(pick) = fits_there {
@@ -3292,6 +3371,9 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, is_ar: bool, alias: String
                 }
             }
             // Outside the bubble, whose entry animation would hold a fixed window inside it.
+            if forward_open() {
+                ForwardDialog { app_state, id, is_ar, open: forward_open }
+            }
             if tree_open() {
                 if let Some(rows) = tree {
                     TreeDialog {
@@ -4099,6 +4181,24 @@ fn quick_save_hint(mode: QuickSave, any_trusted: bool, is_ar: bool) -> &'static 
 }
 
 /// Receives from a device without asking, or asks again (its chat's menu).
+/// Copies a device's texts as they arrive, or stops. Turned on, a text of it waiting here is taken.
+fn toggle_auto_copy(mut app_state: Signal<AppState>, key: &str) {
+    {
+        let mut st = app_state.write();
+        let is_ar = st.lang == UiLang::Ar;
+        let alias = st.alias_of(key);
+        let on = st.toggle_auto_copy(key);
+        save_auto_copy(&st);
+        st.status_banner = Some(match (on, is_ar) {
+            (true, true) => format!("أي رسالة من {alias} هتتنسخ أول ما توصل."),
+            (true, false) => format!("Texts from {alias} now go to the clipboard as they arrive."),
+            (false, true) => format!("رسايل {alias} مش هتتنسخ لوحدها."),
+            (false, false) => format!("Texts from {alias} are no longer copied by themselves."),
+        });
+    }
+    copy_arrived_texts(app_state);
+}
+
 fn toggle_trusted(mut app_state: Signal<AppState>, key: &str) {
     {
         let mut st = app_state.write();
@@ -4471,6 +4571,7 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
     let any_trusted = !st.trusted.is_empty();
     let save_to_gallery = st.save_to_gallery;
     let keep_history = st.keep_history;
+    let notifications = st.notifications;
     let receive_link = st.receive_link;
     let device_type = st.self_info.device_type;
     let device_model_now = st.self_info.device_model.clone().unwrap_or_default();
@@ -4525,6 +4626,27 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         option { value: "ar", selected: lang_choice == LangChoice::Ar, "العربية" }
                         option { value: "en", selected: lang_choice == LangChoice::En, "English" }
                     }
+                }
+                BooleanEntry {
+                    label: tr(is_ar, "الإشعارات", "Notifications"),
+                    description: tr(
+                        is_ar,
+                        "لما GlideSend يبقى في الخلفية: الطلبات والملفات والرسايل اللي توصل",
+                        "While GlideSend is in the background: requests, files and texts that arrive",
+                    ),
+                    value: notifications,
+                    on_change: move |v: bool| {
+                        let mut st = app_state.write();
+                        st.notifications = v;
+                        if !v {
+                            st.alerts.clear();
+                        }
+                        save_pref(&st.config_dir, "notifications", if v { "on" } else { "off" });
+                        drop(st);
+                        if v {
+                            crate::platform::prepare_notifications();
+                        }
+                    },
                 }
             }
 
@@ -4707,6 +4829,14 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
             }
 
             SettingsSection { title: tr(is_ar, "أخرى", "Other"),
+                SettingsEntry { label: tr(is_ar, "الجديد", "What's new"),
+                    button {
+                        class: "text-btn",
+                        "data-whats-new": "1",
+                        onclick: move |_| app_state.write().whats_new = Some(crate::whatsnew::history()),
+                        {tr(is_ar, "اعرض", "Show")}
+                    }
+                }
                 SettingsEntry { label: tr(is_ar, "عن التطبيق", "About"),
                     div { class: "value-box", "GlideSend {APP_VERSION}" }
                 }
@@ -5008,6 +5138,187 @@ fn local_day(secs: u64) -> Option<LocalDay> {
     Some(LocalDay { number, year, month, mday, wday })
 }
 
+/// "What's new": the notes of the releases since the version that ran before (after an update),
+/// or of every release (from Settings), on a timeline, newest first. The newest is open; a tap on
+/// a release opens or folds it.
+#[component]
+fn WhatsNewDialog(mut app_state: Signal<AppState>) -> Element {
+    let mut toggled = use_signal(HashSet::<u32>::new);
+    let st = app_state.read();
+    let Some(shown) = st.whats_new.clone() else {
+        return rsx! {};
+    };
+    let lang = st.lang;
+    let is_ar = lang == UiLang::Ar;
+    drop(st);
+    let today = local_day(crate::state::unix_now());
+    let summary = match &shown.from {
+        Some(from) => format!(
+            "\u{2066}{from} → {}\u{2069} · {}",
+            shown.to,
+            count_word(shown.notes.len(), is_ar, ("update", "updates"), ["تحديث واحد", "تحديثين", "تحديثات", "تحديث"])
+        ),
+        None => format!("GlideSend {}", shown.to),
+    };
+    let flipped = toggled.read().clone();
+    let releases: Vec<(u32, String, String, bool, Vec<&'static str>)> = shown
+        .notes
+        .iter()
+        .enumerate()
+        .map(|(i, note)| {
+            let open = (i == 0) != flipped.contains(&note.code);
+            let date = note
+                .ymd()
+                .and_then(|(y, m, d)| {
+                    // Noon UTC of that day lands on the same day in every time zone near it.
+                    let secs = u64::try_from(days_from_civil(y, m, d)).ok()? * 86_400 + 43_200;
+                    Some(day_label(local_day(secs)?, today?, is_ar))
+                })
+                .unwrap_or_default();
+            (note.code, note.version.to_string(), date, open, note.changes(lang))
+        })
+        .collect();
+    let after_update = shown.after_update;
+    let close = move |_| {
+        let mut st = app_state.write();
+        if st.whats_new.as_ref().is_some_and(|w| w.after_update) {
+            crate::whatsnew::mark_seen(&st.config_dir);
+        }
+        st.whats_new = None;
+        drop(st);
+        toggled.write().clear();
+    };
+    rsx! {
+        div { class: "scrim", "data-back": "2", onclick: close,
+            div { class: "dialog whats-new", role: "dialog", onclick: move |ev| ev.stop_propagation(),
+                div { class: "whats-new-head",
+                    span { class: "dialog-title", {tr(is_ar, "الجديد", "What's new")} }
+                    span { class: "file-size", "{summary}" }
+                }
+                div { class: "whats-new-list",
+                    for (code, version, date, open, changes) in releases {
+                        div { key: "{code}", class: if open { "release open" } else { "release" },
+                            button {
+                                class: "release-head",
+                                "aria-expanded": if open { "true" } else { "false" },
+                                onclick: move |_| {
+                                    let mut set = toggled.write();
+                                    if !set.remove(&code) {
+                                        set.insert(code);
+                                    }
+                                },
+                                span { class: "release-dot" }
+                                span { class: "release-version", "{version}" }
+                                span { class: "release-date", "{date}" }
+                                if !open {
+                                    span { class: "release-count",
+                                        {count_word(changes.len(), is_ar, ("change", "changes"), ["تغيير واحد", "تغييرين", "تغييرات", "تغيير"])}
+                                    }
+                                }
+                            }
+                            if open {
+                                ul { class: "release-changes",
+                                    for change in changes {
+                                        li { "{change}" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                div { class: "dialog-actions",
+                    button { class: "text-btn", "data-whats-new-close": "1", onclick: close,
+                        if after_update { {tr(is_ar, "تمام", "Got it")} } else { {tr(is_ar, "قفل", "Close")} }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Forwarding a message: the devices on the network now, but the one it is with. A tap sends it
+/// there and opens that chat, where it shows as any send does.
+#[component]
+fn ForwardDialog(app_state: Signal<AppState>, id: u64, is_ar: bool, mut open: Signal<bool>) -> Element {
+    let st = app_state.read();
+    let Some(t) = st.transfer(id) else {
+        return rsx! {};
+    };
+    let what = if t.is_text() {
+        count_word(t.files.len(), is_ar, ("text", "texts"), ["رسالة واحدة", "رسالتين", "رسايل", "رسالة"])
+    } else {
+        let files = count_word(t.files.len(), is_ar, ("file", "files"), ["ملف واحد", "ملفين", "ملفات", "ملف"]);
+        format!("{files} · {}", format_size(t.total_bytes()))
+    };
+    let targets = st.forward_targets(&t.peer);
+    drop(st);
+    rsx! {
+        div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
+            div { class: "dialog forward-dialog", role: "dialog", onclick: move |ev| ev.stop_propagation(),
+                div { class: "forward-head",
+                    span { class: "dialog-title", {tr(is_ar, "حوّلها لـ", "Forward to")} }
+                    span { class: "file-size", "{what}" }
+                }
+                if targets.is_empty() {
+                    div { class: "body-small muted",
+                        {tr(
+                            is_ar,
+                            "مفيش جهاز تاني قريب دلوقتي. الأجهزة بتظهر هنا لما تبقى على نفس الشبكة والاستلام شغال عندها.",
+                            "No other device is nearby now. Devices show here once they are on the same network with Receive on.",
+                        )}
+                    }
+                } else {
+                    div { class: "forward-list",
+                        for (key, alias, kind) in targets {
+                            button {
+                                key: "{key}",
+                                class: "forward-target",
+                                "data-forward-to": "{key}",
+                                onclick: {
+                                    let key = key.clone();
+                                    move |_| {
+                                        open.set(false);
+                                        forward(app_state, id, key.clone());
+                                        open_chat(app_state, key.clone());
+                                    }
+                                },
+                                span { class: "forward-icon", Icon { name: device_icon(kind), size: 22 } }
+                                span { class: "forward-name", dir: "auto", "{alias}" }
+                            }
+                        }
+                    }
+                }
+                div { class: "dialog-actions",
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(is_ar, "إلغاء", "Cancel")} }
+                }
+            }
+        }
+    }
+}
+
+/// "1 update", "3 updates"; in Arabic one, two, a few (3–10) and many take their own words.
+fn count_word(n: usize, is_ar: bool, en: (&str, &str), ar: [&str; 4]) -> String {
+    match (is_ar, n) {
+        (false, 1) => format!("1 {}", en.0),
+        (false, _) => format!("{n} {}", en.1),
+        (true, 1) => ar[0].to_string(),
+        (true, 2) => ar[1].to_string(),
+        (true, 3..=10) => format!("{n} {}", ar[2]),
+        (true, _) => format!("{n} {}", ar[3]),
+    }
+}
+
+/// Days from 1970-01-01 to a civil date (Howard Hinnant's `days_from_civil`).
+fn days_from_civil(year: i32, month: i32, day: i32) -> i64 {
+    let y = i64::from(if month <= 2 { year - 1 } else { year });
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let m = i64::from(month);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + i64::from(day) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
 /// A day divider's words: "Today", "Yesterday", a weekday within the last week, "Fri 5 Dec"
 /// this year, else "5 Dec 2025".
 fn day_label(day: LocalDay, today: LocalDay, is_ar: bool) -> String {
@@ -5124,10 +5435,12 @@ mod tests {
             skipped: 0,
             unverified: false,
             can_retry: false,
+            can_forward: false,
             carried: 0,
             room: None,
             dropped: 0,
             save_to: None,
+            clip: Clip::None,
         };
         let line =
             |connected: bool, created: u64| LinkEvent { peer: "p".into(), connected, hosted: true, created };
@@ -5404,10 +5717,12 @@ mod tests {
             skipped: 0,
             unverified: false,
             can_retry: false,
+            can_forward: false,
             carried: 0,
             room: Some(5 * GB),
             dropped: 0,
             save_to: None,
+            clip: Clip::None,
         };
         let none = HashSet::new();
         let v = SpaceView::of(&asked, &none, false, false).expect("no space card");

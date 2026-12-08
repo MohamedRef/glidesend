@@ -3,7 +3,7 @@
 //! The notification itself lives in `TransferForegroundService.kt`; `platform` hands it this.
 
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use glidesend_core::FileSource;
 
@@ -33,20 +33,12 @@ pub fn needs_transfer_service(st: &AppState) -> bool {
     st.transfers.iter().any(|t| t.status.is_active())
 }
 
-/// How long the service stays up after the last transfer ends. Android freezes an app in the
-/// background within seconds of its service stopping, and a frozen app takes no connections:
-/// without this, a sender's next transfer fails while GlideSend is in the background.
-pub const STAY_READY: Duration = Duration::from_secs(60);
-
-/// Whether the service should still run at `now`. `idle_since` keeps when nothing last needed
-/// it; the service stops once that is [`STAY_READY`] ago.
-pub fn keep_service(needed: bool, idle_since: &mut Option<Instant>, now: Instant) -> bool {
-    if needed {
-        *idle_since = None;
-        return true;
-    }
-    let since = *idle_since.get_or_insert(now);
-    now.saturating_duration_since(since) < STAY_READY
+/// Whether the Android service should run: while a transfer needs it, and all the time Receive
+/// is on. Android freezes an app in the background within seconds unless a service of its own
+/// runs, and a frozen app takes no connections: nothing would arrive, or be announced, until
+/// GlideSend is opened again.
+pub fn wants_service(st: &AppState) -> bool {
+    st.receiving || needs_transfer_service(st)
 }
 
 /// The notification while the service waits for the next transfer.
@@ -59,7 +51,7 @@ pub fn ready_notice(lang: UiLang) -> TransferNotice {
         } else {
             "GlideSend is ready to receive".into()
         },
-        text: if ar { "خامل: 1 د".into() } else { "Idle: 1 min".into() },
+        text: if ar { "الاستلام شغال".into() } else { "Receive is on".into() },
         details: String::new(),
         permille: NO_BAR,
     }
@@ -245,6 +237,107 @@ fn time_left(secs: u64, ar: bool) -> String {
     }
 }
 
+/// A notification for something that came while the app was not in front: a request waiting
+/// for an answer, files or a text that arrived, a text put on the clipboard.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Alert {
+    pub title: String,
+    pub body: String,
+    /// The device it is about, whose chat a tap on it opens.
+    pub peer: String,
+}
+
+/// The longest a text's first line runs in a notification.
+const PREVIEW_CHARS: usize = 140;
+
+/// The first line of a text with something on it, cut to [`PREVIEW_CHARS`].
+pub fn text_preview(text: &str) -> String {
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+    let mut out: String = line.chars().take(PREVIEW_CHARS).collect();
+    let cut = line.chars().count() > PREVIEW_CHARS;
+    let more_lines = text.trim().lines().count() > 1;
+    if cut || more_lines {
+        out.push('…');
+    }
+    out
+}
+
+/// What a text transfer says in a notification: its first line, or for a text that came as a
+/// file, that it is a long text and its size.
+fn text_line(t: &Transfer, ar: bool) -> String {
+    match t.message_text() {
+        Some(text) => text_preview(text),
+        None => {
+            let size = format_size(t.total_bytes());
+            if ar {
+                format!("رسالة طويلة، {size}")
+            } else {
+                format!("A long text, {size}")
+            }
+        }
+    }
+}
+
+/// The files of a transfer by name, up to three, then how many more, and their size in all.
+fn names_line(t: &Transfer, ar: bool) -> String {
+    const NAMED: usize = 3;
+    let names: Vec<&str> = t.files.iter().take(NAMED).map(|f| f.name.as_str()).collect();
+    let mut line = names.join(if ar { "، " } else { ", " });
+    let rest = t.files.len().saturating_sub(NAMED);
+    if rest > 0 {
+        line.push_str(&if ar { format!(" و{} كمان", files_ar(rest)) } else { format!(" and {rest} more") });
+    }
+    format!("{line} ({})", format_size(t.total_bytes()))
+}
+
+/// A device asks to send: who, and what.
+pub fn request_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
+    let ar = lang == UiLang::Ar;
+    let texts = t.is_message() || t.is_long_text();
+    let title = match (ar, texts) {
+        (true, true) => format!("{alias} عايز يبعتلك رسالة"),
+        (false, true) => format!("{alias} wants to send you a text"),
+        (true, false) => format!("{alias} عايز يبعتلك {}", files_ar(t.files.len())),
+        (false, false) => format!("{alias} wants to send you {}", files_en(t.files.len())),
+    };
+    let body = if texts { text_line(t, ar) } else { names_line(t, ar) };
+    Alert { title, body, peer: t.peer.clone() }
+}
+
+/// Files or a text are all here.
+pub fn arrival_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
+    let ar = lang == UiLang::Ar;
+    if t.is_message() || t.is_long_text() {
+        return Alert {
+            title: if ar { format!("رسالة من {alias}") } else { format!("Text from {alias}") },
+            body: text_line(t, ar),
+            peer: t.peer.clone(),
+        };
+    }
+    let count = t.files.len();
+    Alert {
+        title: if ar {
+            format!("وصلك {} من {alias}", files_ar(count))
+        } else {
+            format!("{} from {alias}", files_en(count))
+        },
+        body: names_line(t, ar),
+        peer: t.peer.clone(),
+    }
+}
+
+/// A received text went to the clipboard, or could not.
+pub fn copied_alert(alias: &str, t: &Transfer, copied: bool, lang: UiLang) -> Alert {
+    let ar = lang == UiLang::Ar;
+    let title = match (ar, copied) {
+        (true, true) => format!("اتنسخت من {alias}"),
+        (false, true) => format!("Copied from {alias}"),
+        (true, false) => format!("ماعرفتش أنسخ رسالة {alias}"),
+        (false, false) => format!("Couldn't copy the text from {alias}"),
+    };
+    Alert { title, body: text_line(t, ar), peer: t.peer.clone() }
+}
+
 /// A path kept left to right inside Arabic text.
 fn ltr(path: &Path) -> String {
     format!("\u{2066}{}\u{2069}", path.display())
@@ -425,22 +518,19 @@ mod tests {
     }
 
     #[test]
-    fn service_stays_up_a_while_after_the_last_transfer() {
-        let start = Instant::now();
-        let mut idle = None;
-        assert!(keep_service(true, &mut idle, start));
-        assert_eq!(idle, None);
-        // The last transfer ended: still up until STAY_READY has passed.
-        assert!(keep_service(false, &mut idle, start));
-        assert!(keep_service(false, &mut idle, start + STAY_READY - Duration::from_secs(1)));
-        assert!(!keep_service(false, &mut idle, start + STAY_READY));
-        // A new transfer in between starts the wait again.
-        let mut idle = None;
-        assert!(keep_service(false, &mut idle, start));
-        assert!(keep_service(true, &mut idle, start + Duration::from_secs(50)));
-        assert!(keep_service(false, &mut idle, start + Duration::from_secs(70)));
-        assert!(keep_service(false, &mut idle, start + Duration::from_secs(129)));
-        assert!(!keep_service(false, &mut idle, start + Duration::from_secs(130)));
+    fn the_service_runs_while_receive_is_on_or_a_transfer_needs_it() {
+        let mut st = state(UiLang::En);
+        st.receiving = false;
+        assert!(!wants_service(&st));
+        // Receive on: up with nothing going on, so the app is not frozen in the background.
+        st.receiving = true;
+        assert!(wants_service(&st));
+        // Receive off: only while a transfer needs it.
+        st.receiving = false;
+        let id = st.add_transfer(TransferDirection::Sending, "mac".into(), vec![file("a", 0, 1)], TransferStatus::Running);
+        assert!(wants_service(&st));
+        st.transfer_mut(id).unwrap().status = TransferStatus::Done;
+        assert!(!wants_service(&st));
     }
 
     #[test]
@@ -546,5 +636,98 @@ mod tests {
         assert!(!back.contacts.contains_key("galaxy"), "a device with nothing finished is not kept");
         back.load_history("not json");
         assert_eq!(back.transfers.len(), 1);
+    }
+
+    #[test]
+    fn a_text_preview_is_its_first_line_cut_short() {
+        assert_eq!(text_preview("\n  hello there \n"), "hello there");
+        assert_eq!(text_preview("first\nsecond"), "first…");
+        let long = "x".repeat(PREVIEW_CHARS + 5);
+        assert_eq!(text_preview(&long).chars().count(), PREVIEW_CHARS + 1);
+        assert!(text_preview(&long).ends_with('…'));
+        assert_eq!(text_preview("مرحبا"), "مرحبا");
+    }
+
+    #[test]
+    fn what_arrives_is_announced_once_with_who_and_what() {
+        let text = |body: &str| TransferFile { text: Some(body.into()), ..file("message.txt", 0, 5) };
+        let mut st = state(UiLang::En);
+        let asking = |st: &mut AppState, peer: &str, files: Vec<TransferFile>| {
+            let id = st.add_transfer(TransferDirection::Receiving, peer.into(), files, TransferStatus::Asking);
+            st.transfer_mut(id).unwrap().answer = Some(tokio::sync::oneshot::channel().0);
+            id
+        };
+
+        // A request for files names them and their size; past three, how many more.
+        let files: Vec<TransferFile> =
+            ["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg"].iter().map(|n| file(n, 0, MIB)).collect();
+        let request = asking(&mut st, "mac", files);
+        st.alert_request(request);
+        let alerts = st.take_alerts();
+        assert_eq!(alerts.len(), 1);
+        assert_eq!(alerts[0].title, "Mac wants to send you 5 files");
+        assert_eq!(alerts[0].body, format!("a.jpg, b.jpg, c.jpg and 2 more ({})", format_size(5 * MIB)));
+
+        // A text from a device whose texts are copied is taken without asking: no request
+        // notification, no arrival one while it waits for the clipboard, then "Copied from".
+        assert!(st.toggle_auto_copy("galaxy"));
+        let copied = asking(&mut st, "galaxy", vec![text("Meet at 6\nBring the charger")]);
+        st.alert_request(copied);
+        assert!(st.take_alerts().is_empty());
+        st.transfer_mut(copied).unwrap().arrived(Instant::now());
+        st.note_text_arrived(copied);
+        st.alert_arrival(copied);
+        assert!(st.take_alerts().is_empty());
+        assert_eq!(st.take_clip_jobs().len(), 1);
+        st.clip_done(copied, true);
+        assert_eq!(
+            st.take_alerts(),
+            [Alert { title: "Copied from Galaxy".into(), body: "Meet at 6…".into(), peer: "galaxy".into() }]
+        );
+
+        // A text from any other device asks, then arrives as a text.
+        let plain = asking(&mut st, "mac", vec![text("hello")]);
+        st.alert_request(plain);
+        st.transfer_mut(plain).unwrap().arrived(Instant::now());
+        st.alert_arrival(plain);
+        assert_eq!(
+            st.take_alerts(),
+            [
+                Alert { title: "Mac wants to send you a text".into(), body: "hello".into(), peer: "mac".into() },
+                Alert { title: "Text from Mac".into(), body: "hello".into(), peer: "mac".into() },
+            ]
+        );
+
+        // Received files, in Arabic.
+        st.lang = UiLang::Ar;
+        let done = st.add_transfer(
+            TransferDirection::Receiving,
+            "mac".into(),
+            vec![file("a.apk", MIB, MIB), file("b.apk", MIB, MIB)],
+            TransferStatus::Done,
+        );
+        st.alert_arrival(done);
+        let alerts = st.take_alerts();
+        assert_eq!(alerts[0].title, "وصلك ملفين من Mac");
+        assert_eq!(alerts[0].body, format!("a.apk، b.apk ({})", format_size(2 * MIB)));
+
+        // A text too long for its request, which came as a file.
+        st.lang = UiLang::En;
+        let long = st.add_transfer(
+            TransferDirection::Receiving,
+            "mac".into(),
+            vec![file(crate::state::LONG_TEXT_NAME, 2 * MIB, 2 * MIB)],
+            TransferStatus::Done,
+        );
+        st.alert_arrival(long);
+        assert_eq!(st.take_alerts()[0].body, format!("A long text, {}", format_size(2 * MIB)));
+
+        // Sent transfers are not news; with notifications off nothing waits.
+        let sent = st.add_transfer(TransferDirection::Sending, "mac".into(), vec![file("x", 1, 1)], TransferStatus::Done);
+        st.alert_arrival(sent);
+        st.notifications = false;
+        st.alert_arrival(done);
+        st.alert_request(request);
+        assert!(st.take_alerts().is_empty());
     }
 }

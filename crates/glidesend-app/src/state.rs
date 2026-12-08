@@ -11,7 +11,7 @@ use tokio::sync::oneshot;
 use crate::fastmode::{FastJoin, FastMode};
 
 use glidesend_core::{
-    ChecksumMode, FileDto, IncomingSessionDecision, PeerDevice, ProtocolType, QueuedFile, RegisterDto,
+    ChecksumMode, DeviceType, FileDto, IncomingSessionDecision, PeerDevice, ProtocolType, QueuedFile, RegisterDto,
     GlideSendServer, TlsIdentity, TransferTuningConfig, UploadProgressEvent,
 };
 
@@ -222,7 +222,48 @@ pub struct Transfer {
     pub save_to: Option<(crate::savefolder::Picked, Option<u64>)>,
     /// When its progress was last put on screen (see [`Transfer::progress_due`]).
     pub shown_at: Option<Instant>,
+    /// A received text on its way to the clipboard (see [`AppState::copies_texts`]).
+    pub clip: Clip,
 }
+
+/// Where a received text is on its way to the clipboard, for a device whose texts are copied
+/// as they arrive. Not kept in the history: the clipboard has moved on by then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Clip {
+    #[default]
+    None,
+    Waiting,
+    Copying,
+    Copied,
+    Failed,
+}
+
+/// One thing of a message that forwarding sends on to another device (see
+/// [`AppState::forwardable`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ForwardItem {
+    /// A text, sent as a text again.
+    Text(String),
+    /// A file this device sent, from where it was sent (while the app still holds it open).
+    Sent(QueuedFile),
+    /// A file saved here, by where it was saved and its name in the message (with its folders).
+    Saved { path: PathBuf, name: String },
+}
+
+/// A text on its way to the clipboard: one that came with its request, or one sent as a file
+/// (longer than a request carries), read from where it was saved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ClipJob {
+    Text(String),
+    File(PathBuf),
+}
+
+/// What a long text sent as a file is called (as GlideSend sends a message too long to ride in
+/// its request).
+pub const LONG_TEXT_NAME: &str = "message.txt";
+
+/// The longest text sent as a file that is taken without asking to be copied; a longer one asks.
+pub const AUTO_COPY_MAX: u64 = 32 * 1024 * 1024;
 
 /// How often a running transfer's progress is redrawn. The core reports it for every chunk,
 /// hundreds of times a second; redrawing each one kept the WebView drawing and its
@@ -371,6 +412,48 @@ impl Transfer {
         self.files.len() == 1 && self.is_text()
     }
 
+    /// What forwarding it sends on (see [`AppState::forwardable`]).
+    pub fn forwardable(&self) -> Vec<ForwardItem> {
+        if self.status != TransferStatus::Done {
+            return Vec::new();
+        }
+        if self.is_text() {
+            return self.files.iter().filter_map(|f| f.text.clone()).map(ForwardItem::Text).collect();
+        }
+        match self.direction {
+            // Each forward is a file of its own to the server, with a new id.
+            TransferDirection::Sending => {
+                self.sources.iter().map(|q| ForwardItem::Sent(QueuedFile::new(q.source.clone()))).collect()
+            }
+            TransferDirection::Receiving => self
+                .files
+                .iter()
+                .filter(|f| f.finished)
+                .filter_map(|f| {
+                    let path = f.saved_path.clone()?;
+                    Some(ForwardItem::Saved { path, name: f.name.clone() })
+                })
+                .collect(),
+        }
+    }
+
+    /// Whether it can be forwarded (see [`Self::forwardable`]).
+    pub fn can_forward(&self) -> bool {
+        self.status == TransferStatus::Done
+            && if self.is_text() {
+                true
+            } else if self.direction == TransferDirection::Sending {
+                !self.sources.is_empty()
+            } else {
+                self.files.iter().any(|f| f.finished && f.saved_path.is_some())
+            }
+    }
+
+    /// A text too long to ride in its request, sent as one file of its own.
+    pub fn is_long_text(&self) -> bool {
+        self.files.len() == 1 && self.files[0].text.is_none() && self.files[0].name == LONG_TEXT_NAME
+    }
+
     /// The text of a message (see [`Self::is_message`]).
     pub fn message_text(&self) -> Option<&str> {
         if self.is_message() {
@@ -473,11 +556,19 @@ pub struct AppState {
     pub keep_history: bool,
     /// "Receive via link": browsers on the network can send files from a page.
     pub receive_link: bool,
+    /// Whether what arrives while the app is not in front comes as a notification.
+    pub notifications: bool,
+    /// Notifications waiting to go out (see [`AppState::alert_request`]); never kept.
+    pub alerts: Vec<crate::notice::Alert>,
+    /// The "What's new" window, while it is open.
+    pub whats_new: Option<crate::whatsnew::WhatsNew>,
     /// Devices marked with the heart, with their last known address, by fingerprint.
     pub favorites: HashMap<String, PeerDevice>,
     /// Devices whose transfers are received without asking, whatever Quick Save says (set in
     /// their chat's menu), by fingerprint. Only a sender whose certificate proves it counts.
     pub trusted: HashSet<String>,
+    /// The devices whose texts go to the clipboard as they arrive (each chat's menu).
+    pub auto_copy: HashSet<String>,
     pub tuning: TransferTuningConfig,
     /// Devices found on the network now, by fingerprint.
     pub peers: HashMap<String, PeerDevice>,
@@ -569,8 +660,12 @@ impl AppState {
             save_to_gallery: true,
             keep_history: true,
             receive_link: false,
+            notifications: true,
+            alerts: Vec::new(),
+            whats_new: None,
             favorites: HashMap::new(),
             trusted: HashSet::new(),
+            auto_copy: HashSet::new(),
             tuning: TransferTuningConfig::default(),
             peers: HashMap::new(),
             heard: HashMap::new(),
@@ -644,6 +739,7 @@ impl AppState {
             dropped: 0,
             save_to: None,
             shown_at: None,
+            clip: Clip::None,
         });
         id
     }
@@ -1015,6 +1111,167 @@ impl AppState {
         }
         self.trusted.insert(key.to_string());
         true
+    }
+
+    /// Whether texts from this device go to the clipboard as they arrive.
+    pub fn copies_texts(&self, key: &str) -> bool {
+        self.auto_copy.contains(key)
+    }
+
+    /// Copies a device's texts as they arrive, or stops; returns whether it copies them now.
+    pub fn toggle_auto_copy(&mut self, key: &str) -> bool {
+        if self.auto_copy.remove(key) {
+            return false;
+        }
+        self.auto_copy.insert(key.to_string());
+        true
+    }
+
+    /// The devices whose texts are copied, as saved between runs.
+    pub fn auto_copy_json(&self) -> String {
+        let mut list: Vec<&String> = self.auto_copy.iter().collect();
+        list.sort();
+        serde_json::to_string(&list).unwrap_or_default()
+    }
+
+    /// Restores what `auto_copy_json` saved. Unreadable files are ignored.
+    pub fn load_auto_copy(&mut self, json: &str) {
+        let Ok(list) = serde_json::from_str::<Vec<String>>(json) else {
+            return;
+        };
+        self.auto_copy.extend(list.into_iter().filter(|k| !k.trim().is_empty()));
+    }
+
+    /// Requests waiting here that are only a text from a device whose texts are copied: taken
+    /// without asking, as the switch says. A text sent as a file is taken up to [`AUTO_COPY_MAX`].
+    pub fn texts_to_take(&self) -> Vec<u64> {
+        self.transfers
+            .iter()
+            .filter(|t| {
+                t.direction == TransferDirection::Receiving
+                    && t.status == TransferStatus::Asking
+                    && t.answer.is_some()
+                    && self.copies_texts(&t.peer)
+                    && (t.is_message() || (t.is_long_text() && t.files[0].size <= AUTO_COPY_MAX))
+            })
+            .map(|t| t.id)
+            .collect()
+    }
+
+    /// A received transfer is all here: a text from a device whose texts are copied waits for
+    /// the clipboard.
+    pub fn note_text_arrived(&mut self, id: u64) {
+        let Some(peer) = self.transfer(id).map(|t| t.peer.clone()) else {
+            return;
+        };
+        let copies = self.copies_texts(&peer);
+        if let Some(t) = self.transfer_mut(id) {
+            if copies
+                && t.direction == TransferDirection::Receiving
+                && t.status == TransferStatus::Done
+                && t.clip == Clip::None
+                && (t.is_message() || t.is_long_text())
+            {
+                t.clip = Clip::Waiting;
+            }
+        }
+    }
+
+    /// Whether a text waits for the clipboard.
+    pub fn has_clip_waiting(&self) -> bool {
+        self.transfers.iter().any(|t| t.clip == Clip::Waiting)
+    }
+
+    /// What forwarding the message `id` sends on: its texts, the files it sent (while the app
+    /// still holds them open: not after a restart) or the files it saved here. Empty for a
+    /// message that has not finished, or whose files cannot go again.
+    pub fn forwardable(&self, id: u64) -> Vec<ForwardItem> {
+        self.transfer(id).map(Transfer::forwardable).unwrap_or_default()
+    }
+
+    /// Devices a message can be forwarded to: those on the network now, but `from`, by name.
+    pub fn forward_targets(&self, from: &str) -> Vec<(String, String, Option<DeviceType>)> {
+        let mut list: Vec<(String, String, Option<DeviceType>)> = self
+            .peers
+            .iter()
+            .filter(|(key, _)| key.as_str() != from)
+            .map(|(key, p)| (key.clone(), p.alias.clone(), p.device_type))
+            .collect();
+        list.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then(a.0.cmp(&b.0)));
+        list
+    }
+
+    /// The texts waiting for the clipboard, each with its transfer, now on their way.
+    pub fn take_clip_jobs(&mut self) -> Vec<(u64, ClipJob)> {
+        let mut jobs = Vec::new();
+        for t in self.transfers.iter_mut().filter(|t| t.clip == Clip::Waiting) {
+            let job = match t.message_text() {
+                Some(text) => Some(ClipJob::Text(text.to_string())),
+                None => t.files.first().and_then(|f| f.saved_path.clone()).map(ClipJob::File),
+            };
+            match job {
+                Some(job) => {
+                    t.clip = Clip::Copying;
+                    jobs.push((t.id, job));
+                }
+                None => t.clip = Clip::Failed,
+            }
+        }
+        jobs
+    }
+
+    /// A text went to the clipboard, or could not.
+    pub fn clip_done(&mut self, id: u64, copied: bool) {
+        if let Some(t) = self.transfer_mut(id) {
+            t.clip = if copied { Clip::Copied } else { Clip::Failed };
+        }
+        if let Some(t) = self.transfer(id) {
+            let alert = crate::notice::copied_alert(&self.alias_of(&t.peer), t, copied, self.lang);
+            self.queue_alert(alert);
+        }
+    }
+
+    /// The most notifications kept waiting; the oldest go first past it.
+    const ALERTS_KEPT: usize = 20;
+
+    fn queue_alert(&mut self, alert: crate::notice::Alert) {
+        if !self.notifications {
+            return;
+        }
+        if self.alerts.len() >= Self::ALERTS_KEPT {
+            self.alerts.remove(0);
+        }
+        self.alerts.push(alert);
+    }
+
+    /// A request came in: it is announced, unless it is a text that is taken without asking
+    /// (its arrival is announced instead).
+    pub fn alert_request(&mut self, id: u64) {
+        if self.texts_to_take().contains(&id) {
+            return;
+        }
+        if let Some(t) = self.transfer(id) {
+            let alert = crate::notice::request_alert(&self.alias_of(&t.peer), t, self.lang);
+            self.queue_alert(alert);
+        }
+    }
+
+    /// A received transfer is all here: it is announced, unless its text is on the way to the
+    /// clipboard (which is announced once it is there).
+    pub fn alert_arrival(&mut self, id: u64) {
+        let Some(t) = self.transfer(id) else {
+            return;
+        };
+        if t.direction != TransferDirection::Receiving || t.clip == Clip::Waiting {
+            return;
+        }
+        let alert = crate::notice::arrival_alert(&self.alias_of(&t.peer), t, self.lang);
+        self.queue_alert(alert);
+    }
+
+    /// The notifications waiting to go out, taken off the queue.
+    pub fn take_alerts(&mut self) -> Vec<crate::notice::Alert> {
+        std::mem::take(&mut self.alerts)
     }
 
     /// The devices received from without asking, as saved between runs.
@@ -1896,5 +2153,143 @@ mod tests {
         no_stamp.ended_unseen(Some(joined - 1));
         no_stamp.ended_unseen(None);
         assert_eq!(mine(&no_stamp), [true, false, true]);
+    }
+
+    /// With "Copy texts automatically" on for a device, its texts are taken without asking
+    /// (a long one sent as a file up to the limit) and go to the clipboard once here; files and
+    /// other devices' texts are left alone.
+    #[test]
+    fn a_device_whose_texts_are_copied_gets_them_to_the_clipboard() {
+        use super::{Clip, ClipJob, TransferDirection, TransferFile, TransferStatus, AUTO_COPY_MAX, LONG_TEXT_NAME};
+        use std::path::PathBuf;
+        use std::time::Instant;
+        let file = |name: &str, size: u64, text: Option<&str>| TransferFile {
+            id: name.into(),
+            name: name.into(),
+            size,
+            transferred: 0,
+            finished: false,
+            saved_path: None,
+            text: text.map(str::to_string),
+        };
+        let mut st = fresh_state();
+        assert!(st.toggle_auto_copy("phone"));
+        let asking = |st: &mut AppState, peer: &str, files: Vec<TransferFile>| {
+            let id = st.add_transfer(TransferDirection::Receiving, peer.into(), files, TransferStatus::Asking);
+            st.transfer_mut(id).unwrap().answer = Some(tokio::sync::oneshot::channel().0);
+            id
+        };
+        let short = asking(&mut st, "phone", vec![file("message.txt", 5, Some("hello"))]);
+        let long = asking(&mut st, "phone", vec![file(LONG_TEXT_NAME, 2_000_000, None)]);
+        let huge = asking(&mut st, "phone", vec![file(LONG_TEXT_NAME, AUTO_COPY_MAX + 1, None)]);
+        let photo = asking(&mut st, "phone", vec![file("a.jpg", 10, None)]);
+        let other = asking(&mut st, "laptop", vec![file("message.txt", 2, Some("hi"))]);
+        assert_eq!(st.texts_to_take(), [short, long]);
+        let _ = (huge, photo, other);
+
+        // The short text arrives with its request; the long one once its file is saved.
+        st.transfer_mut(short).unwrap().arrived(Instant::now());
+        st.note_text_arrived(short);
+        {
+            let t = st.transfer_mut(long).unwrap();
+            t.files[0].saved_path = Some(PathBuf::from("/d/message.txt"));
+            t.arrived(Instant::now());
+        }
+        st.note_text_arrived(long);
+        st.transfer_mut(other).unwrap().arrived(Instant::now());
+        st.note_text_arrived(other);
+        assert!(st.has_clip_waiting());
+        let jobs = st.take_clip_jobs();
+        assert_eq!(
+            jobs,
+            vec![(short, ClipJob::Text("hello".into())), (long, ClipJob::File(PathBuf::from("/d/message.txt")))]
+        );
+        assert!(!st.has_clip_waiting() && st.take_clip_jobs().is_empty(), "each text is copied once");
+        st.clip_done(short, true);
+        st.clip_done(long, false);
+        assert_eq!(st.transfer(short).unwrap().clip, Clip::Copied);
+        assert_eq!(st.transfer(long).unwrap().clip, Clip::Failed);
+        assert_eq!(st.transfer(other).unwrap().clip, Clip::None, "the laptop's texts are not copied");
+
+        // The switch is kept between runs, and off copies nothing more.
+        let mut again = fresh_state();
+        again.load_auto_copy(&st.auto_copy_json());
+        assert!(again.copies_texts("phone") && !again.copies_texts("laptop"));
+        again.load_auto_copy("not json");
+        assert!(!st.toggle_auto_copy("phone"));
+        let late = asking(&mut st, "phone", vec![file("message.txt", 3, Some("hey"))]);
+        assert!(st.texts_to_take().is_empty());
+        st.transfer_mut(late).unwrap().arrived(Instant::now());
+        st.note_text_arrived(late);
+        assert!(!st.has_clip_waiting());
+    }
+
+    #[test]
+    fn a_finished_message_forwards_its_text_its_sent_files_or_its_saved_files() {
+        use super::{ForwardItem, TransferDirection, TransferFile, TransferStatus};
+        use glidesend_core::{FileSource, QueuedFile};
+        let file = |name: &str, text: Option<&str>, saved: Option<&str>| TransferFile {
+            id: name.into(),
+            name: name.into(),
+            size: 3,
+            transferred: 3,
+            finished: true,
+            saved_path: saved.map(PathBuf::from),
+            text: text.map(str::to_string),
+        };
+        let mut st = fresh_state();
+
+        // A text, sent or received, goes on as a text.
+        let text = st.add_transfer(
+            TransferDirection::Receiving,
+            "phone".into(),
+            vec![file("message.txt", Some("hello"), None)],
+            TransferStatus::Done,
+        );
+        assert_eq!(st.forwardable(text), [ForwardItem::Text("hello".into())]);
+
+        // Received files go on from where they were saved, with their folders in their names;
+        // one that never arrived is left out.
+        let mut missing = file("Trip/b.jpg", None, None);
+        missing.finished = false;
+        let received = st.add_transfer(
+            TransferDirection::Receiving,
+            "phone".into(),
+            vec![file("Trip/a.jpg", None, Some("/d/Trip/a.jpg")), missing],
+            TransferStatus::Done,
+        );
+        assert_eq!(
+            st.forwardable(received),
+            [ForwardItem::Saved { path: PathBuf::from("/d/Trip/a.jpg"), name: "Trip/a.jpg".into() }]
+        );
+        assert!(st.transfer(received).unwrap().can_forward());
+
+        // Sent files go on from their sources, as new files; after a restart there are none.
+        let sent = st.add_transfer(TransferDirection::Sending, "laptop".into(), vec![file("x", None, None)], TransferStatus::Done);
+        assert!(!st.transfer(sent).unwrap().can_forward());
+        assert!(st.forwardable(sent).is_empty());
+        let source = QueuedFile::new(FileSource::from_text_message("abc"));
+        st.transfer_mut(sent).unwrap().sources = vec![source.clone()];
+        let items = st.forwardable(sent);
+        assert!(matches!(&items[..], [ForwardItem::Sent(q)] if q.source == source.source && q.id != source.id));
+        assert!(st.transfer(sent).unwrap().can_forward());
+
+        // Nothing goes on before it is done.
+        st.transfer_mut(received).unwrap().status = TransferStatus::Running;
+        assert!(st.forwardable(received).is_empty());
+        assert!(!st.transfer(received).unwrap().can_forward());
+    }
+
+    #[test]
+    fn a_message_forwards_to_the_devices_nearby_but_its_own() {
+        let mut st = fresh_state();
+        assert!(st.forward_targets("a").is_empty());
+        st.found(device("zed", "z", 3));
+        st.found(device("Alpha", "a", 1));
+        st.found(device("beta", "b", 2));
+        let names: Vec<String> = st.forward_targets("a").into_iter().map(|(_, alias, _)| alias).collect();
+        assert_eq!(names, ["beta", "zed"]);
+        let keys: Vec<String> = st.forward_targets("nobody").into_iter().map(|(key, ..)| key).collect();
+        assert_eq!(keys, ["a", "b", "z"]);
     }
 }

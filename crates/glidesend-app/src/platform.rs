@@ -103,6 +103,198 @@ pub fn system_device_name() -> Option<String> {
 /// Notifies Android's `TransferForegroundService` to hold a wake-lock / foreground notification
 /// strictly while a send or receive transfer is active.
 /// Whether the app last asked for the transfer service to run.
+/// Whether a window of the app is in front, as the desktop shell reports focus changes. It
+/// starts true, so nothing is announced before the window has said otherwise. Android asks its
+/// activity instead, when a notification is about to go out.
+static IN_FRONT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+pub fn set_in_front(front: bool) {
+    IN_FRONT.store(front, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// False while another app is in front, which is when news should come as a notification.
+/// Always false on Android, whose activity answers that itself as each notification goes out.
+pub fn in_front() -> bool {
+    !cfg!(target_os = "android") && IN_FRONT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Asks, once, to show notifications where the system wants that asked first (a Mac). Android
+/// asks for its notification permission when the app starts.
+pub fn prepare_notifications() {
+    #[cfg(target_os = "macos")]
+    mac_alerts::ask();
+}
+
+/// Shows a notification with `title` and `body` about the device `peer`, whose chat a tap on it
+/// opens. False where it could not go out, or (Android) where the app was in front after all.
+pub fn notify(title: &str, body: &str, peer: &str) -> bool {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_strings("glideSendNotify", &[title, body, peer]).as_deref() == Some("ok")
+    }
+    #[cfg(target_os = "macos")]
+    {
+        mac_alerts::post(title, body, peer)
+    }
+    #[cfg(not(any(target_os = "android", target_os = "macos")))]
+    {
+        let _ = (title, body, peer);
+        false
+    }
+}
+
+/// The chat a tapped notification asks to open, by device key: the latest tap.
+fn chat_request_sender() -> &'static watch::Sender<Option<String>> {
+    static SENDER: OnceLock<watch::Sender<Option<String>>> = OnceLock::new();
+    SENDER.get_or_init(|| watch::channel(None).0)
+}
+
+/// Taps on notifications, each with the device whose chat it opens. A tap that started the app
+/// is there from the start (see `borrow_and_update`).
+pub fn chat_requests() -> watch::Receiver<Option<String>> {
+    chat_request_sender().subscribe()
+}
+
+#[cfg_attr(not(any(target_os = "android", target_os = "macos")), allow(dead_code))]
+fn request_chat(peer: String) {
+    if !peer.is_empty() {
+        chat_request_sender().send_replace(Some(peer));
+    }
+}
+
+/// Makes a tap on one of GlideSend's notifications open the chat it is about (a Mac; Android
+/// passes it in the intent that opens the app). Set before the app is up, so that a tap that
+/// starts GlideSend is heard too.
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+pub fn listen_for_alert_taps() {
+    #[cfg(target_os = "macos")]
+    mac_alerts::listen_for_taps();
+}
+
+/// Notifications on a Mac, through the system's notification centre. It only works for an app
+/// started from its bundle (GlideSend.app); a bare binary has none and gets no notifications.
+#[cfg(target_os = "macos")]
+mod mac_alerts {
+    use block2::RcBlock;
+    use objc2::rc::Retained;
+    use objc2::runtime::{Bool, NSObject, NSObjectProtocol, ProtocolObject};
+    use objc2::{define_class, msg_send, AllocAnyThread};
+    use objc2_foundation::{NSBundle, NSError, NSString};
+    use objc2_user_notifications::{
+        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationRequest,
+        UNNotificationResponse, UNNotificationSound, UNUserNotificationCenter,
+        UNUserNotificationCenterDelegate,
+    };
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+    static ASKED: AtomicBool = AtomicBool::new(false);
+    static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+    /// What comes before the device key in a notification's identifier.
+    const ID_PREFIX: &str = "glidesend-";
+
+    /// The device a notification is about, from its identifier ("glidesend-<n>#<key>").
+    pub(super) fn peer_of(id: &str) -> Option<&str> {
+        id.strip_prefix(ID_PREFIX)?.split_once('#').map(|(_, peer)| peer).filter(|p| !p.is_empty())
+    }
+
+    define_class!(
+        // SAFETY: NSObject has no subclassing requirements, and this class has no Drop.
+        #[unsafe(super(NSObject))]
+        #[name = "GlideSendAlertTaps"]
+        struct AlertTaps;
+
+        unsafe impl NSObjectProtocol for AlertTaps {}
+
+        unsafe impl UNUserNotificationCenterDelegate for AlertTaps {
+            #[unsafe(method(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:))]
+            fn did_receive(
+                &self,
+                _center: &UNUserNotificationCenter,
+                response: &UNNotificationResponse,
+                completion_handler: &block2::DynBlock<dyn Fn()>,
+            ) {
+                let id = response.notification().request().identifier().to_string();
+                if let Some(peer) = peer_of(&id) {
+                    super::request_chat(peer.to_string());
+                }
+                completion_handler.call(());
+            }
+        }
+    );
+
+    impl AlertTaps {
+        fn new() -> Retained<Self> {
+            let this = Self::alloc().set_ivars(());
+            // SAFETY: NSObject's init on a freshly allocated object.
+            unsafe { msg_send![super(this), init] }
+        }
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn a_notification_names_its_device_in_its_identifier() {
+        assert_eq!(peer_of("glidesend-12-3#ab:cd"), Some("ab:cd"));
+        assert_eq!(peer_of("glidesend-12-3#"), None);
+        assert_eq!(peer_of("other-12-3#ab"), None);
+    }
+
+    pub fn listen_for_taps() {
+        if !in_bundle() {
+            return;
+        }
+        let taps = AlertTaps::new();
+        UNUserNotificationCenter::currentNotificationCenter()
+            .setDelegate(Some(ProtocolObject::from_ref(&*taps)));
+        // The centre holds its delegate weakly: this one lives as long as the app.
+        std::mem::forget(taps);
+    }
+
+    fn in_bundle() -> bool {
+        NSBundle::mainBundle().bundleIdentifier().is_some()
+    }
+
+    pub fn ask() {
+        if !in_bundle() || ASKED.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let center = UNUserNotificationCenter::currentNotificationCenter();
+        let done = RcBlock::new(|_granted: Bool, _error: *mut NSError| {});
+        center.requestAuthorizationWithOptions_completionHandler(
+            UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound,
+            &done,
+        );
+    }
+
+    pub fn post(title: &str, body: &str, peer: &str) -> bool {
+        if !in_bundle() {
+            return false;
+        }
+        // Asking again is a no-op once answered; it covers a first notification before receiving.
+        ask();
+        let content = UNMutableNotificationContent::new();
+        content.setTitle(&NSString::from_str(title));
+        content.setBody(&NSString::from_str(body));
+        content.setSound(Some(&UNNotificationSound::defaultSound()));
+        // Grouped by device in Notification Centre.
+        content.setThreadIdentifier(&NSString::from_str(peer));
+        let id = format!(
+            "{ID_PREFIX}{}-{}#{peer}",
+            std::process::id(),
+            NEXT_ID.fetch_add(1, Ordering::Relaxed)
+        );
+        let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
+            &NSString::from_str(&id),
+            &content,
+            None,
+        );
+        UNUserNotificationCenter::currentNotificationCenter()
+            .addNotificationRequest_withCompletionHandler(&request, None);
+        true
+    }
+}
+
 static TRANSFER_SERVICE_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub fn transfer_service_active() -> bool {
@@ -703,6 +895,28 @@ fn clear_java_exception(env: &jni::JNIEnv<'_>) {
     }
 }
 
+/// Android's clipboard takes a text in one message to the system, which holds about 1 MB (2 bytes
+/// a character): a longer text goes there as a link to a file holding it.
+#[cfg(target_os = "android")]
+const ANDROID_CLIP_TEXT_MAX: usize = 400 * 1024;
+
+/// Puts a text of any length on the clipboard: as text, or on Android, past what its clipboard
+/// takes as text, as a link to a file with the text, which apps paste as text. False where
+/// neither worked.
+pub fn copy_any_text(text: &str) -> bool {
+    #[cfg(target_os = "android")]
+    {
+        if text.len() <= ANDROID_CLIP_TEXT_MAX && copy_text(text) {
+            return true;
+        }
+        call_activity_strings("glideSendCopyLongText", &[text]).as_deref() == Some("ok")
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        copy_text(text)
+    }
+}
+
 /// Puts `text` on the system clipboard. False where that did not work.
 pub fn copy_text(text: &str) -> bool {
     #[cfg(target_os = "android")]
@@ -1081,6 +1295,20 @@ fn query_android_files_dir_via_jni() -> Option<PathBuf> {
     let path_jstr: jni::objects::JString<'_> = path_obj.into();
     let path_str: String = env.get_string(&path_jstr).ok()?.into();
     Some(PathBuf::from(path_str))
+}
+
+/// A tap on one of GlideSend's notifications opened the app: the chat with `peer` opens.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeOnOpenChat<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    peer: jni::objects::JString<'local>,
+) {
+    match env.get_string(&peer).map(String::from) {
+        Ok(peer) => request_chat(peer),
+        Err(_) => clear_java_exception(&env),
+    }
 }
 
 #[cfg(target_os = "android")]

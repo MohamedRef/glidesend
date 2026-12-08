@@ -9,7 +9,7 @@ members = [
 exclude = ["vendor"]
 
 [workspace.package]
-version = "0.5.21"
+version = "0.5.25"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 authors = ["Mohamed Refaat <https://github.com/MohamedRef>"]

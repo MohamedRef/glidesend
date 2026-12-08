@@ -1709,6 +1709,18 @@ button:disabled {
   color: var(--primary);
 }
 
+/* A received text that went to the clipboard by itself (the chat's "Copy texts automatically"). */
+.bubble-meta.clip-mark {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--primary);
+}
+
+.bubble-meta.clip-mark.failed {
+  color: var(--error);
+}
+
 /* Where received files were saved: "Saved in Download › GlideSend". */
 .bubble-meta.saved-where {
   display: flex;
@@ -3432,4 +3444,176 @@ a {
   line-height: 16px;
   color: var(--on-surface-variant);
   background: var(--surface-container-high);
+}
+
+/* ---------- What's new ---------- */
+
+.whats-new {
+  width: min(520px, 100%);
+  max-height: min(85vh, 760px);
+}
+
+.whats-new-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.whats-new-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+
+/* Each release hangs on a rail, as on a timeline: a dot for it, a line down to the next. */
+.release {
+  position: relative;
+  padding-inline-start: 22px;
+}
+
+.release::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 6px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--outline-variant);
+}
+
+.release:first-child::before {
+  top: 18px;
+}
+
+.release:last-child::before {
+  bottom: calc(100% - 18px);
+}
+
+.release:only-child::before {
+  display: none;
+}
+
+.release-dot {
+  position: absolute;
+  inset-inline-start: 1px;
+  top: 13px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface-container-high);
+  border: 2px solid var(--outline);
+  box-sizing: border-box;
+}
+
+.release.open .release-dot {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.release-head {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.release-head:hover {
+  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+}
+
+.release-version {
+  font-weight: 600;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.release-date,
+.release-count {
+  font-size: 13px;
+  color: var(--on-surface-variant);
+}
+
+.release-count {
+  margin-inline-start: auto;
+}
+
+.release-changes {
+  margin: 0 0 10px;
+  padding-inline-start: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.45;
+}
+
+/* ---------- Forward ---------- */
+
+.forward-dialog {
+  max-height: min(80vh, 640px);
+}
+
+.forward-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.forward-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -12px;
+}
+
+.forward-target {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.forward-target:hover,
+.forward-target:focus-visible {
+  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+}
+
+.forward-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.forward-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
