@@ -5,9 +5,10 @@ protocol** and must interoperate with the official LocalSend app. The goal: **be
 LocalSend and clearly better than it**: faster, more reliable, more secure. Every speed claim must
 be proven with numbers.
 
-This file is the full context from the previous work session (done in a Linux cloud container,
-2026-12-03/04). The container could not build for macOS or Android, which is why the work moves
-to you on the user's Mac.
+Sections 1, 3 and 4 come from the first work session (a Linux cloud container, 2026-12-03/04);
+sections 2, 5, 6 and 8 were brought to version 0.5.29 on 2026-12-08. What changed in each
+version is in CHANGELOG.md; the plan to publish is in docs/RELEASE_PLAN.md; Fast Mode is in
+FAST_MODE.md; the measurements are in BENCHMARKS.md.
 
 **Talking to the user:** the user writes Egyptian Arabic. Reply in Egyptian Arabic. Keep every
 source link, code identifier and quote in English (no sources in other languages).
@@ -35,20 +36,29 @@ GlideSend's answer: hand the Android file descriptor straight to Rust and stream
 positional reads (`pread`). No copy, so sending starts instantly.
 
 
-## 2. Current state: v0.4.0 (verified in a Linux container)
+## 2. Current state: 0.5.29 (2026-12-08)
 
-- `cargo test -p glidesend-core -p glidesend-cli -- --test-threads=1`: **23 tests pass**. That is
-  10 acceptance tests (`tests/acceptance.rs`), 7 hardening tests (`tests/hardening.rs`) and 6 unit
-  tests.
-- `cargo clippy -p glidesend-core -p glidesend-cli -p glidesend-app --all-targets -- -D warnings`
-  is clean. `cargo fmt --all -- --check` is clean. The Linux desktop app builds.
-- **Interop with the official `localsend-cli` 1.19.0, both directions:** files and nested folders
-  arrive byte-identical. (The official CLI *receiver* flattens folders even when LocalSend sends
-  to itself, so that is not a GlideSend bug.)
-- **Never tested:** the macOS build, the Android build/APK, and real phones/Wi-Fi. That is your
-  job (section 6).
+- **Android and macOS apps** built and used on a Galaxy Tab S11 (Android 17), a Galaxy S24
+  Ultra and an Apple-silicon MacBook. `scripts/release.sh` makes each version as a pair: the
+  APK and the Mac app from the same code, with the same plain SemVer version (0.5.29, never a
+  `+N`), Android versionCode = MAJOR*10000 + MINOR*100 + PATCH (529). Linux and Windows are not
+  built yet; iOS is not planned (docs/RELEASE_PLAN.md).
+- **Tests:** 66 in `glidesend-core` and 105 in `glidesend-app` (171 in all); clippy is clean
+  for the Mac and for `aarch64-linux-android`; `cargo fmt --all -- --check` is clean.
+- **Interop with LocalSend 1.19.0** in both directions (files and folders). The app is its
+  own product: text the user sees never names LocalSend (protocol paths and code comments may).
+- **What the app does now** (README, "Highlights", has the full list): a chat per device with
+  folder trees, day dividers, Joined/Left lines, Forward and *Copy texts automatically*;
+  resuming broken transfers and large files in parts over several connections between
+  GlideSend devices; room checks before receiving (*Send what fits*); Save to any folder
+  (Android SAF); Fast Mode (FAST_MODE.md); notifications in four styles with a pop-up switch,
+  a tap opening the chat; the Dock progress bar on a Mac; Finder's Share menu, Open With and
+  drag and drop on a Mac; a device list with online devices first, long-press picking (send,
+  favorite, pin, delete) and All / Online / Favorites chips; What's new after an update.
+- **Git:** one branch, `main`, no remote; nothing is public. The first public version will be
+  1.0.0.
 
-### Measured performance (details in BENCHMARKS.md)
+### Measured performance at 0.4 (details and later numbers in BENCHMARKS.md)
 
 Medians, HTTPS + mTLS, Linux with 2 vCPU, RAM disk.
 
@@ -105,10 +115,13 @@ the source.
 crates/glidesend-core/src/
   client.rs      sender: mTLS + PinnedServerCertVerifier, per-fingerprint client cache, TOFU via
                  /info for send-by-IP, weighted parallel uploads (MAX_PARALLEL_UPLOADS = 6,
-                 LARGE_FILE_BYTES = 8 MiB takes 3 slots), parallel hashing, probe() for scans
+                 LARGE_FILE_BYTES = 8 MiB takes 3 slots), parts over several connections and
+                 resume between GlideSend devices, parallel hashing, probe() for scans
   server.rs      receiver (axum on hyper http1): sessions + idle reaper, size enforcement
                  (400/413), free-space check (507), PIN lockout (5 tries -> 429 for 5 min),
-                 connection limits (128 / 16 per IP), TLS handshake timeout, Web Share
+                 connection limits (128 / 16 per IP), TLS handshake timeout, Web Share,
+                 receive by link (receive_page.html)
+  folder.rs      the folder received files go to: a path, or an Android document provider
   io.rs          read_ahead_stream (blocking reader, 1 MiB chunks, pread for fds) and
                  FileWriter (blocking write-behind, vectored writes, abort() before deleting)
   model.rs       DTOs, FileSource {Path, AndroidFd(Arc<OwnedFd>), Bytes}, open_stream/open_reader,
@@ -118,82 +131,56 @@ crates/glidesend-core/src/
   discovery.rs   UDP multicast 224.0.0.167:53317, register replies, scan_local_subnets()
                  (streaming /24 HTTP scan on 53317, 64 at a time)
   sanitize.rs    sanitize_relative_path, resolve_non_colliding_path (no panics), Windows names
-crates/glidesend-core/tests/  acceptance.rs (10), hardening.rs (7)
+crates/glidesend-core/tests/  acceptance.rs, hardening.rs, folder.rs (document-provider
+                              folders), limits.rs (sends never wait forever), ranged.rs (parts)
 crates/glidesend-cli/         `glidesend-cli receive|send|discover`
-crates/glidesend-app/         Dioxus 0.7 GUI (desktop + mobile feature); platform.rs has the JNI
-                              entry points (Java_dev_glidesend_app_ZeroCopyPickerBridge_*)
-android/kotlin/dev/glidesend/app/  ZeroCopyPickerBridge.kt, TransferForegroundService.kt,
-                              FastModeHost.kt, FolderOpener.kt, RestartActivity.kt, AppSharer.kt
+crates/glidesend-app/src/     Dioxus 0.7 GUI (desktop + `mobile` feature)
+  main.rs        launch (the stylesheet is inlined in the page head, so the first frame is
+                 styled), loading prefs and history, background loops (list clock, Dock bar)
+  ui.rs          every screen: device list (picking, pins, filter chips), chat, dialogs, Settings
+  state.rs       AppState and its rules (peers, chats, favorites, pins, deleting chats)
+  actions.rs     sending, answering requests, cancel/retry, clipboard, Forward
+  notice.rs      notification texts and styles (Detailed/Compact/Minimal/Private), the Android
+                 transfer notification, when the Android service stays
+  platform.rs    JNI entry points and Mac glue (notifications, Dock progress bar, Share menu)
+  fastmode.rs, scanner.rs  Fast Mode and its QR scanner (FAST_MODE.md)
+  fit.rs         which files of a request fit the free space (Most files / Most data)
+  savefolder.rs  Settings > Receive > Save to
+  whatsnew.rs    What's new, from the fastlane notes baked in by build.rs
+  icons.rs       Material Icons (Round) paths
+  devpage.rs     debug builds only: runs JS from GLIDESEND_DEV_PAGE_DIR (scripts/dev/page.py)
+crates/glidesend-app/assets/main.css  all styles; hover colours only inside
+                              `@media (hover: hover)`, as touch screens keep :hover stuck
+android/kotlin/dev/glidesend/app/  thin shims only (logic stays in Rust): ZeroCopyPickerBridge,
+                              TransferForegroundService, FastModeHost, FolderOpener, SaveFolder,
+                              Notifier, ClipText, RestartActivity, AppSharer
 android/res/                  theme, app name, launcher icon (vectors only), FileProvider paths
 android/AndroidManifest.patch.xml, scripts/patch_android_project.py  injected into dx's project
-scripts/release.sh            [patch|minor|major]: a new version, then APK + Mac app
+macos/share/                  the Share menu extension (Swift) bundled into the Mac app
+fastlane/metadata/android/{en-US,ar}/changelogs/<versionCode>.txt  each release's short notes
+                              (500 characters at most), shown in What's new and by F-Droid
+scripts/release.sh            [patch|minor|major]: a new version, then APK + Mac app; stops when
+                              the new version's two notes are missing
 scripts/android-bundle.sh     dx bundle android, then patch, then gradle (+ optional apksigner)
-scripts/macos-bundle.sh       dx bundle macos, Info.plist, the APK inside, codesign, DMG
+scripts/macos-bundle.sh       dx bundle macos, Info.plist, share extension, codesign, DMG
+scripts/dev/page.py           runs JS in a debug build / saves the page as standalone HTML
 scripts/interop_test.sh       both directions vs official localsend-cli v1.19.0 (Linux)
 scripts/bench/                make_data.py, bench.py, wifi_proxy.py, setup_wifi_sim.sh (Linux-only)
 ```
 
-## 6. Your tasks on the Mac (in this order)
+## 6. Open work
 
-The Mac is an Apple Silicon (arm64) MacBook Air. It appears to already have `~/.cargo`,
-`~/.rustup`, `~/.dx` (Dioxus CLI), `~/.android`, `~/.gradle` and `~/.colima`. **Check
-everything; assume nothing.** Ask the user before installing anything large.
+The P0/P1 tasks of the first handoff (build and test on macOS and Android, run the Kotlin
+paths on devices) are done. What is left before a public release is Phase 0 of
+docs/RELEASE_PLAN.md: networks other than Wi-Fi, a security review of everything that
+listens, wider device testing, polish, and the public name. Not tried on a device yet:
+notification styles and the quiet channel, a notification tap opening its chat, the Dock bar's
+look, and *Copy texts automatically* on Android.
 
-### P0: build and test on macOS
-1. `rustc --version`, `cargo --version`, `dx --version`, `xcode-select -p`, `java -version`.
-   Find the Android SDK (`$ANDROID_HOME`, or `~/Library/Android/sdk`) and the NDK version.
-2. Run the full test suite and clippy on macOS. Things that may behave differently on macOS:
-   `statvfs` (free-space check), `if_addrs` (scan), the file-descriptor test (unix), and temp
-   paths.
-3. **macOS app:** check `dx bundle --help` for Dioxus 0.7 syntax and build a release `.app`
-   (and `.dmg` if supported). `Dioxus.toml` has `icon = []`; add a real icon set if bundling
-   needs one. Launch the app, take a screenshot, and send a file between the app and the CLI on
-   the same Mac. Note Gatekeeper: local builds are ad-hoc signed; say so to the user.
-4. **macOS CLI:** `cargo build --release -p glidesend-cli`.
-
-### P0: Android APK
-5. `rustup target add aarch64-linux-android`. Then `GLIDESEND_GRADLE_TASK=assembleDebug
-   ./scripts/android-bundle.sh` gives a debug-signed APK you can install. **This script and
-   `patch_android_project.py` have never run.** They assume the layout of the Dioxus 0.7 generated
-   project (`target/dx/.../src/main/AndroidManifest.xml`, `gradlew` above it, a `MainActivity`
-   extending WryActivity). Fix them against what dx really generates. Check the
-   `dx bundle --platform android ... --features mobile` flags with `dx bundle --help`.
-6. Verify inside the APK: `lib/arm64-v8a/*.so` is present, 16 KB page alignment (the script
-   passes `-z max-page-size=16384`), the manifest has the share intents and the
-   `FOREGROUND_SERVICE_DATA_SYNC` / `POST_NOTIFICATIONS` permissions, and the Kotlin files are
-   compiled in.
-7. If the user connects a phone: `adb install`, then test (this needs the user's hands):
-   - Share a **large video from the Gallery** to GlideSend. It must start sending immediately
-     (this is the original complaint).
-   - Photo Picker multi-select; receiving into `Download/GlideSend` on Android 10 and 11+.
-   - Phone ↔ Mac with the official LocalSend app in both directions (offer
-     `brew install --cask localsend` for the Mac, with the user's OK).
-   - A hotspot without multicast (the subnet scan must find the device).
-   - Kill Wi-Fi mid-transfer: the receiver must recover after the idle timeout.
-
-### P1: code paths written but never executed
-- Kotlin: `ZeroCopyPickerBridge` (the background executor, `detachFd`, the cache fallback for
-  non-seekable descriptors), `TransferForegroundService` (start/stop only while transferring,
-  `onTimeout`), the JNI symbol names, and the private files dir via `nativeInitPrivateDir`.
-- `pread` on Android FUSE descriptors and Photo Picker URIs (`content://media/picker/...`).
-
-### P2: improvement backlog (measure each one; adopt only with proof)
-1. **Small files are still latency-bound:** 3.2 s, where the ideal at 40 MB/s is about 1.6 s.
-   Ideas: interleave small and large files; a GlideSend↔GlideSend-only extension (for example a
-   capability advertised in `/info`) allowing higher parallelism or batching many small files into
-   one streamed request. **Upstream peers must keep working exactly as now.**
-2. Resuming interrupted transfers between two GlideSend devices (an extension, negotiated).
-3. Optional zstd for compressible files between two GlideSend devices (skip jpg/mp4/zip).
-4. App UI: live speed and ETA; a peer list that expires stale devices; favorites.
-5. Receiver: `fallocate` preallocation on ext4/f2fs/APFS. Measure the fragmentation and speed
-   effect.
-6. Free-space check on Windows (`GetDiskFreeSpaceExW`); today it only works on unix.
-7. Web Share: an option to approve each browser (upstream has this).
-8. CI: add macOS and Android build jobs to `.github/workflows/release.yml`.
-9. iOS (only if the user wants it): the original iOS problem needs streaming from
-   `PHAssetResourceManager` instead of exporting a full copy.
-10. Already tried and rejected: mimalloc (+4–10%, inside the noise; adds a C dependency to
-    Android builds).
+The improvement ideas of the first handoff that are not built: a GlideSend-only extension for
+many small files (still latency-bound), optional zstd, `fallocate` preallocation, free space
+on Windows, approving each Web Share browser, macOS and Android CI jobs. Tried and rejected:
+mimalloc (inside the noise).
 
 ## 7. Commands
 
@@ -211,11 +198,12 @@ official CLI: `git clone --branch v1.19.0 https://github.com/localsend/localsend
 --release -p localsend-cli` (its `rust-toolchain.toml` pins a version; `RUSTUP_TOOLCHAIN=stable`
 works).
 
-## 8. Definition of done for this handoff
-- macOS `.app` (+ `.dmg` if possible) and the CLI are built, launched and smoke-tested, and their
-  output paths are given to the user.
-- An Android APK (debug-signed is fine) is built and its contents checked. It is installed and
-  tested on a phone if the user connects one.
-- All tests, clippy and fmt pass on macOS.
-- CHANGELOG.md is updated, and README/BENCHMARKS.md too if numbers changed. A short report to the
-  user in Egyptian Arabic says what was verified and what was not.
+## 8. Before each release
+
+- Tests, clippy (Mac and Android targets) and fmt pass.
+- The short notes exist for the new versionCode in both languages
+  (`fastlane/metadata/android/{en-US,ar}/changelogs/<code>.txt`) and CHANGELOG.md has the entry;
+  `release.sh` refuses to build otherwise.
+- No user-visible text names LocalSend (grep the strings in `ui.rs`, `notice.rs` and the notes).
+- `scripts/release.sh patch` (or minor/major) builds both and restarts the Mac app; the APK goes
+  to the phone and the tablet. Say what was verified on a device and what was not.

@@ -1,7 +1,8 @@
 # Public release plan
 
 Written 2026-12-05, at version 0.5.7; revised 2026-12-06 at 0.5.21 against F-Droid's and
-IzzyOnDroid's current rules (sources at the end). The goal: make GlideSend solid first, then
+IzzyOnDroid's current rules (sources at the end); "Where it stands" brought to 0.5.29 on
+2026-12-08. The goal: make GlideSend solid first, then
 publish it as free software on Android (F-Droid and others), macOS, Linux and Windows. The first
 public version is **1.0.0** (`scripts/release.sh major`, Android versionCode 10000), made at
 release time.
@@ -20,7 +21,7 @@ payments, devices, and the go-ahead for anything public.
 | Windows | Not built. A few parts are Unix-only (below). |
 | iOS | None. iPhone users can use LocalSend, which GlideSend talks to. |
 | Source | All committed on one branch, `main`; not public yet (no remote), no LICENSE files yet. The 9 oldest commits carry placeholder authors ("w", "base") to be rewritten to the public name before the first push. |
-| Tests | 154 automated tests; device tests by hand. |
+| Tests | 171 automated tests (66 core, 105 app); device tests by hand. |
 
 ## Phase 0: make it solid (3–6 days, plus device sessions with you)
 

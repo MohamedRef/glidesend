@@ -86,6 +86,12 @@ and a phone or router whose Wi-Fi is on 2.4 GHz.
   108.7 MB/s, md5 matching. LocalSend and GlideSend can't be told apart on the network (both
   register the same LocalSend v2.1 fields), so on a computer running both, the chat that opens
   is the first one found.
+- **Inside the chat** (0.5.15), as SHAREit shows it: a strip under the chat's bar shows the
+  direct link with that device, with a switch that turns it on (the code to show or scan) or
+  ends it, and Reconnect once the link has dropped. In the device list (0.5.17) a linked device
+  shows Disconnect on its row, which ends the link without opening the chat and waits while a
+  transfer with that device runs. Reconnect shows on the row for 3 minutes after the link
+  drops (0.5.27), then stays only in the chat, so the list does not fill with old links.
 - **On a Mac** the same button explains how to join (Wi-Fi menu, the password shown on the
   phone), and a notice says when the Mac is on a phone's network (it has no internet there).
 
