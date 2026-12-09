@@ -12,10 +12,18 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="$ROOT_DIR/dist/macos"
 APP="$OUT_DIR/GlideSend.app"
 
+TARGET_ARGS=(--macos)
+case "${GLIDESEND_MACOS_TARGET:-}" in
+  '') ;;
+  aarch64-apple-darwin|x86_64-apple-darwin)
+    TARGET_ARGS+=(--target "$GLIDESEND_MACOS_TARGET") ;;
+  *) printf '%s\n' 'GLIDESEND_MACOS_TARGET must be aarch64-apple-darwin or x86_64-apple-darwin.' >&2; exit 1 ;;
+esac
+
 cd "$ROOT_DIR/crates/glidesend-app"
 rm -rf "$APP"
 echo "[1/5] dx bundle (release .app)..."
-dx bundle --macos --release --package-types macos --out-dir "$OUT_DIR"
+dx bundle "${TARGET_ARGS[@]}" --release --locked --package-types macos --out-dir "$OUT_DIR"
 
 if [[ ! -d "$APP" ]]; then
   echo "ERROR: $APP was not produced" >&2
