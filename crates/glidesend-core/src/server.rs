@@ -797,12 +797,12 @@ impl GlideSendServer {
             }
             // A device that left the network without closing its connections would otherwise
             // hold their slots for good.
-            let _ = socket2::SockRef::from(&tcp_stream).set_tcp_keepalive(
-                &socket2::TcpKeepalive::new()
-                    .with_time(Duration::from_secs(60))
-                    .with_interval(Duration::from_secs(10))
-                    .with_retries(3),
-            );
+            let keepalive = socket2::TcpKeepalive::new()
+                .with_time(Duration::from_secs(60))
+                .with_interval(Duration::from_secs(10));
+            #[cfg(not(windows))]
+            let keepalive = keepalive.with_retries(3);
+            let _ = socket2::SockRef::from(&tcp_stream).set_tcp_keepalive(&keepalive);
 
             let router = app_router.clone();
             let acceptor = tls_acceptors.as_ref().map(|(asking, browsers)| {

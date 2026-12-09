@@ -13,6 +13,7 @@ use std::io::{self, IoSlice, Read, Write};
 use std::path::PathBuf;
 #[cfg(unix)]
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(unix)]
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -92,7 +93,7 @@ enum OpenedSource {
 
 impl OpenedSource {
     /// Fills `buf` starting at file offset `pos`; returns fewer bytes only at end of file.
-    fn fill(&mut self, buf: &mut [u8], pos: u64) -> io::Result<usize> {
+    fn fill(&mut self, buf: &mut [u8], _pos: u64) -> io::Result<usize> {
         let mut filled = 0;
         while filled < buf.len() {
             let n = match self {
@@ -100,7 +101,7 @@ impl OpenedSource {
                 #[cfg(unix)]
                 Self::Positional(f) => {
                     use std::os::unix::fs::FileExt;
-                    f.read_at(&mut buf[filled..], pos + filled as u64)
+                    f.read_at(&mut buf[filled..], _pos + filled as u64)
                 }
             };
             match n {

@@ -6,6 +6,7 @@ use std::net::IpAddr;
 use std::os::fd::OwnedFd;
 use std::path::PathBuf;
 use std::pin::Pin;
+#[cfg(unix)]
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::AsyncRead;
