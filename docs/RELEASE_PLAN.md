@@ -2,7 +2,7 @@
 
 GlideSend is at version 0.5.29. The planned first public release is 1.0.0. Android and macOS
 have been used on physical devices. The Linux workflow builds and tests packages on x86-64
-and ARM64 runners. Windows and iOS builds are outside this release.
+and ARM64 runners. The Windows workflow builds portable preview packages for x64 and ARM64.
 
 ## Before publishing
 
@@ -46,5 +46,5 @@ each other in place.
 
 The [Linux build guide](LINUX.md) covers Debian, RPM, AppImage and portable tar packages. Before
 making Linux releases generally available, test discovery, transfers, folder selection and
-notifications on Ubuntu and an RPM-based distribution. Windows support also requires a
-replacement for the core’s Unix-specific file operations.
+notifications on Ubuntu and an RPM-based distribution. For Windows, run the checks in the
+[Windows build guide](WINDOWS.md) before making the preview generally available.
