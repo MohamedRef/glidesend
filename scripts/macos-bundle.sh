@@ -73,13 +73,22 @@ ICON="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIconFile" "$PLIST")"
 cp "$APP/Contents/Resources/$ICON" "$APPEX/Contents/Resources/"
 /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string $ICON" "$APPEX/Contents/Info.plist"
 SLICES=()
+APP_MIN_VERSION=11.0
 for arch in $(lipo -archs "$APP/Contents/MacOS/glidesend-app"); do
-  swiftc -O -swift-version 5 -target "$arch-apple-macos11.0" -application-extension -parse-as-library \
+  SLICE_MIN_VERSION=11.0
+  if [[ "$arch" == x86_64 ]]; then
+    # Use the Swift runtime provided by macOS 13 for the Intel Share extension.
+    SLICE_MIN_VERSION=13.0
+    APP_MIN_VERSION=13.0
+  fi
+  swiftc -O -swift-version 5 -target "$arch-apple-macos$SLICE_MIN_VERSION" -application-extension -parse-as-library \
     -module-name GlideSendShare -Xlinker -e -Xlinker _NSExtensionMain -framework Cocoa \
     -o "$WORK/share-$arch" "$SHARE_SRC/ShareViewController.swift"
   SLICES+=("$WORK/share-$arch")
 done
 lipo -create "${SLICES[@]}" -output "$APPEX/Contents/MacOS/GlideSendShare"
+/usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $APP_MIN_VERSION" "$PLIST"
+/usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $APP_MIN_VERSION" "$APPEX/Contents/Info.plist"
 rm -rf "$WORK"
 
 echo "[4/5] codesign (${GLIDESEND_SIGN_IDENTITY:-ad hoc})..."
