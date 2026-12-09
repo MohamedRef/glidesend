@@ -9,7 +9,7 @@ On Ubuntu 24.04, install the development and smoke test packages.
 ```sh
 sudo apt-get update
 sudo apt-get install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
-  libxdo-dev libssl-dev librsvg2-dev rpm cpio patchelf desktop-file-utils xvfb xauth xdotool dbus-x11
+  libxdo-dev libssl-dev librsvg2-dev file rpm cpio patchelf desktop-file-utils xvfb xauth xdotool dbus-x11
 cargo install dioxus-cli --version 0.7.10 --locked
 scripts/linux-bundle.sh
 scripts/linux-smoke-test.sh dist/linux/*.AppImage

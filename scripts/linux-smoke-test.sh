@@ -19,7 +19,7 @@ check_window() {
   shift
   echo "Opening $label"
   env XDG_CONFIG_HOME="$stage/config-$label" XDG_DATA_HOME="$stage/data-$label" \
-    APPIMAGE_EXTRACT_AND_RUN=1 GDK_BACKEND=x11 dbus-run-session -- xvfb-run -a bash -euc '
+    APPIMAGE_EXTRACT_AND_RUN=1 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- bash -euc '
       "$@" &
       app_pid=$!
       trap "kill $app_pid 2>/dev/null || true; wait $app_pid 2>/dev/null || true" EXIT
