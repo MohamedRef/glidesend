@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older, when backup is on despite allowBackup="false" (adb): GlideSend's
+     private folder (its TLS key, chats and settings) stays out. -->
+<full-backup-content>
+    <exclude domain="file" path="glidesend" />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="database" path="." />
+</full-backup-content>

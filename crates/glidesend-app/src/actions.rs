@@ -697,7 +697,7 @@ async fn still_there(
     };
     let asked = Instant::now();
     match client.probe(peer.ip, peer.port, crate::PRESENCE_WAIT).await {
-        Some(found) if found.fingerprint == key => app_state.write().found(found),
+        Some(found) if found.fingerprint == key => app_state.write().probed(found),
         _ => {
             let mut st = app_state.write();
             if !st.heard_since(&key, asked) && st.went_away(&key) {

@@ -52,6 +52,19 @@ pub fn resolve_private_config_dir() -> PathBuf {
     dirs::config_dir().or_else(dirs::data_local_dir).unwrap_or_else(std::env::temp_dir).join("glidesend")
 }
 
+/// Makes GlideSend's private folder this user's alone. On Linux `~/.config` is often readable
+/// by every account on the computer, and the chats, favorites and settings in this folder are
+/// written with the usual 0644; behind a 0700 folder no other account reaches them. (The TLS key
+/// is 0600 in any case; macOS's `~/Library` and Android's app folder are private already.)
+pub fn keep_private(dir: &Path) {
+    let _ = std::fs::create_dir_all(dir);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    }
+}
+
 /// The alias the user typed, if any. "GlideSend-android" and the like were GlideSend's own
 /// default before it used the device's name, not a choice.
 pub fn load_persisted_alias(config_dir: &Path) -> Option<String> {
@@ -156,6 +169,10 @@ pub static RECEIVE_OFF: std::sync::LazyLock<tokio::sync::Notify> =
     std::sync::LazyLock::new(tokio::sync::Notify::new);
 
 pub static NOTICE_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
+/// A claim waits to be checked (`AppState::to_prove`).
+pub static PROVE_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
     std::sync::LazyLock::new(tokio::sync::Notify::new);
 
 /// The same for the Dock progress bar's loop on a Mac.
@@ -859,6 +876,22 @@ fn saved_location(paths: &[PathBuf]) -> Option<(PathBuf, bool)> {
     }
 }
 
+/// Explorer reads its arguments its own way: `/select,` must stay outside the quotes, and a
+/// path with a comma splits unless it is quoted. Rust quotes an argument only when it has a
+/// space, and then the whole of it ("/select,C:\a b.jpg"), which made Explorer open Documents
+/// instead. Written as Explorer wants them.
+#[cfg(windows)]
+fn explorer_args(c: &mut std::process::Command, target: &Path, select: bool) {
+    use std::os::windows::process::CommandExt;
+    let path = target.display();
+    c.raw_arg(if select { format!("/select,\"{path}\"") } else { format!("\"{path}\"") });
+}
+
+#[cfg(not(windows))]
+fn explorer_args(c: &mut std::process::Command, target: &Path, select: bool) {
+    let _ = (c, target, select);
+}
+
 /// Shows received files in the system file manager: Finder (the file selected when there is
 /// one), Explorer, the desktop's file manager, or on Android the Files app or any other file
 /// manager the user picks (`chooser_title` heads that list). `failure_message` is shown on
@@ -886,20 +919,17 @@ pub fn open_saved_location(
         let _ = (chooser_title, failure_message);
         let mut command = if cfg!(target_os = "macos") {
             let mut c = std::process::Command::new("open");
-            if is_file {
+            // A folder whose name has an extension may be a bundle (X.app, X.pkg, X.prefPane,
+            // sent as a folder): `open` would run or install it instead of showing it. Finder
+            // shows it selected instead.
+            if is_file || target.extension().is_some() {
                 c.arg("-R");
             }
             c.arg(&target);
             c
         } else if cfg!(windows) {
             let mut c = std::process::Command::new("explorer");
-            if is_file {
-                let mut select = std::ffi::OsString::from("/select,");
-                select.push(&target);
-                c.arg(select);
-            } else {
-                c.arg(&target);
-            }
+            explorer_args(&mut c, &target, is_file);
             c
         } else {
             let mut c = std::process::Command::new("xdg-open");

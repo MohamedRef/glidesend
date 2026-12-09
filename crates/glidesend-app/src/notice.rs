@@ -81,8 +81,36 @@ pub fn ready_notice(lang: UiLang) -> TransferNotice {
     }
 }
 
-/// The notification for the current state, or None when there is nothing to show.
+/// The notification for the current state, or None when there is nothing to show, in the
+/// style chosen for notifications: it stays in the shade and on the lock screen while files
+/// move, so "Private" and "Minimal" hold for it as for the others.
 pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
+    compose_detailed(st, now).map(|notice| notice.in_style(st.note_style, st.lang))
+}
+
+impl TransferNotice {
+    /// Minimal keeps who (the title) and leaves out what: names, texts, folders. Private says
+    /// only what GlideSend is doing. The bar stays: it tells nothing about who or what.
+    fn in_style(mut self, style: NoteStyle, lang: UiLang) -> Self {
+        let doing = if self.permille == NO_BAR {
+            lang.text("فيه جديد. افتح GlideSend تشوفه", "Something new. Open GlideSend to see it")
+        } else if self.sending {
+            lang.text("بيتبعت", "Sending")
+        } else {
+            lang.text("بيوصل", "Receiving")
+        };
+        match style {
+            NoteStyle::Detailed | NoteStyle::Compact => return self,
+            NoteStyle::Minimal => {}
+            NoteStyle::Private => self.title = "GlideSend".into(),
+        }
+        self.text = doing.to_owned();
+        self.details.clear();
+        self
+    }
+}
+
+fn compose_detailed(st: &AppState, now: Instant) -> Option<TransferNotice> {
     let lang = st.lang;
     let ar = lang.is_ar();
     let tr = |a: &'static str, e: &'static str| lang.text(a, e).to_owned();
@@ -839,8 +867,13 @@ mod tests {
         // notification, no arrival one while it waits for the clipboard, then "Copied from".
         assert!(st.toggle_auto_copy("galaxy"));
         let copied = asking(&mut st, "galaxy", vec![text("Meet at 6\nBring the charger")]);
+        st.transfer_mut(copied).unwrap().proven = true;
         st.alert_request(copied);
         assert!(st.take_alerts().is_empty());
+        // Its fingerprint claimed by a device that did not prove it: asked about, as any request.
+        let claimed = asking(&mut st, "galaxy", vec![text("Pay here")]);
+        st.alert_request(claimed);
+        assert_eq!(st.take_alerts().len(), 1);
         st.transfer_mut(copied).unwrap().arrived(Instant::now());
         st.note_text_arrived(copied);
         st.alert_arrival(copied);
@@ -982,5 +1015,26 @@ mod tests {
         assert_eq!(st.status_chat_now(), None, "a later message is not about that chat");
         st.status_banner = None;
         assert_eq!(st.status_chat_now(), None);
+    }
+
+    #[test]
+    fn the_notification_that_stays_keeps_to_the_chosen_style() {
+        let mut st = state(UiLang::En);
+        let now = Instant::now();
+        let files = vec![file("Passport scan.pdf", MIB, 4 * MIB)];
+        running(&mut st, TransferDirection::Receiving, "mac", files, now, 2);
+        let detailed = compose(&st, now).unwrap();
+        assert!(format!("{} {}", detailed.text, detailed.details).contains("Passport"));
+
+        st.note_style = NoteStyle::Minimal;
+        let minimal = compose(&st, now).unwrap();
+        assert_eq!(minimal.title, detailed.title);
+        assert_eq!((minimal.text.as_str(), minimal.details.as_str()), ("Receiving", ""));
+        assert_eq!(minimal.permille, detailed.permille);
+
+        st.note_style = NoteStyle::Private;
+        let private = compose(&st, now).unwrap();
+        assert_eq!((private.title.as_str(), private.text.as_str()), ("GlideSend", "Receiving"));
+        assert!(!format!("{private:?}").contains("Passport") && !format!("{private:?}").contains("Mac"));
     }
 }

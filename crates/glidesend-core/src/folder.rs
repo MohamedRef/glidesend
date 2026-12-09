@@ -78,6 +78,7 @@ impl Folder {
             None => {
                 let to = crate::sanitize::resolve_non_colliding_path(&self.dir, file_name)?;
                 std::fs::rename(temp, &to)?;
+                mark_from_network(&to);
                 Ok(to)
             }
         }
@@ -136,4 +137,59 @@ pub fn available_space(dir: &Path) -> Option<u64> {
 #[cfg(not(unix))]
 pub fn available_space(_dir: &Path) -> Option<u64> {
     None
+}
+
+/// Marks a received file as come from another computer, as browsers and AirDrop do: macOS's
+/// Gatekeeper checks it (an app, an installer, a script) before it first runs, and Windows'
+/// SmartScreen and Office's Protected View treat it as from the network. Best effort: a file
+/// system without extended attributes or streams just keeps the file unmarked.
+pub fn mark_from_network(path: &Path) {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let secs = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let value = format!("0081;{secs:08x};GlideSend;");
+        if let Ok(c_path) = std::ffi::CString::new(path.as_os_str().as_bytes()) {
+            // SAFETY: both strings are NUL-terminated and live through the call; `value` is
+            // read for exactly its length.
+            unsafe {
+                libc::setxattr(
+                    c_path.as_ptr(),
+                    c"com.apple.quarantine".as_ptr(),
+                    value.as_ptr().cast(),
+                    value.len(),
+                    0,
+                    0,
+                );
+            }
+        }
+    }
+    #[cfg(windows)]
+    {
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        let _ = std::fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let _ = path;
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod quarantine_tests {
+    #[test]
+    fn a_received_file_is_marked_for_gatekeeper() {
+        let dir = std::env::temp_dir().join(format!("glidesend-q-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("tool.command");
+        std::fs::write(&file, b"#!/bin/sh\n").unwrap();
+        super::mark_from_network(&file);
+        let out = std::process::Command::new("xattr")
+            .arg("-p")
+            .arg("com.apple.quarantine")
+            .arg(&file)
+            .output()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(String::from_utf8_lossy(&out.stdout).contains(";GlideSend;"));
+    }
 }

@@ -152,7 +152,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     match cli.command {
         Commands::Receive { output_dir, pin, receive_link } => {
-            let dest = output_dir.or_else(dirs::download_dir).unwrap_or_else(|| PathBuf::from("./downloads"));
+            // Without a Downloads folder on record (Linux without xdg-user-dirs): the home one.
+            let dest = output_dir
+                .or_else(dirs::download_dir)
+                .or_else(|| dirs::home_dir().map(|home| home.join("Downloads")))
+                .unwrap_or_else(|| PathBuf::from("./downloads"));
             let tuning = TransferTuningConfig::default();
             let client = GlideSendClient::new(tuning.clone(), Some(identity.clone()))?;
             let (srv_tx, mut srv_rx) = mpsc::unbounded_channel();
@@ -194,17 +198,21 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             tokio::spawn(async move {
                 while let Some(DiscoveryEvent::PeerDiscovered(p)) = disc_rx.recv().await {
-                    println!("[LAN] Peer online: {} ({})", p.alias, p.ip);
+                    println!("[LAN] Peer online: {} ({})", shown(&p.alias), p.ip);
                 }
             });
             tokio::spawn(async move {
                 while let Some(ev) = srv_rx.recv().await {
                     match ev {
                         ServerEvent::FileCompleted { saved_path, .. } => {
-                            println!("[SAVED] {}", saved_path.display());
+                            println!("[SAVED] {}", shown(&saved_path.display().to_string()));
                         }
                         ServerEvent::MessageReceived { peer, file, .. } => {
-                            println!("[MESSAGE] {}: {}", peer.alias, file.preview.unwrap_or_default());
+                            println!(
+                                "[MESSAGE] {}: {}",
+                                shown(&peer.alias),
+                                shown(&file.preview.unwrap_or_default())
+                            );
                         }
                         ServerEvent::FileResumed { from_bytes, .. } => {
                             println!("[RESUME] {:.1} MB were here from before", from_bytes as f64 / 1e6);
@@ -215,7 +223,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                             } else {
                                 100.0
                             };
-                            println!("[RECV] {file_name}: {pct:.1}%");
+                            println!("[RECV] {}: {pct:.1}%", shown(&file_name));
                         }
                         _ => {}
                     }
@@ -357,7 +365,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 tokio::select! {
                     _ = &mut deadline => break,
                     Some(DiscoveryEvent::PeerDiscovered(p)) = disc_rx.recv() => {
-                        println!("{} -> {} ({:?})", p.alias, p.base_url(), p.device_model);
+                        println!("{} -> {} ({:?})", shown(&p.alias), p.base_url(), p.device_model);
                     }
                 }
             }
@@ -365,4 +373,32 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     Ok(())
+}
+
+/// What another device sent (its name, a file name, a message), made safe to print: a control
+/// character (an escape sequence that sets the terminal's clipboard or moves the cursor, a line
+/// break that fakes a "[SAVED]" line) or a bidirectional override shows as its escape instead
+/// of acting on the terminal.
+fn shown(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            let bidi = matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}');
+            if c.is_control() || bidi {
+                c.escape_default().to_string()
+            } else {
+                c.to_string()
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod shown_tests {
+    #[test]
+    fn what_a_device_sends_cannot_drive_the_terminal() {
+        assert_eq!(super::shown("Mac\u{1b}]52;c;cHduZWQ=\u{7}"), "Mac\\u{1b}]52;c;cHduZWQ=\\u{7}");
+        assert_eq!(super::shown("a\n[SAVED] x"), "a\\n[SAVED] x");
+        assert_eq!(super::shown("Invoice\u{202E}fdp.exe"), "Invoice\\u{202e}fdp.exe");
+        assert_eq!(super::shown("صورة 1.jpg"), "صورة 1.jpg");
+    }
 }

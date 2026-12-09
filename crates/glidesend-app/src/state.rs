@@ -191,6 +191,10 @@ pub struct Transfer {
     /// Received from a device that claimed a favorite's fingerprint without the certificate
     /// that proves it: shown as not verified, not as the favorite.
     pub unverified: bool,
+    /// Sent by a device whose certificate proved its fingerprint. Only such a device's texts
+    /// are taken and copied without asking: anyone can claim a fingerprint. Not kept in the
+    /// history.
+    pub proven: bool,
     /// The free space the receiving end reported: this device's when a request here did not
     /// fit, the other device's when a send there did not. Not kept in the history.
     pub room: Option<u64>,
@@ -236,6 +240,11 @@ pub enum ClipJob {
     Text(String),
     File(PathBuf),
 }
+
+/// How often a device's claims to a new address are checked at most (see [`AppState::claim`]).
+pub const PROOF_EVERY: Duration = Duration::from_secs(15);
+/// Claims waiting to be checked at most: a flood of them asks no more.
+pub const MAX_PROOFS_WAITING: usize = 16;
 
 /// What a long text sent as a file is called (as GlideSend sends a message too long to ride in
 /// its request).
@@ -567,6 +576,12 @@ pub struct AppState {
     pub heard: HashMap<String, Instant>,
     /// Every device sent to or received from, with its last known address, by fingerprint.
     pub contacts: HashMap<String, PeerDevice>,
+    /// Claims (an announcement, a registration, a plain-HTTP answer) that would move or change
+    /// a device known by its certificate: each is asked, over a connection pinned to that
+    /// certificate, before it is believed (see [`AppState::claim`]).
+    pub to_prove: Vec<PeerDevice>,
+    /// When a proof was last asked for each device, so a flood of claims asks rarely.
+    pub proof_asked: HashMap<String, Instant>,
     /// Files chosen before a device (shared from another app, or for a link share).
     pub queue: Vec<QueuedFile>,
     pub web_share_active: bool,
@@ -668,6 +683,8 @@ impl AppState {
             tuning: TransferTuningConfig::default(),
             peers: HashMap::new(),
             heard: HashMap::new(),
+            to_prove: Vec::new(),
+            proof_asked: HashMap::new(),
             contacts: HashMap::new(),
             queue: Vec::new(),
             web_share_active: false,
@@ -735,6 +752,7 @@ impl AppState {
             answer: None,
             skipped: 0,
             unverified: false,
+            proven: false,
             room: None,
             dropped: 0,
             save_to: None,
@@ -849,7 +867,50 @@ impl AppState {
         self.contacts.insert(peer.fingerprint.clone(), peer);
     }
 
-    /// Notes a device found on the network, and its newest address if it is a contact.
+    /// Notes what a device said about itself without proving it: a multicast announcement, a
+    /// `/register`, a plain-HTTP answer. Anyone on the network can send one with any device's
+    /// fingerprint, and a known device's stored address is where later sends go, so a claim
+    /// that would move or change a device known by its certificate is not believed: that
+    /// device is asked at the claimed address over a connection pinned to its certificate
+    /// first ([`Self::to_prove`]), at most once in [`PROOF_EVERY`]. Returns whether the claim
+    /// was taken. A plain-HTTP device proves nothing either way, so its claims are taken.
+    pub fn claim(&mut self, peer: PeerDevice) -> bool {
+        let key = &peer.fingerprint;
+        let stored =
+            self.peers.get(key).or_else(|| self.contacts.get(key)).or_else(|| self.favorites.get(key));
+        let Some(stored) = stored else {
+            self.found(peer);
+            return true;
+        };
+        if *stored == peer || stored.protocol != ProtocolType::Https {
+            self.found(peer);
+            return true;
+        }
+        // A device with a certificate does not drop it: a plain-HTTP claim to it is a stranger.
+        if peer.protocol == ProtocolType::Https {
+            let now = Instant::now();
+            let asked = self.proof_asked.get(key).is_some_and(|at| now.duration_since(*at) < PROOF_EVERY);
+            if !asked && self.to_prove.len() < MAX_PROOFS_WAITING {
+                self.proof_asked.insert(key.clone(), now);
+                self.to_prove.push(peer);
+                crate::platform::PROVE_WAKE.notify_one();
+            }
+        }
+        false
+    }
+
+    /// Notes a device that answered a probe: proven when it answered over HTTPS (the probe
+    /// pins the certificate to the fingerprint it reports), a claim otherwise.
+    pub fn probed(&mut self, peer: PeerDevice) {
+        if peer.protocol == ProtocolType::Https {
+            self.found(peer);
+        } else {
+            self.claim(peer);
+        }
+    }
+
+    /// Notes a device found on the network, and its newest address if it is a contact. Only
+    /// for what is proven or chosen by the user; what a device only says goes to [`Self::claim`].
     pub fn found(&mut self, peer: PeerDevice) {
         if self.joined_fast_mode(&peer) {
             self.guest_arrived = Some(peer.fingerprint.clone());
@@ -1168,6 +1229,7 @@ impl AppState {
                 t.direction == TransferDirection::Receiving
                     && t.status == TransferStatus::Asking
                     && t.answer.is_some()
+                    && t.proven
                     && self.copies_texts(&t.peer)
                     && (t.is_message() || (t.is_long_text() && t.files[0].size <= AUTO_COPY_MAX))
             })
@@ -1184,6 +1246,7 @@ impl AppState {
         let copies = self.copies_texts(&peer);
         if let Some(t) = self.transfer_mut(id) {
             if copies
+                && t.proven
                 && t.direction == TransferDirection::Receiving
                 && t.status == TransferStatus::Done
                 && t.clip == Clip::None
@@ -1822,6 +1885,63 @@ mod tests {
         assert!(!t.progress_due(start + SHOW_PROGRESS_EVERY + Duration::from_millis(100)));
     }
 
+    #[test]
+    fn a_claim_moves_a_device_known_by_its_certificate_only_once_proven() {
+        use super::{ProtocolType, MAX_PROOFS_WAITING};
+        let mut st = fresh_state();
+        let laptop = device("Laptop", "aa", 10);
+        st.found(laptop.clone());
+        st.remember(laptop.clone());
+
+        // Its own announcement again, from where it is: taken.
+        assert!(st.claim(laptop.clone()));
+        assert!(st.to_prove.is_empty());
+
+        // Someone else claims it at their address: not moved, asked about once.
+        let mut moved = laptop.clone();
+        moved.ip = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 66));
+        assert!(!st.claim(moved.clone()));
+        assert!(!st.claim(moved.clone()));
+        assert_eq!(st.to_prove, [moved.clone()]);
+        assert_eq!(st.device("aa"), Some(&laptop));
+        assert_eq!(st.contacts.get("aa"), Some(&laptop));
+
+        // Nor renamed by a claim from its own address.
+        let mut renamed = laptop.clone();
+        renamed.alias = "Bank".into();
+        assert!(!st.claim(renamed));
+        assert_eq!(st.alias_of("aa"), "Laptop");
+
+        // A plain-HTTP claim to a device with a certificate is never asked about.
+        let mut plain = moved.clone();
+        plain.protocol = ProtocolType::Http;
+        st.to_prove.clear();
+        st.proof_asked.clear();
+        assert!(!st.claim(plain));
+        assert!(st.to_prove.is_empty());
+
+        // Proven there (the pinned probe answered): it moves.
+        st.found(moved.clone());
+        assert_eq!(st.device("aa"), Some(&moved));
+
+        // A device that never had a certificate proves nothing: its claims are taken.
+        let mut old = device("Old PC", "bb", 20);
+        old.protocol = ProtocolType::Http;
+        st.found(old.clone());
+        old.ip = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 21));
+        assert!(st.claim(old.clone()));
+        assert_eq!(st.device("bb"), Some(&old));
+
+        // A flood of claims about many devices asks about a few at most.
+        for n in 0..40u8 {
+            let mut d = device("D", &format!("f{n}"), n);
+            st.found(d.clone());
+            d.port += 1;
+            st.claim(d);
+        }
+        assert!(st.to_prove.len() <= MAX_PROOFS_WAITING);
+    }
+
     fn fresh_state() -> AppState {
         let me = RegisterDto {
             alias: "me".into(),
@@ -2290,9 +2410,15 @@ mod tests {
         let asking = |st: &mut AppState, peer: &str, files: Vec<TransferFile>| {
             let id =
                 st.add_transfer(TransferDirection::Receiving, peer.into(), files, TransferStatus::Asking);
-            st.transfer_mut(id).unwrap().answer = Some(tokio::sync::oneshot::channel().0);
+            let t = st.transfer_mut(id).unwrap();
+            t.answer = Some(tokio::sync::oneshot::channel().0);
+            t.proven = true;
             id
         };
+        // Anyone can claim the phone's fingerprint: a text whose sender did not prove it with
+        // its certificate is asked about, and never copied.
+        let claimed = asking(&mut st, "phone", vec![file("message.txt", 3, Some("pay"))]);
+        st.transfer_mut(claimed).unwrap().proven = false;
         let short = asking(&mut st, "phone", vec![file("message.txt", 5, Some("hello"))]);
         let long = asking(&mut st, "phone", vec![file(LONG_TEXT_NAME, 2_000_000, None)]);
         let huge = asking(&mut st, "phone", vec![file(LONG_TEXT_NAME, AUTO_COPY_MAX + 1, None)]);
@@ -2300,6 +2426,9 @@ mod tests {
         let other = asking(&mut st, "laptop", vec![file("message.txt", 2, Some("hi"))]);
         assert_eq!(st.texts_to_take(), [short, long]);
         let _ = (huge, photo, other);
+        st.transfer_mut(claimed).unwrap().arrived(Instant::now());
+        st.note_text_arrived(claimed);
+        assert_eq!(st.transfer(claimed).unwrap().clip, Clip::None);
 
         // The short text arrives with its request; the long one once its file is saved.
         st.transfer_mut(short).unwrap().arrived(Instant::now());

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: nothing of GlideSend's private folder (its TLS key, chats and settings) goes to
+     a cloud backup or to another phone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="glidesend" />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="database" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="glidesend" />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="database" path="." />
+    </device-transfer>
+</data-extraction-rules>

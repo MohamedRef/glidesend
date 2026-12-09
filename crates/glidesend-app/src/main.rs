@@ -365,9 +365,33 @@ fn App() -> Element {
         let (disc_tx, mut disc_rx) = mpsc::unbounded_channel();
         spawn(async move {
             while let Some(DiscoveryEvent::PeerDiscovered(peer)) = disc_rx.recv().await {
-                app_state.write().found(peer);
+                app_state.write().claim(peer);
             }
         });
+        // A claim that would move or change a device known by its certificate is believed only
+        // once that device answers at the claimed address over a connection pinned to it.
+        {
+            let (tuning, identity) = (tuning.clone(), identity.clone());
+            spawn(async move {
+                let Ok(client) = GlideSendClient::new(tuning, Some(identity)) else {
+                    return;
+                };
+                loop {
+                    crate::platform::PROVE_WAKE.notified().await;
+                    // Taking the queue changes nothing on screen.
+                    #[allow(deprecated)]
+                    let claims = std::mem::take(&mut app_state.write_silent().to_prove);
+                    for claim in claims {
+                        let answer = client.probe(claim.ip, claim.port, PRESENCE_WAIT).await;
+                        if let Some(proven) = answer.filter(|p| {
+                            p.fingerprint == claim.fingerprint && p.protocol == ProtocolType::Https
+                        }) {
+                            app_state.write().found(proven);
+                        }
+                    }
+                }
+            });
+        }
         // Devices that stop answering leave the list, and their chats say they left.
         spawn(watch_presence(app_state, tuning.clone(), identity.clone()));
         spawn(run_receiving(app_state, server.clone(), updated_info, tuning, identity, disc_tx));
@@ -782,13 +806,13 @@ async fn watch_presence(
                         #[allow(deprecated)]
                         app_state.write_silent().heard.insert(key.clone(), Instant::now());
                     } else {
-                        app_state.write().found(found);
+                        app_state.write().probed(found);
                     }
                 }
                 other => {
                     // Another device answers at that address now: it is listed in its own right.
                     if let Some(found) = other {
-                        app_state.write().found(found);
+                        app_state.write().probed(found);
                     }
                     // It announced itself while the ask was out.
                     if app_state.peek().heard_since(key, started) {
@@ -817,7 +841,9 @@ async fn watch_presence(
 fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
     let now = std::time::Instant::now();
     match ev {
-        ServerEvent::PeerRegistered(peer) => st.found(peer),
+        ServerEvent::PeerRegistered(peer) => {
+            st.claim(peer);
+        }
         ServerEvent::IncomingTransferRequest {
             session_id,
             peer,
@@ -841,6 +867,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 t.session_id = Some(session_id);
                 t.answer = Some(decision_tx);
                 t.unverified = unverified;
+                t.proven = proven;
                 t.room = room;
             }
             st.alert_request(id);
@@ -876,6 +903,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                     if let Some(t) = st.transfer_mut(id) {
                         t.session_id = Some(session_id);
                         t.unverified = unverified;
+                        t.proven = proven;
                     }
                 }
             }
@@ -985,6 +1013,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             if let Some(t) = st.transfer_mut(id) {
                 t.arrived(now);
                 t.unverified = unverified;
+                t.proven = proven;
             }
             st.note_text_arrived(id);
             st.alert_arrival(id);
@@ -1076,6 +1105,7 @@ fn bootstrap_initial_state() -> AppState {
     let cfg_dir = resolve_private_config_dir();
     // Before this run writes anything there: a first start is told apart from an update by it.
     let whats_new = crate::whatsnew::at_start(&cfg_dir);
+    crate::platform::keep_private(&cfg_dir);
     let lang_choice =
         load_pref(&cfg_dir, "lang").and_then(|l| LangChoice::parse(&l)).unwrap_or(LangChoice::System);
     let theme = load_pref(&cfg_dir, "theme").and_then(|t| UiTheme::parse(&t)).unwrap_or(UiTheme::System);
@@ -1092,7 +1122,9 @@ fn bootstrap_initial_state() -> AppState {
                 cfg_dir.join("downloads")
             }
         } else {
-            PathBuf::from("./downloads")
+            // Linux without xdg-user-dirs has no Downloads folder on record: the one in the home
+            // folder, not one beside wherever the app was started from (`/` from a launcher).
+            dirs::home_dir().map_or_else(|| PathBuf::from("./downloads"), |home| home.join("Downloads"))
         }
     });
 

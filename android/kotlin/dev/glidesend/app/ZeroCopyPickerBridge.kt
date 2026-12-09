@@ -221,10 +221,21 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
     fun handleIncomingShareIntent(intent: Intent?) {
         if (intent == null) return
         when (intent.action) {
-            Intent.ACTION_SEND -> extractSingleUri(intent)?.let { handOffUris(listOf(it), fromPicker = false) }
-            Intent.ACTION_SEND_MULTIPLE -> handOffUris(extractMultipleUris(intent), fromPicker = false)
+            Intent.ACTION_SEND -> extractSingleUri(intent)?.takeIf(::sharable)?.let {
+                handOffUris(listOf(it), fromPicker = false)
+            }
+            Intent.ACTION_SEND_MULTIPLE -> handOffUris(extractMultipleUris(intent).filter(::sharable), fromPicker = false)
         }
     }
+
+    /**
+     * Whether another app may hand this item to GlideSend. GlideSend opens what is shared with
+     * its own rights, so a `file://` path into its private folder (its key, its history) or its
+     * own FileProvider's items would let any app queue GlideSend's private files to be sent.
+     * Apps share through their own `content://` providers.
+     */
+    private fun sharable(uri: Uri): Boolean =
+        uri.scheme == "content" && uri.authority?.startsWith(activity.packageName) != true
 
     /**
      * Opens every item on the IO thread, then tells Rust the batch is complete, so the files of

@@ -2058,7 +2058,7 @@ pub fn find_fast_mode_host(mut app_state: Signal<AppState>, address: Ipv4Addr) {
                 client.register_with(&peer, &me, Duration::from_secs(2)).await;
                 {
                     let mut st = app_state.write();
-                    st.found(peer);
+                    st.probed(peer);
                     st.link_up(&key, false);
                     crate::actions::save_history(&st);
                 }
@@ -5031,7 +5031,7 @@ fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bool>) -> Ele
                             match found {
                                 Some(peer) => {
                                     let key = peer.fingerprint.clone();
-                                    app_state.write().found(peer);
+                                    app_state.write().probed(peer);
                                     open.set(false);
                                     // As in LocalSend: files waiting go to this device at once.
                                     tap_device(app_state, key);
@@ -5080,7 +5080,7 @@ pub fn start_network_scan(mut app_state: Signal<AppState>) {
                     client.register_with(&to, &me, Duration::from_secs(2)).await;
                 });
             }
-            app_state.write().found(peer);
+            app_state.write().probed(peer);
         }
         let again = {
             let mut st = app_state.write();

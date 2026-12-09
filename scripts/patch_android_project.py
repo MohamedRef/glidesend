@@ -216,6 +216,19 @@ def patch_manifest(manifest_path: Path) -> None:
     if "android:usesCleartextTraffic=" not in xml:
         xml = xml.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
 
+    # The private folder holds the TLS key that is this device's identity, and the chats.
+    # Neither goes to a cloud backup or to a new phone: whoever had the key would pass for this
+    # device with its favorites. (allowBackup="false" alone still lets Android 12+ copy app data
+    # phone to phone; the rules leave the folder out of both.)
+    if "android:allowBackup=" not in xml:
+        xml = xml.replace(
+            "<application",
+            '<application android:allowBackup="false"'
+            ' android:fullBackupContent="@xml/glidesend_backup_rules"'
+            ' android:dataExtractionRules="@xml/glidesend_data_extraction_rules"',
+            1,
+        )
+
     if "android.intent.action.SEND" not in xml and "</activity>" in xml:
         xml = xml.replace("</activity>", f"{SHARE_INTENT_FILTERS}\n        </activity>", 1)
 
