@@ -1,0 +1,3 @@
+• El dispositiu que t’envia fitxers apareix primer a la llista i ho indica: «Esperant la teva resposta» o «S’està rebent», amb la mateixa barra de progrés que al seu xat.
+• Tocar una notificació de GlideSend obre el xat al qual fa referència, també la que es manté mentre es mouen fitxers.
+• A l’aplicació, tocar qualsevol part d’una sol·licitud o d’un missatge de «fitxers de…» també n’obre el xat.

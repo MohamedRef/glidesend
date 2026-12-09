@@ -1,0 +1,1 @@
+• Il pulsante «Disattiva la ricezione» nella notifica ora risponde subito: sparisce appena lo tocchi e la notifica se ne va con lui, a meno che i file non siano ancora in corso di trasferimento.

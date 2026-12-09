@@ -1,18 +1,92 @@
 # Changelog
 
-## Unreleased
+## 0.5.33 (2026-12-09)
 
 ### Fixed
 
+- **"Turn off Receive" on Android's notification answers at once.** Receive went off at the tap,
+  but with no transfer the notification looks again only every 10 seconds, so it stayed for
+  seconds with nothing to show the tap was taken. Now the button goes as it is tapped, and a
+  change to Receive (there or in the app) updates the notification right away: it goes, unless
+  files are still moving.
+
+## 0.5.32 (2026-12-09)
+
+### Changed
+
+- **A device sending to you is first in the list, and its row says what is happening.** A label
+  at the top of the row reads *Waiting for your answer* (a request), *Receiving* or *Sending*
+  (with the chat's own progress bar and how much of how much), *Waiting for … to accept* or
+  *Waiting for its turn*, in the words its chat uses. The Online and Favorites chips never hide
+  a device with something under way.
+
+### Fixed
+
+- **A tapped notification opens its chat.** Android's notifications now open GlideSend with an
+  intent of their own: with the launcher's, Android could just bring a running GlideSend forward
+  and drop the chat it was asked to open. The notification that stays while files move opens the
+  chat of the device they move with (when they all move with one).
+- **In the app, a tap anywhere on a request banner or on a "2 files from…" / "Message from…"
+  message opens its chat**, not only a tap on the banner's text. Its buttons keep doing what they
+  say.
+
+## 0.5.31 (2026-12-09)
+
+### Changed
+
+- **The device list starts near the middle of a phone's screen.** On a phone the top of the
+  main page takes less room: the device's name is smaller and breaks between words, its badges
+  take a row of their own under it, Quick Save fits on one line with an ⓘ that opens its
+  explanation, and the send tiles are shorter. Wider windows keep the explanation in view.
+- **Send GlideSend is a tile** with File, Media, Paste, Folder and App instead of a full-width
+  row. Its dialog says what it is for: giving the app to someone who doesn't have it.
+- **No Text tile on phones.** A chat's message box sends text there; computers keep the tile.
+
+### Added
+
+- **Turn off Receive and Exit under Android's Receive notification.** Turn off Receive does what
+  the switch on the main page does. Exit closes GlideSend altogether: the notification goes, the
+  app leaves Recents and its process ends. Receive stays as it was set for the next start.
+
+## 0.5.30 (2026-12-09)
+
+### Fixed
+
+- **Android no longer keeps the phone awake after a transfer.** The wake lock taken while bytes
+  move was released only when the transfer notification next changed. Once a transfer ended,
+  the notice stopped changing, so the lock could stay held for up to 30 minutes. It is now
+  released one minute after the last byte moved, by a timer of its own.
 - Retried multi-connection transfers report 100% only once, after the receiver acknowledges
   every part.
 
+### Changed
+
+- **Less background work off screen.** While the app is not on screen it checks its own network
+  addresses every 15 s instead of every 3 s, asks a quiet device whether it is still there after
+  120 s of silence instead of 20 s, and notes on disk that it is still up every 120 s instead of
+  every 30 s. The transfer notification looks every 10 s while no transfer runs, and at once
+  when one starts. On a Mac, the Dock progress bar does the same instead of looking twice a
+  second. [docs/BATTERY.md](docs/BATTERY.md) lists every background job.
+- **All 56 translated languages were translated again from scratch**, from the English, by
+  language groups, and checked for placeholders, spacing and brackets. English (India) is plain
+  English. Translations of strings the app no longer uses were removed.
+- **New screenshots** for MacBook, Windows 11, Linux, an Android phone and an Android tablet, in
+  light and dark, each shown inside its device. Linux and Windows are marked as untested
+  previews in the README.
+
 ### Added
+
+- **A temporary battery log:** Settings › Other › Battery log shows, for the last seven days,
+  time on and off screen, time ready to receive off screen, processor time, time the phone was
+  kept awake for transfers, and how many presence checks, network scans and starts there were.
+  Copy log copies an hourly table. It is a measuring aid for the next few days and will be
+  removed before the first public release.
 - **The command-line tool can say what it is:** `--device-model` and `--device-type` (mobile,
   desktop, web, headless or server) set how it shows on other devices; before, it was always a
   headless device named after its operating system.
 - **The README has screenshots** (`docs/screenshots/`), taken from a demo setup with made-up
-  devices, and is reorganised: features, performance, security, install, build and layout.
+  devices, and is reorganised: features, battery, performance, security, install, build and
+  layout. [docs/RELEASES.md](docs/RELEASES.md) tells the release history by theme.
 - **Debug builds can draw a phone's screens on a computer:** `GLIDESEND_DEV_PHONE="name|model"`
   shows that name and model on the top card, the App tile and Send GlideSend, as Android does.
   The README's phone-size screenshots use it.

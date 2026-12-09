@@ -1,0 +1,1 @@
+• ”Stäng av mottagning” i aviseringen svarar nu direkt: knappen försvinner så fort du trycker på den, och aviseringen försvinner med den, om inte filer fortfarande skickas.

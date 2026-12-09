@@ -1,0 +1,3 @@
+• Peranti yang menghantar kepada anda muncul pertama dalam senarai dan menyatakannya: “Menunggu jawapan anda” atau “Menerima”, dengan bar kemajuan yang sama seperti dalam sembangnya.
+• Mengetik pemberitahuan GlideSend membuka sembang yang berkaitan, termasuk pemberitahuan yang kekal semasa fail dipindahkan.
+• Dalam apl, mengetik di mana-mana pada permintaan atau mesej “fail daripada…” juga membuka sembangnya.

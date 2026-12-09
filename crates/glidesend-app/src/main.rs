@@ -1,4 +1,5 @@
 mod actions;
+mod battery;
 #[cfg(debug_assertions)]
 mod devpage;
 mod fastmode;
@@ -189,6 +190,14 @@ fn App() -> Element {
         }
     });
 
+    // "Turn off Receive" under Android's notification: the same as the switch on the main page.
+    use_future(move || async move {
+        loop {
+            crate::platform::RECEIVE_OFF.notified().await;
+            crate::actions::set_receiving(app_state, false);
+        }
+    });
+
     // Fast Mode (Android): the buttons and the phone's answers reach the state machines in
     // fastmode.rs through one channel; they decide, and this task carries out what they return.
     // The phone either opens its own network (host) or joins a scanned one (guest), not both.
@@ -272,13 +281,14 @@ fn App() -> Element {
         }
     });
 
-    // This device's addresses, every 3 s. A new one means it joined another network (a phone's
-    // Fast Mode network, a hotspot), where multicast often does not get through, so that network
-    // is scanned at once.
+    // This device's addresses, every 3 s on screen and every 15 s off it. A new one means it
+    // joined another network (a phone's Fast Mode network, a hotspot), where multicast often does
+    // not get through, so that network is scanned at once.
     use_future(move || async move {
-        let mut tick = tokio::time::interval(Duration::from_secs(3));
         loop {
-            tick.tick().await;
+            let on_screen = crate::platform::app_on_screen();
+            tokio::time::sleep(if on_screen { ADDRESSES_EVERY } else { ADDRESSES_EVERY_OFF_SCREEN }).await;
+            crate::battery::count(crate::battery::Job::AddressCheck);
             let Ok(now) = tokio::task::spawn_blocking(|| {
                 local_ipv4_addresses().into_iter().map(|ip| ip.to_string()).collect::<Vec<_>>()
             })
@@ -390,30 +400,40 @@ fn App() -> Element {
             }
         });
 
-        // The transfer notification follows the transfer once a second. The same tick stops the
+        // The transfer notification follows the transfer once a second. The same loop stops the
         // service once nothing wants it (notice::wants_service): while Receive is on it stays,
-        // and its notification says GlideSend is ready for the next transfer.
+        // and its notification says GlideSend is ready for the next transfer. With no transfer
+        // to follow it looks only every 10 s, and at once when a transfer starts
+        // (platform::NOTICE_WAKE).
         if cfg!(target_os = "android") {
             spawn(async move {
-                let mut tick = tokio::time::interval(Duration::from_secs(1));
-                let mut shown: Option<crate::notice::TransferNotice> = None;
-                let mut ask_again_in = 0u32;
+                let mut shown: Option<(crate::notice::TransferNotice, crate::notice::NoticeActions)> = None;
+                let mut ask_again_at = std::time::Instant::now();
+                let mut following = false;
                 loop {
-                    tick.tick().await;
+                    let pause = if following { NOTICE_EVERY } else { NOTICE_EVERY_IDLE };
+                    tokio::select! {
+                        () = tokio::time::sleep(pause) => {}
+                        () = crate::platform::NOTICE_WAKE.notified() => {}
+                    }
+                    crate::battery::count(crate::battery::Job::NoticeTick);
+                    following = false;
                     if !transfer_service_active() {
                         shown = None;
                         continue;
                     }
                     let now = std::time::Instant::now();
-                    let (needed, wanted, notice, lang) = {
+                    let (needed, wanted, notice, actions, lang) = {
                         let st = app_state.peek();
                         (
                             crate::notice::needs_transfer_service(&st),
                             crate::notice::wants_service(&st),
                             crate::notice::compose(&st, now),
+                            crate::notice::notice_actions(&st),
                             st.lang,
                         )
                     };
+                    following = needed;
                     if !wanted {
                         set_transfer_service_active(false);
                         shown = None;
@@ -421,38 +441,37 @@ fn App() -> Element {
                     }
                     // Android refused the service (the app was in the background then): asked
                     // again every few seconds while it is wanted, so it runs once it can.
-                    if !crate::platform::transfer_service_running() {
-                        if ask_again_in == 0 {
-                            set_transfer_service_active(true);
-                            shown = None;
-                            ask_again_in = 5;
-                        }
-                        ask_again_in -= 1;
+                    if !crate::platform::transfer_service_running() && now >= ask_again_at {
+                        set_transfer_service_active(true);
+                        shown = None;
+                        ask_again_at = now + Duration::from_secs(5);
                     }
                     let notice = if needed { notice } else { Some(crate::notice::ready_notice(lang)) };
-                    if let Some(notice) = notice.filter(|n| shown.as_ref() != Some(n)) {
-                        show_transfer_notice(&notice);
-                        shown = Some(notice);
+                    if let Some(now_shown) =
+                        notice.map(|n| (n, actions)).filter(|n| shown.as_ref() != Some(n))
+                    {
+                        show_transfer_notice(&now_shown.0, &now_shown.1);
+                        shown = Some(now_shown);
                     }
                 }
             });
         }
 
         // A Mac shows how far the bytes on their way are on the Dock icon: the bar of Android's
-        // transfer notification, there while they move.
+        // transfer notification, there while they move. It looks twice a second during a
+        // transfer; with none it sleeps until one starts (DOCK_WAKE), or DOCK_EVERY_IDLE passes.
         if cfg!(target_os = "macos") {
             spawn(async move {
-                let mut tick = tokio::time::interval(Duration::from_millis(500));
                 let mut shown = crate::notice::NO_BAR;
                 loop {
-                    tick.tick().await;
-                    let permille = {
+                    let (following, permille) = {
                         let st = app_state.peek();
                         if crate::notice::needs_transfer_service(&st) {
-                            crate::notice::compose(&st, Instant::now())
-                                .map_or(crate::notice::NO_BAR, |n| n.permille)
+                            let bar = crate::notice::compose(&st, Instant::now())
+                                .map_or(crate::notice::NO_BAR, |n| n.permille);
+                            (true, bar)
                         } else {
-                            crate::notice::NO_BAR
+                            (false, crate::notice::NO_BAR)
                         }
                     };
                     // Waiting for an answer moves nothing: no bar.
@@ -460,6 +479,14 @@ fn App() -> Element {
                     if permille != shown {
                         crate::platform::show_dock_progress(permille);
                         shown = permille;
+                    }
+                    if following {
+                        tokio::time::sleep(DOCK_EVERY).await;
+                    } else {
+                        tokio::select! {
+                            () = tokio::time::sleep(DOCK_EVERY_IDLE) => {}
+                            () = crate::platform::DOCK_WAKE.notified() => {}
+                        }
                     }
                 }
             });
@@ -632,8 +659,22 @@ fn note_me(mut app_state: Signal<AppState>, online: bool) {
 }
 
 /// How often a device seen by others notes that it is still up, so a quit is dated in its
-/// next run's "You left".
+/// next run's "You left". Off screen less often: a disk write each time.
 const ALIVE_EVERY: Duration = Duration::from_secs(30);
+const ALIVE_EVERY_OFF_SCREEN: Duration = Duration::from_secs(120);
+
+/// How often this device's own addresses are looked at, on screen and off it.
+const ADDRESSES_EVERY: Duration = Duration::from_secs(3);
+const ADDRESSES_EVERY_OFF_SCREEN: Duration = Duration::from_secs(15);
+
+/// How often the transfer notification follows a transfer, and how often it looks while there
+/// is none (a starting transfer wakes it at once).
+const NOTICE_EVERY: Duration = Duration::from_secs(1);
+const NOTICE_EVERY_IDLE: Duration = Duration::from_secs(10);
+/// How often the Dock progress bar follows a transfer on a Mac, and how often it looks while
+/// there is none (a starting transfer wakes it at once).
+const DOCK_EVERY: Duration = Duration::from_millis(500);
+const DOCK_EVERY_IDLE: Duration = Duration::from_secs(10);
 
 /// Starts discovery: announcing this device and answering others when `announcing`, else only
 /// listening. Multicast always uses the standard port; announcements carry our real TCP port.
@@ -673,6 +714,10 @@ const PRESENCE_QUIET: Duration = Duration::from_secs(20);
 /// The same for the device whose chat is open: the person is looking at it, so it says Left
 /// within about 15 s.
 const PRESENCE_QUIET_OPEN: Duration = Duration::from_secs(5);
+/// The same while the app is off screen, for every device: nobody looks, so a device is asked
+/// only after it missed about four announcements. Each ask wakes the Wi-Fi radio; the Joined and
+/// Left lines still come, a couple of minutes later at most.
+const PRESENCE_QUIET_OFF_SCREEN: Duration = Duration::from_secs(120);
 /// How long one ask waits for the answer.
 pub const PRESENCE_WAIT: Duration = Duration::from_secs(3);
 /// Asks left unanswered in a row before a device counts as gone: one can be lost on a busy
@@ -695,18 +740,36 @@ async fn watch_presence(
     let mut saved = app_state.peek().presence_events.last().cloned();
     let mut tick = tokio::time::interval(PRESENCE_TICK);
     let mut stamped = Instant::now();
+    // The battery log takes its samples here, on a tick that runs anyway.
+    let mut battery = crate::battery::Sampler::start(&app_state.peek().config_dir, crate::state::unix_now());
     loop {
         tick.tick().await;
         let started = Instant::now();
-        if started.duration_since(stamped) >= ALIVE_EVERY {
+        let on_screen = crate::platform::app_on_screen();
+        {
+            let st = app_state.peek();
+            let ready = crate::notice::wants_service(&st);
+            battery.sample(&st.config_dir, crate::state::unix_now(), on_screen, ready);
+        }
+        let alive_every = if on_screen { ALIVE_EVERY } else { ALIVE_EVERY_OFF_SCREEN };
+        if started.duration_since(stamped) >= alive_every {
             stamped = started;
             let st = app_state.peek();
             if st.me_visible() {
                 crate::actions::stamp_alive(&st.config_dir);
             }
         }
-        let quiet = app_state.peek().quiet_peers(started, PRESENCE_QUIET, PRESENCE_QUIET_OPEN);
+        let (quiet_after, quiet_open) = if on_screen {
+            (PRESENCE_QUIET, PRESENCE_QUIET_OPEN)
+        } else {
+            (PRESENCE_QUIET_OFF_SCREEN, PRESENCE_QUIET_OFF_SCREEN)
+        };
+        let quiet = app_state.peek().quiet_peers(started, quiet_after, quiet_open);
         misses.retain(|key, _| quiet.iter().any(|p| p.fingerprint == *key));
+        if !quiet.is_empty() {
+            crate::battery::count(crate::battery::Job::PresenceRound);
+            crate::battery::count_n(crate::battery::Job::Probe, quiet.len() as u64);
+        }
         let asks = quiet.iter().map(|p| client.probe(p.ip, p.port, PRESENCE_WAIT));
         let answers = futures_util::future::join_all(asks).await;
         for (peer, answer) in quiet.iter().zip(answers) {
@@ -894,7 +957,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             // Said once the files are there, unless their chat is on screen anyway.
             if open_chat.as_deref() != Some(peer.as_str()) {
                 let alias = st.alias_of(&peer);
-                st.status_banner = Some(match (lang, is_text) {
+                let msg = match (lang, is_text) {
                     (UiLang::Ar, true) => format!("رسالة من {alias}"),
                     (UiLang::Ar, false) => format!("وصلك {} من {alias}", files_word_ar(count)),
                     (_, true) => lang.format("Message from {alias}", &[("alias", alias.to_string())]),
@@ -903,7 +966,8 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                         "{count} files from {alias}",
                         &[("count", count.to_string()), ("alias", alias.to_string())],
                     ),
-                });
+                };
+                st.say_about(&peer, msg);
             }
             sync_transfer_service(st);
             save_history(st);
@@ -926,10 +990,11 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             st.alert_arrival(id);
             if st.open_chat.as_deref() != Some(key.as_str()) {
                 let alias = st.alias_of(&key);
-                st.status_banner = Some(match st.lang {
+                let msg = match st.lang {
                     UiLang::Ar => format!("رسالة من {alias}"),
                     lang => lang.format("Message from {alias}", &[("alias", alias.to_string())]),
-                });
+                };
+                st.say_about(&key, msg);
             }
             save_history(st);
         }

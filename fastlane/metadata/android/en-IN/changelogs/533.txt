@@ -1,0 +1,1 @@
+• "Turn off Receive" on the notification now answers at once: the button goes as you tap it, and the notification goes with it unless files are still moving.

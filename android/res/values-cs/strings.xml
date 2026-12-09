@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"přijatý"</string>
-    <string name="received_channel_description">"Požadavky, soubory a texty, které přicházejí, zatímco GlideSend je v pozadí"</string>
-    <string name="quiet_channel">"Přijali tiše"</string>
-    <string name="quiet_channel_description">"Zobrazit vstupní položky bez zvuku nebo pop-up"</string>
+    <string name="received_channel">"Přijaté"</string>
+    <string name="received_channel_description">"Požadavky, soubory a texty, které přijdou, když GlideSend běží na pozadí"</string>
+    <string name="quiet_channel">"Přijaté potichu"</string>
+    <string name="quiet_channel_description">"Zobrazovat příchozí položky bez zvuku a vyskakovacího okna"</string>
 </resources>

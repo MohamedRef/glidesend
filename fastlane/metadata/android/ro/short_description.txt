@@ -1,1 +1,1 @@
-Partajarea fișierelor, folderelor și textului direct prin rețeaua locală
+Distribuiți fișiere, dosare și text direct prin rețeaua locală

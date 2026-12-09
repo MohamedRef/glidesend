@@ -1,2 +1,2 @@
-• Perangkat yang dipotong semua terlihat dipotong: yang terakhir yang Anda sentuh tidak lagi mengekalkan warna yang lebih gelap.
-• Button dan baris tidak lagi ditekan setelah Anda mengetuk mereka di telepon atau tablet.
+• Semua perangkat yang dipilih kini tampak sama-sama terpilih: perangkat terakhir yang Anda sentuh tidak lagi berwarna lebih gelap.
+• Tombol dan baris tidak lagi tetap tersorot setelah Anda mengetuknya di ponsel atau tablet.

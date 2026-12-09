@@ -1,0 +1,4 @@
+• GlideSend không còn giữ điện thoại của bạn luôn thức sau khi quá trình truyền kết thúc.
+• Ở chế độ nền, ứng dụng kiểm tra mạng ít thường xuyên hơn nhiều để tiết kiệm pin.
+• Nhật ký pin tạm thời trong Cài đặt › Khác cho biết ứng dụng chạy nền nhiều đến mức nào.
+• Mọi ngôn ngữ đã được dịch lại từ đầu.

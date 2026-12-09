@@ -1,2 +1,2 @@
-• Zvolené zařízení vypadá jako vybrané: poslední, kterou jste se dotýkali, již nezachovává tmavší barvu.
-• tlačítka a řádky již nebudou zdůrazňovány po stisknutí na telefon nebo tablet.
+• Všechna vybraná zařízení teď vypadají stejně: naposledy klepnuté už nemá tmavší barvu.
+• Tlačítka a řádky už po klepnutí na telefonu nebo tabletu nezůstávají zvýrazněné.

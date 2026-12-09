@@ -1,0 +1,4 @@
+• No móbil, a parte superior da páxina principal ocupa menos espazo, así que a lista de dispositivos comeza cara ao medio: un nome máis pequeno, «Gardado rápido» nunha soa liña (o seu ⓘ explícao) e mosaicos de envío máis baixos.
+• «Enviar GlideSend» agora é un mosaico máis, coma os outros; ao tocalo, explica para que serve.
+• A notificación de Recepción ten os botóns «Desactivar a recepción» e «Saír».
+• Os móbiles xa non amosan o mosaico «Texto»: envía texto desde a caixa de mensaxes dun chat.

@@ -1,0 +1,1 @@
+• Tlačidlo „Vypnúť príjem“ v oznámení teraz reaguje okamžite: zmizne, len čo naň klepnete, a oznámenie zmizne spolu s ním, pokiaľ sa práve neprenášajú súbory.

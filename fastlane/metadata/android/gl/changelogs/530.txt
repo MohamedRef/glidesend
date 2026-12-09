@@ -1,0 +1,4 @@
+• GlideSend xa non mantén o teléfono esperto cando remata unha transferencia.
+• En segundo plano comproba a rede moito menos a miúdo para aforrar batería.
+• Un rexistro de batería temporal en Configuración › Outro mostra canto se executa a aplicación en segundo plano.
+• Todos os idiomas traducíronse de novo desde cero.

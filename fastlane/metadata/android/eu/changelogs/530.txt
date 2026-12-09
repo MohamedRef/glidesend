@@ -1,0 +1,4 @@
+• GlideSendek ez du telefonoa esna mantentzen transferentzia amaitu ondoren.
+• Atzeko planoan sarea askoz gutxiagotan egiaztatzen du, bateria aurrezteko.
+• Ezarpenak › Bestelakoa atalean dagoen bateria-erregistro behin-behinekoak erakusten du aplikazioak zenbat exekutatzen duen atzeko planoan.
+• Hizkuntza guztiak berriro itzuli dira hutsetik.

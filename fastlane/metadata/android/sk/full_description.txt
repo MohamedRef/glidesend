@@ -1,9 +1,9 @@
-GlideSend zdieľa súbory, priečinky a text s blízkymi telefónmi a počítačmi cez vašu miestnu sieť. používa otvorený protokol LocalSend a pracuje s aplikáciou LocalSend.
+GlideSend zdieľa súbory, priečinky a text s telefónmi a počítačmi v okolí cez vašu miestnu sieť. Používa otvorený protokol LocalSend a funguje s aplikáciou LocalSend.
 
-• Odoslať fotografie, videá alebo celé priečinky a udržať štruktúru priečinka netrpezlivé.
-• Sledujte prenosy a správy v samostatnom chatovom rozhovore pre každé zariadenie.
-• Obnovte prerušené prevody medzi zariadeniami GlideSend.
-• Použite rýchly režim na vytvorenie priamej pripojenia Wi-Fi z Android a zdieľajte ju s QR kódom.
-• Vyberte miesto, kde uložiť vstupné súbory a používať oznámenia o prenose sledovať pokrok.
+• Posielajte fotky, videá aj celé priečinky so zachovanou štruktúrou.
+• Sledujte prenosy a správy v samostatnej konverzácii pre každé zariadenie.
+• Nadväzujte na prerušené prenosy medzi zariadeniami s aplikáciou GlideSend.
+• Pomocou rýchleho režimu vytvorte v Androide priame spojenie Wi-Fi a zdieľajte ho QR kódom.
+• Vyberte, kam sa majú ukladať prichádzajúce súbory, a sledujte priebeh v upozorneniach o prenose.
 
-Vyberte si svetlé alebo tmavé téma.GlideSend nevyžaduje žiadne konto, cloudové ukladanie alebo analýzu.
+Vyberte si svetlý alebo tmavý motív. GlideSend nevyžaduje účet ani cloudové úložisko a nezbiera analytické údaje.

@@ -1,9 +1,9 @@
-GlideSend sdílí soubory, složky a text s telefony a počítače v okolí přes vaši místní síť. Používá otevřený protokol LocalSend a pracuje s aplikací LocalSend.
+GlideSend sdílí soubory, složky a text s telefony a počítači v okolí přes vaši místní síť. Používá otevřený protokol LocalSend a funguje s aplikací LocalSend.
 
-• Odeslat fotografie, videa nebo celé složky a udržet strukturu složky netušenou.
-• Sledujte přenosy a zprávy v samostatném chatování pro každé zařízení.
-• Přepínání přerušených přenosů mezi GlideSend zařízeními.
-• Použijte rychlý režim k vytvoření přímého připojení Wi-Fi z Android a sdílejte ho s QR kódem.
-• Vyberte místo, kde uložit vstupní soubory a použijte přenosové oznámení pro sledování pokroku.
+• Posílejte fotky, videa i celé složky a zachovejte jejich strukturu.
+• Sledujte přenosy a zprávy v samostatném chatu pro každé zařízení.
+• Navažte na přerušené přenosy mezi zařízeními s aplikací GlideSend.
+• Pomocí rychlého režimu vytvořte v Androidu přímé spojení Wi-Fi a sdílejte ho QR kódem.
+• Vyberte, kam se mají ukládat příchozí soubory, a sledujte průběh v oznámeních o přenosu.
 
-GlideSend nevyžaduje žádné účty, cloudové ukládání nebo analýzu.
+Zvolte světlý nebo tmavý motiv. GlideSend nevyžaduje účet ani cloudové úložiště a neshromažďuje analytická data.

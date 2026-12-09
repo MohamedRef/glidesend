@@ -1,0 +1,4 @@
+• On a phone the top of the main page takes less room, so the device list starts near the middle: a smaller name, Quick Save on one line (its ⓘ explains it) and shorter send tiles.
+• Send GlideSend is now a tile with the others; tapping it says what it is for.
+• The Receive notification has Turn off Receive and Exit buttons.
+• Phones no longer show the Text tile: send text from a chat's message box.

@@ -1,2 +1,2 @@
-• Los dispositivos escogidos todos se vean escogidos: el último que te tocó ya no mantiene un color más oscuro.
-• Los botones y líneas ya no quedan destacados después de que los toque en un teléfono o tableta.
+• Todos los dispositivos elegidos se ven como seleccionados: el último que has tocado ya no conserva un color más oscuro.
+• Los botones y las filas ya no se quedan resaltados después de tocarlos en un teléfono o una tablet.

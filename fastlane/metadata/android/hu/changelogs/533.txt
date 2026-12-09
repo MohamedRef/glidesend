@@ -1,0 +1,1 @@
+• Az értesítésben a(z) „Fogadás kikapcsolása” gomb mostantól azonnal reagál: amint megérinted, eltűnik, és vele együtt az értesítés is, hacsak még nem zajlik fájlátvitel.

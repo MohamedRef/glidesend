@@ -14,6 +14,11 @@ Settings, trusted devices and chat history are stored on your device. Received f
 to the folder you choose. Removing a chat removes its history from GlideSend. Files already
 saved to the destination remain there.
 
+The 0.5.30 test builds keep a battery log, a file in the app's own folder that records how long
+the app was on and off screen and how much work it did in the background. It is never sent
+anywhere. You see it in Settings › Other › Battery log, and it leaves the device only if you
+copy it. It will be removed before the first public release.
+
 ## Android permissions
 
 GlideSend uses the network and Wi-Fi permissions for discovery, transfers and Fast Mode.

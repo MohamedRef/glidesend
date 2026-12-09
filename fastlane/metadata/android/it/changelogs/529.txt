@@ -1,2 +1,2 @@
-• I dispositivi scelti sono tutti scelti: l'ultimo che hai toccato non mantiene più un colore più scuro.
-• I pulsanti e le righe non rimangono più evidenziati dopo averli toccati su un telefono o tablet.
+• Tutti i dispositivi scelti appaiono selezionati allo stesso modo: l’ultimo che hai toccato non resta più scurito rispetto agli altri.
+• Su telefoni e tablet, pulsanti e righe non restano più evidenziati dopo che li hai toccati.

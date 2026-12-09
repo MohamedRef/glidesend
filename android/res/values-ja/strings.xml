@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="received_channel">"受信"</string>
-    <string name="received_channel_description">"リクエスト、ファイル、文書が到着する間、GlideSend は背景にある"</string>
-    <string name="quiet_channel">"静かに受け取った"</string>
-    <string name="quiet_channel_description">"音声やポップアップなしで入力するアイテムを表示する"</string>
+    <string name="received_channel_description">"GlideSend がバックグラウンドにあるときに届くリクエスト、ファイル、テキスト"</string>
+    <string name="quiet_channel">"サイレント受信"</string>
+    <string name="quiet_channel_description">"届いた項目を音やポップアップなしで表示"</string>
 </resources>

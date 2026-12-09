@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"Saadud"</string>
-    <string name="received_channel_description">"Nõuded, faile ja teksti, mis tulevad, kui GlideSend on taustal"</string>
-    <string name="quiet_channel">"Saadud vaikselt"</string>
-    <string name="quiet_channel_description">"Näita sisenevaid tooteid ilma heli või pop-up"</string>
+    <string name="received_channel">"Vastu võetud"</string>
+    <string name="received_channel_description">"Päringud, failid ja tekstid, mis saabuvad, kui GlideSend on taustal"</string>
+    <string name="quiet_channel">"Vaikselt vastu võetud"</string>
+    <string name="quiet_channel_description">"Näita saabuvat ilma heli ja hüpikaknata"</string>
 </resources>

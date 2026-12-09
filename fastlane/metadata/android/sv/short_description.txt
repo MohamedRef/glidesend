@@ -1,1 +1,1 @@
-Dela filer, mappar och text direkt över ditt lokala nätverk
+Dela filer, mappar och text direkt via ditt lokala nätverk

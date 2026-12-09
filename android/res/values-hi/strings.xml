@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"प्राप्त"</string>
-    <string name="received_channel_description">"अनुरोध, फ़ाइलें और पाठ जो आते हैं जबकि GlideSend पृष्ठभूमि में है"</string>
-    <string name="quiet_channel">"शांत होकर प्राप्त"</string>
-    <string name="quiet_channel_description">"ध्वनि या एक पॉप-अप के बिना आने वाले आइटम दिखाएं"</string>
+    <string name="received_channel">"प्राप्त आइटम"</string>
+    <string name="received_channel_description">"GlideSend के बैकग्राउंड में होने पर आने वाले अनुरोध, फ़ाइलें और टेक्स्ट"</string>
+    <string name="quiet_channel">"बिना आवाज़ के प्राप्त आइटम"</string>
+    <string name="quiet_channel_description">"आने वाले आइटम बिना आवाज़ या पॉप-अप के दिखाएं"</string>
 </resources>

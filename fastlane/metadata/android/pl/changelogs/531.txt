@@ -1,0 +1,4 @@
+• Na telefonie górna część strony głównej zajmuje mniej miejsca, więc lista urządzeń zaczyna się mniej więcej w połowie: mniejsza nazwa, „Szybkie zapisywanie” w jednym wierszu (wyjaśnia je ⓘ) i niższe kafelki wysyłania.
+• „Wyślij aplikację GlideSend” jest teraz kafelkiem jak pozostałe; po dotknięciu pokazuje, do czego służy.
+• Powiadomienie „Odbieranie” ma przyciski „Wyłącz odbieranie” i „Zakończ”.
+• Telefony nie pokazują już kafelka „Tekst”: tekst wyślesz z pola wiadomości w czacie.

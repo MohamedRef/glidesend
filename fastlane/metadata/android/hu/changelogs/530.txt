@@ -1,0 +1,4 @@
+• A GlideSend az átvitel befejezése után már nem tartja ébren a telefonodat.
+• A háttérben sokkal ritkábban ellenőrzi a hálózatot, hogy spóroljon az akkumulátorral.
+• A Beállítások › Egyéb alatti ideiglenes akkumulátornapló megmutatja, mennyit fut az alkalmazás a háttérben.
+• Minden nyelvet újra lefordítottunk az elejéről.

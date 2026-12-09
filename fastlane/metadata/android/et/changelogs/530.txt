@@ -1,0 +1,4 @@
+• GlideSend ei hoia pärast ülekande lõppu enam telefoni ärkvel.
+• Taustal kontrollib see võrku palju harvem, et akut säästa.
+• Ajutine akulogi jaotises Seaded › Muu näitab, kui palju rakendus taustal töötab.
+• Kõik keeled tõlgiti uuesti algusest peale.

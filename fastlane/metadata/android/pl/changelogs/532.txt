@@ -1,0 +1,3 @@
+• Urządzenie, które coś do ciebie wysyła, jest na początku listy i to pokazuje: „Czeka na Twoją odpowiedź” lub „Odbieranie”, z tym samym paskiem postępu co w jego czacie.
+• Dotknięcie powiadomienia GlideSend otwiera czat, którego dotyczy, także powiadomienia utrzymującego się podczas przesyłania plików.
+• W aplikacji dotknięcie dowolnego miejsca prośby lub wiadomości „Pliki od…” również otwiera jej czat.

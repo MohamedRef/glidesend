@@ -1,0 +1,1 @@
+• De knop “Ontvangen uitzetten” in de melding reageert nu direct: de knop verdwijnt zodra je erop tikt, en de melding verdwijnt mee, tenzij er nog bestanden onderweg zijn.

@@ -1065,11 +1065,11 @@ button:disabled {
   cursor: pointer;
 }
 
-/* The whole name, on more lines when it needs them. */
+/* The whole name, on more lines when it needs them, broken between words where it can. */
 .me-alias-text {
   min-width: 0;
   text-align: start;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .me-alias .icon {
@@ -1091,8 +1091,108 @@ button:disabled {
   outline: none;
 }
 
-.me-badges {
-  margin-top: 6px;
+/* The card's last row, under the name (emblem 52 + gap 14). */
+.me-card {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.me-card > .me-badges {
+  flex-basis: 100%;
+  margin-top: 0;
+  padding-inline-start: 66px;
+}
+
+/* The Quick Save explanation opens from this on a phone; elsewhere it is always shown. */
+.quick-save-info {
+  display: none;
+  align-items: center;
+  margin-inline-start: 6px;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--on-surface-variant);
+  vertical-align: -4px;
+  cursor: pointer;
+}
+
+.quick-save-help {
+  display: none;
+  margin: -2px 19px 8px;
+}
+
+/* GlideSend's own tile shows the app's logo where the others show an icon. */
+.send-chip .app-logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.share-app-why {
+  margin-top: 2px;
+  color: var(--on-surface);
+}
+
+/* A phone: less above the device list, so the list starts near the middle of the screen. */
+@media (max-width: 699px) {
+  .me-card {
+    margin-top: 10px;
+    padding: 10px 8px 10px 12px;
+    gap: 12px;
+    row-gap: 6px;
+  }
+
+  [dir="rtl"] .me-card {
+    padding: 10px 12px 10px 8px;
+  }
+
+  .me-card > .emblem {
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  .me-card > .me-badges {
+    padding-inline-start: 52px;
+  }
+
+  .me-alias {
+    font-size: 17px;
+    line-height: 22px;
+  }
+
+  .quick-save-row {
+    padding: 2px 4px;
+    margin-bottom: 4px;
+  }
+
+  .quick-save-row .quick-save-hint {
+    display: none;
+  }
+
+  .quick-save-info {
+    display: inline-flex;
+  }
+
+  .quick-save-help {
+    display: block;
+  }
+
+  .send-bar {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .send-chip {
+    gap: 3px;
+    padding: 8px 2px;
+    border-radius: 14px;
+  }
+
+  /* A chat's message box sends text on a phone. */
+  .send-chip.text-chip {
+    display: none;
+  }
 }
 
 .me-sub {
@@ -1434,6 +1534,57 @@ button:disabled {
 
 .device-row.asking {
   background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.device-row.moving {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+/* What is under way with a device, at the top of its row: hard to miss. */
+.row-status {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  padding: 1px 10px 1px 7px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+[dir="rtl"] .row-status {
+  padding: 1px 7px 1px 10px;
+}
+
+.row-status.ask {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.row-status.moving {
+  background: var(--primary-container);
+  color: var(--on-surface);
+}
+
+.row-status.wait {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.device-row .progress-bar.row-bar {
+  margin-top: 6px;
+}
+
+.row-sizes {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+}
+
+[dir="rtl"] .row-sizes {
+  text-align: end;
 }
 
 .device-row.placeholder {
@@ -1997,6 +2148,12 @@ button:disabled {
 }
 
 /* A request from another device, over any page but its own chat. */
+/* Banners about a chat open it from anywhere on them. */
+.request-banner,
+.snackbar.opens-chat {
+  cursor: pointer;
+}
+
 .request-banner {
   position: fixed;
   top: 12px;
@@ -3588,6 +3745,42 @@ a {
   line-height: 16px;
   color: var(--on-surface-variant);
   background: var(--surface-container-high);
+}
+
+/* ---------- Battery log ---------- */
+
+.battery-log {
+  width: min(520px, 100%);
+  max-height: min(85vh, 760px);
+}
+
+.battery-days {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.battery-day-head {
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+.battery-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 16px;
+  font-size: 14px;
+  color: var(--on-surface-variant);
+}
+
+.battery-grid > span:nth-child(even) {
+  color: var(--on-surface);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
 /* ---------- What's new ---------- */

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"vastaanotettu"</string>
-    <string name="received_channel_description">"Pyynnöt, tiedostot ja tekstit, jotka tulevat, kun GlideSend on taustalla"</string>
-    <string name="quiet_channel">"vastaanotettu hiljaisesti"</string>
-    <string name="quiet_channel_description">"Näytä tulevat kohteet ilman ääntä tai pop-up"</string>
+    <string name="received_channel">"Vastaanotetut"</string>
+    <string name="received_channel_description">"Pyynnöt, tiedostot ja tekstit, jotka saapuvat, kun GlideSend on taustalla"</string>
+    <string name="quiet_channel">"Hiljaa vastaanotetut"</string>
+    <string name="quiet_channel_description">"Näytä saapuvat kohteet ilman ääntä tai ponnahdusta"</string>
 </resources>

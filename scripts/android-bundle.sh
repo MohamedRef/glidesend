@@ -42,7 +42,20 @@ echo "[2/3] Adding GlideSend's Android resources and Kotlin bridge"
 python3 "$ROOT_DIR/scripts/patch_android_project.py" "$ROOT_DIR" "$SRC_MAIN_DIR"
 
 GRADLE_TASK="${GLIDESEND_GRADLE_TASK:-assembleRelease}"
-GRADLE_CMD="${GLIDESEND_GRADLE:-gradle}"
+# Gradle: GLIDESEND_GRADLE, else `gradle` on the PATH (CI installs it), else the newest one a
+# Gradle wrapper already unpacked under ~/.gradle (as the old dx-generated project did).
+GRADLE_CMD="${GLIDESEND_GRADLE:-}"
+if [[ -z "$GRADLE_CMD" ]]; then
+  if command -v gradle > /dev/null; then
+    GRADLE_CMD=gradle
+  else
+    GRADLE_CMD="$(ls -d "$HOME"/.gradle/wrapper/dists/gradle-*-bin/*/gradle-*/bin/gradle 2>/dev/null | sort -V | tail -n 1)"
+    if [[ -z "$GRADLE_CMD" ]]; then
+      echo "ERROR: no Gradle found: install Gradle 9 or set GLIDESEND_GRADLE to its gradle executable" >&2
+      exit 1
+    fi
+  fi
+fi
 echo "[3/3] Running $GRADLE_CMD $GRADLE_TASK"
 (cd "$GRADLE_ROOT" && "$GRADLE_CMD" --no-daemon "$GRADLE_TASK")
 

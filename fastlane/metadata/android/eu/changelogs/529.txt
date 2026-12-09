@@ -1,2 +1,2 @@
-• Aukeratutako gailuek itxura ona dute: ukitutako azkenak ez du kolore ilunagoa mantentzen.
-• Botoiak eta lerroak ez dira nabarmentzen telefono edo tablet batean sakatu ondoren.
+• Hautatutako gailu guztiek hautatuta ematen dute: ukitu duzun azkenak ez du jada kolore ilunagoa mantentzen.
+• Telefono edo tabletan sakatu ondoren, botoiak eta errenkadak ez dira jada nabarmenduta geratzen.

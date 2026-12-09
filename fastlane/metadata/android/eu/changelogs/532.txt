@@ -1,0 +1,3 @@
+• Zuri bidaltzen ari den gailua zerrendan lehena da eta hala adierazten du: “Zure erantzunaren zain” edo “Jasotzen”, bere txateko aurrerapen-barra berarekin.
+• GlideSend jakinarazpen bat ukituz gero, dagokion txata irekitzen da, fitxategiak mugitzen diren bitartean geratzen dena ere bai.
+• Aplikazioan, eskaera baten edo “… fitxategi” mezu baten edozein tokitan ukituz gero, bere txata ere irekitzen da.

@@ -1,0 +1,4 @@
+• Sul telefono la parte alta della pagina principale occupa meno spazio: l’elenco dei dispositivi inizia verso la metà, con un nome più piccolo, “Salvataggio rapido” su una riga (il ⓘ lo spiega) e riquadri di invio più bassi.
+• “Invia GlideSend” ora è un riquadro come gli altri; toccandolo si spiega a cosa serve.
+• La notifica di Ricezione ha i pulsanti “Disattiva la ricezione” ed “Esci”.
+• I telefoni non mostrano più il riquadro “Testo”: invia il testo dal campo messaggio di una chat.

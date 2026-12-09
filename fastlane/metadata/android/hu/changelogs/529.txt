@@ -1,2 +1,2 @@
-• A kiválasztott eszközök minden megjelenés kiválasztva: az utolsó, amit érintett már nem tart sötétebb színt.
-• A gombok és sorok már nem maradnak kiemelkedő, miután megnyomta őket egy telefonon vagy táblagépen.
+• A kiválasztott eszközök mind egyformán kiválasztottnak látszanak: az utoljára megérintett már nem kap sötétebb színt.
+• A gombok és sorok már nem maradnak kiemelve, miután megérinti őket telefonon vagy táblagépen.

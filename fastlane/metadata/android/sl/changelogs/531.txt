@@ -1,0 +1,4 @@
+• V telefonu zgornji del glavne strani zavzema manj prostora, zato se seznam naprav začne približno na sredini: manjše ime, »Hitro shranjevanje« v eni vrstici (razloži ga ⓘ) in nižje ploščice za pošiljanje.
+• »Pošlji aplikacijo GlideSend« je zdaj ploščica kot druge; ko se je dotaknete, pove, čemu služi.
+• Obvestilo »Prejemanje« ima gumba »Izklopi prejemanje« in »Izhod«.
+• Telefoni ne prikazujejo več ploščice »Besedilo«: besedilo pošljite iz polja za sporočila v klepetu.

@@ -1,0 +1,3 @@
+• Size gönderen cihaz listenin başında yer alır ve bunu belirtir: “Yanıtınız bekleniyor” veya “Alınıyor”, sohbetindekiyle aynı ilerleme çubuğuyla.
+• Bir GlideSend bildirimine dokunmak, ilgili sohbeti açar; dosyalar aktarılırken kalan bildirim de buna dahildir.
+• Uygulamada bir isteğin ya da “… cihazından dosya” iletisinin herhangi bir yerine dokunmak da sohbetini açar.

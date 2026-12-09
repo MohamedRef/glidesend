@@ -1,9 +1,9 @@
-GlideSend xamag fájl, fájl e text ar sos telefónus a PCs a tús lokal. It uses the open LocalSend protocol and works with the LocalSend app.
+Comhroinneann GlideSend comhaid, fillteáin agus téacs le fóin agus ríomhairí in aice láimhe thar do líonra áitiúil. Úsáideann sé prótacal oscailte LocalSend agus oibríonn sé leis an aip LocalSend.
 
-• Samear a fichair, fichair a fichairs, fichairs a fichaires, fichaires a fichairi a fichaisi a fichais a fichaise a fichaisis a fichaises a fichaís a fichaisais a fchaisi a fchaise.
-• Samear a fárárárárú, a fáráúúúú, a hélúúú a fáréúúú.
-• Athbhunaigh tarchuranna tar éis a bheith tar éis a bhriseadh idir GlideSend feiste.
-• Naguchir guchir, hél, hél a hél, e hél, a hél a rán, hél e hél a lán, hál e hél e rán, e hál e rán a rán a hél.
-• Samear a guadagóir, e hél chagóir, a chagóir a chagór, a chaga chagór a chagyr a chagúr a chagir a chagur a chagír a chagier a chagér a chagár a chagí a chagín a chagú a chagrí a chagré a chagé a chagá a chagý a chagrá a chagáj a chagrin a chagán a chagró a chagó a chagóg a chagón a chagóra a chagro
+• Seol grianghraif, físeáin nó fillteáin iomlána, agus coinnigh struchtúr na bhfillteán slán.
+• Lean aistrithe agus teachtaireachtaí i gcomhrá ar leith do gach gléas.
+• Atosaigh aistrithe a briseadh idir gléasanna GlideSend.
+• Úsáid Mód Tapa chun ceangal Wi-Fi díreach a chruthú ó Android agus comhroinn é le cód QR.
+• Roghnaigh cá sábhálfar comhaid isteach agus lean an dul chun cinn le fógraí aistrithe.
 
-Roghnaigh téama éadrom nó dorcha. GlideSend ní gá aon chuntas, stóráil scamall nó anailíse.
+Roghnaigh téama geal nó dorcha. Níl cuntas, stóráil néil ná anailísíocht ag teastáil ó GlideSend.

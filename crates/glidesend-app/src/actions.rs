@@ -24,6 +24,11 @@ pub fn sync_transfer_service(st: &AppState) {
     } else {
         crate::notice::needs_transfer_service(st)
     };
+    // A transfer to follow: the loops that follow transfers, which sleep for seconds while
+    // there is none, look at once.
+    if crate::notice::needs_transfer_service(st) {
+        crate::platform::wake_transfer_followers();
+    }
     if wanted && !transfer_service_active() {
         set_transfer_service_active(true);
     } else if !wanted && transfer_service_active() && !cfg!(target_os = "android") {
@@ -310,6 +315,10 @@ pub fn set_receiving(mut app_state: Signal<AppState>, on: bool) {
     receive_wanted().send_replace(on);
     // Turned on in front, where Android allows starting the service that keeps it receiving.
     sync_transfer_service(&app_state.peek());
+    // The notification answers at once: with no transfer its loop looks only every 10 s, and a
+    // tap on its "Turn off Receive" left it there for seconds (found on the phone). Woken, the
+    // loop drops the button, or the whole notification when nothing else needs the service.
+    crate::platform::NOTICE_WAKE.notify_one();
 }
 
 /// Runs work that must not stop when the screen that started it closes: a transfer, a scan.

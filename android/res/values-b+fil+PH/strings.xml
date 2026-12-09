@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"Mga Tulong"</string>
-    <string name="received_channel_description">"Mga pag-aaral, mga file at mga teksto na nag-aalok sa panahon ng GlideSend ay sa pag-aalok"</string>
-    <string name="quiet_channel">"Tumatanggap ng silent"</string>
-    <string name="quiet_channel_description">"Ang mga item na mag-impor sa walang sound o isang pop-up"</string>
+    <string name="received_channel">"Natanggap"</string>
+    <string name="received_channel_description">"Mga request, file at text na dumarating habang nasa background ang GlideSend"</string>
+    <string name="quiet_channel">"Natanggap nang tahimik"</string>
+    <string name="quiet_channel_description">"Ipakita ang mga papasok na item nang walang tunog o pop-up"</string>
 </resources>

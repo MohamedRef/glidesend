@@ -1,0 +1,4 @@
+• Auf dem Handy braucht der Seitenkopf weniger Platz, die Geräteliste beginnt etwa in der Mitte: kleinerer Name, „Schnellspeichern“ in einer Zeile (das ⓘ erklärt es), niedrigere Senden-Kacheln.
+• „GlideSend weitergeben“ ist jetzt eine Kachel wie die anderen; ein Tipp darauf erklärt, wofür sie da ist.
+• Die Benachrichtigung zum Empfang hat die Schaltflächen „Empfang beenden“ und „Beenden“.
+• Handys zeigen die Kachel „Text“ nicht mehr an: Text sendest du über das Nachrichtenfeld eines Chats.

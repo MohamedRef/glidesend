@@ -1,1 +1,1 @@
-Dosyaları, klasörleri ve metni doğrudan yerel ağınızda paylaşın
+Dosya, klasör ve metinleri yerel ağınız üzerinden doğrudan paylaşın

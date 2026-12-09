@@ -1,0 +1,3 @@
+• Un dispositivo che ti sta inviando qualcosa compare per primo nell’elenco e lo indica: «In attesa della tua risposta» o «Ricezione in corso», con la stessa barra di avanzamento della sua chat.
+• Toccando una notifica di GlideSend si apre la chat a cui si riferisce, anche quella che resta mentre i file vengono trasferiti.
+• Nell’app, toccare in un punto qualsiasi di una richiesta o di un messaggio «file da…» apre anch’esso la sua chat.

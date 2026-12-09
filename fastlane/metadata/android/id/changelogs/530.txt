@@ -1,0 +1,4 @@
+• GlideSend tidak lagi membuat ponsel Anda tetap aktif setelah transfer selesai.
+• Di latar belakang, aplikasi memeriksa jaringan jauh lebih jarang untuk menghemat baterai.
+• Log baterai sementara di Setelan › Lainnya menunjukkan seberapa banyak aplikasi berjalan di latar belakang.
+• Setiap bahasa diterjemahkan ulang dari awal.

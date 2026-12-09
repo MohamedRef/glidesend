@@ -1,0 +1,3 @@
+• Zařízení, které vám odesílá, je v seznamu první a dává to najevo: „Čeká na vaši odpověď“ nebo „Přijímání“, se stejným ukazatelem průběhu jako v jeho chatu.
+• Klepnutí na oznámení GlideSend otevře chat, kterého se týká, i oznámení, které zůstává při přenosu souborů.
+• V aplikaci klepnutí kamkoli na žádost nebo zprávu „Soubory ze zařízení…“ také otevře její chat.

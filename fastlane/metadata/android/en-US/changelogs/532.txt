@@ -1,0 +1,3 @@
+• A device sending to you comes first in the list and says so: "Waiting for your answer" or "Receiving", with the same progress bar as its chat.
+• Tapping a GlideSend notification opens the chat it is about, also the one that stays while files move.
+• In the app, a tap anywhere on a request or a "files from…" message opens its chat too.

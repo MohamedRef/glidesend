@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"قبول کیا"</string>
-    <string name="received_channel_description">"درخواستیں، فائلوں اور متن جو آتے ہیں جب GlideSend پس منظر میں ہے"</string>
-    <string name="quiet_channel">"آرام سے قبول"</string>
-    <string name="quiet_channel_description">"آؤٹ آؤٹ اشیاء کو بغیر آواز یا ایک پاپ اپ کے بغیر دکھائیں"</string>
+    <string name="received_channel">"موصول شدہ"</string>
+    <string name="received_channel_description">"GlideSend کے پس منظر میں ہونے پر آنے والی درخواستیں، فائلیں اور متن"</string>
+    <string name="quiet_channel">"خاموشی سے موصول شدہ"</string>
+    <string name="quiet_channel_description">"آنے والی چیزیں آواز یا پاپ اپ کے بغیر دکھائیں"</string>
 </resources>

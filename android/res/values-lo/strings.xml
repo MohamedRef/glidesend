@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"ການຮັບຮອງ"</string>
-    <string name="received_channel_description">"ການຄົ້ນຫາ, ການຄົ້ນຄວ້າແລະການຄົ້ນຄວບຄຸມທີ່ມາໃນເວລາທີ່ GlideSend ແມ່ນໃນ background"</string>
-    <string name="quiet_channel">"ການຮັບຜິດຊອບ"</string>
-    <string name="quiet_channel_description">"ສະແດງໃຫ້ເຫັນທີ່ມາຈາກບໍ່ມີອຸປະກອນແລະ pop-up"</string>
+    <string name="received_channel">"ລາຍການທີ່ໄດ້ຮັບ"</string>
+    <string name="received_channel_description">"ຄຳຂໍ, ໄຟລ໌ ແລະ ຂໍ້ຄວາມທີ່ເຂົ້າມາໃນຂະນະທີ່ GlideSend ເຮັດວຽກໃນພື້ນຫຼັງ"</string>
+    <string name="quiet_channel">"ລາຍການທີ່ໄດ້ຮັບແບບງຽບ"</string>
+    <string name="quiet_channel_description">"ສະແດງລາຍການທີ່ເຂົ້າມາໂດຍບໍ່ມີສຽງ ແລະ ບໍ່ສະແດງຂຶ້ນມາເທິງໜ້າຈໍ"</string>
 </resources>

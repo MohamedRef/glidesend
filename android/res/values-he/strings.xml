@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"קבלה"</string>
-    <string name="received_channel_description">"בקשות, קבצים וטקסטים שמגיעים בזמן ש-GlideSend נמצא ברקע"</string>
-    <string name="quiet_channel">"קיבלנו בשקט"</string>
-    <string name="quiet_channel_description">"הצג פריטים נכנסים ללא צליל או פופ-אופ"</string>
+    <string name="received_channel">"פריטים שהתקבלו"</string>
+    <string name="received_channel_description">"בקשות, קבצים וטקסטים שמגיעים כש-GlideSend פועלת ברקע"</string>
+    <string name="quiet_channel">"פריטים שהתקבלו בשקט"</string>
+    <string name="quiet_channel_description">"הצגת פריטים נכנסים בלי צליל ובלי חלון קופץ"</string>
 </resources>

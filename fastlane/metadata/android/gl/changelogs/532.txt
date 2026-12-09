@@ -1,0 +1,3 @@
+• O dispositivo que che envía arquivos aparece primeiro na lista e indícao: “Agardando a túa resposta” ou “Recibindo”, coa mesma barra de progreso que no seu chat.
+• Tocar unha notificación de GlideSend abre o chat ao que se refire, tamén a que permanece mentres se moven ficheiros.
+• Na app, tocar en calquera parte dunha solicitude ou dunha mensaxe de “ficheiros de…” tamén abre o seu chat.

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"Hartu dut"</string>
-    <string name="received_channel_description">"Eskariak, artxiboak eta mezuak, GlideSend atzean dagoenean."</string>
-    <string name="quiet_channel">"Isilpean jasota"</string>
-    <string name="quiet_channel_description">"Sarrerako elementuak soinu edo pop-up gabe erakutsi"</string>
+    <string name="received_channel">"Jasotakoak"</string>
+    <string name="received_channel_description">"GlideSend atzeko planoan dagoela iristen diren eskaerak, fitxategiak eta testuak"</string>
+    <string name="quiet_channel">"Isilean jasotakoak"</string>
+    <string name="quiet_channel_description">"Erakutsi sarrerakoak soinurik eta leiho gainerakorrik gabe"</string>
 </resources>

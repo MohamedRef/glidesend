@@ -1,0 +1,3 @@
+• Um dispositivo que lhe está a enviar aparece primeiro na lista e indica-o: «À espera da sua resposta» ou «A receber», com a mesma barra de progresso da sua conversa.
+• Tocar numa notificação do GlideSend abre a conversa a que diz respeito, incluindo a que permanece enquanto os ficheiros são transferidos.
+• Na app, tocar em qualquer parte de um pedido ou de uma mensagem de «ficheiros de…» também abre a respetiva conversa.

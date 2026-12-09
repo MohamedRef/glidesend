@@ -1,0 +1,4 @@
+• GlideSend holder ikke længere din telefon vågen, når en overførsel er slut.
+• I baggrunden tjekker den netværket langt sjældnere for at spare på batteriet.
+• En midlertidig batterilog i Indstillinger › Andet viser, hvor meget appen kører i baggrunden.
+• Alle sprog er oversat igen fra bunden.

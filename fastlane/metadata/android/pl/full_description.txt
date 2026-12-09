@@ -1,9 +1,9 @@
-GlideSend udostępnia pliki, foldery i tekst z telefonami i komputerami w pobliżu sieci lokalnej. korzysta z otwartego protokołu LocalSend i pracuje z aplikacją LocalSend.
+GlideSend udostępnia pliki, foldery i tekst pobliskim telefonom i komputerom przez sieć lokalną. Korzysta z otwartego protokołu LocalSend i współpracuje z aplikacją LocalSend.
 
-• Wyślij zdjęcia, filmy lub całe foldery, a także utrzymać strukturę folderu w niepełnym wymiarze.
-• Śledź transfery i wiadomości w oddzielnym czacie dla każdego urządzenia.
-• Odtwarzanie przerwanych transferów między urządzeniami GlideSend.
-• Użyj trybu szybkiego, aby utworzyć bezpośrednią połączenie Wi-Fi z Androida i udostępnić go kodem QR.
-• Wybierz miejsce, w którym można zapisać pliki przychodzące i użyć powiadomień o przeniesieniu, aby śledzić postęp.
+• Wysyłaj zdjęcia, filmy lub całe foldery z zachowaniem ich struktury.
+• Śledź przesyłanie i wiadomości w osobnym czacie dla każdego urządzenia.
+• Wznawiaj przerwane przesyłanie między urządzeniami z aplikacją GlideSend.
+• Korzystaj z trybu szybkiego, aby utworzyć na Androidzie bezpośrednie połączenie Wi-Fi i udostępnić je za pomocą kodu QR.
+• Wybierz, gdzie zapisywać przychodzące pliki, i śledź postęp w powiadomieniach o przesyłaniu.
 
-GlideSend nie wymaga konta, przechowywania w chmurze ani analizy.
+Wybierz jasny lub ciemny motyw. GlideSend nie wymaga konta ani chmury i nie zbiera danych analitycznych.

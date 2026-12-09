@@ -1,0 +1,4 @@
+• GlideSend nu mai ține telefonul treaz după ce se termină un transfer.
+• În fundal, verifică rețeaua mult mai rar, pentru a economisi bateria.
+• Un jurnal temporar al bateriei din Setări › Altul arată cât rulează aplicația în fundal.
+• Toate limbile au fost traduse din nou de la zero.

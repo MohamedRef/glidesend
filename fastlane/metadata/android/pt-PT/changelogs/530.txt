@@ -1,0 +1,4 @@
+• O GlideSend deixou de manter o telemóvel ativo depois de uma transferência terminar.
+• Em segundo plano, verifica a rede com muito menos frequência para poupar bateria.
+• Um registo da bateria temporário em Definições › Outro mostra quanto a app funciona em segundo plano.
+• Todos os idiomas foram traduzidos novamente de raiz.

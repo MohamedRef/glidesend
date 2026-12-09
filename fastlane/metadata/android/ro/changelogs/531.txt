@@ -1,0 +1,4 @@
+• Pe telefon, partea de sus a paginii principale ocupă mai puțin loc, așa că lista de dispozitive începe aproape de mijloc: un nume mai mic, „Salvare rapidă” pe un singur rând (ⓘ îl explică) și plăci de trimitere mai joase.
+• „Trimiteți GlideSend” este acum o placă printre celelalte; dacă o atingeți, spune la ce folosește.
+• Notificarea „Primire” are butoanele „Dezactivează primirea” și „Ieșire”.
+• Telefoanele nu mai afișează placa „Text”: trimiteți textul din caseta de mesaj a unei conversații.

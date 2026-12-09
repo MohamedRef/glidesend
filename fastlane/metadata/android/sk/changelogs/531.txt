@@ -1,0 +1,4 @@
+• V telefóne zaberá horná časť hlavnej stránky menej miesta, takže zoznam zariadení začína zhruba v strede: menší názov, „Rýchle ukladanie“ na jednom riadku (vysvetľuje ho ⓘ) a nižšie dlaždice odosielania.
+• „Odoslať aplikáciu GlideSend“ je teraz dlaždica ako ostatné; po klepnutí ukáže, na čo slúži.
+• Upozornenie „Príjem“ má tlačidlá „Vypnúť príjem“ a „Ukončiť“.
+• Telefóny už nezobrazujú dlaždicu „Text“: text odošlite z poľa správy v konverzácii.

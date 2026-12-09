@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"Узнагароджанне"</string>
-    <string name="received_channel_description">"Заявы, файлы і тэксты, якія прыязджаюць, калі GlideSend з\'яўляецца ў фоне"</string>
-    <string name="quiet_channel">"Здаровая касметыка"</string>
-    <string name="quiet_channel_description">"Паказаць прыходныя рэчы без звука або поп-ап"</string>
+    <string name="received_channel">"Атрымана"</string>
+    <string name="received_channel_description">"Запыты, файлы і тэксты, якія прыходзяць, пакуль GlideSend працуе ў фоне"</string>
+    <string name="quiet_channel">"Атрымана без гуку"</string>
+    <string name="quiet_channel_description">"Паказваць уваходныя без гуку і ўсплывальных вокнаў"</string>
 </resources>

@@ -1,0 +1,1 @@
+• Ilmoituksen ”Poista vastaanotto käytöstä” vastaa nyt heti: painike katoaa, kun napautat sitä, ja ilmoitus katoaa sen mukana, ellei tiedostoja vielä siirretä.

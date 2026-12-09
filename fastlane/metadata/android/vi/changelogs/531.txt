@@ -1,0 +1,4 @@
+• Trên điện thoại, phần đầu trang chính chiếm ít chỗ hơn nên danh sách thiết bị bắt đầu gần giữa màn hình: tên nhỏ hơn, “Lưu nhanh” trên một dòng (ⓘ giải thích mục này) và các ô gửi thấp hơn.
+• “Gửi GlideSend” giờ là một ô như các ô khác; chạm vào để biết nó dùng để làm gì.
+• Thông báo Nhận có các nút “Tắt nhận” và “Thoát”.
+• Điện thoại không còn hiện ô “Văn bản”: hãy gửi Văn bản từ khung nhập tin nhắn của cuộc trò chuyện.

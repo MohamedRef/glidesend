@@ -1,0 +1,1 @@
+• Teavituse nupp „Lülita vastuvõtt välja“ reageerib nüüd kohe: nupp kaob, kui sellele puudutad, ja teavitus kaob koos sellega, välja arvatud juhul, kui faile alles liigutatakse.

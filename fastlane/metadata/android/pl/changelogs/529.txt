@@ -1,2 +1,2 @@
-• Ustawienia wycięte wszystkie wyglądają wycięte: ostatni dotykowany nie utrzymuje już ciemniejszej koloru.
-• Przyciski i linie nie pozostają już podkreślone po naciśnięciu ich na telefonie lub tabletie.
+• Wszystkie zaznaczone urządzenia wyglądają tak samo: ostatnio kliknięte nie jest już ciemniejsze.
+• Przyciski i wiersze nie pozostają już podświetlone po kliknięciu na telefonie lub tablecie.

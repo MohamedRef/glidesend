@@ -1,0 +1,4 @@
+• GlideSend hält dein Telefon nach einer Übertragung nicht mehr wach.
+• Im Hintergrund prüft die App das Netzwerk viel seltener, um Akku zu sparen.
+• Ein vorübergehendes Akkuprotokoll unter Einstellungen › Sonstiges zeigt, wie viel die App im Hintergrund läuft.
+• Alle Sprachen wurden von Grund auf neu übersetzt.

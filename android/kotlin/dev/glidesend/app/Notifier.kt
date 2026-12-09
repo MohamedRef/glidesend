@@ -26,6 +26,10 @@ object Notifier {
     /** The device whose chat a tap on the notification opens, in the intent that opens the app. */
     private const val EXTRA_CHAT = "dev.glidesend.app.OPEN_CHAT"
 
+    // The tap's own action. With the launcher's (MAIN) Android may only bring a running GlideSend
+    // forward and drop the intent, chat and all; another action always reaches onNewIntent.
+    private const val ACTION_OPEN_CHAT = "dev.glidesend.app.action.OPEN_CHAT"
+
     // Clear of the transfer service's own notification id.
     private val nextId = AtomicInteger(2000)
 
@@ -69,7 +73,7 @@ object Notifier {
                 if ("expand" in words) builder.setStyle(Notification.BigTextStyle().bigText(body))
             }
             val id = nextId.getAndIncrement()
-            openChat(activity, id, peer)?.let { builder.setContentIntent(it) }
+            openChatIntent(activity, id, peer)?.let { builder.setContentIntent(it) }
             manager.notify(id, builder.build())
             "ok"
         } catch (e: Exception) {
@@ -78,15 +82,20 @@ object Notifier {
         }
     }
 
-    /** Opens GlideSend on the chat with `peer`. Each notification has its own (its id). */
-    private fun openChat(context: Context, id: Int, peer: String): PendingIntent? {
+    /**
+     * Opens GlideSend on the chat with `peer`, also from the transfer service's notification.
+     * Each notification has its own (`id`).
+     */
+    fun openChatIntent(context: Context, id: Int, peer: String): PendingIntent? {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
-        launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        launch.putExtra(EXTRA_CHAT, peer)
+        val open = Intent(ACTION_OPEN_CHAT)
+            .setComponent(launch.component)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(EXTRA_CHAT, peer)
         return PendingIntent.getActivity(
             context,
             id,
-            launch,
+            open,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }
@@ -104,4 +113,17 @@ object Notifier {
 
     @JvmStatic
     external fun nativeOnOpenChat(peer: String)
+
+    /** "Turn off Receive" under the transfer service's notification: Rust turns Receive off. */
+    fun turnOffReceive(): Boolean =
+        try {
+            nativeTurnOffReceive()
+            true
+        } catch (e: UnsatisfiedLinkError) {
+            android.util.Log.w("GlideSend", "Could not turn Receive off from the notification", e)
+            false
+        }
+
+    @JvmStatic
+    external fun nativeTurnOffReceive()
 }

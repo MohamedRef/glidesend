@@ -1,9 +1,9 @@
-GlideSend delar filer, mappar och text med närliggande telefoner och datorer över ditt lokala nätverk. Det använder det öppna LocalSend-protokollet och fungerar med LocalSend app.
+GlideSend delar filer, mappar och text med telefoner och datorer i närheten via ditt lokala nätverk. Appen använder det öppna LocalSend-protokollet och fungerar med LocalSend-appen.
 
-• Skicka bilder, videor eller hela mappar och hålla mapparstrukturen intakt.
+• Skicka bilder, videor eller hela mappar och behåll mappstrukturen.
 • Följ överföringar och meddelanden i en separat chatt för varje enhet.
-• Återställ avbrottsöverföringar mellan GlideSend-enheter.
-• Använd Fast Mode för att skapa en direkt Wi-Fi-anslutning från Android och dela den med en QR-kod.
-• Välj var du ska spara inkommande filer och använda överföringsmeddelanden för att följa framstegen.
+• Återuppta avbrutna överföringar mellan enheter med GlideSend.
+• Använd Snabbläge för att skapa en direkt Wi-Fi-anslutning från Android och dela den med en QR-kod.
+• Välj var inkommande filer ska sparas och följ förloppet via aviseringar.
 
-Välj ett ljust eller mörkt tema. GlideSend kräver ingen konto, moln lagring eller analys.
+Välj ett ljust eller mörkt tema. GlideSend kräver inget konto, ingen molnlagring och ingen analys.

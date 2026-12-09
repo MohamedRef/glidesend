@@ -1,0 +1,4 @@
+• Telefonda ana sayfanın üst kısmı daha az yer kaplar, bu yüzden cihaz listesi ortaya yakın bir yerden başlar: daha küçük bir ad, tek satırda “Anında Kaydet” (ⓘ simgesi açıklar) ve daha kısa gönderme kutucukları.
+• “GlideSend'i gönder” artık diğerleri gibi bir kutucuktur; dokunduğunuzda ne işe yaradığını söyler.
+• Alım bildiriminde “Alımı kapat” ve “Çık” düğmeleri bulunur.
+• Telefonlar artık “Metin” kutucuğunu göstermiyor: metni bir sohbetin ileti kutusundan gönderin.

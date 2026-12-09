@@ -1,0 +1,1 @@
+• „Empfang beenden“ in der Benachrichtigung reagiert jetzt sofort: Die Schaltfläche verschwindet, sobald du sie antippst, und die Benachrichtigung verschwindet mit ihr, es sei denn, es werden noch Dateien übertragen.

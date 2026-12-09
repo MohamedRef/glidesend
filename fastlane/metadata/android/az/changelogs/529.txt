@@ -1,2 +1,2 @@
-• Təkil cihazlar bütün görünüşü seçilmişdir: son bir dokunduğunuz artık daha karanlıq renk tutmaz.
-• Telefonda və tabletdə onları xilas etdikdən sonra düğmeler və sıralar artık vurgulanmaz.
+• Seçilmiş cihazların hamısı seçilmiş görünür: son toxunduğunuz cihaz artıq daha tünd rəngdə qalmır.
+• Telefon və ya planşetdə toxunduqdan sonra düymələr və sətirlər artıq vurğulanmış qalmır.

@@ -1,0 +1,4 @@
+• Telefonon a főoldal teteje kevesebb helyet foglal, így az eszközlista nagyjából középen kezdődik: kisebb név, „Gyors mentés” egy sorban (a ⓘ elmagyarázza) és alacsonyabb küldési csempék.
+• A(z) „A GlideSend elküldése” mostantól a többivel együtt csempe; ha megérinti, elmondja, mire való.
+• A(z) „Fogadás” értesítésen ott van a „Fogadás kikapcsolása” és a „Kilépés” gomb.
+• A telefonok már nem mutatják a „Szöveg” csempét: a szöveget a csevegés üzenetmezőjéből küldheti el.

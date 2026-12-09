@@ -1,0 +1,1 @@
+• Le bouton « Désactiver la réception » de la notification répond désormais tout de suite : il disparaît dès que vous appuyez dessus, et la notification disparaît avec lui, sauf si des fichiers sont encore en cours de transfert.

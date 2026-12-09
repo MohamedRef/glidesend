@@ -1,0 +1,3 @@
+• A neked küldő eszköz elsőként jelenik meg a listában, és jelzi is: „Az Ön válaszára vár” vagy „Fogadás folyamatban”, ugyanazzal az állapotsávval, mint a csevegésében.
+• A GlideSend-értesítésre koppintva megnyílik a hozzá tartozó csevegés, a fájlok átvitele alatt megmaradó értesítés esetén is.
+• Az alkalmazásban egy kérés vagy egy „… fájlt küldött” üzenet bármely pontjára koppintva szintén megnyílik a csevegése.

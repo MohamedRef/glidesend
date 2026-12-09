@@ -1,0 +1,1 @@
+• Bildirimdeki “Alımı kapat” düğmesi artık hemen yanıt veriyor: dokunur dokunmaz düğme kaybolur ve dosyalar hâlâ aktarılmıyorsa bildirim de onunla birlikte kaybolur.

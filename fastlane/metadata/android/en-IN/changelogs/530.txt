@@ -1,0 +1,4 @@
+• GlideSend no longer keeps your phone awake after a transfer ends.
+• In the background it checks the network much less often, to save battery.
+• A temporary battery log in Settings › Other shows how much the app runs in the background.
+• Every language was translated again from scratch.

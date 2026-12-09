@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"Recevoir"</string>
-    <string name="received_channel_description">"Demandes, fichiers et textes qui arrivent alors que GlideSend est en arrière-plan"</string>
-    <string name="quiet_channel">"Recevoir en silence"</string>
-    <string name="quiet_channel_description">"Afficher les articles entrants sans son ou un pop-up"</string>
+    <string name="received_channel">"Reçus"</string>
+    <string name="received_channel_description">"Demandes, fichiers et textes reçus pendant que GlideSend est en arrière-plan"</string>
+    <string name="quiet_channel">"Reçus discrètement"</string>
+    <string name="quiet_channel_description">"Afficher les éléments reçus sans son ni pop-up"</string>
 </resources>

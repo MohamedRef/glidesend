@@ -1,0 +1,4 @@
+• GlideSend, aktarım bittikten sonra artık telefonunuzu uyanık tutmuyor.
+• Arka planda pil tasarrufu için ağı çok daha seyrek kontrol eder.
+• Ayarlar › Diğer içindeki geçici pil günlüğü, uygulamanın arka planda ne kadar çalıştığını gösterir.
+• Tüm diller sıfırdan yeniden çevrildi.

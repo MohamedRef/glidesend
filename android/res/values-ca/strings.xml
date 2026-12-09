@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"Reciben"</string>
-    <string name="received_channel_description">"Requests, fitxers i textos que arriben mentre GlideSend està en el fons"</string>
-    <string name="quiet_channel">"Reciptat tranquil"</string>
-    <string name="quiet_channel_description">"Mostra els articles que vénen sense so o un pop-up"</string>
+    <string name="received_channel">"Rebuts"</string>
+    <string name="received_channel_description">"Sol·licituds, fitxers i textos que arriben mentre GlideSend és en segon pla"</string>
+    <string name="quiet_channel">"Rebuts en silenci"</string>
+    <string name="quiet_channel_description">"Mostra els elements rebuts sense so ni finestra emergent"</string>
 </resources>

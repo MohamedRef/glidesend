@@ -1,0 +1,3 @@
+• Ang device na nagpapadala sa iyo ay nasa unahan ng listahan at sinasabi ito: “Naghihintay ng sagot mo” o “Tumatanggap”, na may parehong progress bar tulad ng sa chat nito.
+• Binubuksan ng pag-tap sa notification ng GlideSend ang chat na tungkol dito, pati ang nananatili habang gumagalaw ang mga file.
+• Sa app, binubuksan din ng pag-tap saanman sa isang kahilingan o mensaheng “file mula sa…” ang chat nito.

@@ -1,0 +1,3 @@
+• En enhed, der sender til dig, står først på listen og viser det: »Venter på dit svar« eller »Modtager«, med samme statuslinje som i dens chat.
+• Et tryk på en GlideSend-notifikation åbner den chat, den handler om, også den, der bliver stående, mens filer flyttes.
+• I appen åbner et tryk et vilkårligt sted på en anmodning eller en besked »filer fra…« også dens chat.

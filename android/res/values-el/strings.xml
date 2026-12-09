@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"Αποκτήθηκαν"</string>
-    <string name="received_channel_description">"Αίτηση, αρχεία και κείμενα που έρχονται ενώ το GlideSend είναι στο υπόβαθρο"</string>
-    <string name="quiet_channel">"ΕΧΕΙ ΣΙΓΟΥΡΓΕΙ"</string>
-    <string name="quiet_channel_description">"Εμφάνιση εισερχόμενων στοιχείων χωρίς ήχο ή pop-up"</string>
+    <string name="received_channel">"Ληφθέντα"</string>
+    <string name="received_channel_description">"Αιτήματα, αρχεία και κείμενα που φτάνουν όσο το GlideSend εκτελείται στο παρασκήνιο"</string>
+    <string name="quiet_channel">"Ληφθέντα αθόρυβα"</string>
+    <string name="quiet_channel_description">"Εμφάνιση εισερχόμενων στοιχείων χωρίς ήχο ή αναδυόμενο παράθυρο"</string>
 </resources>

@@ -1,2 +1,2 @@
-• Les appareils déchirés ont tous l’air déchiré : le dernier que vous avez touché ne maintient plus une couleur plus sombre.
-• Les boutons et les lignes ne restent plus élevées après avoir touché sur un téléphone ou une tablette.
+• Les appareils choisis apparaissent tous de la même façon : le dernier que vous avez touché ne garde plus une couleur plus foncée.
+• Sur un téléphone ou une tablette, les boutons et les lignes ne restent plus en surbrillance une fois que vous avez appuyé dessus.

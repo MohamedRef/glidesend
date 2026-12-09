@@ -1,0 +1,3 @@
+• Uređaj koji vam šalje je prvi na listi i to pokazuje: „Čeka se vaš odgovor” ili „Prima se”, sa istom trakom napretka kao u njegovom čatu.
+• Dodir na obaveštenje GlideSend otvara čat na koji se odnosi, takođe i obaveštenje koje ostaje dok se fajlovi prenose.
+• U aplikaciji dodir bilo gde na zahtev ili poruku „Fajlova od…” takođe otvara njen čat.

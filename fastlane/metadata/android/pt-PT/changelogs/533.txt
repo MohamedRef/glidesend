@@ -1,0 +1,1 @@
+• O botão “Desativar a receção” da notificação passa a responder logo: desaparece assim que lhe toca e a notificação desaparece com ele, a menos que ainda estejam a ser transferidos ficheiros.

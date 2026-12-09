@@ -1,0 +1,4 @@
+• Telefonis võtab põhilehe ülaosa vähem ruumi, nii et seadmete loend algab umbes keskelt: väiksem nimi, „Kiirsalvestus“ ühel real (selle ⓘ selgitab seda) ja madalamad saatmisplaadid.
+• „Saada GlideSend“ on nüüd plaat teiste hulgas; sellele puudutamine ütleb, milleks see on.
+• Teatisel „Vastuvõtt“ on nupud „Lülita vastuvõtt välja“ ja „Välju“.
+• Telefonid ei näita enam plaati „Tekst“: saada tekst vestluse sõnumiväljalt.

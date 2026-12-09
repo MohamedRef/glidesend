@@ -1,0 +1,1 @@
+• El botó «Atura la recepció» de la notificació ara respon a l'instant: desapareix tan bon punt el toques i la notificació se'n va amb ell, tret que encara s'estiguin movent fitxers.

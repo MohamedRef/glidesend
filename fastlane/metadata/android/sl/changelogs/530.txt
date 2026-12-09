@@ -1,0 +1,4 @@
+• GlideSend po koncu prenosa telefona ne drži več budnega.
+• V ozadju omrežje preverja precej redkeje, da prihrani baterijo.
+• Začasen dnevnik baterije v Nastavitve › Drugo kaže, koliko aplikacija deluje v ozadju.
+• Vsi jeziki so bili znova prevedeni iz nič.

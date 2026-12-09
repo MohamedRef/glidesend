@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"Tadiq"</string>
-    <string name="received_channel_description">"Yatlar, fillar, texti, GlideSend\'i argaqda qaytadi."</string>
-    <string name="quiet_channel">"Uqqadi qalmadi"</string>
-    <string name="quiet_channel_description">"U\'zizga qaytadi o\'zizdan o\'zdan o\'zi o\'zadan o\'zaydan o\'zu o\'ziyadan o\'zi"</string>
+    <string name="received_channel">"Qabul qilinganlar"</string>
+    <string name="received_channel_description">"GlideSend fonda ishlayotganda keladigan soʻrovlar, fayllar va matnlar"</string>
+    <string name="quiet_channel">"Ovozsiz qabul qilinganlar"</string>
+    <string name="quiet_channel_description">"Keladigan narsalarni ovozsiz va qalqib chiquvchi oynasiz koʻrsatadi"</string>
 </resources>

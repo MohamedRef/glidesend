@@ -56,7 +56,9 @@ PROGUARD_RULES = """
     public void startGlideSendTransferService();
     public void stopGlideSendTransferService();
     public java.lang.String glideSendTransferServiceRunning();
-    public void updateGlideSendTransferNotice(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
+    public java.lang.String glideSendInFront();
+    public java.lang.String glideSendWakeLockMillis();
+    public void updateGlideSendTransferNotice(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
     public void startGlideSendFastMode(java.lang.String, java.lang.String, java.lang.String);
     public void queryGlideSendFastMode();
     public void stopGlideSendFastMode();
@@ -362,7 +364,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
     private var multicastLock: WifiManager.MulticastLock? = null
     // The Receive switch (Rust): off, discovery stops and the lock is not needed.
     private var glideSendReceiving = true
-    private var glideSendResumed = false
+    @Volatile private var glideSendResumed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The Rust UI belongs to the first MainActivity of this process. Android makes a second
@@ -574,7 +576,13 @@ def patch_main_activity(main_kt_path: Path) -> None:
     fun glideSendTransferServiceRunning(): String =
         if (TransferForegroundService.isRunning()) "yes" else "no"
 
-    fun updateGlideSendTransferNotice(direction: String, title: String, text: String, details: String, permille: String) {
+    // Whether the app is on screen: Rust's background loops slow down while it is not.
+    fun glideSendInFront(): String = if (glideSendResumed) "yes" else "no"
+
+    // How long the transfer wake lock was held since the app started, for the battery log.
+    fun glideSendWakeLockMillis(): String = TransferForegroundService.wakeLockMillis().toString()
+
+    fun updateGlideSendTransferNotice(direction: String, title: String, text: String, details: String, permille: String, turnOff: String, exit: String, chat: String) {
         // "send" / "receive" while bytes move; "send-wait" / "receive-wait" otherwise.
         val notice = TransferForegroundService.Notice(
             sending = direction.startsWith("send"),
@@ -583,6 +591,9 @@ def patch_main_activity(main_kt_path: Path) -> None:
             text = text,
             details = details,
             permille = permille.toIntOrNull() ?: -2,
+            turnOff = turnOff,
+            exit = exit,
+            chat = chat,
         )
         runOnUiThread { TransferForegroundService.update(this, notice) }
     }

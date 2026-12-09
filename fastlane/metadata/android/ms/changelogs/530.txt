@@ -1,0 +1,4 @@
+• GlideSend tidak lagi memastikan telefon anda terus aktif selepas pemindahan tamat.
+• Di latar belakang, ia menyemak rangkaian jauh lebih jarang untuk menjimatkan bateri.
+• Log bateri sementara dalam Tetapan › Lain-lain menunjukkan sejauh mana apl berjalan di latar belakang.
+• Setiap bahasa telah diterjemahkan semula dari awal.

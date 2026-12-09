@@ -1,0 +1,4 @@
+• Al mòbil, la part superior de la pàgina principal ocupa menys espai, de manera que la llista de dispositius comença cap al mig: un nom més petit, «Desament ràpid» en una sola línia (la seva ⓘ l’explica) i mosaics d’enviament més curts.
+• «Envia GlideSend» ara és un mosaic més, com els altres; si el toques, diu per a què serveix.
+• La notificació de Recepció té els botons «Atura la recepció» i «Surt».
+• Els mòbils ja no mostren el mosaic «Text»: envia text des del quadre de missatges d’un xat.

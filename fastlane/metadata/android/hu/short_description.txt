@@ -1,0 +1,1 @@
+Fájlok, mappák és szövegek megosztása közvetlenül a helyi hálózaton

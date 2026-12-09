@@ -548,6 +548,8 @@ pub struct AppState {
     pub alerts: Vec<crate::notice::Alert>,
     /// The "What's new" window, while it is open.
     pub whats_new: Option<crate::whatsnew::WhatsNew>,
+    /// The battery log's window is open.
+    pub battery_open: bool,
     /// Devices marked with the heart, with their last known address, by fingerprint.
     pub favorites: HashMap<String, PeerDevice>,
     /// Chats pinned to the top of the list, the latest pinned first (saved as pref `pinned`).
@@ -582,6 +584,10 @@ pub struct AppState {
     /// Why multicast discovery is off; the network scan still finds devices.
     pub discovery_error: Option<String>,
     pub status_banner: Option<String>,
+    /// The chat a message in `status_banner` is about, with that message: a tap anywhere on it
+    /// opens the chat. Kept with its text, so a later message that sets only `status_banner`
+    /// is not taken for it.
+    pub status_chat: Option<(String, String)>,
     /// True while a network scan is running.
     pub scanning: bool,
     /// Another scan was asked for while one ran (the network changed meanwhile): it runs next.
@@ -654,6 +660,7 @@ impl AppState {
             note_popup: true,
             alerts: Vec::new(),
             whats_new: None,
+            battery_open: false,
             favorites: HashMap::new(),
             pinned: Vec::new(),
             trusted: HashSet::new(),
@@ -672,6 +679,7 @@ impl AppState {
             server_error: None,
             discovery_error: None,
             status_banner: None,
+            status_chat: None,
             scanning: false,
             rescan_wanted: false,
             fast_mode: FastMode::Off,
@@ -801,6 +809,18 @@ impl AppState {
     /// Where to reach a device: as found on the network now, else as last seen.
     pub fn device(&self, key: &str) -> Option<&PeerDevice> {
         self.peers.get(key).or_else(|| self.contacts.get(key))
+    }
+
+    /// Says `msg` at the bottom of the window, about the chat with `peer`: a tap opens that chat.
+    pub fn say_about(&mut self, peer: &str, msg: String) {
+        self.status_chat = Some((msg.clone(), peer.to_string()));
+        self.status_banner = Some(msg);
+    }
+
+    /// The chat the message shown now is about, if it is about one.
+    pub fn status_chat_now(&self) -> Option<&str> {
+        let (msg, peer) = self.status_chat.as_ref()?;
+        (self.status_banner.as_deref() == Some(msg.as_str())).then_some(peer.as_str())
     }
 
     pub fn alias_of(&self, key: &str) -> String {

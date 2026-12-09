@@ -1,0 +1,4 @@
+• GlideSend köçürmə bitdikdən sonra telefonunuzu artıq oyaq saxlamır.
+• Arxa planda batareyaya qənaət etmək üçün şəbəkəni xeyli az yoxlayır.
+• Ayarlar › Digər bölməsindəki müvəqqəti batareya jurnalı tətbiqin arxa planda nə qədər işlədiyini göstərir.
+• Bütün dillər sıfırdan yenidən tərcümə edildi.

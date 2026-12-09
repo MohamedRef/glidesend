@@ -1,0 +1,4 @@
+• Sur téléphone, le haut de la page principale prend moins de place : nom plus petit, « Enregistrement rapide » sur une ligne (son ⓘ l’explique), tuiles d’envoi plus basses.
+• « Envoyer GlideSend » est maintenant une tuile comme les autres ; la toucher explique son rôle.
+• La notification de Réception a les boutons « Désactiver la réception » et « Quitter ».
+• Les téléphones n’affichent plus la tuile « Texte » : envoyez du texte depuis la zone de message d’une discussion.

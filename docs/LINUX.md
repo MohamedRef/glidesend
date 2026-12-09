@@ -1,5 +1,9 @@
 # Linux builds
 
+> **Untested preview.** These builds compile from the same code as the Android and macOS apps,
+> but nobody has run them on a real Linux machine yet. Expect rough edges, and please report
+> what you find.
+
 GlideSend builds natively on x86-64 and ARM64 Linux. GitHub Actions uses Ubuntu 24.04 for both
 architectures. The two-architecture packaging workflow follows the approach used by ArtCraft. GlideSend
 derives its portable archive from the Debian package. [ArtCraft Linux workflow](https://github.com/storytold/artcraft/blob/main/.github/workflows/artcraft-linux-publish.yml)

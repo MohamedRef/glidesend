@@ -1,0 +1,4 @@
+• GlideSend više ne drži telefon budnim nakon što se prenos završi.
+• U pozadini mnogo ređe proverava mrežu da bi uštedeo bateriju.
+• Privremeni dnevnik baterije u Podešavanja › Drugo prikazuje koliko aplikacija radi u pozadini.
+• Svi jezici su ponovo prevedeni od nule.

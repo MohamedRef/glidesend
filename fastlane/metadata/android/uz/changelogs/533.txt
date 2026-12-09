@@ -1,0 +1,1 @@
+• Bildirishnomadagi “Qabul qilishni o‘chirish” tugmasi endi darrov javob beradi: bosishingiz bilan tugma yo‘qoladi, fayllar hali uzatilmayotgan bo‘lsa, bildirishnoma ham u bilan birga yo‘qoladi.

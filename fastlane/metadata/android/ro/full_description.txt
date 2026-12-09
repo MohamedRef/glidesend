@@ -1,9 +1,9 @@
-GlideSend partaja fișierele, dosarele și textul cu telefoanele și computerele din apropiere pe rețeaua locală. utilizează protocolul LocalSend deschis și funcționează cu aplicația LocalSend.
+GlideSend trimite fișiere, dosare și text către telefoanele și computerele din apropiere prin rețeaua locală. Folosește protocolul deschis LocalSend și funcționează cu aplicația LocalSend.
 
-• Trimiteți fotografii, videoclipuri sau dosare întregi și păstrați structura dosarului intactă.
-• Urmăriți transferurile și mesajele într-un chat separat pentru fiecare dispozitiv.
-• Reînnoiți transferurile interrupte între dispozitivele GlideSend.
-• Folosiți Modul rapid pentru a crea o conexiune Wi-Fi directă de la Android și pentru a o partaja cu un cod QR.
-• Selectați unde să salvați fișierele intrate și utilizați notificările de transfer pentru a urmări progresul.
+• Trimiteți fotografii, videoclipuri sau dosare întregi, păstrând structura dosarelor.
+• Urmăriți transferurile și mesajele într-o conversație separată pentru fiecare dispozitiv.
+• Reluați transferurile întrerupte între dispozitivele cu GlideSend.
+• Folosiți modul rapid pentru a crea o conexiune Wi-Fi directă de pe Android și distribuiți-o printr-un cod QR.
+• Alegeți unde se salvează fișierele primite și urmăriți progresul în notificările de transfer.
 
-Alegeți un subiect luminos sau întunecat. GlideSend nu necesită cont, stocare în cloud sau analiză.
+Alegeți o temă luminoasă sau întunecată. GlideSend nu necesită cont sau stocare în cloud și nu colectează date analitice.

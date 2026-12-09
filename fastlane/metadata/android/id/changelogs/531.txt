@@ -1,0 +1,4 @@
+• Di ponsel, bagian atas halaman utama memakai ruang lebih sedikit, jadi daftar perangkat dimulai dekat bagian tengah: nama lebih kecil, “Simpan Cepat” dalam satu baris (ⓘ-nya menjelaskannya) dan petak kirim yang lebih pendek.
+• “Kirim GlideSend” kini menjadi petak seperti yang lain; ketuk untuk melihat kegunaannya.
+• Notifikasi Penerimaan memiliki tombol “Matikan penerimaan” dan “Keluar”.
+• Ponsel tidak lagi menampilkan petak “Teks”: kirim teks dari kotak pesan obrolan.

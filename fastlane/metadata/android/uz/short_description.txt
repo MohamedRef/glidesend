@@ -1,1 +1,1 @@
-Fillar, doslar, texti siz lokal network sizga paylaşır.
+Fayl, jild va matnlarni mahalliy tarmoq orqali toʻgʻridan-toʻgʻri ulashing

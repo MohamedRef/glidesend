@@ -1,0 +1,4 @@
+• No celular, a parte de cima da página principal ocupa menos espaço, então a lista de dispositivos começa perto do meio: um nome menor, “Salvamento rápido” em uma só linha (o ⓘ explica) e blocos de envio mais baixos.
+• “Enviar o GlideSend” agora é um bloco como os outros; ao tocar nele, ele explica para que serve.
+• A notificação de Recebimento tem os botões “Desativar o recebimento” e “Sair”.
+• Os celulares não mostram mais o bloco “Texto”: envie texto pela caixa de mensagem de uma conversa.

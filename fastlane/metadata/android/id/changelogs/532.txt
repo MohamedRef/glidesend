@@ -1,0 +1,3 @@
+• Perangkat yang mengirim ke Anda muncul pertama di daftar dan menandainya: “Menunggu jawaban Anda” atau “Menerima”, dengan bilah progres yang sama seperti di obrolannya.
+• Mengetuk notifikasi GlideSend membuka obrolan yang dimaksud, termasuk notifikasi yang tetap ada saat file dipindahkan.
+• Di aplikasi, mengetuk di mana saja pada permintaan atau pesan “file dari…” juga membuka obrolannya.

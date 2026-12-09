@@ -1,2 +1,2 @@
-• Els dispositius escollits tot sembla escollit: l'últim que heu tocat ja no manté un color fosc.
-• Els botons i les files ja no es mantenen en l'escena després de tocar-los en un telèfon o tauleta.
+• Tots els dispositius triats es veuen seleccionats igual: l’últim que has tocat ja no manté un color més fosc.
+• Els botons i les files ja no queden ressaltats després de tocar-los en un telèfon o una tauleta.

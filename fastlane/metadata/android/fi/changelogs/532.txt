@@ -1,0 +1,3 @@
+• Sinulle lähettävä laite on luettelon ensimmäisenä ja kertoo sen: ”Odottaa vastaustasi” tai ”Vastaanotetaan”, samalla edistymispalkilla kuin sen keskustelussa.
+• GlideSend-ilmoituksen napautus avaa keskustelun, johon se liittyy, myös ilmoituksen, joka pysyy näkyvissä tiedostojen siirron ajan.
+• Sovelluksessa napautus mihin tahansa pyynnön tai viestin ”tiedostoa laitteelta…” kohtaan avaa myös sen keskustelun.

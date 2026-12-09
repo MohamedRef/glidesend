@@ -1,2 +1,2 @@
-• Picked enheder alle ser ud: den sidste du rørte ikke længere holder en mørkere farve.
-• Buttoner og rader bliver ikke længere fremhævet, når du trykker på dem på en telefon eller tablet.
+• Valgte enheder ser nu alle valgte ud: Den sidste, du rørte ved, beholder ikke længere en mørkere farve.
+• Knapper og rækker forbliver ikke længere fremhævet, når du har trykket på dem på en telefon eller tablet.

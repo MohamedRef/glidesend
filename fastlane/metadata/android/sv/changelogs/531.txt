@@ -1,0 +1,4 @@
+• På en telefon tar toppen av huvudsidan mindre plats, så enhetslistan börjar ungefär i mitten: ett mindre namn, ”Snabbspara” på en rad (dess ⓘ förklarar den) och lägre skickabrickor.
+• ”Skicka GlideSend” är nu en bricka som de andra; tryck på den för att se vad den är till för.
+• Aviseringen om Mottagning har knapparna ”Stäng av mottagning” och ”Avsluta”.
+• Telefoner visar inte längre brickan ”Text”: skicka text från ett chattmeddelandefält.

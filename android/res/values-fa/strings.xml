@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"دریافت شده"</string>
-    <string name="received_channel_description">"درخواست ها، فایل ها و متن هایی که در حالی که GlideSend در پس زمینه است، می آیند"</string>
-    <string name="quiet_channel">"به آرامش رسید"</string>
-    <string name="quiet_channel_description">"نمایش آیتم های ورودی بدون صدا یا یک پاپ"</string>
+    <string name="received_channel">"دریافت‌شده‌ها"</string>
+    <string name="received_channel_description">"درخواست‌ها، فایل‌ها و متن‌هایی که وقتی GlideSend در پس‌زمینه است می‌رسند"</string>
+    <string name="quiet_channel">"دریافت‌شده‌های بی‌صدا"</string>
+    <string name="quiet_channel_description">"نمایش موارد دریافتی، بدون صدا و بدون باز شدن روی صفحه"</string>
 </resources>

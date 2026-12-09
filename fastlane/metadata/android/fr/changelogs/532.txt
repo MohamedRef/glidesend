@@ -1,0 +1,3 @@
+• Un appareil qui vous envoie des fichiers passe en tête de la liste et l’indique : « En attente de votre réponse » ou « Réception en cours », avec la même barre de progression que dans sa discussion.
+• Toucher une notification GlideSend ouvre la discussion concernée, y compris la notification qui reste pendant le transfert des fichiers.
+• Dans l’app, toucher n’importe où une demande ou un message « fichiers de… » ouvre aussi sa discussion.

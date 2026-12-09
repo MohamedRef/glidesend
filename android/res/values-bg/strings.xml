@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="received_channel">"Получени"</string>
-    <string name="received_channel_description">"Заявления, файлове и текстове, които пристигат, докато GlideSend е в позата"</string>
-    <string name="quiet_channel">"Приема се тихо"</string>
-    <string name="quiet_channel_description">"Покажи настъпващи елементи без звук или поп-уп"</string>
+    <string name="received_channel_description">"Заявки, файлове и текстове, които пристигат, докато GlideSend е във фонов режим"</string>
+    <string name="quiet_channel">"Получени тихо"</string>
+    <string name="quiet_channel_description">"Показване на входящите без звук и изскачащ прозорец"</string>
 </resources>

@@ -1,0 +1,3 @@
+• Sulle saatev seade on loendis esimene ja annab sellest märku: „Ootab sinu vastust“ või „Vastuvõtmine“, sama edenemisribaga nagu tema vestluses.
+• GlideSendi teavitusele puudutamine avab vestluse, millega see seotud on, ka failide liikumise ajal püsiva teavituse puhul.
+• Rakenduses avab ka puudutus mis tahes kohas päringul või sõnumil „faili seadmelt…“ selle vestluse.

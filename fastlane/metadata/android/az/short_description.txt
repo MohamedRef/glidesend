@@ -1,1 +1,1 @@
-Fillər, dosyalar və texti doğrudan yerel ağınızdan paylaşır
+Fayl, qovluq və mətnləri yerli şəbəkə üzərindən birbaşa paylaşın

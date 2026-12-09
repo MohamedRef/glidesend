@@ -1,2 +1,2 @@
-• Dispozitivele cu aspectul de pe care le-ați atins arată bine: ultimul pe care l-ați atingut nu mai păstrează o culoare mai întunecată.
-• Butonele și rândurile nu mai rămân evidențiate după ce le atingeți pe un telefon sau tableta.
+• Dispozitivele selectate arată toate la fel: ultimul atins nu mai rămâne într-o culoare mai închisă.
+• Butoanele și rândurile nu mai rămân evidențiate după ce le atingeți pe telefon sau tabletă.

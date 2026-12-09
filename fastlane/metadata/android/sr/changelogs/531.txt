@@ -1,0 +1,4 @@
+• Na telefonu gornji deo glavne stranice zauzima manje mesta, pa lista uređaja počinje otprilike od sredine: manje ime, „Brzo čuvanje“ u jednom redu (objašnjava ga ⓘ) i niže pločice za slanje.
+• „Pošalji GlideSend“ je sada pločica kao i ostale; dodir na nju kaže čemu služi.
+• Obaveštenje „Primanje“ ima dugmad „Isključi primanje“ i „Izađi“.
+• Telefoni više ne prikazuju pločicu „Tekst“: tekst pošaljite iz polja za poruke u ćaskanju.

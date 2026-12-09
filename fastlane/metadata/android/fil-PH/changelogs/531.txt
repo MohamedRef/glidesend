@@ -1,0 +1,4 @@
+• Sa phone, mas maliit ang itaas ng pangunahing page kaya mas mataas ang listahan ng device: mas maliit na pangalan, “Agarang Pag-save” sa isang linya (ipinapaliwanag ng ⓘ), mas mababang tile ng pagpapadala.
+• Tile na rin ang “Ipadala ang GlideSend” tulad ng iba; kapag pinindot, sinasabi nito ang gamit nito.
+• May mga button na “I-off ang pagtanggap” at “Lumabas” ang notification ng Tumanggap.
+• Hindi na ipinapakita sa phone ang tile na “Text”: magpadala ng text mula sa message box ng chat.

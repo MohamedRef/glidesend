@@ -1,0 +1,4 @@
+• GlideSend houdt je telefoon na een overdracht niet langer wakker.
+• Op de achtergrond controleert de app het netwerk veel minder vaak, om accu te sparen.
+• Een tijdelijk acculogboek in Instellingen › Overig laat zien hoeveel de app op de achtergrond draait.
+• Elke taal is opnieuw vanaf nul vertaald.

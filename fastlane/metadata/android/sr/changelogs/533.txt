@@ -1,0 +1,1 @@
+• Dugme „Isključi primanje“ u obaveštenju sada reaguje odmah: nestaje čim ga dodirnete, a obaveštenje nestaje s njim, osim ako se datoteke još prenose.

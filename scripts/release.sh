@@ -64,10 +64,14 @@ fi
 
 # Only the version line of [workspace.package]; the crates take it from there. A build that
 # fails puts the old version back, so the next try does not skip a number.
+# The bundle scripts build with --locked, so Cargo.lock takes the workspace crates' new version
+# too (only theirs: --workspace leaves every dependency where it is).
 sed -i '' "/^\[workspace.package\]/,/^\[/ s/^version = \"$current\"/version = \"$version\"/" Cargo.toml
+cargo update --workspace --offline --quiet
 restore_version() {
   sed -i '' "/^\[workspace.package\]/,/^\[/ s/^version = \"$version\"/version = \"$current\"/" Cargo.toml
-  echo "Build failed: Cargo.toml is back at $current" >&2
+  cargo update --workspace --offline --quiet || true
+  echo "Build failed: Cargo.toml and Cargo.lock are back at $current" >&2
 }
 trap restore_version ERR
 echo "=== GlideSend $current -> $version ==="

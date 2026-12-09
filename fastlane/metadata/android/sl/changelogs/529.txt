@@ -1,2 +1,2 @@
-• Izbrana naprava vse izgleda izbrana: zadnji, ki ste ga dotaknili, ne ohranja temnejše barve.
-• Gumbov in vrstic ne ostane več poudarjen, ko jih pritisnete na telefon ali tablični računalnik.
+• Vse izbrane naprave so zdaj videti enako: tista, ki ste se je nazadnje dotaknili, ni več temnejša.
+• Gumbi in vrstice po dotiku na telefonu ali tabličnem računalniku ne ostanejo več označeni.

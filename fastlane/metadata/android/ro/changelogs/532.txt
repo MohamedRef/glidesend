@@ -1,0 +1,3 @@
+• Un dispozitiv care vă trimite fișiere apare primul în listă și o spune: „Se așteaptă răspunsul dumneavoastră” sau „Se primește”, cu aceeași bară de progres ca în conversația sa.
+• Atingerea unei notificări GlideSend deschide conversația la care se referă, inclusiv notificarea care rămâne cât timp se transferă fișiere.
+• În aplicație, atingerea oriunde a unei solicitări sau a unui mesaj „Fișiere de la…” deschide și ea conversația.

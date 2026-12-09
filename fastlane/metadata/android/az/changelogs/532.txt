@@ -1,0 +1,3 @@
+• Sizə göndərən cihaz siyahıda birinci yerdə olur və bunu göstərir: “Cavabınız gözlənilir” və ya “Qəbul edilir”, söhbətindəki ilə eyni irəliləyiş çubuğu ilə.
+• GlideSend bildirişinə toxunmaq aid olduğu söhbəti açır, fayllar ötürülərkən qalan bildiriş də daxil olmaqla.
+• Tətbiqdə sorğunun və ya “… cihazından fayllar” mesajının istənilən yerinə toxunmaq da onun söhbətini açır.

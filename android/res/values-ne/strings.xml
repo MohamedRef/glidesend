@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"प्राप्त"</string>
-    <string name="received_channel_description">"मागहरू, फाइलहरू र पाठहरू जुन GlideSend पृष्ठभूमिमा छ।"</string>
-    <string name="quiet_channel">"शांतको प्राप्त"</string>
-    <string name="quiet_channel_description">"यसकारण यहाँ धेरै सवारी रोकिन्छन्, यात्रुले खाना र नास्तासमेत खान्छन् ।"</string>
+    <string name="received_channel">"प्राप्त भएका"</string>
+    <string name="received_channel_description">"GlideSend ब्याकग्राउन्डमा हुँदा आउने अनुरोध, फाइल र टेक्स्टहरू"</string>
+    <string name="quiet_channel">"चुपचाप प्राप्त भएका"</string>
+    <string name="quiet_channel_description">"आउने वस्तुहरू आवाज वा पप-अपबिना देखाउनुहोस्"</string>
 </resources>

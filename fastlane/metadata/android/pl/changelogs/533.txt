@@ -1,0 +1,1 @@
+• Przycisk „Wyłącz odbieranie” w powiadomieniu reaguje teraz od razu: znika, gdy tylko go dotkniesz, a powiadomienie znika razem z nim, chyba że pliki są jeszcze przesyłane.

@@ -1,0 +1,4 @@
+• GlideSend non tiene più sveglio il telefono al termine di un trasferimento.
+• In background controlla la rete molto meno spesso, per risparmiare batteria.
+• Un registro della batteria temporaneo in Impostazioni › Altro mostra quanto l'app resta in esecuzione in background.
+• Ogni lingua è stata tradotta di nuovo da zero.

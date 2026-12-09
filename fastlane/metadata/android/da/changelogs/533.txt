@@ -1,0 +1,1 @@
+• „Slå modtagelse fra“ i notifikationen svarer nu med det samme: knappen forsvinder, så snart du trykker på den, og notifikationen forsvinder med den, medmindre der stadig overføres filer.

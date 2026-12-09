@@ -1,0 +1,3 @@
+• Ein Gerät, das an dich sendet, steht zuerst in der Liste und zeigt es an: „Wartet auf deine Antwort“ oder „Wird empfangen“, mit demselben Fortschrittsbalken wie in seinem Chat.
+• Wer auf eine GlideSend-Benachrichtigung tippt, öffnet den zugehörigen Chat, auch bei der Benachrichtigung, die während der Übertragung bleibt.
+• In der App öffnet ein Tipp irgendwo auf eine Anfrage oder eine Nachricht „Dateien von…“ ebenfalls den Chat.

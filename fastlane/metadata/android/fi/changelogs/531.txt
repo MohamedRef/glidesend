@@ -1,0 +1,4 @@
+• Puhelimessa pääsivun yläosa vie vähemmän tilaa, joten laiteluettelo alkaa suunnilleen keskeltä: pienempi nimi, “Pikatallennus” yhdellä rivillä (sen ⓘ selittää sen) ja matalammat lähetysruudut.
+• “Lähetä GlideSend” on nyt ruutu muiden joukossa; napauttamalla sitä näet, mihin se on tarkoitettu.
+• Vastaanotto-ilmoituksessa on painikkeet “Poista vastaanotto käytöstä” ja “Sulje”.
+• Puhelimissa ei enää näy ruutua “Teksti”: lähetä teksti keskustelun viestikentästä.

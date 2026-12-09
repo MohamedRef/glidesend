@@ -1,0 +1,4 @@
+• No telemóvel, o topo da página principal ocupa menos espaço e a lista de dispositivos começa perto do meio: nome mais pequeno, “Gravação rápida” numa só linha (o ⓘ explica-a) e mosaicos de envio mais baixos.
+• “Enviar o GlideSend” é agora um mosaico como os outros; ao tocar nele, explica para que serve.
+• A notificação de Receção tem os botões “Desativar a receção” e “Sair”.
+• Os telemóveis já não mostram o mosaico “Texto”: envie texto a partir da caixa de mensagem de uma conversa.

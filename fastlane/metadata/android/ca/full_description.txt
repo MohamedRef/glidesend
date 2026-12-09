@@ -1,9 +1,9 @@
-GlideSend comparteix arxius, mapes i text amb telèfons i ordinadors propers a la seva xarxa local. utilitza el protocol LocalSend obert i funciona amb l'aplicació LocalSend.
+GlideSend comparteix fitxers, carpetes i text amb telèfons i ordinadors propers a través de la teva xarxa local. Fa servir el protocol obert LocalSend i funciona amb l’aplicació LocalSend.
 
-• Envia fotos, vídeos o mapes completes, i manté la estructura de la pasta intact.
-• Seguim les transferències i missatges en un xat separat per a cada dispositiu.
-• Resumir les transferències interrompudes entre els dispositius GlideSend.
-• Utilitza el mode ràpid per crear una connexió Wi-Fi directa des d'Android i compartir-la amb un codi QR.
-• Seleccionar on salvar fitxers entrants i utilitzar notificacions de transferència per seguir el progrés.
+• Envia fotos, vídeos o carpetes senceres i conserva’n l’estructura.
+• Segueix les transferències i els missatges en un xat independent per a cada dispositiu.
+• Reprèn les transferències interrompudes entre dispositius GlideSend.
+• Fes servir el Mode ràpid per crear una connexió Wi-Fi directa des d’Android i comparteix-la amb un codi QR.
+• Tria on es desen els fitxers rebuts i segueix el progrés amb les notificacions de transferència.
 
-Seleccionar un tema llum o fosc. GlideSend no requereix cap compte, emmagatzematge en núvol o anàlisi.
+Tria un tema clar o fosc. GlideSend no necessita cap compte, emmagatzematge al núvol ni eines d’analítica.

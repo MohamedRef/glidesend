@@ -1,9 +1,9 @@
-A GlideSend fájlokat, mappákat és szöveget oszt a közeli telefonokkal és számítógépekkel a helyi hálózaton keresztül. a LocalSend protokollt használja, és a LocalSende alkalmazással működik.
+A GlideSend a helyi hálózaton keresztül oszt meg fájlokat, mappákat és szöveget a közeli telefonokkal és számítógépekkel. A nyílt LocalSend protokollt használja, és együttműködik a LocalSend alkalmazással.
 
-• Küldje el a fotókat, videókat vagy egész mappákat, és tartsa be a mappaképet.
-• A továbbítások és üzenetek követése egy külön chatben minden eszközön.
-• A GlideSend eszközök közötti megszakított átvitelek újraindítása.
-• Használja a Fast Mode-t, hogy közvetlen Wi-Fi kapcsolatot hozzon létre az Android-ről, és megosszák azt egy QR kódmal.
-• Válassza ki, hol menteni a bejövő fájlokat, és használja az átutalási értesítéseket, hogy kövesse a haladást.
+• Küldjön fotókat, videókat vagy teljes mappákat a mappaszerkezet megtartásával.
+• Kövesse az átviteleket és üzeneteket minden eszköznél külön csevegésben.
+• Folytassa a megszakadt átviteleket a GlideSendet használó eszközök között.
+• A gyors móddal közvetlen Wi-Fi-kapcsolatot hozhat létre Androidról, és QR-kóddal oszthatja meg.
+• Válassza ki, hová kerüljenek a beérkező fájlok, és kövesse a folyamatot az átviteli értesítésekben.
 
-Válasszon egy fényes vagy sötét témát. GlideSend nem igényel fiókot, felhő tárolást vagy elemzést.
+Válasszon világos vagy sötét témát. A GlideSend használatához nincs szükség fiókra vagy felhőtárhelyre, és az alkalmazás nem gyűjt analitikai adatokat.

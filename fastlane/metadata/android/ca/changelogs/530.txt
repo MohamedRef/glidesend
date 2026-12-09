@@ -1,0 +1,4 @@
+• GlideSend ja no manté el telèfon despert quan acaba una transferència.
+• En segon pla comprova la xarxa molt menys sovint, per estalviar bateria.
+• Un registre de bateria temporal a Configuració › Altres mostra quant s'executa l'aplicació en segon pla.
+• Tots els idiomes s'han tornat a traduir des de zero.

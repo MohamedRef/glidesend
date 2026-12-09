@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"ലഭിച്ച"</string>
-    <string name="received_channel_description">"ആവശ്യങ്ങൾ, ഫയലുകൾ, ഫയൽ, GlideSend എന്ന നിലയിൽ വരും എങ്കിലും"</string>
-    <string name="quiet_channel">"ശാന്തമായി ലഭിച്ചു"</string>
-    <string name="quiet_channel_description">"ശബ്ദമില്ലാതെ വരികള് കാണുക, ഒരു pop-up"</string>
+    <string name="received_channel">"ലഭിച്ചവ"</string>
+    <string name="received_channel_description">"GlideSend പശ്ചാത്തലത്തിലായിരിക്കുമ്പോൾ വരുന്ന അഭ്യർത്ഥനകൾ, ഫയലുകൾ, ടെക്‌സ്റ്റുകൾ"</string>
+    <string name="quiet_channel">"നിശബ്‌ദമായി ലഭിച്ചവ"</string>
+    <string name="quiet_channel_description">"വരുന്നവ ശബ്‌ദമില്ലാതെയും സ്‌ക്രീനിൽ തെളിയാതെയും കാണിക്കുന്നു"</string>
 </resources>

@@ -1,9 +1,9 @@
-GlideSend deli datoteke, mapo in besedilo s telefonom in računalniki v bližini preko vaše lokalne mreže. uporablja odprt protokol LocalSend in deluje z aplikacijo LocalSend.
+GlideSend deli datoteke, mape in besedilo s telefoni in računalniki v bližini prek vašega lokalnega omrežja. Uporablja odprti protokol LocalSend in deluje z aplikacijo LocalSend.
 
-• Pošlji fotografije, videoposnetke ali celotne mape in ohranite strukturo mape netočno.
-• Sledite prenosom in sporočilom v ločenem klepetu za vsako napravo.
-• Preživite prekinjene prenose med GlideSend napravami.
-• Uporabite način hitrega načina za ustvarjanje neposredne povezave z Wi-Fi iz sistema Android in jo delite s kodo QR.
-• Izberite, kje shraniti vstopne datoteke in uporabite obvestila o prenosu, da spremljate napredek.
+• Pošiljajte fotografije, videoposnetke ali cele mape z ohranjeno strukturo map.
+• Spremljajte prenose in sporočila v ločenem klepetu za vsako napravo.
+• Nadaljujte prekinjene prenose med napravami z aplikacijo GlideSend.
+• S hitrim načinom v Androidu ustvarite neposredno povezavo Wi-Fi in jo delite s kodo QR.
+• Izberite, kam se shranjujejo dohodne datoteke, in napredek spremljajte v obvestilih o prenosu.
 
-Izberite svetlo ali temno temo. GlideSend ne zahteva računa, shranjevanja v oblaku ali analize.
+Izberite svetlo ali temno temo. GlideSend ne potrebuje računa ali shrambe v oblaku in ne zbira analitičnih podatkov.

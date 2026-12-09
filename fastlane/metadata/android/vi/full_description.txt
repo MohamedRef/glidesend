@@ -1,9 +1,9 @@
-GlideSend chia sẻ tệp, thư mục và văn bản với điện thoại và máy tính gần đó trên mạng địa phương của bạn. nó sử dụng giao thức LocalSend mở và hoạt động với ứng dụng LocalSend.
+GlideSend chia sẻ tệp, thư mục và văn bản với điện thoại và máy tính ở gần qua mạng cục bộ của bạn. Ứng dụng dùng giao thức mở LocalSend và hoạt động được với ứng dụng LocalSend.
 
-• Gửi ảnh, video hoặc thư mục toàn bộ, và giữ cấu trúc thư mục không ổn định.
-• Theo dõi chuyển giao và tin nhắn trong một cuộc trò chuyện riêng biệt cho mỗi thiết bị.
-• Tái lại các chuyển đổi bị gián đoạn giữa các thiết bị GlideSend.
-• Sử dụng Fast Mode để tạo kết nối Wi-Fi trực tiếp từ Android và chia sẻ nó với mã QR.
-• Chọn nơi để lưu các tập tin nhập và sử dụng thông báo chuyển giao để theo dõi tiến bộ.
+• Gửi ảnh, video hoặc cả thư mục mà vẫn giữ nguyên cấu trúc thư mục.
+• Theo dõi lượt chuyển và tin nhắn trong cuộc trò chuyện riêng của từng thiết bị.
+• Tiếp tục các lượt chuyển bị gián đoạn giữa các thiết bị dùng GlideSend.
+• Dùng Chế độ nhanh để tạo kết nối Wi-Fi trực tiếp từ Android và chia sẻ kết nối đó bằng mã QR.
+• Chọn nơi lưu tệp nhận được và theo dõi tiến trình qua thông báo chuyển tệp.
 
-Chọn một chủ đề sáng hoặc tối. GlideSend không yêu cầu tài khoản, lưu trữ đám mây hoặc phân tích.
+Chọn giao diện sáng hoặc tối. GlideSend không cần tài khoản, bộ nhớ đám mây hay công cụ phân tích.

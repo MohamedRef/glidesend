@@ -1,0 +1,4 @@
+• Op een telefoon neemt de bovenkant van de hoofdpagina minder ruimte in, zodat de apparatenlijst ongeveer halverwege begint: een kleinere naam, “Snel opslaan” op één regel (het ⓘ legt het uit) en lagere verzendtegels.
+• “GlideSend doorgeven” is nu een tegel zoals de andere; tik erop om te zien waarvoor het dient.
+• De melding over Ontvangen heeft de knoppen “Ontvangen uitzetten” en “Afsluiten”.
+• Telefoons tonen de tegel “Tekst” niet meer: verstuur tekst vanuit het berichtvak van een chat.

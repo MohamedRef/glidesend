@@ -122,6 +122,52 @@ pub fn in_front() -> bool {
     !cfg!(target_os = "android") && IN_FRONT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Whether the app is on screen now: on Android its activity is resumed, on a desktop its window
+/// has focus. The background loops slow down while it is not (presence, address checks).
+pub fn app_on_screen() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_strings("glideSendInFront", &[]).as_deref() != Some("no")
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        IN_FRONT.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+/// How long Android's transfer wake lock was held since the app started, in milliseconds, for
+/// the battery log. 0 elsewhere: only Android holds one.
+pub fn wake_lock_millis() -> u64 {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_strings("glideSendWakeLockMillis", &[]).and_then(|s| s.parse().ok()).unwrap_or(0)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        0
+    }
+}
+
+/// Wakes the transfer notification's loop at once when the service is asked for, so that the
+/// loop can sleep for seconds while nothing moves.
+/// A tap on "Turn off Receive" under the service's notification (Android): main.rs turns Receive
+/// off, as the switch on the main page does.
+pub static RECEIVE_OFF: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
+pub static NOTICE_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
+/// The same for the Dock progress bar's loop on a Mac.
+pub static DOCK_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
+/// A transfer has something to show: the loops that follow transfers look at once.
+pub fn wake_transfer_followers() {
+    NOTICE_WAKE.notify_one();
+    DOCK_WAKE.notify_one();
+}
+
 /// Asks, once, to show notifications where the system wants that asked first (a Mac). Android
 /// asks for its notification permission when the app starts.
 pub fn prepare_notifications() {
@@ -381,7 +427,7 @@ pub fn transfer_service_active() -> bool {
 }
 
 /// Shows `notice` in the transfer service's notification (Android only).
-pub fn show_transfer_notice(notice: &crate::notice::TransferNotice) {
+pub fn show_transfer_notice(notice: &crate::notice::TransferNotice, actions: &crate::notice::NoticeActions) {
     #[cfg(target_os = "android")]
     {
         // The status bar's arrow moves only while bytes do; waiting and ready are still.
@@ -394,12 +440,21 @@ pub fn show_transfer_notice(notice: &crate::notice::TransferNotice) {
         let permille = notice.permille.to_string();
         call_activity_string_method(
             "updateGlideSendTransferNotice",
-            &[direction, &notice.title, &notice.text, &notice.details, &permille],
+            &[
+                direction,
+                &notice.title,
+                &notice.text,
+                &notice.details,
+                &permille,
+                &actions.turn_off,
+                &actions.exit,
+                &actions.chat,
+            ],
         );
     }
     #[cfg(not(target_os = "android"))]
     {
-        let _ = notice;
+        let _ = (notice, actions);
     }
 }
 
@@ -418,6 +473,9 @@ pub fn transfer_service_running() -> bool {
 
 pub fn set_transfer_service_active(active: bool) {
     TRANSFER_SERVICE_ON.store(active, std::sync::atomic::Ordering::Release);
+    if active {
+        wake_transfer_followers();
+    }
     #[cfg(target_os = "android")]
     {
         let method = if active { "startGlideSendTransferService" } else { "stopGlideSendTransferService" };
@@ -1401,6 +1459,16 @@ fn query_android_files_dir_via_jni() -> Option<PathBuf> {
     let path_jstr: jni::objects::JString<'_> = path_obj.into();
     let path_str: String = env.get_string(&path_jstr).ok()?.into();
     Some(PathBuf::from(path_str))
+}
+
+/// "Turn off Receive" was tapped under the service's notification.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeTurnOffReceive<'local>(
+    _env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+) {
+    RECEIVE_OFF.notify_one();
 }
 
 /// A tap on one of GlideSend's notifications opened the app: the chat with `peer` opens.

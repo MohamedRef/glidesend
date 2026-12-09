@@ -1,9 +1,9 @@
-GlideSend-ek fitxategiak, karpetak eta testua partekatzen ditu inguruko telefono eta ordenagailuekin sare lokalaren bidez. LocalSend protokolo irekia erabiltzen du eta LocalSend aplikazioarekin bateragarria da.
+GlideSend aplikazioak fitxategiak, karpetak eta testua partekatzen ditu inguruko telefono eta ordenagailuekin, sare lokalaren bidez. LocalSend protokolo irekia erabiltzen du eta LocalSend aplikazioarekin funtzionatzen du.
 
-• Bidali argazkiak, bideoak edo karpetak, eta gorde karpetaren egitura osorik.
-• Jarraitu transferentziak eta mezuak telefono-txata bereizita.
-• GlideSend gailuen arteko transferentziak etenak berreskuratu.
-• Erabili Modu Azkarra, Androidetik Wi-Fi konexio zuzena sortzeko eta QR kodea partekatu.
-• Bilatu datozen fitxategiak non gordeko dituzun eta transferentzia-oharrei jarraitu.
+• Bidali argazkiak, bideoak edo karpeta osoak, karpeten egitura bere horretan mantenduta.
+• Jarraitu transferentziak eta mezuak gailu bakoitzaren txat bereizian.
+• Berrekin etendako transferentziei GlideSend gailuen artean.
+• Erabili Modu azkarra Android gailu batetik Wi-Fi konexio zuzen bat sortzeko, eta partekatu QR kode batekin.
+• Aukeratu sarrerako fitxategiak non gorde, eta jarraitu aurrerapena transferentzia-jakinarazpenen bidez.
 
-Aukeratu argia edo iluna. GlideSend-ek ez du kontu, ez cloud-erako gordeta, ez analytikarik eskatzen.
+Aukeratu gai argia edo iluna. GlideSend aplikazioak ez du konturik, hodeiko biltegiratzerik edo analitikarik behar.

@@ -41,6 +41,35 @@ pub fn wants_service(st: &AppState) -> bool {
     st.receiving || needs_transfer_service(st)
 }
 
+/// What the service's notification does besides showing: its buttons, Receive's off switch while
+/// Receive is on and Exit, which closes GlideSend altogether (an empty label shows no button);
+/// and the chat a tap on it opens, when every transfer under way is with one device (empty: the
+/// app opens where it was).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoticeActions {
+    pub turn_off: String,
+    pub exit: String,
+    pub chat: String,
+}
+
+pub fn notice_actions(st: &AppState) -> NoticeActions {
+    let lang = st.lang;
+    let mut peers = st.transfers.iter().filter(|t| t.status.is_active()).map(|t| t.peer.as_str());
+    let chat = match peers.next() {
+        Some(first) if peers.all(|p| p == first) => first.to_string(),
+        _ => String::new(),
+    };
+    NoticeActions {
+        chat,
+        turn_off: if st.receiving {
+            lang.text("اقفل الاستلام", "Turn off Receive").to_owned()
+        } else {
+            String::new()
+        },
+        exit: lang.text("خروج", "Exit").to_owned(),
+    }
+}
+
 /// The notification while the service waits for the next transfer.
 pub fn ready_notice(lang: UiLang) -> TransferNotice {
     TransferNotice {
@@ -917,5 +946,41 @@ mod tests {
             assert_eq!(NoteStyle::parse(style.as_str()), Some(style));
         }
         assert_eq!(NoteStyle::parse("loud"), None);
+    }
+
+    #[test]
+    fn the_notification_offers_turning_receive_off_only_while_it_is_on() {
+        let mut st = state(UiLang::En);
+        st.receiving = true;
+        let on = notice_actions(&st);
+        assert_eq!(on.turn_off, "Turn off Receive");
+        assert_eq!(on.exit, "Exit");
+        st.receiving = false;
+        let off = notice_actions(&st);
+        assert!(off.turn_off.is_empty(), "no off switch for a Receive that is off");
+        assert_eq!(off.exit, "Exit");
+    }
+
+    #[test]
+    fn a_tap_on_the_notification_opens_the_chat_its_transfers_are_with() {
+        let mut st = state(UiLang::En);
+        let now = Instant::now();
+        assert_eq!(notice_actions(&st).chat, "", "nothing under way: the app opens where it was");
+        running(&mut st, TransferDirection::Receiving, "mac", vec![file("a", 1, 2)], now, 1);
+        running(&mut st, TransferDirection::Sending, "mac", vec![file("b", 1, 2)], now, 1);
+        assert_eq!(notice_actions(&st).chat, "mac");
+        running(&mut st, TransferDirection::Receiving, "galaxy", vec![file("c", 1, 2)], now, 1);
+        assert_eq!(notice_actions(&st).chat, "", "two devices: no one chat to open");
+    }
+
+    #[test]
+    fn a_message_about_a_chat_opens_it_and_a_later_message_does_not() {
+        let mut st = state(UiLang::En);
+        st.say_about("mac", "2 files from Mac".into());
+        assert_eq!(st.status_chat_now(), Some("mac"));
+        st.status_banner = Some("Copied.".into());
+        assert_eq!(st.status_chat_now(), None, "a later message is not about that chat");
+        st.status_banner = None;
+        assert_eq!(st.status_chat_now(), None);
     }
 }

@@ -1,0 +1,4 @@
+• Telefonda əsas səhifənin yuxarı hissəsi daha az yer tutur, buna görə cihaz siyahısı təxminən ortadan başlayır: daha kiçik ad, bir sətirdə “Dərhal saxlama” (ⓘ onu izah edir) və daha qısa göndərmə kafelləri.
+• “GlideSend tətbiqini göndərin” artıq digərləri ilə birlikdə kafeldir; ona toxunduqda nə üçün olduğu göstərilir.
+• Qəbul bildirişində “Qəbulu söndür” və “Çıxış” düymələri var.
+• Telefonlarda artıq “Mətn” kafeli göstərilmir: mətni söhbətin mesaj xanasından göndərin.

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"গ্রহণ"</string>
-    <string name="received_channel_description">"অনুরোধ, ফাইল এবং টেক্সট যা GlideSend এর ফাউন্ডেশন মধ্যে আসে"</string>
-    <string name="quiet_channel">"শান্তে গ্রহণ"</string>
-    <string name="quiet_channel_description">"প্রবেশের পণ্য দেখুন শোনা বা পপ-আপ না"</string>
+    <string name="received_channel">"প্রাপ্ত"</string>
+    <string name="received_channel_description">"GlideSend ব্যাকগ্রাউন্ডে থাকার সময় আসা অনুরোধ, ফাইল ও টেক্সট"</string>
+    <string name="quiet_channel">"নিঃশব্দে প্রাপ্ত"</string>
+    <string name="quiet_channel_description">"আসা আইটেম শব্দ বা পপ-আপ ছাড়া দেখান"</string>
 </resources>

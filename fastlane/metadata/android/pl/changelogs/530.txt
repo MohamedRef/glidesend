@@ -1,0 +1,4 @@
+• GlideSend nie utrzymuje już telefonu w stanie czuwania po zakończeniu przesyłania.
+• W tle sprawdza sieć znacznie rzadziej, aby oszczędzać baterię.
+• Tymczasowy dziennik baterii w Ustawienia › Inne pokazuje, ile aplikacja działa w tle.
+• Każdy język został przetłumaczony od nowa.

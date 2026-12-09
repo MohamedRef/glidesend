@@ -1,0 +1,1 @@
+• Tombol “Matikan penerimaan” pada notifikasi kini langsung merespons: tombol hilang begitu Anda mengetuknya, dan notifikasi ikut hilang kecuali file masih sedang dikirim.

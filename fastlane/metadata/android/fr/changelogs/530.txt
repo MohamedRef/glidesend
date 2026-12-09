@@ -1,0 +1,4 @@
+• GlideSend ne garde plus votre téléphone éveillé après la fin d'un transfert.
+• En arrière-plan, il vérifie le réseau beaucoup moins souvent pour économiser la batterie.
+• Un journal de batterie temporaire dans Paramètres › Autre indique dans quelle mesure l'application s'exécute en arrière-plan.
+• Toutes les langues ont été retraduites depuis zéro.

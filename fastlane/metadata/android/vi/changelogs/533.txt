@@ -1,0 +1,1 @@
+• Nút “Tắt nhận” trên thông báo giờ phản hồi ngay: nút biến mất ngay khi bạn chạm vào, và thông báo cũng biến mất theo, trừ khi vẫn còn tệp đang được chuyển.

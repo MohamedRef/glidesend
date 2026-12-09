@@ -1,1 +1,1 @@
-I-share files, mapagkukunan at teksto sa iyong lokal network
+Magbahagi ng mga file, folder at text nang direkta sa iyong local network

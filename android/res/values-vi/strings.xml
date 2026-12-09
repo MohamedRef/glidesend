@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"nhận"</string>
-    <string name="received_channel_description">"Yêu cầu, tệp và văn bản đến khi GlideSend đang ở trong nền"</string>
-    <string name="quiet_channel">"nhận được im lặng"</string>
-    <string name="quiet_channel_description">"Hiển thị các mục nhập cảnh mà không có âm thanh hoặc pop-up"</string>
+    <string name="received_channel">"Đã nhận"</string>
+    <string name="received_channel_description">"Yêu cầu, tệp và văn bản được gửi đến khi GlideSend chạy trong nền"</string>
+    <string name="quiet_channel">"Nhận không âm thanh"</string>
+    <string name="quiet_channel_description">"Hiện các mục mới đến mà không phát âm thanh hay bật lên trên màn hình"</string>
 </resources>

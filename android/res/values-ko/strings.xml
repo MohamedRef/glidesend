@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"받는"</string>
-    <string name="received_channel_description">"GlideSend이 배경에 있는 동안 도착하는 요청, 파일 및 텍스트"</string>
-    <string name="quiet_channel">"조용히 받았습니다"</string>
-    <string name="quiet_channel_description">"소리 또는 팝업 없이 입력된 항목을 표시합니다."</string>
+    <string name="received_channel">"받은 항목"</string>
+    <string name="received_channel_description">"GlideSend가 백그라운드에 있을 때 도착하는 요청, 파일, 텍스트"</string>
+    <string name="quiet_channel">"무음으로 받은 항목"</string>
+    <string name="quiet_channel_description">"들어오는 항목을 소리나 팝업 없이 표시"</string>
 </resources>

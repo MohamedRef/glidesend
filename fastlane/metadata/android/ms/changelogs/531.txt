@@ -1,0 +1,4 @@
+• Pada telefon, bahagian atas halaman utama memakai ruang lebih kecil, jadi senarai peranti bermula dekat bahagian tengah: nama lebih kecil, “Simpan Segera” dalam satu baris (ⓘ menerangkannya) dan jubin hantar yang lebih pendek.
+• “Hantar GlideSend” kini ialah jubin bersama yang lain; ketik padanya untuk melihat kegunaannya.
+• Pemberitahuan Penerimaan mempunyai butang “Matikan penerimaan” dan “Keluar”.
+• Telefon tidak lagi memaparkan jubin “Teks”: hantar teks daripada kotak mesej sembang.

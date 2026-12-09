@@ -1,0 +1,3 @@
+• En enhet som skickar till dig hamnar först i listan och visar det: ”Väntar på ditt svar” eller ”Tar emot”, med samma förloppsindikator som i dess chatt.
+• Ett tryck på en GlideSend-avisering öppnar chatten den gäller, även den avisering som ligger kvar medan filer flyttas.
+• I appen öppnar ett tryck var som helst på en förfrågan eller ett meddelande ”filer från…” också dess chatt.

@@ -1,2 +1,2 @@
-• Picked seadmed kõik välja näevad valitud: viimane, mida sa puudutasid, ei hoia enam tumedamat värvi.
-• Nupud ja rida ei jää enam märgistatud pärast neid telefoni või tahvelarvuti.
+• Valitud seadmed näevad nüüd kõik valitud välja: viimati puudutatud seade ei jää enam tumedamaks.
+• Nupud ja read ei jää pärast puudutamist telefonis või tahvelarvutis enam esiletõstetuks.

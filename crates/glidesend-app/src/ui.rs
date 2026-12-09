@@ -137,6 +137,7 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
             RequestBanner { app_state }
             PinDialog { app_state }
             WhatsNewDialog { app_state }
+            BatteryDialog { app_state }
 
             if let Some(msg) = banner {
                 Snackbar { key: "{msg}", app_state, msg, lang }
@@ -158,12 +159,26 @@ fn Snackbar(mut app_state: Signal<AppState>, msg: String, lang: UiLang) -> Eleme
             }
         });
     });
+    // About a chat ("2 files from Galaxy"): a tap anywhere on it opens that chat.
+    let chat = app_state.read().status_chat_now().map(str::to_string);
+    let opens = chat.is_some();
     rsx! {
-        div { class: "snackbar", role: "status",
+        div {
+            class: if opens { "snackbar opens-chat" } else { "snackbar" },
+            role: "status",
+            onclick: move |_| {
+                if let Some(peer) = chat.clone() {
+                    app_state.write().status_banner = None;
+                    open_chat(app_state, peer);
+                }
+            },
             span { class: "snackbar-text", "{msg}" }
             button {
                 class: "text-btn on-inverse",
-                onclick: move |_| app_state.write().status_banner = None,
+                onclick: move |ev| {
+                    ev.stop_propagation();
+                    app_state.write().status_banner = None;
+                },
                 {tr(lang, "تمام", "OK")}
             }
         }
@@ -405,6 +420,15 @@ fn DevicesPage(app_state: Signal<AppState>) -> Element {
     }
 }
 
+/// The label at the top of a device's row while something is under way with it. `tone` picks
+/// its colours: "ask" (your answer is needed), "moving" or "wait".
+#[derive(Debug, Clone, PartialEq)]
+struct RowStatus {
+    icon: Ic,
+    text: String,
+    tone: &'static str,
+}
+
 /// One device in the list, with the latest of its chat.
 #[derive(Debug, Clone, PartialEq)]
 struct DeviceRow {
@@ -424,6 +448,11 @@ struct DeviceRow {
     progress: Option<f64>,
     /// A request from this device waits for an answer.
     asking: bool,
+    /// What is under way with it, as a label at the top of its row: waiting for an answer,
+    /// receiving, sending or waiting its turn.
+    status: Option<RowStatus>,
+    /// While bytes move: how much of how much ("12.4 MB / 64.0 MB").
+    sizes: Option<String>,
     favorite: bool,
     /// Pinned to the top: its place among the pinned (0 first).
     pinned: Option<usize>,
@@ -448,6 +477,8 @@ enum ListFilter {
 impl ListFilter {
     fn shows(self, row: &DeviceRow) -> bool {
         match self {
+            // What is under way shows under every chip: a request is never hidden by one.
+            _ if row.busy => true,
             ListFilter::All => true,
             ListFilter::Online => row.online,
             ListFilter::Favorites => row.favorite,
@@ -532,15 +563,14 @@ fn device_rows(st: &AppState, now: Instant, wall: u64) -> Vec<DeviceRow> {
             format!("{} {}", tr(lang, "رسالة:", "Message:"), first_chars(text, 120))
         } else if asking {
             tr(lang, "عايز يبعتلك ملفات", "Wants to send you files").to_string()
-        } else if let Some(t) = running.first() {
-            let arrow = if t.direction == TransferDirection::Sending { "↑" } else { "↓" };
+        } else if !running.is_empty() {
             let speed: f64 = running.iter().filter_map(|t| t.speed(now)).sum();
             let pct = progress.unwrap_or(0.0);
-            spoken = Some(format!("{arrow} {}%", spoken_percent(pct)));
+            spoken = Some(format!("{}%", spoken_percent(pct)));
             if speed > 0.0 {
-                format!("{arrow} {pct:.0}% · {}", speed_text(speed as u64))
+                format!("{pct:.0}% · {}", speed_text(speed as u64))
             } else {
-                format!("{arrow} {pct:.0}%")
+                format!("{pct:.0}%")
             }
         } else if let Some(e) = link_line {
             if e.connected {
@@ -553,7 +583,51 @@ fn device_rows(st: &AppState, now: Instant, wall: u64) -> Vec<DeviceRow> {
         } else {
             tr(lang, "دوس عشان تبعت", "Tap to send").to_string()
         };
+        // Said as in its chat, so the list and the chat agree.
+        let receiving_now = running.iter().any(|t| t.direction == TransferDirection::Receiving);
+        let status = if asking {
+            Some(RowStatus {
+                icon: Ic::Down,
+                text: tr(lang, "مستني ردك", "Waiting for your answer").to_string(),
+                tone: "ask",
+            })
+        } else if !running.is_empty() {
+            Some(RowStatus {
+                icon: if receiving_now { Ic::Down } else { Ic::Up },
+                text: if receiving_now {
+                    tr(lang, "بيوصل", "Receiving").to_string()
+                } else {
+                    tr(lang, "بيتبعت", "Sending").to_string()
+                },
+                tone: "moving",
+            })
+        } else if mine
+            .iter()
+            .any(|t| t.direction == TransferDirection::Sending && t.status == TransferStatus::Asking)
+        {
+            Some(RowStatus {
+                icon: Ic::Clock,
+                text: if lang.is_ar() {
+                    format!("مستني {} يقبل", dev.alias)
+                } else {
+                    lang.format("Waiting for {alias} to accept", &[("alias", dev.alias.to_string())])
+                },
+                tone: "wait",
+            })
+        } else if mine.iter().any(|t| t.status == TransferStatus::Queued) {
+            Some(RowStatus {
+                icon: Ic::Clock,
+                text: tr(lang, "في الدور", "Waiting for its turn").to_string(),
+                tone: "wait",
+            })
+        } else {
+            None
+        };
+        let sizes = (!running.is_empty() && total > 0)
+            .then(|| format!("{} / {}", format_size(moved), format_size(total)));
         rows.push(DeviceRow {
+            status,
+            sizes,
             spoken,
             key: key.clone(),
             alias: dev.alias.clone(),
@@ -626,6 +700,7 @@ fn short_address(peer: &PeerDevice) -> String {
 fn DeviceList(mut app_state: Signal<AppState>) -> Element {
     let mut address_open = use_signal(|| false);
     let mut text_open = use_signal(|| false);
+    let mut quick_save_help = use_signal(|| false);
     let mut apps_open = use_signal(|| false);
     let mut share_app_open = use_signal(|| false);
     // Whether this device has its own APK to give: the Android app only.
@@ -772,24 +847,6 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                             span { {tr(lang, " · الاستلام مقفول", " · Not receiving")} }
                         }
                     }
-                    // What other devices show about this one, as on their rows: the device's own
-                    // name when it goes by another, its model, and how to reach it.
-                    div { class: "row-badges me-badges", dir: "ltr",
-                        if alias != own_name {
-                            span { class: "badge", title: tr(lang, "اسم الجهاز", "Device name"), "{own_name}" }
-                        }
-                        if let Some(model) = model {
-                            span { class: "badge", title: tr(lang, "الموديل", "Model"), "{model}" }
-                        }
-                        if running {
-                            span { class: "badge", if https { "HTTPS" } else { "HTTP" } }
-                        }
-                        for ip in ips.iter().take(2) {
-                            span { class: "badge",
-                                if running { "{ip}:{port}" } else { "{ip}" }
-                            }
-                        }
-                    }
                 }
                 div { class: "me-receive",
                     button {
@@ -810,6 +867,25 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                     title: tr(lang, "معلومات", "Info"),
                     onclick: move |_| show_info.set(!show_info()),
                     Icon { name: Ic::Info }
+                }
+                // What other devices show about this one, as on their rows: the device's own
+                // name when it goes by another, its model, and how to reach it. A row of its own
+                // under the name, so a long name keeps the card's width.
+                div { class: "row-badges me-badges", dir: "ltr",
+                    if alias != own_name {
+                        span { class: "badge", title: tr(lang, "اسم الجهاز", "Device name"), "{own_name}" }
+                    }
+                    if let Some(model) = model {
+                        span { class: "badge", title: tr(lang, "الموديل", "Model"), "{model}" }
+                    }
+                    if running {
+                        span { class: "badge", if https { "HTTPS" } else { "HTTP" } }
+                    }
+                    for ip in ips.iter().take(2) {
+                        span { class: "badge",
+                            if running { "{ip}:{port}" } else { "{ip}" }
+                        }
+                    }
                 }
             }
             if let Some(err) = server_error {
@@ -850,8 +926,18 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
             }
             div { class: "quick-save-row",
                 div {
-                    div { class: "quick-save-label", {tr(lang, "حفظ سريع", "Quick Save")} }
-                    div { class: "body-small muted",
+                    div { class: "quick-save-label",
+                        {tr(lang, "حفظ سريع", "Quick Save")}
+                        // Phone only (CSS): the explanation below opens from here.
+                        button {
+                            class: "quick-save-info",
+                            title: tr(lang, "معلومات", "Info"),
+                            "aria-expanded": if quick_save_help() { "true" } else { "false" },
+                            onclick: move |_| quick_save_help.set(!quick_save_help()),
+                            Icon { name: Ic::Info, size: 18 }
+                        }
+                    }
+                    div { class: "body-small muted quick-save-hint",
                         {quick_save_hint(quick_save, any_trusted, lang)}
                     }
                 }
@@ -873,6 +959,11 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                             {tr(lang, ar, en)}
                         }
                     }
+                }
+            }
+            if quick_save_help() {
+                div { class: "body-small muted quick-save-help",
+                    {quick_save_hint(quick_save, any_trusted, lang)}
                 }
             }
 
@@ -927,7 +1018,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                         span { {tr(lang, "لصق", "Paste")} }
                     }
                     button {
-                        class: "send-chip",
+                        class: "send-chip text-chip",
                         onclick: move |_| text_open.set(true),
                         Icon { name: Ic::Text, size: 24 }
                         span { {tr(lang, "نص", "Text")} }
@@ -949,18 +1040,16 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                             span { {tr(lang, "تطبيق", "App")} }
                         }
                     }
-                }
-                // As in SHAREit: the app itself, for a phone that does not have it yet.
-                if has_own_apk {
-                    button {
-                        class: "share-app-row",
-                        onclick: move |_| share_app_open.set(true),
-                        span { class: "app-logo", dangerous_inner_html: APP_LOGO_SVG }
-                        span { class: "share-app-text",
-                            span { class: "share-app-title", {tr(lang, "ابعت GlideSend", "Send GlideSend")} }
-                            span { class: "share-app-sub", {tr(lang, "لحد معندوش التطبيق", "To someone who doesn't have the app")} }
+                    // As in SHAREit: the app itself, for a phone that does not have it yet. The
+                    // dialog it opens says what it is for.
+                    if has_own_apk {
+                        button {
+                            class: "send-chip app-chip",
+                            title: tr(lang, "ابعت GlideSend", "Send GlideSend"),
+                            onclick: move |_| share_app_open.set(true),
+                            span { class: "app-logo", dangerous_inner_html: APP_LOGO_SVG }
+                            span { "GlideSend" }
                         }
-                        span { class: "share-app-go flip-rtl", Icon { name: Ic::ChevronForward, size: 22 } }
                     }
                 }
             }
@@ -1437,10 +1526,12 @@ fn DeviceRowView(
     let spoken_line = row.spoken.is_some();
     let picking = picked.read().is_some();
     let is_picked = picked.read().as_ref().is_some_and(|keys| keys.contains(&row.key));
-    let class = match (is_picked, selected, row.asking) {
-        (true, _, _) => "device-row picked",
-        (false, true, _) => "device-row selected",
-        (false, false, true) => "device-row asking",
+    let moving = row.progress.is_some();
+    let class = match (is_picked, selected, row.asking, moving) {
+        (true, ..) => "device-row picked",
+        (false, true, ..) => "device-row selected",
+        (false, false, true, _) => "device-row asking",
+        (false, false, false, true) => "device-row moving",
         _ => "device-row",
     };
     rsx! {
@@ -1511,6 +1602,12 @@ fn DeviceRowView(
                         span { class: "device-row-time", "{t}" }
                     }
                 }
+                if let Some(status) = row.status.clone() {
+                    span { class: "row-status {status.tone}",
+                        Icon { name: status.icon, size: 16 }
+                        span { "{status.text}" }
+                    }
+                }
                 span {
                     class: if row.busy { "device-row-line busy" } else { "device-row-line" },
                     dir: "auto",
@@ -1520,9 +1617,13 @@ fn DeviceRowView(
                 if let Some(spoken) = row.spoken {
                     span { class: "sr-only", "{spoken}" }
                 }
+                // The same bar as the chat's.
                 if let Some(pct) = row.progress {
-                    span { class: "progress-bar thin", "aria-hidden": "true",
+                    span { class: "progress-bar row-bar", "aria-hidden": "true",
                         span { class: "progress-bar-fill", style: "width: {pct:.1}%;" }
+                    }
+                    if let Some(sizes) = row.sizes.clone() {
+                        span { class: "row-sizes", dir: "ltr", "{sizes}" }
                     }
                 }
                 if row.online {
@@ -2549,7 +2650,8 @@ fn ShareAppDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                     span { class: "app-logo large", dangerous_inner_html: APP_LOGO_SVG }
                     div {
                         div { class: "dialog-title", {tr(lang, "ابعت GlideSend", "Send GlideSend")} }
-                        div { class: "muted", dir: "ltr", "{name}" }
+                        div { class: "share-app-why", {tr(lang, "لحد معندوش التطبيق", "To someone who doesn't have the app")} }
+                        div { class: "muted body-small", dir: "ltr", "{name}" }
                     }
                 }
                 div { class: "share-app-options",
@@ -4515,9 +4617,17 @@ fn RequestBanner(app_state: Signal<AppState>) -> Element {
     // Accept here would take everything: a request that does not fit is answered in its chat,
     // where its card offers what fits.
     let chat_peer = peer.clone();
+    let banner_peer = peer.clone();
     rsx! {
+        // A tap anywhere on it but its buttons opens the chat it is about.
         div { class: "request-banner", role: "alertdialog",
-            button { class: "request-who", onclick: move |_| open_chat(app_state, peer.clone()),
+            onclick: move |_| open_chat(app_state, banner_peer.clone()),
+            button {
+                class: "request-who",
+                onclick: move |ev| {
+                    ev.stop_propagation();
+                    open_chat(app_state, peer.clone());
+                },
                 span { class: "device-avatar small",
                     Icon { name: Ic::Down, size: 22 }
                 }
@@ -4557,21 +4667,30 @@ fn RequestBanner(app_state: Signal<AppState>) -> Element {
                 button {
                     class: "text-btn on-inverse",
                     "data-decline": "1",
-                    onclick: move |_| answer_request(app_state, id, false),
+                    onclick: move |ev| {
+                        ev.stop_propagation();
+                        answer_request(app_state, id, false);
+                    },
                     {tr(lang, "رفض", "Decline")}
                 }
                 if too_big.is_some() {
                     button {
                         class: "elevated-btn primary",
                         "data-choose": "1",
-                        onclick: move |_| open_chat(app_state, chat_peer.clone()),
+                        onclick: move |ev| {
+                            ev.stop_propagation();
+                            open_chat(app_state, chat_peer.clone());
+                        },
                         {tr(lang, "اختار", "Choose")}
                     }
                 } else {
                     button {
                         class: "elevated-btn primary",
                         "data-accept": "1",
-                        onclick: move |_| answer_request(app_state, id, true),
+                        onclick: move |ev| {
+                            ev.stop_propagation();
+                            answer_request(app_state, id, true);
+                        },
                         {tr(lang, "قبول", "Accept")}
                     }
                 }
@@ -4936,6 +5055,7 @@ pub fn start_network_scan(mut app_state: Signal<AppState>) {
         app_state.write().rescan_wanted = true;
         return;
     }
+    crate::battery::count(crate::battery::Job::Scan);
     // Devices listen on LocalSend's standard port. Our own port can differ (53318… when another
     // app holds 53317), so it must not be used as the port to probe.
     let port = DEFAULT_PORT;
@@ -5357,6 +5477,14 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         class: "text-btn",
                         "data-whats-new": "1",
                         onclick: move |_| app_state.write().whats_new = Some(crate::whatsnew::history()),
+                        {tr(lang, "اعرض", "Show")}
+                    }
+                }
+                SettingsEntry { label: tr(lang, "سجل البطارية", "Battery log"),
+                    button {
+                        class: "text-btn",
+                        "data-battery": "1",
+                        onclick: move |_| app_state.write().battery_open = true,
                         {tr(lang, "اعرض", "Show")}
                     }
                 }
@@ -5796,6 +5924,116 @@ fn WhatsNewDialog(mut app_state: Signal<AppState>) -> Element {
     }
 }
 
+/// The battery log, day by day (see `battery.rs`): how long GlideSend was on screen and off it,
+/// how long it stayed ready to receive off screen, the CPU time it used, how long it kept the
+/// phone awake for transfers, and how often it looked for devices. Copy puts the log on the
+/// clipboard hour by hour, to paste into a chat and send.
+#[component]
+fn BatteryDialog(mut app_state: Signal<AppState>) -> Element {
+    let st = app_state.read();
+    if !st.battery_open {
+        return rsx! {};
+    }
+    let lang = st.lang;
+    let dir = st.config_dir.clone();
+    drop(st);
+    let today = local_day(crate::state::unix_now());
+    let days: Vec<(String, crate::battery::Totals)> =
+        crate::battery::days(&dir, |t| local_day(t).map(|d| d.number))
+            .into_iter()
+            .take(7)
+            .filter_map(|(t, totals)| Some((day_label(local_day(t)?, today?, lang), totals)))
+            .collect();
+    let close = move |_| app_state.write().battery_open = false;
+    let copy = move |_| {
+        let dir = app_state.peek().config_dir.clone();
+        let copied = crate::platform::copy_any_text(&crate::battery::hourly_text(&dir));
+        let mut st = app_state.write();
+        st.status_banner = Some(if copied {
+            tr(lang, "اتنسخ.", "Copied.").to_string()
+        } else {
+            tr(
+                lang,
+                "النسخ مش متاح هنا. حدد النص وانسخه.",
+                "Copying is not available here. Select the text and copy it.",
+            )
+            .to_string()
+        });
+    };
+    rsx! {
+        div { class: "scrim", "data-back": "2", onclick: close,
+            div { class: "dialog battery-log", role: "dialog", onclick: move |ev| ev.stop_propagation(),
+                div { class: "whats-new-head",
+                    span { class: "dialog-title", {tr(lang, "سجل البطارية", "Battery log")} }
+                    span { class: "file-size",
+                        {tr(
+                            lang,
+                            "اللي عمله GlideSend كل يوم، عشان نعرف إيه اللي بيصرف البطارية.",
+                            "What GlideSend did each day, to see what uses the battery.",
+                        )}
+                    }
+                }
+                div { class: "battery-days",
+                    if days.is_empty() {
+                        div { class: "body-small muted",
+                            {tr(lang, "لسه مفيش حاجة: السجل بيتملا وGlideSend شغال.", "Nothing yet: the log fills in as GlideSend runs.")}
+                        }
+                    }
+                    for (label, t) in days {
+                        div { key: "{label}", class: "battery-day",
+                            div { class: "battery-day-head", "{label}" }
+                            div { class: "battery-grid",
+                                span { {tr(lang, "على الشاشة", "On screen")} }
+                                span { {span_text(t.front, lang)} }
+                                span { {tr(lang, "برا الشاشة", "Off screen")} }
+                                span { {span_text(t.back, lang)} }
+                                span { {tr(lang, "جاهز للاستقبال برا الشاشة", "Ready to receive off screen")} }
+                                span { {span_text(t.ready, lang)} }
+                                span { {tr(lang, "وقت المعالج", "CPU time")} }
+                                span { {span_text(t.cpu_ms.div_ceil(1000), lang)} }
+                                if cfg!(target_os = "android") {
+                                    span { {tr(lang, "صحّى الموبايل للنقل", "Kept awake for transfers")} }
+                                    span { {span_text(t.wake_ms.div_ceil(1000), lang)} }
+                                }
+                                span { {tr(lang, "سؤال الأجهزة", "Presence checks")} }
+                                span { "{t.probes}" }
+                                span { {tr(lang, "مسح الشبكة", "Network scans")} }
+                                span { "{t.scans}" }
+                                span { {tr(lang, "مرات التشغيل", "App starts")} }
+                                span { "{t.starts}" }
+                            }
+                        }
+                    }
+                }
+                div { class: "body-small muted",
+                    {tr(
+                        lang,
+                        "انسخ السجل، وبعدين الصقه في شات عشان تبعته.",
+                        "Copy the log, then paste it into a chat to send it.",
+                    )}
+                }
+                div { class: "dialog-actions",
+                    button { class: "text-btn", "data-battery-copy": "1", onclick: copy, {tr(lang, "انسخ السجل", "Copy log")} }
+                    button { class: "text-btn", "data-battery-close": "1", onclick: close, {tr(lang, "قفل", "Close")} }
+                }
+            }
+        }
+    }
+}
+
+/// A stretch of time, short: "45 s", "12 min", "3 h 05 min".
+fn span_text(secs: u64, lang: UiLang) -> String {
+    let (h, m, s) = (secs / 3600, secs % 3600 / 60, secs % 60);
+    match (lang.is_ar(), h, m) {
+        (true, 0, 0) => format!("{s} ث"),
+        (true, 0, _) => format!("{m} د"),
+        (true, _, _) => format!("{h} س {m:02} د"),
+        (false, 0, 0) => lang.format("{s} s", &[("s", s.to_string())]),
+        (false, 0, _) => lang.format("{m} min", &[("m", m.to_string())]),
+        (false, _, _) => lang.format("{h} h {m} min", &[("h", h.to_string()), ("m", format!("{m:02}"))]),
+    }
+}
+
 /// Forwarding a message: the devices on the network now, but the one it is with. A tap sends it
 /// there and opens that chat, where it shows as any send does.
 #[component]
@@ -5938,6 +6176,67 @@ mod tests {
     /// Devices on the network come first, the latest chat first among them; then the rest.
     /// Reconnect leaves a row a few minutes after the link dropped, and stays in the chat.
     #[test]
+    fn a_device_sending_here_comes_first_says_so_and_shows_its_bar() {
+        use glidesend_core::model::PROTOCOL_VERSION;
+        let device = |alias: &str| PeerDevice {
+            alias: alias.into(),
+            version: PROTOCOL_VERSION.into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: alias.to_lowercase(),
+            ip: IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
+            port: DEFAULT_PORT,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let me = glidesend_core::RegisterDto {
+            alias: "Me".into(),
+            version: PROTOCOL_VERSION.into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "me".into(),
+            port: DEFAULT_PORT,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let mut st = AppState::new("/cfg".into(), me, Vec::new(), "/dl".into());
+        for alias in ["Mac", "Tab", "Phone"] {
+            st.remember(device(alias));
+        }
+        st.favorites.insert("mac".into(), device("Mac"));
+        let file = |moved: u64| TransferFile {
+            id: "f".into(),
+            name: "a.mp4".into(),
+            size: 4 * 1024 * 1024,
+            transferred: moved,
+            finished: false,
+            saved_path: None,
+            text: None,
+        };
+        st.add_transfer(
+            TransferDirection::Receiving,
+            "tab".into(),
+            vec![file(1024 * 1024)],
+            TransferStatus::Running,
+        );
+        st.add_transfer(TransferDirection::Receiving, "phone".into(), vec![file(0)], TransferStatus::Asking);
+        let rows = device_rows(&st, Instant::now(), 1_800_000_000);
+        let keys: Vec<&str> = rows.iter().map(|r| r.key.as_str()).collect();
+        assert_eq!(keys, ["phone", "tab", "mac"], "waiting for an answer, then receiving, then the rest");
+        let status = |i: usize| rows[i].status.as_ref().map(|s| (s.text.as_str(), s.tone));
+        assert_eq!(status(0), Some(("Waiting for your answer", "ask")));
+        assert_eq!(status(1), Some(("Receiving", "moving")));
+        assert_eq!(rows[1].progress, Some(25.0));
+        let sizes = rows[1].sizes.as_deref().unwrap_or("").replace(['\u{2066}', '\u{2069}'], "");
+        assert_eq!(sizes, "1.0 MB / 4.0 MB");
+        assert_eq!(status(2), None);
+        // Neither is a favorite, but no chip hides what is under way.
+        let favorites: Vec<&str> =
+            rows.iter().filter(|r| ListFilter::Favorites.shows(r)).map(|r| r.key.as_str()).collect();
+        assert_eq!(favorites, ["phone", "tab", "mac"]);
+    }
+
+    #[test]
     fn the_list_puts_devices_on_the_network_first_and_lets_reconnect_go() {
         use crate::state::LinkEvent;
         use glidesend_core::model::PROTOCOL_VERSION;
@@ -6010,6 +6309,8 @@ mod tests {
             spoken: None,
             progress: None,
             asking: false,
+            status: None,
+            sizes: None,
             favorite,
             pinned,
             model: None,

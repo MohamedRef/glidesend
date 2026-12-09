@@ -1,0 +1,4 @@
+• GlideSend už po skončení prenosu nedrží telefón zobudený.
+• Na pozadí kontroluje sieť oveľa menej často, aby šetril batériu.
+• Dočasný záznam batérie v Nastavenia › Iné ukazuje, ako veľmi aplikácia beží na pozadí.
+• Všetky jazyky boli preložené odznova.

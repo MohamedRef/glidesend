@@ -1,2 +1,2 @@
-• Semua peranti yang dipotong kelihatan dipotong: yang terakhir yang anda sentuh tidak lagi mengekalkan warna yang lebih gelap.
-• Button dan baris tidak lagi menjadi terkemuka selepas anda menyentuhnya pada telefon atau tablet.
+• Peranti yang dipilih kini semuanya kelihatan dipilih: peranti terakhir yang anda sentuh tidak lagi berwarna lebih gelap.
+• Butang dan baris tidak lagi kekal diserlahkan selepas anda mengetiknya pada telefon atau tablet.

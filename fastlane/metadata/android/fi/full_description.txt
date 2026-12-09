@@ -1,9 +1,9 @@
-GlideSend jakaa tiedostoja, tiedostoja ja tekstiä lähellä olevien puhelimien ja tietokoneiden kautta paikallisen verkoston. se käyttää avoin LocalSend -protokollan ja toimii LocalSend-sovelluksen kanssa.
+GlideSend jakaa tiedostoja, kansioita ja tekstiä lähellä oleviin puhelimiin ja tietokoneisiin lähiverkon kautta. Se käyttää avointa LocalSend-protokollaa ja toimii LocalSend-sovelluksen kanssa.
 
-• Lähetä kuvia, videoita tai koko tiedostoa ja pidä tiedosto rakenteen kiinteänä.
-• Seuraa siirtoja ja viestejä erillisessä chatissa jokaiselle laitteelle.
-• Toista keskeytetyt siirrot GlideSend -laitteiden välillä.
-• Käytä Fast Modeia luodaan suora Wi-Fi-yhteys Androidista ja jakaa se QR-koodilla.
-• Valitse, missä tallentaa saapuvia tiedostoja ja käyttää siirtoilmoituksia seuraamaan edistystä.
+• Lähetä kuvia, videoita tai kokonaisia kansioita kansiorakenne säilyttäen.
+• Seuraa siirtoja ja viestejä kunkin laitteen omassa keskustelussa.
+• Jatka keskeytyneitä siirtoja GlideSend-laitteiden välillä.
+• Luo Pikatilalla suora Wi-Fi-yhteys Android-laitteesta ja jaa se QR-koodilla.
+• Valitse, minne saapuvat tiedostot tallennetaan, ja seuraa siirtojen etenemistä ilmoituksista.
 
-Valitse valo tai tumma teema. GlideSend ei vaadi tiliä, pilvipalvelua tai analyysiä.
+Valitse vaalea tai tumma teema. GlideSend ei vaadi tiliä, pilvitallennustilaa eikä analytiikkaa.

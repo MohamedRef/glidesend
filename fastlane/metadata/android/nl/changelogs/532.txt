@@ -1,0 +1,3 @@
+• Een apparaat dat naar jou verstuurt, staat bovenaan de lijst en meldt dat: “Wacht op je antwoord” of “Bezig met ontvangen”, met dezelfde voortgangsbalk als in zijn chat.
+• Tikken op een GlideSend-melding opent de chat waar die bij hoort, ook bij de melding die blijft staan terwijl bestanden worden verplaatst.
+• In de app opent een tik ergens op een verzoek of op een bericht “bestanden van…” ook de bijbehorende chat.

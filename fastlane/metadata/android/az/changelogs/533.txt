@@ -1,0 +1,1 @@
+• Bildirişdəki “Qəbulu söndür” indi dərhal cavab verir: düyməni basan kimi işləyir və fayllar hələ ötürülmürsə, bildiriş də yox olur.

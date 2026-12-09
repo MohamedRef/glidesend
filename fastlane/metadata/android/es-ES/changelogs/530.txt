@@ -1,0 +1,4 @@
+• GlideSend ya no mantiene el teléfono activo cuando termina una transferencia.
+• En segundo plano comprueba la red con mucha menos frecuencia para ahorrar batería.
+• Un registro de batería temporal en Ajustes › Otro muestra cuánto se ejecuta la app en segundo plano.
+• Todos los idiomas se han traducido de nuevo desde cero.

@@ -1,0 +1,1 @@
+• Butang “Matikan penerimaan” pada pemberitahuan kini bertindak balas serta-merta: butang hilang sebaik sahaja anda mengetuknya, dan pemberitahuan turut hilang kecuali fail masih sedang dipindahkan.

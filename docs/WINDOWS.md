@@ -1,5 +1,9 @@
 # Windows preview builds
 
+> **Untested preview.** These builds compile from the same code as the Android and macOS apps,
+> but nobody has run them on a real Windows PC yet. Expect rough edges, and please report what
+> you find.
+
 Choose the `x64` ZIP for a 64-bit Intel or AMD PC, or the `arm64` ZIP for a Windows on Arm PC.
 Extract the complete ZIP and open `glidesend-app.exe`. Keep the packaged files together.
 GlideSend uses the [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution).

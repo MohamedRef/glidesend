@@ -1,0 +1,3 @@
+• Sizga yuborayotgan qurilma ro‘yxatda birinchi turadi va buni ko‘rsatadi: “Javobingiz kutilmoqda” yoki “Qabul qilinmoqda”, chatidagi bilan bir xil jarayon chizig‘i bilan.
+• GlideSend bildirishnomasiga bosish u tegishli chatni ochadi, fayllar ko‘chirilayotganda turadigan bildirishnoma ham shunday.
+• Ilovada so‘rov yoki “… qurilmasidan fayl” xabarining istalgan joyiga bosish ham uning chatini ochadi.

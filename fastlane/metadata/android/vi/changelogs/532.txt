@@ -1,0 +1,3 @@
+• Thiết bị đang gửi cho bạn nằm đầu danh sách và cho biết điều đó: “Đang chờ bạn trả lời” hoặc “Đang nhận”, với cùng thanh tiến trình như trong cuộc trò chuyện của nó.
+• Chạm vào thông báo GlideSend sẽ mở cuộc trò chuyện liên quan, kể cả thông báo vẫn còn trong lúc tệp đang chuyển.
+• Trong ứng dụng, chạm vào bất kỳ đâu trên một yêu cầu hoặc tin nhắn “tệp từ…” cũng mở cuộc trò chuyện của nó.

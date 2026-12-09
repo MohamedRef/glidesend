@@ -1,0 +1,3 @@
+• Naprava, ki vam pošilja, je prva na seznamu in to sporoča: „Čaka na vaš odgovor“ ali „Prejemanje“, z enakim indikatorjem napredka kot v njenem klepetu.
+• Dotik obvestila GlideSend odpre klepet, na katerega se nanaša, tudi obvestilo, ki ostane med prenosom datotek.
+• V aplikaciji dotik kjer koli na zahtevi ali sporočilu „Datoteke iz naprave…“ prav tako odpre njen klepet.

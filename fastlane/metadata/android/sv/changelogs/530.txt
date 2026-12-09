@@ -1,0 +1,4 @@
+• GlideSend håller inte längre telefonen vaken när en överföring är klar.
+• I bakgrunden kontrollerar appen nätverket mycket mer sällan, för att spara batteri.
+• En tillfällig batterilogg i Inställningar › Annat visar hur mycket appen körs i bakgrunden.
+• Alla språk har översatts på nytt från grunden.

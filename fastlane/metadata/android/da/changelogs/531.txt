@@ -1,0 +1,4 @@
+• På en telefon fylder toppen af hovedsiden mindre, så enhedslisten starter omkring midten: et mindre navn, “Hurtiglagring” på én linje (dets ⓘ forklarer den) og lavere sendefliser.
+• “Send GlideSend” er nu en flise som de andre; tryk på den for at se, hvad den bruges til.
+• Notifikationen om Modtagelse har knapperne “Slå modtagelse fra” og “Afslut”.
+• Telefoner viser ikke længere flisen “Tekst”: send tekst fra en chats beskedfelt.

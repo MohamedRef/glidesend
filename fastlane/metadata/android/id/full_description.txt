@@ -1,9 +1,9 @@
-GlideSend berbagi file, folder dan teks dengan ponsel dan komputer dekat di jaringan lokal Anda.Ia menggunakan protokol LocalSend terbuka dan bekerja dengan aplikasi LocalSend.
+GlideSend berbagi file, folder, dan teks dengan ponsel dan komputer di sekitar melalui jaringan lokal Anda. GlideSend menggunakan protokol terbuka LocalSend dan kompatibel dengan aplikasi LocalSend.
 
-• Mengirim foto, video atau folder lengkap, dan menjaga struktur folder tidak lengkap.
-• Ikuti transfer dan pesan dalam chat yang terpisah untuk setiap perangkat.
-• Mengembalikan transfer yang terputus antara perangkat GlideSend.
-• Gunakan Fast Mode untuk membuat koneksi Wi-Fi langsung dari Android dan berbagi dengan kode QR.
-• Pilih di mana untuk menyimpan file masuk dan gunakan pemberitahuan transfer untuk mengikuti kemajuan.
+• Kirim foto, video, atau seluruh folder dengan struktur folder yang tetap utuh.
+• Pantau transfer dan pesan di chat terpisah untuk setiap perangkat.
+• Lanjutkan transfer yang terputus antarperangkat GlideSend.
+• Gunakan Mode Cepat untuk membuat koneksi Wi-Fi langsung dari Android dan bagikan dengan kode QR.
+• Pilih tempat penyimpanan file masuk dan pantau progresnya lewat notifikasi transfer.
 
-Pilih tema yang cerah atau gelap. GlideSend tidak memerlukan akun, penyimpanan awan atau analisis.
+Pilih tema terang atau gelap. GlideSend tidak memerlukan akun, penyimpanan cloud, atau analitik.

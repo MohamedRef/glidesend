@@ -1,0 +1,1 @@
+• Butonul „Dezactivează primirea” din notificare răspunde acum imediat: dispare de îndată ce îl atingi, iar notificarea dispare odată cu el, cu excepția cazului în care se mai transferă fișiere.

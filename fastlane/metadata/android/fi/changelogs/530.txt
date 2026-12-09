@@ -1,0 +1,4 @@
+• GlideSend ei enää pidä puhelintasi hereillä siirron päätyttyä.
+• Taustalla se tarkistaa verkon paljon harvemmin akun säästämiseksi.
+• Tilapäinen akkuloki kohdassa Asetukset › Muu näyttää, kuinka paljon sovellus toimii taustalla.
+• Kaikki kielet käännettiin uudelleen alusta.

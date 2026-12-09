@@ -1,2 +1,2 @@
-• Các thiết bị bị sụp đổ tất cả trông được chọn: thiết bị cuối cùng bạn chạm không còn giữ màu tối hơn.
-• Các nút và hàng không còn được nhấn mạnh sau khi bạn nhấn vào chúng trên điện thoại hoặc máy tính bảng.
+• Các thiết bị đã chọn giờ trông giống nhau: thiết bị bạn chạm vào cuối cùng không còn giữ màu đậm hơn.
+• Nút và hàng không còn bị tô sáng sau khi bạn nhấn trên điện thoại hoặc máy tính bảng.

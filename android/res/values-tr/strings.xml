@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="received_channel">"Alınan"</string>
-    <string name="received_channel_description">"GlideSend arka planda olduğu sürece gelen talepler, dosyalar ve metinler"</string>
-    <string name="quiet_channel">"Sessizce kabul edildi"</string>
-    <string name="quiet_channel_description">"Gelen öğeleri ses veya pop-up olmadan gösterin"</string>
+    <string name="received_channel">"Alınanlar"</string>
+    <string name="received_channel_description">"GlideSend arka plandayken gelen istekler, dosyalar ve metinler"</string>
+    <string name="quiet_channel">"Sessizce alınanlar"</string>
+    <string name="quiet_channel_description">"Gelen öğeleri sessizce ve açılır pencere olmadan gösterir"</string>
 </resources>

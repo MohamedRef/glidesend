@@ -1,0 +1,1 @@
+• Gumb „Izklopi prejemanje“ v obvestilu se zdaj odzove takoj: izgine, ko se ga dotaknete, obvestilo pa izgine z njim, razen če se datoteke še prenašajo.
