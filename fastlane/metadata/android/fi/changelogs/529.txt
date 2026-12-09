@@ -1,0 +1,2 @@
+• Picked laitteet kaikki näyttää valittu: viimeinen, jota kosketit, ei enää pidä tummempaa väriä.
+• Painikkeet ja rivit eivät enää jää huomatuksi, kun napsautat niitä puhelimella tai tabletilla.

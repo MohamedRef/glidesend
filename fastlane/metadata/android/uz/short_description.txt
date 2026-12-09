@@ -1,0 +1,1 @@
+Fillar, doslar, texti siz lokal network sizga paylaşır.

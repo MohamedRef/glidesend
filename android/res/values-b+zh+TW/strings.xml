@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"接收"</string>
+    <string name="received_channel_description">"請求、文件和文本,當GlideSend在背景下到達時"</string>
+    <string name="quiet_channel">"安靜地接收"</string>
+    <string name="quiet_channel_description">"顯示無音或流行音的輸入物品"</string>
+</resources>

@@ -1,0 +1,9 @@
+GlideSend ay nag-share ng mga file, mga folder at teksto sa mga telepono at mga computer sa iyong lokal network. It uses the open LocalSend protocol and works with the LocalSend app.
+
+• I-send mga larawan, mga video o mga mapagkukunan, at mag-atake ang mapagkukunungan ng mapagkukuni.
+• Pagkatapos ng mga transfers at mga mensahe sa isang separated chat para sa bawat device.
+• I-recall ang mga transmissions na nag-interrupted sa mga device ng GlideSend.
+• Magagamit ng Fast Mode upang makakuha ng isang direct Wi-Fi connection mula sa Android at mag-share ito sa isang QR code.
+• I-click kung saan mag-save ang mga input na file at gumagamit ng mga transfer notifications upang mag-stimulate ang progress.
+
+Pumili ng isang liwanag o madilim na tema. GlideSend ay hindi nangangailangan ng account, cloud storage o analytics.

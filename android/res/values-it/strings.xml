@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"ricevuto"</string>
+    <string name="received_channel_description">"Richieste, file e testi che arrivano mentre GlideSend è in background"</string>
+    <string name="quiet_channel">"Ricevato in silenzio"</string>
+    <string name="quiet_channel_description">"Mostra gli oggetti in arrivo senza suono o pop-up"</string>
+</resources>

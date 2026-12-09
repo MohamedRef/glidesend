@@ -22,30 +22,25 @@ pub enum ActiveTab {
     Settings,
 }
 
-/// The language picked in Settings. `System` follows the device: Arabic on an Arabic device,
-/// English on any other.
+/// The language picked in Settings. `System` follows the device locale.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LangChoice {
     System,
-    Ar,
-    En,
+    Locale(UiLang),
 }
 
 impl LangChoice {
     pub fn as_str(self) -> &'static str {
         match self {
             LangChoice::System => "system",
-            LangChoice::Ar => "ar",
-            LangChoice::En => "en",
+            LangChoice::Locale(lang) => lang.tag(),
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
         match s {
             "system" => Some(LangChoice::System),
-            "ar" => Some(LangChoice::Ar),
-            "en" => Some(LangChoice::En),
-            _ => None,
+            tag => UiLang::from_tag(tag).map(Self::Locale),
         }
     }
 
@@ -53,19 +48,8 @@ impl LangChoice {
     /// `None` while it is not known yet.
     pub fn resolve(self, system: Option<&str>) -> UiLang {
         match self {
-            LangChoice::Ar => UiLang::Ar,
-            LangChoice::En => UiLang::En,
-            LangChoice::System => match system {
-                Some(tag) => {
-                    let language = tag.split(['-', '_']).next().unwrap_or_default();
-                    if language.eq_ignore_ascii_case("ar") {
-                        UiLang::Ar
-                    } else {
-                        UiLang::En
-                    }
-                }
-                None => UiLang::En,
-            },
+            LangChoice::Locale(lang) => lang,
+            LangChoice::System => system.and_then(UiLang::from_system_tag).unwrap_or(UiLang::En),
         }
     }
 }
@@ -103,12 +87,7 @@ pub enum TransferDirection {
     Receiving,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UiLang {
-    Ar,
-    En,
-}
-
+pub use crate::locale::UiLang;
 /// Where a transfer stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -1660,20 +1639,20 @@ mod tests {
     }
 
     #[test]
-    fn system_language_picks_arabic_only_for_arabic_devices() {
+    fn system_language_uses_the_supported_locale_and_respects_preferences() {
         let system = LangChoice::System;
         assert_eq!(system.resolve(Some("ar")), UiLang::Ar);
         assert_eq!(system.resolve(Some("ar-EG")), UiLang::Ar);
         assert_eq!(system.resolve(Some("AR_SA")), UiLang::Ar);
         assert_eq!(system.resolve(Some("en-US")), UiLang::En);
-        assert_eq!(system.resolve(Some("fr-FR")), UiLang::En);
+        assert_eq!(system.resolve(Some("fr-FR")), UiLang::from_tag("fr").unwrap());
         // "arn" is another language, not Arabic.
         assert_eq!(system.resolve(Some("arn-CL")), UiLang::En);
         assert_eq!(system.resolve(None), UiLang::En);
         // A language picked in Settings wins over the device's.
-        assert_eq!(LangChoice::Ar.resolve(Some("en-US")), UiLang::Ar);
-        assert_eq!(LangChoice::En.resolve(Some("ar-EG")), UiLang::En);
-        for choice in [LangChoice::System, LangChoice::Ar, LangChoice::En] {
+        assert_eq!(LangChoice::Locale(UiLang::Ar).resolve(Some("en-US")), UiLang::Ar);
+        assert_eq!(LangChoice::Locale(UiLang::En).resolve(Some("ar-EG")), UiLang::En);
+        for choice in [LangChoice::System, LangChoice::Locale(UiLang::Ar), LangChoice::Locale(UiLang::En)] {
             assert_eq!(LangChoice::parse(choice.as_str()), Some(choice));
         }
     }

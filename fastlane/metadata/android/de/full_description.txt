@@ -1,0 +1,9 @@
+GlideSend teilt Dateien, Ordner und Text mit nahe gelegenen Telefonen und Computern über Ihr lokales Netzwerk. Es verwendet das Open LocalSend-Protokoll und arbeitet mit der LocalSend App.
+
+• Senden Sie Fotos, Videos oder ganze Ordner und halten Sie die Ordnerstruktur intact.
+• Übermittlungen und Nachrichten in einem separaten Chat für jedes Gerät folgen.
+• Wiederherstellen von unterbrochenen Übertragungen zwischen GlideSend-Geräten.
+• Verwenden Sie Fast Mode, um eine direkte Wi-Fi-Verbindung von Android zu erstellen und sie mit einem QR-Code zu teilen.
+• Wählen Sie, wo Sie Eingangsdateien speichern und verwenden Sie Übertragungsnachrichten, um Fortschritte zu verfolgen.
+
+GlideSend erfordert keine Konto, Cloud-Speicher oder Analyse.

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"பெற்ற"</string>
+    <string name="received_channel_description">"Requests, files and texts that arrive while GlideSend is in the background - ஸ்கிரிப்ட் ஸ்கிர்ப்ட் ஸ்பெஷல் ஸ்பெக்ட்ரான்"</string>
+    <string name="quiet_channel">"அமைதியாக கிடைத்த"</string>
+    <string name="quiet_channel_description">"Showing entering items without sound or a pop-up - ஒலி அல்லது ஒரு போப்-பூப் இல்லாமல் உள்ள பொருட்களை காண்பிக்கவும்"</string>
+</resources>

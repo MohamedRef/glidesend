@@ -1,0 +1,9 @@
+GlideSend maakt bestanden, mappen en tekst delen met nabijgelegen telefoons en computers over uw lokale netwerk. Het maakt gebruik van het open LocalSend-protocol en werkt met de LocalSend app.
+
+• Stuur foto's, video's of volledige mappen en houd de mapstructuur intact.
+• Volg overdrachten en berichten in een afzonderlijke chat voor elk apparaat.
+• Herhaal gesloten overdrachten tussen GlideSend-apparaten.
+• Gebruik Fast Mode om een directe Wi-Fi-verbinding van Android te maken en het te delen met een QR-code.
+• Kies waar u inkomende bestanden kunt opslaan en gebruik overdrachtbericht om de vooruitgang te volgen.
+
+Kies een licht of donker thema. GlideSend vereist geen account, cloudopslag of analyse.

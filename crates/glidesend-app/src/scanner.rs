@@ -671,10 +671,10 @@ fn area(corners: &Corners) -> f32 {
 /// `allowed` is Android's own answer about the Camera permission: a refused permission doesn't
 /// always reach the page as `NotAllowedError` (when wry asked, a dismissed prompt let the page
 /// try the camera anyway, and it failed as if another app had it).
-fn camera_problem(is_ar: bool, name: &str, allowed: Option<bool>) -> (String, bool) {
+fn camera_problem(lang: UiLang, name: &str, allowed: Option<bool>) -> (String, bool) {
     if allowed == Some(false) || matches!(name, "NotAllowedError" | "SecurityError") {
         let text = tr(
-            is_ar,
+            lang,
             "GlideSend محتاج الكاميرا عشان يصوّر الكود. اسمح له بيها وجرّب تاني.",
             "GlideSend needs the camera to scan the code. Allow it, then try again.",
         );
@@ -682,19 +682,19 @@ fn camera_problem(is_ar: bool, name: &str, allowed: Option<bool>) -> (String, bo
     }
     let text = match name {
         "NotFoundError" | "OverconstrainedError" | "NoCamera" => {
-            tr(is_ar, "مفيش كاميرا على الجهاز ده.", "This device has no camera.").to_string()
+            tr(lang, "مفيش كاميرا على الجهاز ده.", "This device has no camera.").to_string()
         }
         "NotReadableError" | "AbortError" => tr(
-            is_ar,
+            lang,
             "الكاميرا مستخدمة في برنامج تاني. اقفله وجرّب تاني.",
             "Another app is using the camera. Close it and try again.",
         )
         .to_string(),
         other => {
-            if is_ar {
+            if lang.is_ar() {
                 format!("الكاميرا ماشتغلتش ({other}).")
             } else {
-                format!("The camera didn't start ({other}).")
+                lang.format("The camera didn't start ({other}).", &[("other", other.to_string())])
             }
         }
     };
@@ -702,17 +702,17 @@ fn camera_problem(is_ar: bool, name: &str, allowed: Option<bool>) -> (String, bo
 }
 
 /// What to say about a code that isn't a Fast Mode code.
-fn wrong_code_note(is_ar: bool, code: &ScannedCode) -> String {
+fn wrong_code_note(lang: UiLang, code: &ScannedCode) -> String {
     match code {
         ScannedCode::OtherWifi { ssid } => {
-            if is_ar {
+            if lang.is_ar() {
                 format!("ده كود شبكة الواي فاي «{ssid}»، مش كود الوضع السريع. ادخلها من إعدادات الواي فاي.")
             } else {
-                format!("That's the code of the Wi-Fi network “{ssid}”, not a Fast Mode code. Join it in Wi-Fi settings.")
+                lang.format("That's the code of the Wi-Fi network “{ssid}”, not a Fast Mode code. Join it in Wi-Fi settings.", &[("ssid", ssid.to_string())])
             }
         }
         _ => tr(
-            is_ar,
+            lang,
             "ده مش كود الوضع السريع. صوّر الكود اللي ظاهر على الموبايل التاني.",
             "That isn't a Fast Mode code. Scan the code the other phone shows.",
         )
@@ -724,7 +724,7 @@ fn wrong_code_note(is_ar: bool, code: &ScannedCode) -> String {
 /// closes it; another code says what it is and keeps scanning.
 #[component]
 pub fn ScanDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Element {
-    let is_ar = app_state.read().lang == UiLang::Ar;
+    let lang = app_state.read().lang;
     // What stopped the camera, and whether Android's settings are where to fix it.
     let mut problem = use_signal(|| None::<(String, bool)>);
     let mut note = use_signal(|| None::<String>);
@@ -736,7 +736,7 @@ pub fn ScanDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
         // Android's permission first, asked by GlideSend itself (see `platform::ask_camera`).
         if crate::platform::camera_allowed() == Some(false) && !crate::platform::ask_camera().await {
             let _ = camera.send("stop");
-            problem.set(Some(camera_problem(is_ar, "NotAllowedError", crate::platform::camera_allowed())));
+            problem.set(Some(camera_problem(lang, "NotAllowedError", crate::platform::camera_allowed())));
             return;
         }
         if camera.send("go").is_err() {
@@ -772,7 +772,7 @@ pub fn ScanDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                             Answer { state: "track", corners: Some(corners), code: None }
                         }
                         Verdict::Wrong(corners, code) => {
-                            note.set(Some(wrong_code_note(is_ar, &code)));
+                            note.set(Some(wrong_code_note(lang, &code)));
                             Answer { state: "wrong", corners: Some(corners), code: None }
                         }
                         Verdict::Join(corners, network) => {
@@ -808,7 +808,7 @@ pub fn ScanDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                     }
                 }
                 CameraMessage::Error { name } => {
-                    problem.set(Some(camera_problem(is_ar, &name, crate::platform::camera_allowed())));
+                    problem.set(Some(camera_problem(lang, &name, crate::platform::camera_allowed())));
                     return;
                 }
                 CameraMessage::Started { camera_ms, play_ms, reader_ms } => {
@@ -854,17 +854,17 @@ pub fn ScanDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                 button {
                     class: "icon-btn scan-close",
                     "data-back": "3",
-                    title: tr(is_ar, "قفل", "Close"),
-                    "aria-label": tr(is_ar, "قفل", "Close"),
+                    title: tr(lang, "قفل", "Close"),
+                    "aria-label": tr(lang, "قفل", "Close"),
                     onclick: move |_| open.set(false),
                     Icon { name: Ic::Close }
                 }
             }
             div { class: "scan-bottom",
                 if locked() {
-                    div { class: "scan-title", role: "status", {tr(is_ar, "لقيت الكود، بيتوصل…", "Got it. Connecting…")} }
+                    div { class: "scan-title", role: "status", {tr(lang, "لقيت الكود، بيتوصل…", "Got it. Connecting…")} }
                 } else {
-                    div { class: "scan-title", {tr(is_ar, "صوّر الكود", "Scan the code")} }
+                    div { class: "scan-title", {tr(lang, "صوّر الكود", "Scan the code")} }
                 }
                 if let Some((text, in_settings)) = problem() {
                     div { class: "scan-problem", role: "alert", "{text}" }
@@ -875,7 +875,7 @@ pub fn ScanDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                                 onclick: move |_| {
                                     crate::platform::open_app_settings();
                                 },
-                                {tr(is_ar, "افتح الإعدادات", "Open settings")}
+                                {tr(lang, "افتح الإعدادات", "Open settings")}
                             }
                         }
                         button {
@@ -885,12 +885,12 @@ pub fn ScanDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                                 note.set(None);
                                 camera_task.restart();
                             },
-                            {tr(is_ar, "جرّب تاني", "Try again")}
+                            {tr(lang, "جرّب تاني", "Try again")}
                         }
                     }
                 } else if !locked() {
                     div { class: "scan-hint",
-                        {tr(is_ar,
+                        {tr(lang,
                             "على الموبايل التاني: افتح GlideSend ودوس على الوضع السريع ثم «اعرض الكود»، ووجّه الكاميرا دي على الكود.",
                             "On the other phone: open GlideSend, tap Fast Mode, then Show code, and point this camera at the code.")}
                     }
@@ -1104,14 +1104,14 @@ mod tests {
     /// Android's settings) whatever error name the page got; without it, the name decides.
     #[test]
     fn a_refused_camera_is_named_whatever_error_the_page_got() {
-        let refused = camera_problem(false, "NotReadableError", Some(false));
+        let refused = camera_problem(UiLang::En, "NotReadableError", Some(false));
         assert!(refused.1 && refused.0.contains("needs the camera"), "{refused:?}");
-        assert!(camera_problem(false, "AbortError", Some(false)).1);
-        assert!(camera_problem(false, "NotAllowedError", None).1);
-        let busy = camera_problem(false, "NotReadableError", Some(true));
+        assert!(camera_problem(UiLang::En, "AbortError", Some(false)).1);
+        assert!(camera_problem(UiLang::En, "NotAllowedError", None).1);
+        let busy = camera_problem(UiLang::En, "NotReadableError", Some(true));
         assert!(!busy.1 && busy.0.contains("Another app"), "{busy:?}");
-        assert!(!camera_problem(false, "NotFoundError", None).1);
-        assert!(camera_problem(true, "Weird", None).0.contains("Weird"));
+        assert!(!camera_problem(UiLang::En, "NotFoundError", None).1);
+        assert!(camera_problem(UiLang::Ar, "Weird", None).0.contains("Weird"));
     }
 
     /// What Android's reader found comes from the page: only codes with four finite corners and a

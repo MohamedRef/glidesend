@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"ការទទួល"</string>
+    <string name="received_channel_description">"ការទិញ, កុំព្យូទ័រនិងសៀវភៅដែលបានមកនៅពេលដែល GlideSend គឺនៅក្នុងបណ្តាញ"</string>
+    <string name="quiet_channel">"ការទទួលបានដោយស្អាត"</string>
+    <string name="quiet_channel_description">"ការ បង្ហាញ លទ្ធផល ដែល មាន លទ្ធផល មិន មាន កុំព្យូទ័រ ឬ ការ pop-up"</string>
+</resources>

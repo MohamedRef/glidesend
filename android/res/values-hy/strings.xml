@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"Հաղթված"</string>
+    <string name="received_channel_description">"Հարցեր, ֆիլմեր եւ բառեր, որոնք գալիս են, երբ GlideSend- ը դուրս է գալիս"</string>
+    <string name="quiet_channel">"Հաղթում է լռությամբ"</string>
+    <string name="quiet_channel_description">"Ներկայացնել ներքին հոդվածները առանց ձայնի կամ pop-up-ի"</string>
+</resources>

@@ -1,0 +1,9 @@
+GlideSend comparte ficheiros, follas e texto cos teléfonos e computadoras próximas a través da súa rede local.
+
+• Envíe fotos, vídeos ou follas enteiras, e manteña a estrutura da pasta intactas.
+• Siga as transferencias e mensaxes nunha conversa separada para cada dispositivo.
+• Resumir transferencias interrompidas entre dispositivos GlideSend.
+• Utilice o modo rápido para crear unha conexión Wi-Fi directa desde Android e compartila cun código QR.
+• Selecciona onde salvar ficheiros entrantes e usar notificacións de transferencia para seguir o progreso.
+
+Escolle un tema claro ou escuro. GlideSend non require conta, almacenamento en nube ou analítica.

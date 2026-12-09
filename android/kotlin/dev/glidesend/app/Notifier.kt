@@ -49,12 +49,12 @@ object Notifier {
             if (manager.getNotificationChannel(channel) == null) {
                 manager.createNotificationChannel(
                     if (popup) {
-                        NotificationChannel(CHANNEL_ID, "Received", NotificationManager.IMPORTANCE_HIGH).apply {
-                            description = "Requests, files and texts that arrive while GlideSend is in the background"
+                        NotificationChannel(CHANNEL_ID, activity.getString(R.string.received_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+                            description = activity.getString(R.string.received_channel_description)
                         }
                     } else {
-                        NotificationChannel(QUIET_CHANNEL_ID, "Received quietly", NotificationManager.IMPORTANCE_LOW).apply {
-                            description = "The same, without popping up or a sound"
+                        NotificationChannel(QUIET_CHANNEL_ID, activity.getString(R.string.quiet_channel), NotificationManager.IMPORTANCE_LOW).apply {
+                            description = activity.getString(R.string.quiet_channel_description)
                         }
                     },
                 )

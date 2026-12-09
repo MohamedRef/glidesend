@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"Хамгийн сүүлийн үеийн"</string>
+    <string name="received_channel_description">"Захидал, файлууд, текст, GlideSend-ийн дараах дараах дараа нь"</string>
+    <string name="quiet_channel">"Хязгааргүй хүлээн авсан"</string>
+    <string name="quiet_channel_description">"Эдгээр нь хялбар зүйлс, шууд эсвэл pop-upгүй үзэх"</string>
+</resources>

@@ -1,0 +1,2 @@
+• Tullimadi aytlar bütün görüntlar seçilir: son o‘touching artık daha ko‘zari rəngi ko‘zadi.
+• Buttonlar və riylar bir telefon o tabletta tapatdan sonra tapatlanmaz.

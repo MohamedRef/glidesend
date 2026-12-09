@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"primite"</string>
+    <string name="received_channel_description">"Cereri, fișiere și texte care vin în timp ce GlideSend este în fundal"</string>
+    <string name="quiet_channel">"A primit liniştit"</string>
+    <string name="quiet_channel_description">"Arăta articole care vin fără sunet sau pop-up"</string>
+</resources>

@@ -1,0 +1,9 @@
+GlideSend yerli şəbəkəniz vasitəsilə yaxınlıqdakı telefon və kompüterlərlə fayllar, qovluqlar və mətn paylaşıb. Açıq LocalSend protokolundan istifadə edir və LocalSend tətbiqi ilə işləyir.
+
+• Fotoğraflar, video və ya bütün klaslar göndərir və klasların strukturunu intakt tutar.
+• Transfər və mesajları hər bir cihaz üçün ayrı bir sohbetdə izləyin.
+• GlideSend cihazları arasında durdurulmuş transfərləri yeniden gözləyir.
+• Android-dan doğrudan Wi-Fi bağlantısı yaratmaq üçün və QR kodu ilə paylaşmaq üçün FAST MODU-u kullanın.
+• Gəlimlərinizin düzgün bir şekilde hazırlanması üçün giriş fillarını və transfer bildirimlerini istifadə edin.
+
+GlideSend hesab, bulud saxlama və ya analitik tələb etmir.

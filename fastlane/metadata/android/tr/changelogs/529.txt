@@ -1,0 +1,2 @@
+• Tüm cihazlar seçilmiş görünümünü seçin: dokunduğunuz son cihaz artık daha koyu bir renk tutmaz.
+• Düğmeleri ve satırları artık bir telefon veya tablet üzerinde dokunduğunuzda vurgulanmaz.

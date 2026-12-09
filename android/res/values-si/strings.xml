@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"ලැබෙන"</string>
+    <string name="received_channel_description">"ප්රශ්න, දත්ත සහ පින්තූර, GlideSend පර්යේෂණයේ දී පැමිණෙන අතර"</string>
+    <string name="quiet_channel">"නිහඬව පිළිගන්නා"</string>
+    <string name="quiet_channel_description">"එතනට එන ලිපි සද්දයක් හෝ pop-up නොකරයි"</string>
+</resources>

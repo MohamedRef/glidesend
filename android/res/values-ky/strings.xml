@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"Алдыга алынды"</string>
+    <string name="received_channel_description">"GlideSend фондо турган учурда келген өтүнүчтөр, файлдар жана тексттер"</string>
+    <string name="quiet_channel">"Тынчтык менен кабыл алынды"</string>
+    <string name="quiet_channel_description">"Кирип жаткан буюмдарды үнсүз же эшитпеген жерден көрсөтүү"</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"આસપાસ"</string>
+    <string name="received_channel_description">"GlideSend પૃષ્ઠભૂમિમાં હોવા છતાં આવેલી વિનંતીઓ, ફાઇલો અને ટેક્સ્ટ્સ"</string>
+    <string name="quiet_channel">"આસપાસના લોકોને"</string>
+    <string name="quiet_channel_description">"અત્યાર સુધીમાં, આ રીતે, આ રીતે એક અલગ અલગ અર્થ છે, અને આ રીતે, તેથી, આ રીતે અને આ રીતે."</string>
+</resources>

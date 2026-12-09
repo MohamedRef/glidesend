@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"Aldıq"</string>
+    <string name="received_channel_description">"İsteylər, dosyalar və GlideSend arkaqanda gələn texti"</string>
+    <string name="quiet_channel">"Sessiz bir şekilde alınmış"</string>
+    <string name="quiet_channel_description">"Bu ilki və ya bir pop-up və ya bir sound olmadan"</string>
+</resources>

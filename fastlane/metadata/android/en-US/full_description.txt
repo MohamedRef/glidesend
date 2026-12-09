@@ -6,4 +6,4 @@ GlideSend shares files, folders and text with nearby phones and computers over y
 • Use Fast Mode to create a direct Wi-Fi connection from Android and share it with a QR code.
 • Pick where to save incoming files and use transfer notifications to follow progress.
 
-GlideSend has English and Arabic interfaces, with light and dark themes. It requires no account, cloud storage or analytics.
+Choose a light or dark theme. GlideSend requires no account, cloud storage or analytics.

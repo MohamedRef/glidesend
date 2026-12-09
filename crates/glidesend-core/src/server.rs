@@ -2029,13 +2029,22 @@ async fn handle_download(
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
+fn with_browser_translations(page: &str) -> String {
+    static SCRIPT: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        // Avoid putting closing script tags into HTML, even through translation strings.
+        let catalog = include_str!("browser_i18n.json").replace('<', r"\u003c");
+        include_str!("browser_i18n.js").replace("/* CATALOG */ {}", &catalog)
+    });
+    page.replace("/* GLIDESEND_LOCALES */", SCRIPT.as_str())
+}
+
 /// The page a browser uses to send files here ("Receive via link"). It holds no secret: it
 /// calls the same prepare-upload and upload endpoints as any LocalSend sender.
 async fn handle_receive_page(State(shared): State<Arc<SharedServerState>>) -> Response {
     if !shared.receive_link.load(Ordering::Acquire) {
         return StatusCode::NOT_FOUND.into_response();
     }
-    Html(include_str!("receive_page.html")).into_response()
+    Html(with_browser_translations(include_str!("receive_page.html"))).into_response()
 }
 
 /// Serves a zero-secret HTML shell; browser JS calls `POST /api/localsend/v2/prepare-download`
@@ -2047,10 +2056,15 @@ async fn handle_web_portal(State(shared): State<Arc<SharedServerState>>) -> Resp
             "<!doctype html><html><head><meta charset='utf-8'><title>GlideSend</title></head>",
             "<body style='font-family:system-ui;background:#0f172a;color:#e2e8f0;",
             "padding:2rem;text-align:center'>",
-            "<h2>GlideSend Ready</h2><p>Web Share currently has no active files.</p>",
+            "<h2 id='heading'>GlideSend Ready</h2><p id='empty'>Web Share currently has no active files.</p>",
+            "<script>/* GLIDESEND_LOCALES */</script><script>",
+            "document.getElementById('heading').textContent=glideSendText('GlideSend جاهز','GlideSend Ready');",
+            "document.getElementById('empty').textContent=glideSendText(",
+            "'مفيش ملفات متاحة للمشاركة من المتصفح دلوقتي.','Web Share currently has no active files.');",
+            "</script>",
             "</body></html>",
         );
-        return Html(empty_html.to_string()).into_response();
+        return Html(with_browser_translations(empty_html)).into_response();
     }
 
     let pin_required = shared.cfg.read().await.pin.is_some();
@@ -2060,30 +2074,32 @@ async fn handle_web_portal(State(shared): State<Arc<SharedServerState>>) -> Resp
         concat!(
             "<!doctype html><html dir='auto'><head><meta charset='utf-8'>",
             "<meta name='viewport' content='width=device-width,initial-scale=1'>",
-            "<title>GlideSend — Web Share</title></head>",
+            "<title>GlideSend</title></head>",
             "<body style='font-family:system-ui;background:#0f172a;color:#f8fafc;",
             "max-width:680px;margin:2rem auto;padding:0 1rem;'>",
-            "<h1>GlideSend Web Share</h1>",
+            "<h1 id='heading'>GlideSend Web Share</h1>",
             "<div id='pin-box' style='display:{display_style};gap:8px;margin:1rem 0;'>",
             "<input id='pin' type='password' placeholder='PIN' ",
             "style='padding:8px 12px;border-radius:8px;border:1px solid #334155;",
             "background:#1e293b;color:#fff;'>",
-            "<button onclick='loadFiles()' style='background:#3b82f6;color:#fff;",
+            "<button id='unlock' onclick='loadFiles()' style='background:#3b82f6;color:#fff;",
             "border:none;padding:8px 16px;border-radius:8px;cursor:pointer;'>Unlock</button>",
             "</div>",
             "<p id='msg' style='color:#fca5a5'></p>",
             "<ul id='files' style='list-style:none;padding:0'></ul>",
-            "<script>",
+            "<script>/* GLIDESEND_LOCALES */</script><script>",
+            "document.getElementById('heading').textContent=glideSendText('مشاركة GlideSend عبر المتصفح','GlideSend Web Share');",
+            "document.getElementById('unlock').textContent=glideSendText('افتح','Unlock');",
             "async function loadFiles(){{",
             "const p=document.getElementById('pin').value;",
             "const q=p?('?pin='+encodeURIComponent(p)):'';",
             "const r=await fetch('/api/localsend/v2/prepare-download'+q,{{method:'POST'}});",
             "if(r.status===429){{",
-            "document.getElementById('msg').textContent='Too many wrong PINs. Try again later.';return;}}",
+            "document.getElementById('msg').textContent=glideSendText('محاولات PIN غلط كتير. جرّب بعدين.','Too many wrong PINs. Try again later.');return;}}",
             "if(r.status===401){{",
             "document.getElementById('pin-box').style.display='flex';",
-            "document.getElementById('msg').textContent='PIN required or invalid.';return;}}",
-            "if(!r.ok){{document.getElementById('msg').textContent='Error '+r.status;return;}}",
+            "document.getElementById('msg').textContent=glideSendText('محتاج PIN صحيح.','PIN required or invalid.');return;}}",
+            "if(!r.ok){{document.getElementById('msg').textContent=glideSendText('حصل خطأ {{status}}','Error {{status}}').replace('{{status}}',r.status);return;}}",
             "document.getElementById('msg').textContent='';",
             "const d=await r.json();const ul=document.getElementById('files');ul.innerHTML='';",
             "for(const f of Object.values(d.files)){{",
@@ -2093,7 +2109,7 @@ async fn handle_web_portal(State(shared): State<Arc<SharedServerState>>) -> Resp
             "const a=document.createElement('a');",
             "a.href='/api/localsend/v2/download?sessionId='+encodeURIComponent(d.sessionId)",
             "+'&fileId='+encodeURIComponent(f.id);",
-            "a.textContent='Download';a.style='color:#60a5fa';",
+            "a.textContent=glideSendText('نزّل','Download');a.style='color:#60a5fa';",
             "const sp=document.createElement('span');sp.textContent=f.fileName;",
             "li.appendChild(sp);li.appendChild(a);ul.appendChild(li);}}}}",
             "if({auto_load})loadFiles();",
@@ -2102,7 +2118,7 @@ async fn handle_web_portal(State(shared): State<Arc<SharedServerState>>) -> Resp
         display_style = display_style,
         auto_load = if pin_required { "false" } else { "true" }
     );
-    Html(page).into_response()
+    Html(with_browser_translations(&page)).into_response()
 }
 
 #[cfg(test)]

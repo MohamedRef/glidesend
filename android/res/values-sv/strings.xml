@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"mottagna"</string>
+    <string name="received_channel_description">"Förfrågningar, filer och texter som kommer medan GlideSend är i bakgrunden"</string>
+    <string name="quiet_channel">"mottagit tyst"</string>
+    <string name="quiet_channel_description">"Visa inkommande objekt utan ljud eller pop-up"</string>
+</resources>

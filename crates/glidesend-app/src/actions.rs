@@ -434,7 +434,10 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                     Err(GlideSendError::NoAnswer) => {
                         let text = match lang {
                             UiLang::Ar => format!("{alias} ماردّش في خلال دقيقتين"),
-                            UiLang::En => format!("{alias} didn't answer within 2 minutes"),
+                            _ => lang.format(
+                                "{alias} didn't answer within 2 minutes",
+                                &[("alias", alias.to_string())],
+                            ),
                         };
                         t.status = TransferStatus::Failed;
                         t.error = Some(text.clone());
@@ -449,7 +452,7 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                             UiLang::Ar => {
                                 format!("{alias} فيه {room_text} بس فاضيين، والملفات دي محتاجة {needed_text}")
                             }
-                            UiLang::En => {
+                            _ => {
                                 format!("{alias} has only {room_text} free; these files need {needed_text}")
                             }
                         });
@@ -657,11 +660,8 @@ pub fn send_only(mut app_state: Signal<AppState>, id: u64, keep: HashSet<String>
     send_again(app_state, id, None);
 }
 
-fn text(lang: UiLang, ar: &str, en: &str) -> String {
-    match lang {
-        UiLang::Ar => ar.to_string(),
-        UiLang::En => en.to_string(),
-    }
+fn text(lang: UiLang, ar: &'static str, en: &'static str) -> String {
+    lang.text(ar, en).to_owned()
 }
 
 /// Why a send failed, in words for the chat.
@@ -735,7 +735,7 @@ fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
             let detail = other.to_string();
             match lang {
                 UiLang::Ar => format!("ماوصلش: {detail}"),
-                UiLang::En => format!("Not delivered: {detail}"),
+                _ => lang.format("Not delivered: {detail}", &[("detail", detail.to_string())]),
             }
         }
     }

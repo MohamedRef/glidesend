@@ -28,7 +28,7 @@ impl ReleaseNote {
     pub fn changes(&self, lang: UiLang) -> Vec<&'static str> {
         let text = match lang {
             UiLang::Ar => self.ar,
-            UiLang::En => self.en,
+            _ => lang.t(self.en),
         };
         text.lines()
             .map(|line| line.trim().trim_start_matches(['•', '-', '*']).trim())

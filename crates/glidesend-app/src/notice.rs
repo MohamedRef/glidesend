@@ -43,15 +43,10 @@ pub fn wants_service(st: &AppState) -> bool {
 
 /// The notification while the service waits for the next transfer.
 pub fn ready_notice(lang: UiLang) -> TransferNotice {
-    let ar = lang == UiLang::Ar;
     TransferNotice {
         sending: false,
-        title: if ar {
-            "GlideSend جاهز للاستقبال".into()
-        } else {
-            "GlideSend is ready to receive".into()
-        },
-        text: if ar { "الاستلام شغال".into() } else { "Receive is on".into() },
+        title: lang.text("GlideSend جاهز للاستقبال", "GlideSend is ready to receive").to_owned(),
+        text: lang.text("الاستلام شغال", "Receive is on").to_owned(),
         details: String::new(),
         permille: NO_BAR,
     }
@@ -59,8 +54,9 @@ pub fn ready_notice(lang: UiLang) -> TransferNotice {
 
 /// The notification for the current state, or None when there is nothing to show.
 pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
-    let ar = st.lang == UiLang::Ar;
-    let tr = |a: &str, e: &str| if ar { a.to_string() } else { e.to_string() };
+    let lang = st.lang;
+    let ar = lang.is_ar();
+    let tr = |a: &'static str, e: &'static str| lang.text(a, e).to_owned();
 
     // A request waiting for the user comes first: it needs an answer.
     let asked = st
@@ -73,7 +69,11 @@ pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
         if t.is_message() {
             return Some(TransferNotice {
                 sending: false,
-                title: if ar { format!("رسالة من {alias}") } else { format!("Message from {alias}") },
+                title: if ar {
+                    format!("رسالة من {alias}")
+                } else {
+                    lang.format("Message from {alias}", &[("alias", alias.to_string())])
+                },
                 text: tr("افتح GlideSend عشان تقبل أو ترفض", "Open GlideSend to accept or decline"),
                 details: String::new(),
                 permille: NO_BAR,
@@ -84,7 +84,10 @@ pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
             title: if ar {
                 format!("{alias} عايز يبعتلك {}", files_ar(count))
             } else {
-                format!("{alias} wants to send you {}", files_en(count))
+                lang.format(
+                    "{alias} wants to send you {value2}",
+                    &[("alias", alias.to_string()), ("value2", files_in_lang(count, lang))],
+                )
             },
             text: match t.room.filter(|&room| t.total_bytes() > room) {
                 // Too big for the free space: the card there offers what fits.
@@ -94,7 +97,10 @@ pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
                     if ar {
                         format!("مش هيكفي، الفاضي {}. افتح واختار اللي يكفي", format_size(room))
                     } else {
-                        format!("Only {} free here. Open to pick what fits", format_size(room))
+                        lang.format(
+                            "Only {value} free here. Open to pick what fits",
+                            &[("value", (format_size(room)).to_string())],
+                        )
                     }
                 ),
                 None => format!(
@@ -117,8 +123,20 @@ pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
     let who = |t: &Transfer| {
         let p = st.alias_of(&t.peer);
         match t.direction {
-            TransferDirection::Sending => tr(&format!("بيبعت لـ {p}"), &format!("Sending to {p}")),
-            TransferDirection::Receiving => tr(&format!("بيستلم من {p}"), &format!("Receiving from {p}")),
+            TransferDirection::Sending => {
+                if ar {
+                    format!("بيبعت لـ {p}")
+                } else {
+                    lang.format("Sending to {p}", &[("p", p.to_string())])
+                }
+            }
+            TransferDirection::Receiving => {
+                if ar {
+                    format!("بيستلم من {p}")
+                } else {
+                    lang.format("Receiving from {p}", &[("p", p.to_string())])
+                }
+            }
         }
     };
 
@@ -129,7 +147,11 @@ pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
         return Some(TransferNotice {
             sending: t.direction == TransferDirection::Sending,
             title: who(t),
-            text: tr(&format!("مستني {other} يقبل"), &format!("Waiting for {other} to accept")),
+            text: if ar {
+                format!("مستني {other} يقبل")
+            } else {
+                lang.format("Waiting for {other} to accept", &[("other", other.to_string())])
+            },
             details: String::new(),
             permille: MOVING_BAR,
         });
@@ -151,7 +173,11 @@ pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
     let mut name = current.name.clone();
     if on_way.len() > 1 {
         let more = on_way.len() - 1;
-        name.push_str(&if ar { format!(" (+{more} كمان)") } else { format!(" (+{more} more)") });
+        name.push_str(&if ar {
+            format!(" (+{more} كمان)")
+        } else {
+            lang.format(" (+{more} more)", &[("more", more.to_string())])
+        });
     }
 
     let permille = if total > 0 { (moved.saturating_mul(1000) / total) as i32 } else { 0 };
@@ -161,7 +187,7 @@ pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
         (!rates.is_empty()).then(|| rates.iter().sum())
     };
     let speed = rate.map(|r| format!("\u{2066}{}/s\u{2069}", format_size(r as u64)));
-    let left = rate.map(|r| time_left(((total - moved) as f64 / r).ceil() as u64, ar));
+    let left = rate.map(|r| time_left(((total - moved) as f64 / r).ceil() as u64, lang));
 
     // The title carries the numbers: collapsed, some phones (Samsung) show only the title and
     // the bar.
@@ -176,15 +202,19 @@ pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
     let count = if ar {
         format!("الملفات: {finished} / {file_count}")
     } else {
-        format!("Files: {finished} / {file_count}")
+        lang.format(
+            "Files: {finished} / {file_count}",
+            &[("finished", finished.to_string()), ("file_count", file_count.to_string())],
+        )
     };
 
     if moving.len() > 1 {
         // Several transfers at once: one line for each.
-        let heading = tr(
-            &format!("{} عمليات نقل مع بعض", moving.len()),
-            &format!("{} transfers at once", moving.len()),
-        );
+        let heading = if ar {
+            format!("{} عمليات نقل مع بعض", moving.len())
+        } else {
+            lang.format("{value} transfers at once", &[("value", (moving.len()).to_string())])
+        };
         let mut lines = vec![heading.clone(), stats];
         for t in &moving {
             let arrow = if t.direction == TransferDirection::Sending { "↑" } else { "↓" };
@@ -217,8 +247,20 @@ pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
         )
     };
     let place = match (folder, sending) {
-        (Some(dir), true) => tr(&format!("من: {}", ltr(&dir)), &format!("From: {}", ltr(&dir))),
-        (Some(dir), false) => tr(&format!("بيتحفظ في: {}", ltr(&dir)), &format!("Saving to: {}", ltr(&dir))),
+        (Some(dir), true) => {
+            if ar {
+                format!("من: {}", ltr(&dir))
+            } else {
+                lang.format("From: {value}", &[("value", (ltr(&dir)).to_string())])
+            }
+        }
+        (Some(dir), false) => {
+            if ar {
+                format!("بيتحفظ في: {}", ltr(&dir))
+            } else {
+                lang.format("Saving to: {value}", &[("value", (ltr(&dir)).to_string())])
+            }
+        }
         (None, _) => String::new(),
     };
     let who = who(lead);
@@ -230,15 +272,15 @@ pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
 }
 
 /// "12 s left", "3 min 05 s left", "1 h 04 min left".
-fn time_left(secs: u64, ar: bool) -> String {
+fn time_left(secs: u64, lang: UiLang) -> String {
     let (h, m, s) = (secs / 3600, secs % 3600 / 60, secs % 60);
-    match (h, m, ar) {
+    match (h, m, lang.is_ar()) {
         (0, 0, true) => format!("فاضل {s} ث"),
-        (0, 0, false) => format!("{s} s left"),
+        (0, 0, false) => lang.format("{s} s left", &[("s", s.to_string())]),
         (0, _, true) => format!("فاضل {m} د {s:02} ث"),
-        (0, _, false) => format!("{m} min {s:02} s left"),
+        (0, _, false) => lang.format("{m} min {s} s left", &[("m", m.to_string()), ("s", format!("{s:02}"))]),
         (_, _, true) => format!("فاضل {h} س {m:02} د"),
-        (_, _, false) => format!("{h} h {m:02} min left"),
+        (_, _, false) => lang.format("{h} h {m} min left", &[("h", h.to_string()), ("m", format!("{m:02}"))]),
     }
 }
 
@@ -314,11 +356,9 @@ impl Alert {
             NoteStyle::Minimal => Shown { title, body: String::new(), expand: false },
             NoteStyle::Private => Shown {
                 title: "GlideSend".into(),
-                body: if lang == UiLang::Ar {
-                    "فيه جديد. افتح GlideSend تشوفه".into()
-                } else {
-                    "Something new. Open GlideSend to see it".into()
-                },
+                body: lang
+                    .text("فيه جديد. افتح GlideSend تشوفه", "Something new. Open GlideSend to see it")
+                    .to_owned(),
                 expand: false,
             },
         }
@@ -342,31 +382,31 @@ pub fn text_preview(text: &str) -> String {
 
 /// What a text transfer says in a notification: its first line, or for a text that came as a
 /// file, that it is a long text and its size.
-fn text_line(t: &Transfer, ar: bool) -> String {
+fn text_line(t: &Transfer, lang: UiLang) -> String {
     match t.message_text() {
         Some(text) => text_preview(text),
         None => {
             let size = format_size(t.total_bytes());
-            if ar {
+            if lang.is_ar() {
                 format!("رسالة طويلة، {size}")
             } else {
-                format!("A long text, {size}")
+                lang.format("A long text, {size}", &[("size", size.to_string())])
             }
         }
     }
 }
 
 /// The files of a transfer by name, up to three, then how many more, and their size in all.
-fn names_line(t: &Transfer, ar: bool) -> String {
+fn names_line(t: &Transfer, lang: UiLang) -> String {
     const NAMED: usize = 3;
     let names: Vec<&str> = t.files.iter().take(NAMED).map(|f| f.name.as_str()).collect();
-    let mut line = names.join(if ar { "، " } else { ", " });
+    let mut line = names.join(if lang.is_ar() { "، " } else { ", " });
     let rest = t.files.len().saturating_sub(NAMED);
     if rest > 0 {
-        line.push_str(&if ar {
+        line.push_str(&if lang.is_ar() {
             format!(" و{} كمان", files_ar(rest))
         } else {
-            format!(" and {rest} more")
+            lang.format(" and {rest} more", &[("rest", rest.to_string())])
         });
     }
     format!("{line} ({})", format_size(t.total_bytes()))
@@ -374,25 +414,32 @@ fn names_line(t: &Transfer, ar: bool) -> String {
 
 /// A device asks to send: who, and what.
 pub fn request_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
-    let ar = lang == UiLang::Ar;
+    let ar = lang.is_ar();
     let texts = t.is_message() || t.is_long_text();
     let title = match (ar, texts) {
         (true, true) => format!("{alias} عايز يبعتلك رسالة"),
-        (false, true) => format!("{alias} wants to send you a text"),
+        (false, true) => lang.format("{alias} wants to send you a text", &[("alias", alias.to_string())]),
         (true, false) => format!("{alias} عايز يبعتلك {}", files_ar(t.files.len())),
-        (false, false) => format!("{alias} wants to send you {}", files_en(t.files.len())),
+        (false, false) => lang.format(
+            "{alias} wants to send you {value2}",
+            &[("alias", alias.to_string()), ("value2", files_in_lang(t.files.len(), lang))],
+        ),
     };
-    let body = if texts { text_line(t, ar) } else { names_line(t, ar) };
+    let body = if texts { text_line(t, lang) } else { names_line(t, lang) };
     Alert { title, body, peer: t.peer.clone() }
 }
 
 /// Files or a text are all here.
 pub fn arrival_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
-    let ar = lang == UiLang::Ar;
+    let ar = lang.is_ar();
     if t.is_message() || t.is_long_text() {
         return Alert {
-            title: if ar { format!("رسالة من {alias}") } else { format!("Text from {alias}") },
-            body: text_line(t, ar),
+            title: if ar {
+                format!("رسالة من {alias}")
+            } else {
+                lang.format("Text from {alias}", &[("alias", alias.to_string())])
+            },
+            body: text_line(t, lang),
             peer: t.peer.clone(),
         };
     }
@@ -401,23 +448,26 @@ pub fn arrival_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
         title: if ar {
             format!("وصلك {} من {alias}", files_ar(count))
         } else {
-            format!("{} from {alias}", files_en(count))
+            lang.format(
+                "{value} from {alias}",
+                &[("value", files_in_lang(count, lang)), ("alias", alias.to_string())],
+            )
         },
-        body: names_line(t, ar),
+        body: names_line(t, lang),
         peer: t.peer.clone(),
     }
 }
 
 /// A received text went to the clipboard, or could not.
 pub fn copied_alert(alias: &str, t: &Transfer, copied: bool, lang: UiLang) -> Alert {
-    let ar = lang == UiLang::Ar;
+    let ar = lang.is_ar();
     let title = match (ar, copied) {
         (true, true) => format!("اتنسخت من {alias}"),
-        (false, true) => format!("Copied from {alias}"),
+        (false, true) => lang.format("Copied from {alias}", &[("alias", alias.to_string())]),
         (true, false) => format!("ماعرفتش أنسخ رسالة {alias}"),
-        (false, false) => format!("Couldn't copy the text from {alias}"),
+        (false, false) => lang.format("Couldn't copy the text from {alias}", &[("alias", alias.to_string())]),
     };
-    Alert { title, body: text_line(t, ar), peer: t.peer.clone() }
+    Alert { title, body: text_line(t, lang), peer: t.peer.clone() }
 }
 
 /// A path kept left to right inside Arabic text.
@@ -434,11 +484,11 @@ fn files_ar(count: usize) -> String {
     }
 }
 
-fn files_en(count: usize) -> String {
+fn files_in_lang(count: usize, lang: UiLang) -> String {
     if count == 1 {
-        "1 file".to_string()
+        lang.t("1 file").to_owned()
     } else {
-        format!("{count} files")
+        lang.format("{count} files", &[("count", count.to_string())])
     }
 }
 
@@ -622,10 +672,10 @@ mod tests {
 
     #[test]
     fn time_left_reads_naturally() {
-        assert_eq!(time_left(9, false), "9 s left");
-        assert_eq!(time_left(185, false), "3 min 05 s left");
-        assert_eq!(time_left(3840, false), "1 h 04 min left");
-        assert_eq!(time_left(185, true), "فاضل 3 د 05 ث");
+        assert_eq!(time_left(9, UiLang::En), "9 s left");
+        assert_eq!(time_left(185, UiLang::En), "3 min 05 s left");
+        assert_eq!(time_left(3840, UiLang::En), "1 h 04 min left");
+        assert_eq!(time_left(185, UiLang::Ar), "فاضل 3 د 05 ث");
     }
 
     #[test]

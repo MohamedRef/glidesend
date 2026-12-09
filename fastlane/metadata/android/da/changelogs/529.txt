@@ -1,0 +1,2 @@
+• Picked enheder alle ser ud: den sidste du rørte ikke længere holder en mørkere farve.
+• Buttoner og rader bliver ikke længere fremhævet, når du trykker på dem på en telefon eller tablet.

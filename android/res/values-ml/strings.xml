@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"ലഭിച്ച"</string>
+    <string name="received_channel_description">"ആവശ്യങ്ങൾ, ഫയലുകൾ, ഫയൽ, GlideSend എന്ന നിലയിൽ വരും എങ്കിലും"</string>
+    <string name="quiet_channel">"ശാന്തമായി ലഭിച്ചു"</string>
+    <string name="quiet_channel_description">"ശബ്ദമില്ലാതെ വരികള് കാണുക, ഒരു pop-up"</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"Elfogadtak"</string>
+    <string name="received_channel_description">"Kérések, fájlok és szövegek, amelyek érkeznek, míg a GlideSend a háttérben van"</string>
+    <string name="quiet_channel">"Csendben kaptak"</string>
+    <string name="quiet_channel_description">"Megjelenítse a bejövő elemeket hang nélkül vagy pop-up"</string>
+</resources>

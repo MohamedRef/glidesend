@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">"diterima"</string>
+    <string name="received_channel_description">"Permintaan, fail dan teks yang datang semasa GlideSend berada di latar belakang"</string>
+    <string name="quiet_channel">"diterima dengan tenang"</string>
+    <string name="quiet_channel_description">"Tunjukkan item yang masuk tanpa bunyi atau pop-up"</string>
+</resources>

@@ -1,0 +1,9 @@
+GlideSend jagab faile, faile ja teksti lähedaste telefonide ja arvutidega oma kohaliku võrgustiku kaudu. see kasutab avatud LocalSend-protokolli ja töötab LocalSend'i rakendusega.
+
+• Saada fotod, videod või terved kaardid ja hoida kaardi struktuur puhtaks.
+• Järgige ülekandeid ja sõnumeid eraldi vestluses iga seadme jaoks.
+• GlideSend-seadmete vahel toimunud ülekanded katkestatakse.
+• Kasutage kiirrežiimi, et luua otsene Wi-Fi ühendus Androidist ja jagada seda QR-koodiga.
+• Vali, kus salvestada sisenenud faile ja kasutada edasiminekuid.
+
+Valige kerge või tumeda teema. GlideSend ei nõua kontot, pilvega ladustamist ega analüüsi.

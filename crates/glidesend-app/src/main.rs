@@ -4,6 +4,7 @@ mod devpage;
 mod fastmode;
 mod fit;
 mod icons;
+mod locale;
 mod notice;
 mod platform;
 mod savefolder;
@@ -895,10 +896,13 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 let alias = st.alias_of(&peer);
                 st.status_banner = Some(match (lang, is_text) {
                     (UiLang::Ar, true) => format!("رسالة من {alias}"),
-                    (UiLang::En, true) => format!("Message from {alias}"),
                     (UiLang::Ar, false) => format!("وصلك {} من {alias}", files_word_ar(count)),
-                    (UiLang::En, false) if count == 1 => format!("1 file from {alias}"),
-                    (UiLang::En, false) => format!("{count} files from {alias}"),
+                    (_, true) => lang.format("Message from {alias}", &[("alias", alias.to_string())]),
+                    (_, false) if count == 1 => format!("1 file from {alias}"),
+                    (_, false) => lang.format(
+                        "{count} files from {alias}",
+                        &[("count", count.to_string()), ("alias", alias.to_string())],
+                    ),
                 });
             }
             sync_transfer_service(st);
@@ -924,7 +928,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 let alias = st.alias_of(&key);
                 st.status_banner = Some(match st.lang {
                     UiLang::Ar => format!("رسالة من {alias}"),
-                    UiLang::En => format!("Message from {alias}"),
+                    lang => lang.format("Message from {alias}", &[("alias", alias.to_string())]),
                 });
             }
             save_history(st);
@@ -960,10 +964,12 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                     crate::ui::format_size(needed),
                     crate::ui::format_size(room)
                 ),
-                UiLang::En => format!(
-                    "Not enough space here: these files need {}, {} is free",
-                    crate::ui::format_size(needed),
-                    crate::ui::format_size(room)
+                _ => lang.format(
+                    "Not enough space here: these files need {value}, {value2} is free",
+                    &[
+                        ("value", (crate::ui::format_size(needed)).to_string()),
+                        ("value2", (crate::ui::format_size(room)).to_string()),
+                    ],
                 ),
             });
             sync_transfer_service(st);

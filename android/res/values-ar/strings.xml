@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="received_channel">الوارد</string>
+    <string name="received_channel_description">الطلبات والملفات والرسائل التي تصل أثناء تشغيل GlideSend في الخلفية</string>
+    <string name="quiet_channel">الوارد الصامت</string>
+    <string name="quiet_channel_description">اعرض العناصر الواردة بلا صوت أو نافذة منبثقة</string>
+</resources>
