@@ -543,8 +543,10 @@ async fn receiver_checks_every_range() {
     assert_eq!(send(Some((0, 10 * MIB)), slice(0, 10 * MIB)).await, 200);
     assert!(std::fs::read(dest.join("ranged.bin")).unwrap() == data, "reassembled file differs");
     assert!(leftover_parts(&dest).is_empty());
-    // The token is spent once the file is complete.
-    assert_eq!(send(Some((0, MIB)), slice(0, MIB)).await, 403);
+    // Sent again once the file is complete (its answer was lost): taken as done, and nothing
+    // is written.
+    assert_eq!(send(Some((0, MIB)), vec![9u8; MIB]).await, 200);
+    assert!(std::fs::read(dest.join("ranged.bin")).unwrap() == data, "a repeat changed the file");
 }
 
 /// A relay that stands for the network between a sender and a receiver. It counts the bytes

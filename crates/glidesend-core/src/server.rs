@@ -40,6 +40,15 @@ const WEB_SHARE_SESSION_TTL: Duration = Duration::from_secs(3600);
 const WRITE_QUEUE_CHUNKS: usize = 512;
 /// Wrong PINs allowed per IP before it is locked out (upstream LocalSend allows 3).
 const MAX_PIN_FAILURES: u32 = 5;
+/// Wrong PINs from all addresses together within [`PIN_LOCKOUT`] before every PIN attempt
+/// waits: one machine can take many addresses on a LAN, each with its own few tries.
+const MAX_PIN_FAILURES_ALL: u32 = 30;
+/// The longest text a request may carry in `preview` (a message). A longer one would sit in
+/// the history of the receiving app, loaded at every start; GlideSend sends texts past 4 KiB
+/// as a file.
+pub const MAX_PREVIEW_BYTES: usize = 256 * 1024;
+/// Messages taken without asking (Quick Save on) from one address in a minute.
+const MESSAGES_PER_MINUTE: u32 = 30;
 const PIN_LOCKOUT: Duration = Duration::from_secs(300);
 /// Connection limits (upstream LocalSend: 64 total, 8 per IP).
 const MAX_CONNECTIONS: usize = 128;
@@ -224,15 +233,30 @@ impl ActiveUploadSession {
 const STALE_SESSION_AFTER: Duration = Duration::from_secs(2);
 
 /// Whether a request that received `bytes` since it last marked its session active should mark
-/// it again: every 2 MiB, and at least every half second while bytes come, so a slow transfer
-/// never looks quiet ([`STALE_SESSION_AFTER`]).
+/// it again: every 2 MiB, and every half second while at least [`ACTIVE_AFTER_BYTES`] came, so
+/// a slow transfer never looks quiet ([`STALE_SESSION_AFTER`]). A sender that only trickles a
+/// byte now and then does not keep its session (one of the few places to send here) for good:
+/// the idle reaper ends it.
 fn active_again(bytes: u64, last: &mut Instant) -> bool {
-    let due = bytes >= 2 * 1024 * 1024 || (bytes > 0 && last.elapsed() >= Duration::from_millis(500));
+    let due = bytes >= 2 * 1024 * 1024
+        || (bytes >= ACTIVE_AFTER_BYTES && last.elapsed() >= Duration::from_millis(500));
     if due {
         *last = Instant::now();
     }
     due
 }
+
+/// Bytes that must come before a session counts as active again (see [`active_again`]).
+const ACTIVE_AFTER_BYTES: u64 = 64 * 1024;
+
+/// The longest an upload may send nothing at all before it is ended: a connection kept open
+/// without bytes holds one of the few places to send here.
+const BODY_STALL: Duration = Duration::from_secs(60);
+
+/// The shortest time between two progress events of one upload: the app draws progress a few
+/// times a second, and at Wi-Fi speeds an event per 256 KiB was hundreds a second, each taking
+/// the app's state lock.
+const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
 /// How many devices may send to this receiver at the same time. Each device has at most one
 /// session; its next transfer waits until that one ends (or goes quiet, see above).
@@ -240,6 +264,9 @@ pub const MAX_INCOMING_SESSIONS: usize = 4;
 
 /// One file being received as byte ranges. The ranges in `done` and `in_flight` never overlap,
 /// so the file is complete when `done_bytes` reaches its size.
+// Ranged uploads are taken on unix only (see `ACCEPTS_RANGED_UPLOADS`): elsewhere a sender
+// sends whole files, and what reads these parts is not built.
+#[cfg_attr(not(unix), allow(dead_code))]
 struct PartedFile {
     temp_path: PathBuf,
     file: Arc<std::fs::File>,
@@ -261,6 +288,9 @@ struct InFlightPart {
     written: Arc<AtomicU64>,
 }
 
+// Ranged uploads are taken on unix only (see `ACCEPTS_RANGED_UPLOADS`): elsewhere a sender
+// sends whole files, and what reads these parts is not built.
+#[cfg_attr(not(unix), allow(dead_code))]
 impl PartedFile {
     fn overlaps(&self, start: u64, end: u64) -> bool {
         self.done
@@ -429,6 +459,19 @@ struct SharedServerState {
     rename_lock: std::sync::Mutex<()>,
     event_tx: mpsc::UnboundedSender<ServerEvent>,
     pin_failures: std::sync::Mutex<HashMap<IpAddr, (u32, Instant)>>,
+    /// Wrong PINs from every address together, and when the count started.
+    pin_failures_all: std::sync::Mutex<(u32, Instant)>,
+    /// Addresses whose request waits for the user's answer now: one each, so one device cannot
+    /// pile up prompts and notifications.
+    prompting: std::sync::Mutex<HashSet<IpAddr>>,
+    /// Messages taken without asking from each address: when its minute started, and how many.
+    messages_from: std::sync::Mutex<HashMap<IpAddr, (Instant, u32)>>,
+    /// Files received whole lately (see `FinishedFile`), oldest first.
+    finished_files: std::sync::Mutex<std::collections::VecDeque<FinishedFile>>,
+    /// This device's mobile-data addresses, and when they were read (see `on_mobile_data`).
+    mobile_data: std::sync::Mutex<(Option<Instant>, Vec<IpAddr>)>,
+    /// Wakes the reaper when a session starts (it sleeps long while there is none).
+    reaper_wake: tokio::sync::Notify,
     connections: Arc<ConnLimiter>,
     /// Fingerprints whose transfers are accepted without asking ("Quick Save for favorites"),
     /// lowercase hex. A sender counts as one of them only when its TLS client certificate has
@@ -445,6 +488,93 @@ struct SharedServerState {
     /// Requests the user is taking into another folder than the usual one, by session id:
     /// set just before the answer, taken when the request is answered.
     folder_for: std::sync::Mutex<HashMap<String, (Folder, Instant)>>,
+}
+
+/// Whether `local` (the address a connection came in to) is one of this device's mobile-data
+/// addresses. They are read again at most every 5 s.
+fn on_mobile_data(shared: &SharedServerState, local: IpAddr) -> bool {
+    let local = match local {
+        IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(local, IpAddr::V4),
+        v4 => v4,
+    };
+    if local.is_loopback() {
+        return false;
+    }
+    let mut cache = shared.mobile_data.lock().unwrap_or_else(|p| p.into_inner());
+    if cache.0.is_none_or(|read| read.elapsed() >= Duration::from_secs(5)) {
+        *cache = (Some(Instant::now()), crate::discovery::mobile_data_addresses());
+    }
+    cache.1.contains(&local)
+}
+
+/// A file received whole. When the answer to its last bytes is lost on the way, its sender
+/// sends it again; that upload is answered OK (its bytes are read and dropped) instead of being
+/// refused as if the transfer had been declined.
+struct FinishedFile {
+    session_id: String,
+    file_id: String,
+    token: String,
+    peer_ip: IpAddr,
+    at: Instant,
+}
+
+/// How long a file received whole is remembered (see `FinishedFile`).
+const FINISHED_KEPT: Duration = Duration::from_secs(600);
+/// Files received whole remembered at most.
+const MAX_FINISHED_KEPT: usize = 4096;
+
+fn note_finished(
+    shared: &SharedServerState,
+    session_id: &str,
+    file_id: &str,
+    token: String,
+    peer_ip: IpAddr,
+) {
+    let now = Instant::now();
+    let mut kept = shared.finished_files.lock().unwrap_or_else(|p| p.into_inner());
+    while kept.front().is_some_and(|f| now.saturating_duration_since(f.at) >= FINISHED_KEPT)
+        || kept.len() >= MAX_FINISHED_KEPT
+    {
+        kept.pop_front();
+    }
+    kept.push_back(FinishedFile {
+        session_id: session_id.to_string(),
+        file_id: file_id.to_string(),
+        token,
+        peer_ip,
+        at: now,
+    });
+}
+
+/// Whether this upload sends again a file already received whole (see `FinishedFile`).
+fn finished_before(
+    shared: &SharedServerState,
+    session_id: &str,
+    file_id: &str,
+    token: &str,
+    peer_ip: IpAddr,
+) -> bool {
+    let now = Instant::now();
+    let kept = shared.finished_files.lock().unwrap_or_else(|p| p.into_inner());
+    kept.iter().any(|f| {
+        f.session_id == session_id
+            && f.file_id == file_id
+            && f.peer_ip == peer_ip
+            && now.saturating_duration_since(f.at) < FINISHED_KEPT
+            && constant_time_hex_eq(&f.token, token)
+    })
+}
+
+/// Answers an upload of a file already received whole: its bytes are read and dropped, then OK.
+async fn already_received(req: Request) -> Response {
+    let mut body = req.into_body().into_data_stream();
+    loop {
+        match tokio::time::timeout(BODY_STALL, body.next()).await {
+            Ok(Some(Ok(_))) => continue,
+            Ok(None) => return StatusCode::OK.into_response(),
+            Ok(Some(Err(_))) | Err(_) => return StatusCode::BAD_REQUEST.into_response(),
+        }
+    }
 }
 
 /// A transfer that was accepted here and broke off with unfinished files kept. Its sender
@@ -509,6 +639,41 @@ impl Drop for ConnPermit {
 }
 
 /// Checks a PIN with a per-IP lockout after repeated failures.
+/// Whether a message from `ip` may be taken without asking now: at most
+/// [`MESSAGES_PER_MINUTE`] a minute from one address.
+fn message_allowed(shared: &SharedServerState, ip: IpAddr, now: Instant) -> bool {
+    let mut from = shared.messages_from.lock().unwrap_or_else(|p| p.into_inner());
+    if from.len() > 4096 {
+        from.retain(|_, (start, _)| now.saturating_duration_since(*start) < Duration::from_secs(60));
+    }
+    let entry = from.entry(ip).or_insert((now, 0));
+    if now.saturating_duration_since(entry.0) >= Duration::from_secs(60) {
+        *entry = (now, 0);
+    }
+    entry.1 += 1;
+    entry.1 <= MESSAGES_PER_MINUTE
+}
+
+/// An address's one request waiting for the user (see `SharedServerState::prompting`); the
+/// address is free again when this is dropped: answered, timed out, or the sender gone.
+struct PromptSlot {
+    shared: Arc<SharedServerState>,
+    ip: IpAddr,
+}
+
+impl PromptSlot {
+    fn take(shared: &Arc<SharedServerState>, ip: IpAddr) -> Option<Self> {
+        let mut prompting = shared.prompting.lock().unwrap_or_else(|p| p.into_inner());
+        prompting.insert(ip).then(|| Self { shared: shared.clone(), ip })
+    }
+}
+
+impl Drop for PromptSlot {
+    fn drop(&mut self) {
+        self.shared.prompting.lock().unwrap_or_else(|p| p.into_inner()).remove(&self.ip);
+    }
+}
+
 fn check_pin(
     shared: &SharedServerState,
     ip: IpAddr,
@@ -519,6 +684,14 @@ fn check_pin(
         return Ok(());
     };
     let now = Instant::now();
+    {
+        let mut all = shared.pin_failures_all.lock().unwrap_or_else(|p| p.into_inner());
+        if now.saturating_duration_since(all.1) >= PIN_LOCKOUT {
+            *all = (0, now);
+        } else if all.0 >= MAX_PIN_FAILURES_ALL {
+            return Err(StatusCode::TOO_MANY_REQUESTS);
+        }
+    }
     let mut failures = shared.pin_failures.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(&(count, last)) = failures.get(&ip) {
         if now.saturating_duration_since(last) >= PIN_LOCKOUT {
@@ -540,6 +713,7 @@ fn check_pin(
     let entry = failures.entry(ip).or_insert((0, now));
     entry.0 += 1;
     entry.1 = now;
+    shared.pin_failures_all.lock().unwrap_or_else(|p| p.into_inner()).0 += 1;
     Err(StatusCode::UNAUTHORIZED)
 }
 
@@ -615,6 +789,12 @@ impl GlideSendServer {
                 rename_lock: std::sync::Mutex::new(()),
                 event_tx,
                 pin_failures: std::sync::Mutex::new(HashMap::new()),
+                pin_failures_all: std::sync::Mutex::new((0, Instant::now())),
+                prompting: std::sync::Mutex::new(HashSet::new()),
+                messages_from: std::sync::Mutex::new(HashMap::new()),
+                finished_files: std::sync::Mutex::new(std::collections::VecDeque::new()),
+                mobile_data: std::sync::Mutex::new((None, Vec::new())),
+                reaper_wake: tokio::sync::Notify::new(),
                 connections: Arc::new(ConnLimiter::default()),
                 quick_save_from: RwLock::new(HashSet::new()),
                 receive_link: AtomicBool::new(false),
@@ -734,18 +914,24 @@ impl GlideSendServer {
         let reaper_state = Arc::downgrade(&self.shared);
         let (_reaper_guard, mut serve_ended) = tokio::sync::oneshot::channel::<()>();
         tokio::spawn(async move {
-            let mut interval = tokio::time::interval(Duration::from_millis(500));
-            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             // Right away, then every few minutes.
             let mut next_sweep = Instant::now();
+            // Every second while there is something to end; with nothing (Receive on and no
+            // one sending, the usual case) every half minute, so an idle phone is not woken
+            // twice a second.
+            let mut wait = Duration::ZERO;
             loop {
-                tokio::select! {
-                    _ = interval.tick() => {}
-                    _ = &mut serve_ended => break,
-                }
                 let Some(shared) = reaper_state.upgrade() else {
                     break;
                 };
+                tokio::select! {
+                    () = tokio::time::sleep(wait) => {}
+                    () = shared.reaper_wake.notified() => {}
+                    _ = &mut serve_ended => break,
+                }
+                let busy = !shared.sessions.read().await.is_empty()
+                    || !shared.web_share_sessions.read().await.is_empty();
+                wait = if busy { Duration::from_secs(1) } else { Duration::from_secs(30) };
                 let idle_limit = shared.cfg.read().await.session_idle_timeout;
                 let now = Instant::now();
 
@@ -788,6 +974,13 @@ impl GlideSendServer {
                     continue;
                 }
             };
+            // A phone on mobile data can have an address the internet reaches (IPv4 at some
+            // carriers, and through 464XLAT): nothing that comes in that way is from the local
+            // network.
+            if tcp_stream.local_addr().is_ok_and(|local| on_mobile_data(&self.shared, local.ip())) {
+                drop(tcp_stream);
+                continue;
+            }
             let Some(permit) = self.shared.connections.try_acquire(peer_addr.ip()) else {
                 drop(tcp_stream);
                 continue;
@@ -1206,6 +1399,9 @@ async fn handle_prepare_upload(
     if let Err(status) = check_pin(&shared, peer_ip, required_pin.as_deref(), pin_query.pin.as_deref()) {
         return status.into_response();
     }
+    if req.files.values().any(|f| f.preview.as_ref().is_some_and(|p| p.len() > MAX_PREVIEW_BYTES)) {
+        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+    }
 
     // The certificate proves who sends; the reported fingerprint must match it.
     let proven_fp = cert_fp.filter(|fp| fp.eq_ignore_ascii_case(req.info.fingerprint.trim()));
@@ -1251,14 +1447,23 @@ async fn handle_prepare_upload(
 
     if auto_accept {
         if let Some(file) = message {
+            if !message_allowed(&shared, peer_ip, Instant::now()) {
+                return StatusCode::TOO_MANY_REQUESTS.into_response();
+            }
             let _ = shared.event_tx.send(ServerEvent::MessageReceived { peer, proven, file });
             return StatusCode::NO_CONTENT.into_response();
         }
     }
 
+    // Held while the user is asked: a second request from the address meanwhile is turned away.
+    let mut _asking = None;
     let decision = if auto_accept {
         IncomingSessionDecision::AcceptAll
     } else {
+        let Some(slot) = PromptSlot::take(&shared, peer_ip) else {
+            return StatusCode::CONFLICT.into_response();
+        };
+        _asking = Some(slot);
         let (tx, rx) = oneshot::channel();
         let mut sorted_files: Vec<FileDto> = req.files.values().cloned().collect();
         sorted_files.sort_by(|a, b| a.file_name.cmp(&b.file_name));
@@ -1391,6 +1596,7 @@ async fn handle_prepare_upload(
     };
     let mut started_files: Vec<FileDto> = accepted_files.values().cloned().collect();
     started_files.sort_by(|a, b| a.file_name.cmp(&b.file_name));
+    shared.reaper_wake.notify_one();
     session_guard.insert(
         session_id.clone(),
         ActiveUploadSession {
@@ -1501,6 +1707,9 @@ async fn handle_upload(
         return StatusCode::BAD_REQUEST.into_response();
     };
 
+    if finished_before(&shared, &session_id, &file_id, &token, peer_ip) {
+        return already_received(req).await;
+    }
     let (file_dto, cancel_flag, cancel_notify) = {
         let mut guard = shared.sessions.write().await;
         let Some(session) = guard.get_mut(&session_id) else {
@@ -1586,6 +1795,11 @@ async fn handle_upload(
     let cancelled = cancel_notify.notified();
     tokio::pin!(cancelled);
     cancelled.as_mut().enable();
+    // Ends the upload when nothing comes for BODY_STALL; moved on at most once a second.
+    let stall = tokio::time::sleep(BODY_STALL);
+    tokio::pin!(stall);
+    let mut stall_moved = Instant::now();
+    let mut last_reported_at = Instant::now();
     let failure: Option<StatusCode> = loop {
         if cancel_flag.load(Ordering::Acquire) {
             break Some(StatusCode::FORBIDDEN);
@@ -1593,6 +1807,7 @@ async fn handle_upload(
 
         let next_chunk = tokio::select! {
             _ = cancelled.as_mut() => break Some(StatusCode::FORBIDDEN),
+            () = &mut stall => break Some(StatusCode::REQUEST_TIMEOUT),
             item = body_stream.next() => item,
         };
 
@@ -1602,6 +1817,10 @@ async fn handle_upload(
         let Ok(chunk) = chunk_res else {
             break Some(StatusCode::BAD_REQUEST);
         };
+        if stall_moved.elapsed() >= Duration::from_secs(1) {
+            stall_moved = Instant::now();
+            stall.as_mut().reset(tokio::time::Instant::now() + BODY_STALL);
+        }
 
         let next_total = received_bytes.saturating_add(chunk.len() as u64);
         if next_total > file_dto.size {
@@ -1622,8 +1841,12 @@ async fn handle_upload(
             }
         }
 
-        if received_bytes - last_reported_bytes >= 256 * 1024 || received_bytes == file_dto.size {
+        if (received_bytes - last_reported_bytes >= 256 * 1024
+            && last_reported_at.elapsed() >= PROGRESS_EVERY)
+            || received_bytes == file_dto.size
+        {
             last_reported_bytes = received_bytes;
+            last_reported_at = Instant::now();
             let _ = shared.event_tx.send(ServerEvent::FileProgress {
                 session_id: session_id.clone(),
                 file_id: file_id.clone(),
@@ -1708,7 +1931,9 @@ async fn finalize_received_file(
         let finished = guard.get_mut(session_id).is_some_and(|session| {
             session.last_activity = Instant::now();
             session.in_flight_temp_paths.remove(file_id);
-            session.tokens.remove(file_id);
+            if let Some(token) = session.tokens.remove(file_id) {
+                note_finished(shared, session_id, file_id, token, session.peer_ip);
+            }
             session.tokens.is_empty()
         });
         if finished {
@@ -1823,12 +2048,18 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
     let cancelled = cancel_notify.notified();
     tokio::pin!(cancelled);
     cancelled.as_mut().enable();
+    // Ends the upload when nothing comes for BODY_STALL; moved on at most once a second.
+    let stall = tokio::time::sleep(BODY_STALL);
+    tokio::pin!(stall);
+    let mut stall_moved = Instant::now();
+    let mut last_reported_at = Instant::now();
     let failure: Option<StatusCode> = loop {
         if cancel_flag.load(Ordering::Acquire) {
             break Some(StatusCode::FORBIDDEN);
         }
         let next_chunk = tokio::select! {
             _ = cancelled.as_mut() => break Some(StatusCode::FORBIDDEN),
+            () = &mut stall => break Some(StatusCode::REQUEST_TIMEOUT),
             item = body_stream.next() => item,
         };
         let Some(chunk_res) = next_chunk else {
@@ -1837,6 +2068,10 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         let Ok(chunk) = chunk_res else {
             break Some(StatusCode::BAD_REQUEST);
         };
+        if stall_moved.elapsed() >= Duration::from_secs(1) {
+            stall_moved = Instant::now();
+            stall.as_mut().reset(tokio::time::Instant::now() + BODY_STALL);
+        }
         let n = chunk.len() as u64;
         if received.saturating_add(n) > length {
             break Some(StatusCode::PAYLOAD_TOO_LARGE);
@@ -1855,8 +2090,9 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
                 session.last_activity = Instant::now();
             }
         }
-        if since_report >= 256 * 1024 || total == size {
+        if (since_report >= 256 * 1024 && last_reported_at.elapsed() >= PROGRESS_EVERY) || total == size {
             since_report = 0;
+            last_reported_at = Instant::now();
             let _ = shared.event_tx.send(ServerEvent::FileProgress {
                 session_id: session_id.clone(),
                 file_id: file_id.clone(),
@@ -1975,6 +2211,7 @@ async fn handle_prepare_download(
             }
         }
         sessions.insert(session_id.clone(), expiry);
+        shared.reaper_wake.notify_one();
     }
 
     let dto_map: HashMap<String, FileDto> = files.iter().map(|qf| (qf.id.clone(), qf.to_dto())).collect();
@@ -2124,6 +2361,64 @@ async fn handle_web_portal(State(shared): State<Arc<SharedServerState>>) -> Resp
 #[cfg(test)]
 mod admission_tests {
     use super::*;
+
+    fn test_server(pin: Option<&str>) -> GlideSendServer {
+        let (tx, _rx) = mpsc::unbounded_channel();
+        GlideSendServer::new(
+            ServerConfig {
+                bind_addr: "127.0.0.1:0".parse().unwrap(),
+                destination_dir: std::env::temp_dir(),
+                documents: None,
+                self_info: RegisterDto {
+                    alias: "srv".into(),
+                    version: crate::model::PROTOCOL_VERSION.into(),
+                    device_model: None,
+                    device_type: None,
+                    fingerprint: "srvfp".into(),
+                    port: 0,
+                    protocol: crate::model::ProtocolType::Http,
+                    download: false,
+                },
+                pin: pin.map(str::to_string),
+                auto_accept: false,
+                tuning: crate::model::TransferTuningConfig::default(),
+                tls_identity: None,
+                session_idle_timeout: Duration::from_secs(60),
+            },
+            tx,
+        )
+    }
+
+    fn lan(n: u8) -> IpAddr {
+        IpAddr::V4(std::net::Ipv4Addr::new(192, 168, 1, n))
+    }
+
+    /// Wrong PINs from many addresses together lock every PIN attempt for a while (one machine
+    /// can take many addresses on a LAN); each address alone is locked sooner.
+    #[test]
+    fn wrong_pins_from_many_addresses_lock_all_attempts() {
+        let server = test_server(Some("2468"));
+        let shared = &server.shared;
+        for n in 0..MAX_PIN_FAILURES_ALL as u8 {
+            let wrong = check_pin(shared, lan(10 + n / 4), Some("2468"), Some("0000"));
+            assert_eq!(wrong, Err(StatusCode::UNAUTHORIZED));
+        }
+        let right = check_pin(shared, lan(200), Some("2468"), Some("2468"));
+        assert_eq!(right, Err(StatusCode::TOO_MANY_REQUESTS));
+    }
+
+    /// Quick Save on takes messages without asking, but not a flood from one address.
+    #[test]
+    fn an_address_sends_a_few_messages_a_minute_without_asking() {
+        let server = test_server(None);
+        let now = Instant::now();
+        for _ in 0..MESSAGES_PER_MINUTE {
+            assert!(message_allowed(&server.shared, lan(5), now));
+        }
+        assert!(!message_allowed(&server.shared, lan(5), now));
+        assert!(message_allowed(&server.shared, lan(6), now), "another address is its own");
+        assert!(message_allowed(&server.shared, lan(5), now + Duration::from_secs(61)));
+    }
 
     /// A request that goes on with a transfer that broke off is accepted without asking only
     /// when it comes from that transfer's device, within the hour, and with nothing new.

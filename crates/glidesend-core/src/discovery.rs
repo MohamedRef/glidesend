@@ -162,6 +162,10 @@ impl DiscoveryService {
         // Consume the immediate t=0 tick since we just sent `announce: true` above.
         announce_tick.tick().await;
         let mut renames = self.alias.clone();
+        // Who was answered and when, and how many answers are on their way (see `answer_due`).
+        let mut answered: std::collections::HashMap<std::net::IpAddr, std::time::Instant> =
+            std::collections::HashMap::new();
+        let answering = Arc::new(std::sync::atomic::AtomicUsize::new(0));
 
         loop {
             tokio::select! {
@@ -190,7 +194,9 @@ impl DiscoveryService {
                     if pkt.fingerprint.eq_ignore_ascii_case(&self.self_info.fingerprint) {
                         continue;
                     }
-                    let should_reply = pkt.wants_answer() && self.announcing;
+                    let should_reply = pkt.wants_answer()
+                        && self.announcing
+                        && answer_due(&mut answered, &answering, src_addr.ip(), std::time::Instant::now());
                     let peer = pkt.into_peer(src_addr.ip());
                     let _ = event_tx.send(DiscoveryEvent::PeerDiscovered(peer.clone()));
 
@@ -202,9 +208,12 @@ impl DiscoveryService {
 
                         // Spawn `/register` reply off the receive loop so slow/unreachable peers
                         // never stall UDP multicast packet processing.
+                        let in_flight = answering.clone();
+                        in_flight.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
                         tokio::spawn(async move {
                             let sent_http =
                                 ss_client.register_with(&peer, &self_reg, Duration::from_secs(2)).await;
+                            in_flight.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
                             if !sent_http {
                                 let fallback =
                                     MulticastAnnouncementDto::from_register(&self_reg, false);
@@ -220,6 +229,35 @@ impl DiscoveryService {
     }
 }
 
+/// The shortest time between two answers to announcements from one address.
+const ANSWER_EVERY: Duration = Duration::from_secs(30);
+/// Answers to announcements on their way at once, at most.
+const MAX_ANSWERING: usize = 8;
+
+/// Whether an announcement from `ip` that asks for an answer gets one now. Each answer is a
+/// TLS connection to the address and port the packet names, and a packet's source can be forged:
+/// without a limit, a flood of forged announcements would make every GlideSend device on the
+/// network connect to a host of the sender's choosing, again and again. A device still learns
+/// of this one from its announcements every 30 s.
+fn answer_due(
+    answered: &mut std::collections::HashMap<std::net::IpAddr, std::time::Instant>,
+    answering: &std::sync::atomic::AtomicUsize,
+    ip: std::net::IpAddr,
+    now: std::time::Instant,
+) -> bool {
+    if answering.load(std::sync::atomic::Ordering::Acquire) >= MAX_ANSWERING {
+        return false;
+    }
+    if answered.get(&ip).is_some_and(|at| now.saturating_duration_since(*at) < ANSWER_EVERY) {
+        return false;
+    }
+    if answered.len() >= 1024 {
+        answered.retain(|_, at| now.saturating_duration_since(*at) < ANSWER_EVERY);
+    }
+    answered.insert(ip, now);
+    true
+}
+
 /// A phone's mobile-data interface: Qualcomm's `rmnet*`, MediaTek's `ccmni*`, Unisoc's
 /// `seth_lte*`, older `pdp*`, the IPv4-over-IPv6 ones (`v4-rmnet_data0`, `clat4`) and modems'
 /// `wwan*`. No device on the local network is reached through one, so its address is neither
@@ -228,6 +266,15 @@ impl DiscoveryService {
 pub fn is_mobile_data_interface(name: &str) -> bool {
     const PREFIXES: [&str; 7] = ["rmnet", "ccmni", "seth_lte", "pdp", "v4-", "clat", "wwan"];
     PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+}
+
+/// This device's addresses on mobile data (see [`is_mobile_data_interface`]).
+pub fn mobile_data_addresses() -> Vec<IpAddr> {
+    if_addrs::get_if_addrs()
+        .map(|ifaces| {
+            ifaces.into_iter().filter(|i| is_mobile_data_interface(&i.name)).map(|i| i.ip()).collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Returns all local non-loopback IPv4 addresses for LAN reachability and Web Share URLs
@@ -400,5 +447,26 @@ mod interface_tests {
         for name in ["wlan0", "wlan1", "p2p-wlan0-0", "swlan0", "ap0", "eth0", "en0", "bridge100", "rndis0"] {
             assert!(!is_mobile_data_interface(name), "{name}");
         }
+    }
+}
+
+#[cfg(test)]
+mod answer_tests {
+    use super::*;
+
+    #[test]
+    fn announcements_are_answered_once_in_a_while_per_address() {
+        let mut answered = std::collections::HashMap::new();
+        let answering = std::sync::atomic::AtomicUsize::new(0);
+        let now = std::time::Instant::now();
+        let a: std::net::IpAddr = "192.168.1.5".parse().unwrap();
+        let b: std::net::IpAddr = "192.168.1.6".parse().unwrap();
+        assert!(answer_due(&mut answered, &answering, a, now));
+        assert!(!answer_due(&mut answered, &answering, a, now + Duration::from_secs(5)));
+        assert!(answer_due(&mut answered, &answering, b, now));
+        assert!(answer_due(&mut answered, &answering, a, now + ANSWER_EVERY));
+        answering.store(MAX_ANSWERING, std::sync::atomic::Ordering::Release);
+        let c: std::net::IpAddr = "192.168.1.7".parse().unwrap();
+        assert!(!answer_due(&mut answered, &answering, c, now), "too many answers on their way");
     }
 }

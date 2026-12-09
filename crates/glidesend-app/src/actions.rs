@@ -129,9 +129,12 @@ pub fn copy_arrived_texts(mut app_state: Signal<AppState>) {
         return;
     }
     let jobs = app_state.write().take_clip_jobs();
+    let folders = app_state.peek().save_folders();
     for (id, job) in jobs {
+        let folders = folders.clone();
         spawn(async move {
-            let copied = tokio::task::spawn_blocking(move || copy_to_clipboard(&job)).await.unwrap_or(false);
+            let copied =
+                tokio::task::spawn_blocking(move || copy_to_clipboard(&job, &folders)).await.unwrap_or(false);
             app_state.write().clip_done(id, copied);
             post_alerts(app_state);
         });
@@ -159,11 +162,39 @@ pub fn post_alerts(app_state: Signal<AppState>) {
     }
 }
 
-/// Puts one text on the clipboard, whatever its length.
-fn copy_to_clipboard(job: &ClipJob) -> bool {
+/// A received file to send on. One in a folder picked on Android is read through that folder,
+/// since Android lets an app open it no other way.
+async fn saved_source(
+    path: std::path::PathBuf,
+    name: String,
+    folders: &[crate::savefolder::Picked],
+) -> Result<FileSource, glidesend_core::GlideSendError> {
+    #[cfg(target_os = "android")]
+    if folders.iter().any(|f| f.tree.is_some() && path.starts_with(&f.dir)) {
+        let folders = folders.to_vec();
+        let opened = tokio::task::spawn_blocking(move || crate::savefolder::open_saved(&path, &folders))
+            .await
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        let file = opened?;
+        let size = file.metadata()?.len();
+        let mime_type = mime_guess::from_path(&name).first_or_octet_stream().to_string();
+        let fd = std::sync::Arc::new(std::os::fd::OwnedFd::from(file));
+        return Ok(FileSource::AndroidFd { fd, display_name: name, size, mime_type });
+    }
+    let _ = folders;
+    FileSource::from_path_with_name(path, name).await
+}
+
+/// Puts one text on the clipboard, whatever its length. A text saved as a file is read where it
+/// was saved, through the folder picked on Android if it is in one.
+fn copy_to_clipboard(job: &ClipJob, folders: &[crate::savefolder::Picked]) -> bool {
+    use std::io::Read;
     match job {
         ClipJob::Text(text) => crate::platform::copy_any_text(text),
-        ClipJob::File(path) => match std::fs::read(path) {
+        ClipJob::File(path) => match crate::savefolder::open_saved(path, folders).and_then(|mut file| {
+            let mut bytes = Vec::new();
+            file.read_to_end(&mut bytes).map(|_| bytes)
+        }) {
             Ok(bytes) => crate::platform::copy_any_text(&String::from_utf8_lossy(&bytes)),
             Err(err) => {
                 tracing::warn!("could not read the text to copy at {}: {err}", path.display());
@@ -207,6 +238,7 @@ pub fn forward(mut app_state: Signal<AppState>, id: u64, to: String) {
     if items.is_empty() {
         return;
     }
+    let folders = app_state.peek().save_folders();
     spawn_detached(async move {
         let mut files = Vec::with_capacity(items.len());
         let mut missing = 0usize;
@@ -214,12 +246,10 @@ pub fn forward(mut app_state: Signal<AppState>, id: u64, to: String) {
             match item {
                 ForwardItem::Text(text) => files.push(QueuedFile::new(FileSource::from_text_message(text))),
                 ForwardItem::Sent(file) => files.push(file),
-                ForwardItem::Saved { path, name } => {
-                    match FileSource::from_path_with_name(path, name).await {
-                        Ok(source) => files.push(QueuedFile::new(source)),
-                        Err(_) => missing += 1,
-                    }
-                }
+                ForwardItem::Saved { path, name } => match saved_source(path, name, &folders).await {
+                    Ok(source) => files.push(QueuedFile::new(source)),
+                    Err(_) => missing += 1,
+                },
             }
         }
         if missing > 0 {
@@ -804,5 +834,114 @@ mod tests {
         assert!(DETACHED.load(Ordering::SeqCst), "the detached work did not finish");
         // The reason for spawn_detached: a plain spawn dies with its component.
         assert!(!SCOPED.load(Ordering::SeqCst), "a plain spawn outlived its component");
+    }
+}
+
+/// What a delete took away, for the line that says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Deleted {
+    Message,
+    Chats(usize),
+}
+
+/// Deletes the message `id` from its chat; with `files`, also the files it received, from this
+/// device (see [`crate::trash`]). A line says what went.
+pub fn delete_message(mut app_state: Signal<AppState>, id: u64, files: bool) {
+    let (gone, folders, lang) = {
+        let mut st = app_state.write();
+        // Before the message goes: a folder picked for it alone is kept on it.
+        let folders = st.save_folders();
+        let Some(gone) = st.delete_transfer(id) else {
+            return;
+        };
+        save_history(&st);
+        (gone, folders, st.lang)
+    };
+    let list = if files { AppState::received_files([&gone]).0 } else { Vec::new() };
+    discard_and_say(app_state, list, folders, Deleted::Message, lang);
+}
+
+/// Sends `files` to the Trash in the background, then says what went.
+pub fn discard_and_say(
+    mut app_state: Signal<AppState>,
+    files: Vec<(std::path::PathBuf, usize)>,
+    folders: Vec<crate::savefolder::Picked>,
+    what: Deleted,
+    lang: UiLang,
+) {
+    spawn(async move {
+        let done = if files.is_empty() {
+            crate::trash::Discarded::default()
+        } else {
+            tokio::task::spawn_blocking(move || crate::trash::discard(&files, &folders))
+                .await
+                .unwrap_or_default()
+        };
+        app_state.write().status_banner = Some(deleted_text(what, done, lang));
+    });
+}
+
+/// "Message deleted. 3 files moved to the Trash.", and what could not be deleted.
+pub fn deleted_text(what: Deleted, done: crate::trash::Discarded, lang: UiLang) -> String {
+    use crate::trash::{Bin, BIN};
+    let files =
+        |n: usize| crate::ui::count_word(n, lang, ("file", "files"), ["ملف واحد", "ملفين", "ملفات", "ملف"]);
+    let mut text = match (what, lang.is_ar()) {
+        (Deleted::Message, true) => "اتمسحت الرسالة.".to_string(),
+        (Deleted::Message, false) => lang.t("Message deleted.").to_owned(),
+        (Deleted::Chats(1), true) => "اتمسحت المحادثة.".to_string(),
+        (Deleted::Chats(1), false) => lang.t("Chat deleted.").to_owned(),
+        (Deleted::Chats(n), true) => format!("اتمسحت {n} محادثات."),
+        (Deleted::Chats(n), false) => lang.format("{n} chats deleted.", &[("n", n.to_string())]),
+    };
+    if done.gone > 0 {
+        let gone = files(done.gone);
+        if lang.is_ar() {
+            text.pop();
+            text.push('،');
+        }
+        text.push(' ');
+        text.push_str(&match (BIN, lang.is_ar()) {
+            (Bin::None, true) => format!("واتمسح {gone} من الجهاز."),
+            (_, true) => format!("وراح {gone} لسلة المهملات."),
+            (Bin::Trash, false) => lang.format("{files} moved to the Trash.", &[("files", gone)]),
+            (Bin::Recycle, false) => lang.format("{files} moved to the Recycle Bin.", &[("files", gone)]),
+            (Bin::None, false) => lang.format("{files} deleted from this device.", &[("files", gone)]),
+        });
+    }
+    if done.failed > 0 {
+        let failed = files(done.failed);
+        text.push(' ');
+        text.push_str(&if lang.is_ar() {
+            format!("ماقدرتش أمسح {failed}.")
+        } else {
+            lang.format("{count} could not be deleted.", &[("count", failed)])
+        });
+    }
+    text
+}
+
+#[cfg(test)]
+mod delete_tests {
+    use super::{deleted_text, Deleted};
+    use crate::state::UiLang;
+    use crate::trash::Discarded;
+
+    #[test]
+    fn the_line_after_a_delete_says_what_went() {
+        let none = Discarded::default();
+        let three = Discarded { gone: 3, failed: 0 };
+        let mixed = Discarded { gone: 1, failed: 2 };
+        assert_eq!(deleted_text(Deleted::Message, none, UiLang::En), "Message deleted.");
+        assert_eq!(deleted_text(Deleted::Chats(2), none, UiLang::Ar), "اتمسحت 2 محادثات.");
+        let en = deleted_text(Deleted::Message, three, UiLang::En);
+        let ar = deleted_text(Deleted::Message, three, UiLang::Ar);
+        if cfg!(target_os = "macos") {
+            assert_eq!(en, "Message deleted. 3 files moved to the Trash.");
+            assert_eq!(ar, "اتمسحت الرسالة، وراح 3 ملفات لسلة المهملات.");
+        }
+        let failed = deleted_text(Deleted::Chats(1), mixed, UiLang::En);
+        assert!(failed.starts_with("Chat deleted. 1 file "), "{failed}");
+        assert!(failed.ends_with(" 2 files could not be deleted."), "{failed}");
     }
 }

@@ -888,6 +888,7 @@ fn explorer_args(c: &mut std::process::Command, target: &Path, select: bool) {
 }
 
 #[cfg(not(windows))]
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn explorer_args(c: &mut std::process::Command, target: &Path, select: bool) {
     let _ = (c, target, select);
 }
@@ -1131,10 +1132,262 @@ pub fn copy_text(text: &str) -> bool {
         let written = child.stdin.take().is_some_and(|mut stdin| stdin.write_all(text.as_bytes()).is_ok());
         child.wait().is_ok_and(|status| status.success()) && written
     }
-    #[cfg(not(any(target_os = "android", target_os = "macos")))]
+    #[cfg(windows)]
     {
-        let _ = text;
-        false
+        win_clipboard::set(text)
+    }
+    #[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
+    {
+        // Wayland, then X11: whichever clipboard tool the desktop has.
+        [
+            ("wl-copy", &[][..]),
+            ("xclip", &["-selection", "clipboard"][..]),
+            ("xsel", &["--clipboard", "--input"][..]),
+        ]
+        .iter()
+        .any(|(tool, args)| feed(tool, args, text))
+    }
+}
+
+/// Runs `tool` with `args`, writing `text` to it; whether it took it.
+#[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
+fn feed(tool: &str, args: &[&str], text: &str) -> bool {
+    use std::io::Write;
+    let Ok(mut child) = std::process::Command::new(tool)
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    let written = child.stdin.take().is_some_and(|mut stdin| stdin.write_all(text.as_bytes()).is_ok());
+    child.wait().is_ok_and(|status| status.success()) && written
+}
+
+/// A second start of GlideSend on Windows or Linux asks the running one to bring its window
+/// forward; main.rs does that.
+#[cfg(any(windows, target_os = "linux"))]
+pub static SHOW_WINDOW: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
+/// Windows starts a new process each time the app is opened. This keeps one GlideSend per user:
+/// false means another one is running, which was asked to come forward, so this start should
+/// quit. Mac opens an app only once by itself.
+#[cfg(windows)]
+pub fn first_instance() -> bool {
+    use std::ffi::c_void;
+    const ERROR_ALREADY_EXISTS: i32 = 183;
+    const INFINITE: u32 = u32::MAX;
+    const WAIT_OBJECT_0: u32 = 0;
+    const ASFW_ANY: u32 = u32::MAX;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn CreateEventW(
+            attributes: *const c_void,
+            manual_reset: i32,
+            initial_state: i32,
+            name: *const u16,
+        ) -> *mut c_void;
+        fn SetEvent(event: *mut c_void) -> i32;
+        fn WaitForSingleObject(handle: *mut c_void, millis: u32) -> u32;
+    }
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn AllowSetForegroundWindow(process_id: u32) -> i32;
+    }
+
+    // A named event in this user's session. Windows removes it when the last process holding
+    // it ends, so a crash leaves nothing behind that would block the next start.
+    let name: Vec<u16> = "Local\\dev.glidesend.app.show".encode_utf16().chain([0]).collect();
+    // SAFETY: default security, auto-reset, not signalled; the name ends in NUL.
+    let event = unsafe { CreateEventW(std::ptr::null(), 0, 0, name.as_ptr()) };
+    if event.is_null() {
+        // Cannot tell whether another one runs: start as usual.
+        return true;
+    }
+    if std::io::Error::last_os_error().raw_os_error() == Some(ERROR_ALREADY_EXISTS) {
+        // This start has the foreground (the user just opened it); let the running GlideSend
+        // take it, then wake it.
+        // SAFETY: plain calls on the event this process holds.
+        unsafe {
+            AllowSetForegroundWindow(ASFW_ANY);
+            SetEvent(event);
+        }
+        return false;
+    }
+    // The handle stays open for the life of the process. A raw pointer cannot cross threads,
+    // its address can.
+    let event = event as usize;
+    let _ = std::thread::Builder::new().name("show-window".into()).spawn(move || {
+        // SAFETY: the handle is never closed, so it stays valid for this thread.
+        while unsafe { WaitForSingleObject(event as *mut c_void, INFINITE) } == WAIT_OBJECT_0 {
+            SHOW_WINDOW.notify_one();
+        }
+    });
+    true
+}
+
+/// Linux starts a new process each time the app is opened. This keeps one GlideSend per user:
+/// false means another one is running, which was asked to come forward, so this start should
+/// quit.
+#[cfg(target_os = "linux")]
+pub fn first_instance() -> bool {
+    use std::os::linux::net::SocketAddrExt;
+    use std::os::unix::net::{SocketAddr, UnixListener, UnixStream};
+
+    // SAFETY: getuid cannot fail.
+    let uid = unsafe { libc::getuid() };
+    // An abstract socket has no file: it goes when the process ends, so a crash leaves nothing
+    // behind that would block the next start. Any local user can reach one, so the name carries
+    // the user id and both ends check who is on the other side.
+    let Ok(addr) = SocketAddr::from_abstract_name(format!("dev.glidesend.app.show.{uid}")) else {
+        return true;
+    };
+    match UnixListener::bind_addr(&addr) {
+        Ok(listener) => {
+            let _ = std::thread::Builder::new().name("show-window".into()).spawn(move || {
+                for stream in listener.incoming().flatten() {
+                    if peer_uid(&stream) == Some(uid) {
+                        SHOW_WINDOW.notify_one();
+                    }
+                }
+            });
+            true
+        }
+        // Held already: when it is this user's GlideSend, connecting is the request to come
+        // forward. Held by someone else, it is not a GlideSend to give way to.
+        Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
+            !UnixStream::connect_addr(&addr).is_ok_and(|stream| peer_uid(&stream) == Some(uid))
+        }
+        Err(_) => true,
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod first_instance_tests {
+    #[test]
+    fn a_second_start_gives_way_to_the_first_one() {
+        assert!(super::first_instance(), "the first start runs");
+        assert!(!super::first_instance(), "a second start of the same user gives way");
+    }
+}
+
+/// The user id of the process at the other end of a local socket.
+#[cfg(target_os = "linux")]
+fn peer_uid(stream: &std::os::unix::net::UnixStream) -> Option<u32> {
+    use std::os::fd::AsRawFd;
+    let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
+    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    // SAFETY: cred and len describe a writable ucred of the size given, on an open socket.
+    let ok = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            (&mut cred as *mut libc::ucred).cast(),
+            &mut len,
+        )
+    } == 0;
+    ok.then_some(cred.uid)
+}
+
+/// The Windows clipboard, as Unicode text.
+#[cfg(windows)]
+mod win_clipboard {
+    use std::ffi::c_void;
+    const CF_UNICODETEXT: u32 = 13;
+    const GMEM_MOVEABLE: u32 = 0x2;
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn OpenClipboard(owner: isize) -> i32;
+        fn CloseClipboard() -> i32;
+        fn EmptyClipboard() -> i32;
+        fn SetClipboardData(format: u32, data: *mut c_void) -> *mut c_void;
+        fn GetClipboardData(format: u32) -> *mut c_void;
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GlobalAlloc(flags: u32, bytes: usize) -> *mut c_void;
+        fn GlobalLock(mem: *mut c_void) -> *mut c_void;
+        fn GlobalUnlock(mem: *mut c_void) -> i32;
+        fn GlobalFree(mem: *mut c_void) -> *mut c_void;
+    }
+
+    /// Holds the clipboard open; closes it when dropped.
+    struct Open;
+    impl Open {
+        fn new() -> Option<Self> {
+            // Another app may hold it for a moment.
+            for _ in 0..10 {
+                // SAFETY: no owner window; paired with CloseClipboard in Drop.
+                if unsafe { OpenClipboard(0) } != 0 {
+                    return Some(Open);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            None
+        }
+    }
+    impl Drop for Open {
+        fn drop(&mut self) {
+            // SAFETY: the clipboard was opened by `Open::new`.
+            unsafe { CloseClipboard() };
+        }
+    }
+
+    pub fn set(text: &str) -> bool {
+        let wide: Vec<u16> = text.encode_utf16().chain(Some(0)).collect();
+        let Some(_open) = Open::new() else {
+            return false;
+        };
+        // SAFETY: the memory is allocated for `wide`, filled while locked, and handed to the
+        // clipboard, which owns it once SetClipboardData succeeds (freed here otherwise).
+        unsafe {
+            if EmptyClipboard() == 0 {
+                return false;
+            }
+            let mem = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2);
+            if mem.is_null() {
+                return false;
+            }
+            let at = GlobalLock(mem).cast::<u16>();
+            if at.is_null() {
+                GlobalFree(mem);
+                return false;
+            }
+            std::ptr::copy_nonoverlapping(wide.as_ptr(), at, wide.len());
+            GlobalUnlock(mem);
+            if SetClipboardData(CF_UNICODETEXT, mem).is_null() {
+                GlobalFree(mem);
+                return false;
+            }
+        }
+        true
+    }
+
+    pub fn get() -> Option<String> {
+        let _open = Open::new()?;
+        // SAFETY: the clipboard is open; the handle stays the clipboard's; the text is read up
+        // to its NUL while locked.
+        unsafe {
+            let mem = GetClipboardData(CF_UNICODETEXT);
+            if mem.is_null() {
+                return None;
+            }
+            let at = GlobalLock(mem).cast::<u16>();
+            if at.is_null() {
+                return None;
+            }
+            let mut len = 0;
+            while *at.add(len) != 0 {
+                len += 1;
+            }
+            let text = String::from_utf16_lossy(std::slice::from_raw_parts(at, len));
+            GlobalUnlock(mem);
+            Some(text)
+        }
     }
 }
 
@@ -1150,9 +1403,22 @@ pub fn clipboard_text() -> Option<String> {
         let text = String::from_utf8(out.stdout).ok()?;
         (out.status.success() && !text.trim().is_empty()).then_some(text)
     }
-    #[cfg(not(any(target_os = "android", target_os = "macos")))]
+    #[cfg(windows)]
     {
-        None
+        win_clipboard::get().filter(|text| !text.trim().is_empty())
+    }
+    #[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
+    {
+        let tools: [(&str, &[&str]); 3] = [
+            ("wl-paste", &["--no-newline"]),
+            ("xclip", &["-selection", "clipboard", "-o"]),
+            ("xsel", &["--clipboard", "--output"]),
+        ];
+        tools.iter().find_map(|(tool, args)| {
+            let out = std::process::Command::new(tool).args(*args).output().ok()?;
+            let text = String::from_utf8(out.stdout).ok()?;
+            (out.status.success() && !text.trim().is_empty()).then_some(text)
+        })
     }
 }
 
@@ -1178,10 +1444,35 @@ pub fn open_link(text: &str) -> bool {
     {
         std::process::Command::new("open").arg(url).status().is_ok_and(|s| s.success())
     }
-    #[cfg(not(any(target_os = "android", target_os = "macos")))]
+    #[cfg(windows)]
     {
-        let _ = url;
-        false
+        // ShellExecute opens it in the default browser; no command line is parsed.
+        #[link(name = "shell32")]
+        unsafe extern "system" {
+            fn ShellExecuteW(
+                hwnd: isize,
+                op: *const u16,
+                file: *const u16,
+                params: *const u16,
+                dir: *const u16,
+                show: i32,
+            ) -> isize;
+        }
+        let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+        let (op, file) = (wide("open"), wide(url));
+        // SAFETY: both strings are NUL-terminated UTF-16 that live through the call.
+        let code =
+            unsafe { ShellExecuteW(0, op.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), 1) };
+        code > 32
+    }
+    #[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(url)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .is_ok()
     }
 }
 
@@ -1594,6 +1885,28 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnBatch
     from_picker: jni::sys::jboolean,
 ) {
     finish_batch(from_picker != 0);
+}
+
+/// A text or a link another app shared to GlideSend: it waits on the Devices page for a device
+/// as a message, as shared files do.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnSharedText<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    text: jni::objects::JString<'local>,
+) {
+    let Ok(text) = env.get_string(&text).map(String::from) else {
+        clear_java_exception(&env);
+        return;
+    };
+    if text.trim().is_empty() {
+        return;
+    }
+    if let Ok(mut guard) = hub().lock() {
+        let files = vec![QueuedFile::new(FileSource::from_text_message(text))];
+        deliver(&mut guard, PickedBatch { from_picker: false, files, paths: Vec::new() });
+    }
 }
 
 /// Android keeps received photos and videos in the gallery when asked (LocalSend's "Save media

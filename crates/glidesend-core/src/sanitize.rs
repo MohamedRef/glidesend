@@ -1,6 +1,46 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+/// A name another device chose (its alias, its model, a file's name), cleaned for showing
+/// before the user decides anything about it:
+/// - control characters, bidi overrides and isolates ("Invoice\u{202E}fdp.exe" reads as
+///   "Invoiceexe.pdf"), and invisible characters (zero-width space, word joiner, BOM) go;
+/// - a run of spaces of any kind becomes one ("Invoice.pdf" and 150 em spaces push ".exe" out
+///   of sight);
+/// - it is cut to `max_chars`.
+///
+/// The joiners some scripts and emoji need (U+200C, U+200D) and the plain direction marks stay.
+pub fn shown_name(name: &str, max_chars: usize) -> String {
+    let mut out = String::with_capacity(name.len().min(max_chars * 4));
+    let mut space = false;
+    let mut count = 0;
+    for ch in name.chars() {
+        let hidden = ch.is_control()
+            || matches!(ch, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{200b}' | '\u{2060}' | '\u{feff}');
+        if hidden {
+            continue;
+        }
+        if ch.is_whitespace() || ch == '\u{3164}' || ch == '\u{115f}' || ch == '\u{1160}' {
+            space = true;
+            continue;
+        }
+        if space && !out.is_empty() {
+            out.push(' ');
+            count += 1;
+        }
+        space = false;
+        if count >= max_chars {
+            break;
+        }
+        out.push(ch);
+        count += 1;
+    }
+    out
+}
+
+/// The longest alias or model shown, in characters.
+pub const ALIAS_CHARS: usize = 64;
+
 fn sanitize_single_segment(segment: &str) -> Option<String> {
     let trimmed_input = segment.trim();
     if trimmed_input.is_empty() || trimmed_input == "." || trimmed_input == ".." {
@@ -12,6 +52,10 @@ fn sanitize_single_segment(segment: &str) -> Option<String> {
             '\0'..='\x1f' | '\x7f' | '<' | '>' | ':' | '"' | '|' | '?' | '*' => '_',
             // C1 controls, and the bidi controls that can make "exe.txt" read as "txt.exe".
             '\u{80}'..='\u{9f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => '_',
+            // Invisible characters, and spaces other than the plain one, that can pad a name
+            // until its real extension is out of sight.
+            '\u{200b}' | '\u{2060}' | '\u{feff}' | '\u{3164}' | '\u{115f}' | '\u{1160}' => '_',
+            c if c.is_whitespace() && c != ' ' => ' ',
             _ => ch,
         })
         .collect();
@@ -47,12 +91,18 @@ fn fit_name(name: &str) -> String {
 }
 
 /// `CON`, `NUL`, `COM1`... (with or without an extension) cannot be created on Windows.
+/// Device names Windows keeps, with or without an extension: CON, PRN, AUX, NUL, and COM or
+/// LPT followed by a digit 0–9 or a superscript ¹ ² ³.
 fn is_windows_reserved(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or(name).trim_end().to_ascii_uppercase();
-    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
-            && stem.len() == 4
-            && matches!(stem.as_bytes()[3], b'1'..=b'9'))
+    if matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") {
+        return true;
+    }
+    let Some(port) = stem.strip_prefix("COM").or_else(|| stem.strip_prefix("LPT")) else {
+        return false;
+    };
+    let mut rest = port.chars();
+    matches!((rest.next(), rest.next()), (Some('0'..='9' | '¹' | '²' | '³'), None))
 }
 
 /// Sanitizes a single leaf filename against path traversal (`../`, `\`, control chars)
@@ -100,10 +150,21 @@ pub fn split_stem_and_ext(safe_name: &str) -> (&str, &str) {
 /// `panic = "abort"`).
 pub fn resolve_non_colliding_path(dest_dir: &Path, raw_file_name: &str) -> io::Result<PathBuf> {
     let rel = sanitize_relative_path(raw_file_name);
-    let parent = match rel.parent() {
-        Some(p) if !p.as_os_str().is_empty() => dest_dir.join(p),
-        _ => dest_dir.to_path_buf(),
-    };
+    // A folder of the transfer whose name a file here has already goes in "name (1)" (or the
+    // next free one): every file of that folder resolves to the same one, since the first
+    // makes it a folder.
+    let mut parent = dest_dir.to_path_buf();
+    for part in rel.parent().into_iter().flat_map(Path::components) {
+        let name = part.as_os_str().to_string_lossy().into_owned();
+        let mut next = parent.join(&name);
+        if next.exists() && !next.is_dir() {
+            next = (1..=10_000u32)
+                .map(|n| parent.join(format!("{name} ({n})")))
+                .find(|candidate| !candidate.exists() || candidate.is_dir())
+                .ok_or_else(|| io::Error::other("no free folder name"))?;
+        }
+        parent = next;
+    }
     if !parent.starts_with(dest_dir) {
         return Err(escaped());
     }
@@ -198,5 +259,47 @@ mod tests {
         assert_eq!(first, dir.join("a/b.txt"));
         assert_eq!(second, dir.join("a/b (1).txt"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod shown_name_tests {
+    use super::shown_name;
+
+    #[test]
+    fn a_name_cannot_hide_its_real_extension() {
+        assert_eq!(shown_name("Invoice\u{202e}fdp.exe", 200), "Invoicefdp.exe");
+        let padded = format!("Invoice.pdf{}.exe", "\u{2003}".repeat(150));
+        assert_eq!(shown_name(&padded, 200), "Invoice.pdf .exe");
+        assert_eq!(shown_name("Mo\u{200b}m's  phone\n", 64), "Mom's phone");
+        assert_eq!(shown_name("صورة العيلة.jpg", 200), "صورة العيلة.jpg");
+        assert_eq!(shown_name("👨\u{200d}👩\u{200d}👧 trip.zip", 200), "👨\u{200d}👩\u{200d}👧 trip.zip");
+        assert_eq!(shown_name(&"a".repeat(100), 64).chars().count(), 64);
+    }
+
+    #[test]
+    fn a_folder_whose_name_a_file_has_goes_beside_it() {
+        let dest = std::env::temp_dir().join(format!("ss_clash_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dest).unwrap();
+        std::fs::write(dest.join("Trip"), b"a file").unwrap();
+        let first = super::resolve_non_colliding_path(&dest, "Trip/Day 1/a.jpg").unwrap();
+        assert_eq!(first, dest.join("Trip (1)/Day 1/a.jpg"));
+        std::fs::write(&first, b"a").unwrap();
+        let second = super::resolve_non_colliding_path(&dest, "Trip/b.jpg").unwrap();
+        assert_eq!(second, dest.join("Trip (1)/b.jpg"), "the same folder for the whole transfer");
+        assert_eq!(std::fs::read(dest.join("Trip")).unwrap(), b"a file", "the file is untouched");
+    }
+
+    #[test]
+    fn every_name_windows_keeps_is_renamed() {
+        for name in ["COM0.txt", "lpt0", "COM¹.log", "lpt³", "nul.tar.gz", "Com9"] {
+            assert!(super::sanitize_file_name(name).starts_with('_'), "{name}");
+        }
+        for name in ["COM10.txt", "COMPUTER.txt", "LPT", "console.log"] {
+            assert!(!super::sanitize_file_name(name).starts_with('_'), "{name}");
+        }
+        let padded = format!("Invoice.pdf{}.exe", "\u{2003}".repeat(3));
+        assert_eq!(super::sanitize_file_name(&padded), "Invoice.pdf   .exe");
+        assert_eq!(super::sanitize_file_name("a\u{200b}b.txt"), "a_b.txt");
     }
 }

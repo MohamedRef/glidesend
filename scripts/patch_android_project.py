@@ -18,7 +18,7 @@ Automatically patches Dioxus's generated Android Gradle project (`MainActivity.k
 - Saving received files to a folder the user picks (`SaveFolder`): `pickGlideSendSaveFolder` /
   `glideSendSaveFolderAnswer`, and the file work Rust does there through the folder's document
   provider (`glideSendSaveFolderUsable`, `keepOnlyGlideSendSaveFolder`, `glideSendDocCreate`,
-  `glideSendDocRename`, `glideSendDocRemove`, `glideSendDocList`, `glideSendDocFree`)
+  `glideSendDocRename`, `glideSendDocRemove`, `glideSendDocOpen`, `glideSendDocList`, `glideSendDocFree`)
 - Sharing the app itself (`shareGlideSendApp` / `glideSendAppShareAnswer`, `AppSharer`): its own
   APK copied to the cache and offered to the system share sheet through a `FileProvider`
 - `versionCode` worked out from the Gradle project’s `versionName` (MAJOR.MINOR.PATCH):
@@ -78,6 +78,7 @@ PROGUARD_RULES = """
     public java.lang.String glideSendDocCreate(java.lang.String, java.lang.String);
     public java.lang.String glideSendDocRename(java.lang.String, java.lang.String, java.lang.String);
     public java.lang.String glideSendDocRemove(java.lang.String, java.lang.String);
+    public java.lang.String glideSendDocOpen(java.lang.String, java.lang.String);
     public java.lang.String glideSendDocList(java.lang.String);
     public java.lang.String glideSendCopyLongText(java.lang.String);
     public java.lang.String glideSendNotify(java.lang.String, java.lang.String, java.lang.String, java.lang.String);
@@ -523,6 +524,8 @@ def patch_main_activity(main_kt_path: Path) -> None:
     fun glideSendDocRename(tree: String, from: String, to: String): String = SaveFolder.rename(this, tree, from, to)
 
     fun glideSendDocRemove(tree: String, path: String): String = SaveFolder.remove(this, tree, path)
+
+    fun glideSendDocOpen(tree: String, path: String): String = SaveFolder.open(this, tree, path)
 
     fun glideSendDocList(tree: String): String = SaveFolder.list(this, tree)
 

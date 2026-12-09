@@ -11,6 +11,7 @@ mod platform;
 mod savefolder;
 mod scanner;
 mod state;
+mod trash;
 mod ui;
 mod whatsnew;
 
@@ -93,6 +94,12 @@ fn main() {
 
     #[cfg(feature = "desktop")]
     {
+        // One GlideSend at a time on Windows and Linux: opening it again brings the running one
+        // forward.
+        #[cfg(any(windows, target_os = "linux"))]
+        if !crate::platform::first_instance() {
+            return;
+        }
         use dioxus::desktop::{LogicalSize, WindowBuilder};
         let window = WindowBuilder::new()
             .with_title("GlideSend")
@@ -103,7 +110,8 @@ fn main() {
         // Files the system opens in GlideSend: Finder's Share menu (through the share
         // extension) and Open With. They can come before the app is up, even as what starts it.
         // Whether the window is in front decides whether news comes as a notification.
-        let config = shell_config().with_window(window).with_custom_event_handler(|event, _| {
+        #[allow(unused_mut)]
+        let mut config = shell_config().with_window(window).with_custom_event_handler(|event, _| {
             use dioxus::desktop::tao::event::{Event, WindowEvent};
             match event {
                 Event::Opened { urls } => crate::platform::hand_off_opened(
@@ -115,11 +123,31 @@ fn main() {
                 _ => {}
             }
         });
+        #[cfg(any(windows, target_os = "linux"))]
+        if let Some(icon) = window_icon() {
+            config = config.with_icon(icon);
+        }
         dioxus::LaunchBuilder::new().with_cfg(config).launch(App);
     }
 
     #[cfg(not(feature = "desktop"))]
     dioxus::LaunchBuilder::new().with_cfg(shell_config()).launch(App);
+}
+
+/// GlideSend's icon for the title bar, and for the taskbar on Windows and the window list on Linux.
+/// Without one, Dioxus shows its own logo there. A Mac takes the icon from the app bundle.
+#[cfg(all(feature = "desktop", any(windows, target_os = "linux")))]
+fn window_icon() -> Option<dioxus::desktop::tao::window::Icon> {
+    let png = include_bytes!("../icons/128x128@2x.png");
+    let mut reader = png::Decoder::new(std::io::Cursor::new(&png[..])).read_info().ok()?;
+    let mut rgba = vec![0; reader.output_buffer_size()?];
+    let frame = reader.next_frame(&mut rgba).ok()?;
+    // The file is 8-bit RGBA, which is what the window takes.
+    if frame.color_type != png::ColorType::Rgba || frame.bit_depth != png::BitDepth::Eight {
+        return None;
+    }
+    rgba.truncate(frame.buffer_size());
+    dioxus::desktop::tao::window::Icon::from_rgba(rgba, frame.width, frame.height).ok()
 }
 
 /// Picks the TCP port to receive on: 53317 when free, else the next free one. Another
@@ -187,6 +215,19 @@ fn App() -> Element {
             if taps.changed().await.is_err() {
                 break;
             }
+        }
+    });
+
+    // GlideSend opened again on Windows or Linux: the second start quit, and this window comes
+    // forward.
+    #[cfg(all(feature = "desktop", any(windows, target_os = "linux")))]
+    use_future(move || async move {
+        loop {
+            crate::platform::SHOW_WINDOW.notified().await;
+            let window = dioxus::desktop::window();
+            window.set_minimized(false);
+            window.set_visible(true);
+            window.set_focus();
         }
     });
 

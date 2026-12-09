@@ -38,6 +38,16 @@ pub fn store(config_dir: &Path, picked: Option<&Picked>) {
     save_pref(config_dir, PREF, &value);
 }
 
+/// Opens a received file for reading: through the picked folder it was saved in when that is a
+/// document tree (Android lets an app read those only through it), else by path.
+pub fn open_saved(path: &Path, folders: &[Picked]) -> std::io::Result<std::fs::File> {
+    let tree = folders.iter().find(|f| f.tree.is_some() && path.starts_with(&f.dir));
+    match tree {
+        Some(picked) => folder(&picked.dir, picked.tree.as_deref()).open(path),
+        None => std::fs::File::open(path),
+    }
+}
+
 /// Where files go: `dir`, through the document tree `tree` when there is one.
 pub fn folder(dir: &Path, tree: Option<&str>) -> Folder {
     Folder { dir: dir.to_path_buf(), documents: documents(tree) }
@@ -170,6 +180,19 @@ impl DocumentFolder for Documents {
 
     fn remove(&self, path: &Path) -> std::io::Result<()> {
         self.call("glideSendDocRemove", &[path], "delete a file").map(|_| ())
+    }
+
+    fn open(&self, path: &Path) -> std::io::Result<std::fs::File> {
+        use std::os::fd::FromRawFd;
+        let fd: i32 = self
+            .call("glideSendDocOpen", &[path], "open a file")?
+            .parse()
+            .map_err(|_| std::io::Error::other("the save folder gave no file"))?;
+        if fd < 0 {
+            return Err(std::io::Error::other("the save folder gave no file"));
+        }
+        // SAFETY: SaveFolder.kt detached this descriptor for us (`detachFd`); nothing else owns it.
+        Ok(unsafe { std::fs::File::from_raw_fd(fd) })
     }
 
     fn files(&self) -> std::io::Result<Vec<(PathBuf, std::time::SystemTime)>> {

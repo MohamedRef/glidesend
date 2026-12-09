@@ -1,0 +1,2 @@
+• Windows: opening GlideSend again brings its open window forward instead of starting a second copy.
+• Windows: the app shows the GlideSend icon in File Explorer.

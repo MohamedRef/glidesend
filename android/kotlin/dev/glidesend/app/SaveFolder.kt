@@ -144,6 +144,14 @@ class SaveFolder(private val activity: ComponentActivity) {
             pathOf(DocumentsContract.getDocumentId(named)) ?: ""
         }
 
+        /** A read-only descriptor for the file at `path`, which Rust then owns. */
+        fun open(context: Context, tree: String, path: String): String = attempt("open $path") {
+            val uri = Uri.parse(tree)
+            val doc = DocumentsContract.buildDocumentUriUsingTree(uri, docId(uri, path) ?: return@attempt "")
+            val pfd = context.contentResolver.openFileDescriptor(doc, "r") ?: return@attempt ""
+            pfd.detachFd().toString()
+        }
+
         fun remove(context: Context, tree: String, path: String): String = attempt("remove $path") {
             val uri = Uri.parse(tree)
             val doc = DocumentsContract.buildDocumentUriUsingTree(uri, docId(uri, path) ?: return@attempt "")

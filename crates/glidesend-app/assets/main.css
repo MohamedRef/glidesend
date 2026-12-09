@@ -933,6 +933,49 @@ button:disabled {
   font-weight: 400;
 }
 
+/* A tick box in a dialog ("also delete the files"): the whole row toggles it. */
+.check-row {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+  text-align: start;
+  font: inherit;
+}
+
+.check-box {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 4px;
+  border: 2px solid var(--on-surface-variant);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.check-box.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.check-sub {
+  color: var(--on-surface-variant);
+  font-size: 14px;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
@@ -954,7 +997,8 @@ button:disabled {
   height: 100%;
   border-radius: 5px;
   background: var(--primary);
-  transition: width 250ms linear;
+  /* No transition: progress changes several times a second, and each change would start a
+     new animation that keeps the screen redrawing (and the GPU awake) between updates. */
 }
 
 /* Where a transfer that stopped got to. */
@@ -2071,6 +2115,12 @@ button:disabled {
 .bubble-actions .text-btn {
   height: 34px;
   padding: 0 10px;
+}
+
+/* Delete: an icon alone, the last of the row. */
+.bubble-actions .text-btn.icon-only {
+  width: 40px;
+  padding: 0;
 }
 
 .composer {

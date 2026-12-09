@@ -349,9 +349,9 @@ impl GlideSendClient {
         }
         let info: InfoResponseDto = resp.json().await.ok()?;
         Some(PeerDevice {
-            alias: info.alias,
+            alias: crate::model::shown_alias(&info.alias),
             version: info.version,
-            device_model: info.device_model,
+            device_model: info.device_model.as_deref().map(crate::model::shown_alias),
             device_type: info.device_type,
             fingerprint: info.fingerprint,
             ip,

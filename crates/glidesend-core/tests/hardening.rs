@@ -1042,3 +1042,101 @@ async fn a_scan_does_not_take_a_borrowed_fingerprint() {
     let client = GlideSendClient::new(TransferTuningConfig::default(), Some(mac)).unwrap();
     assert!(client.probe(IpAddr::V4(Ipv4Addr::LOCALHOST), port, Duration::from_secs(2)).await.is_none());
 }
+
+/// One device cannot pile up prompts: while its request waits for the user, a second one from
+/// the same address is turned away (409), and the address is free again once the first is
+/// answered. A message too long for a request is refused (413).
+#[tokio::test]
+async fn one_address_has_one_request_waiting_and_messages_are_capped() {
+    use glidesend_core::server::MAX_PREVIEW_BYTES;
+
+    let port = free_port();
+    let (events_tx, mut events) = tokio::sync::mpsc::unbounded_channel();
+    let server = GlideSendServer::new(
+        ServerConfig {
+            bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port),
+            destination_dir: tmpdir("one-prompt"),
+            documents: None,
+            self_info: reg("srv", port, ProtocolType::Http, "srvfp"),
+            pin: None,
+            auto_accept: false,
+            tuning: TransferTuningConfig::default(),
+            tls_identity: None,
+            session_idle_timeout: Duration::from_secs(60),
+        },
+        events_tx,
+    );
+    let serving = server.clone();
+    tokio::spawn(async move {
+        let _ = serving.serve().await;
+    });
+    tokio::time::sleep(Duration::from_millis(250)).await;
+
+    let first = tokio::spawn(prepare(port, 10, None));
+    let answer = loop {
+        match events.recv().await.unwrap() {
+            ServerEvent::IncomingTransferRequest { decision_tx, .. } => break decision_tx,
+            _ => continue,
+        }
+    };
+    assert_eq!(prepare(port, 10, None).await.status(), 409, "a second prompt while one waits");
+    let _ = answer.send(glidesend_core::IncomingSessionDecision::Reject);
+    assert_eq!(first.await.unwrap().status(), 403);
+
+    // Answered: the address may ask again.
+    let again = tokio::spawn(prepare(port, 10, None));
+    let answer = loop {
+        match events.recv().await.unwrap() {
+            ServerEvent::IncomingTransferRequest { decision_tx, .. } => break decision_tx,
+            _ => continue,
+        }
+    };
+    let _ = answer.send(glidesend_core::IncomingSessionDecision::Reject);
+    assert_eq!(again.await.unwrap().status(), 403);
+
+    let mut files = HashMap::new();
+    files.insert(
+        "m".to_string(),
+        FileDto {
+            id: "m".into(),
+            file_name: "message.txt".into(),
+            size: (MAX_PREVIEW_BYTES + 1) as u64,
+            file_type: "text/plain".into(),
+            sha256: None,
+            preview: Some("x".repeat(MAX_PREVIEW_BYTES + 1)),
+            modified: None,
+        },
+    );
+    let long = http()
+        .post(format!("http://127.0.0.1:{port}/api/localsend/v2/prepare-upload"))
+        .json(&PrepareUploadRequestDto { info: reg("sender", 1, ProtocolType::Http, "x"), files })
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(long.status(), 413);
+}
+
+/// The answer to a file's last bytes can be lost on the way; its sender then sends the file
+/// again. That upload is answered OK, not refused as if the transfer had been declined, and the
+/// file is not saved twice. A wrong token is still refused.
+#[tokio::test]
+async fn a_file_sent_again_after_a_lost_answer_is_taken_as_done() {
+    let dest = tmpdir("sent-again");
+    let (_srv, port, _) = start(dest.clone(), None, ProtocolType::Http).await;
+    let session: serde_json::Value = prepare(port, 10, None).await.json().await.unwrap();
+    let url = |token: &str| {
+        format!(
+            "http://127.0.0.1:{port}/api/localsend/v2/upload?sessionId={}&fileId=f1&token={token}",
+            session["sessionId"].as_str().unwrap()
+        )
+    };
+    let token = session["files"]["f1"].as_str().unwrap();
+    let first = http().post(url(token)).body(vec![7u8; 10]).send().await.unwrap();
+    assert_eq!(first.status(), 200);
+    let again = http().post(url(token)).body(vec![7u8; 10]).send().await.unwrap();
+    assert_eq!(again.status(), 200, "the same file again, after its session ended");
+    let wrong = http().post(url(&"0".repeat(token.len()))).body(vec![7u8; 10]).send().await.unwrap();
+    assert_eq!(wrong.status(), 403);
+    let saved: Vec<_> = std::fs::read_dir(&dest).unwrap().flatten().collect();
+    assert_eq!(saved.len(), 1, "{saved:?}");
+}

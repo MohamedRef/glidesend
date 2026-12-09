@@ -145,7 +145,8 @@ impl TransferFile {
     pub fn from_dto(f: &FileDto) -> Self {
         Self {
             id: f.id.clone(),
-            name: f.file_name.clone(),
+            // Shown before the user accepts: no hidden characters that fake the extension.
+            name: glidesend_core::sanitize::shown_name(&f.file_name, 255),
             size: f.size,
             transferred: 0,
             finished: false,
@@ -576,6 +577,10 @@ pub struct AppState {
     pub heard: HashMap<String, Instant>,
     /// Every device sent to or received from, with its last known address, by fingerprint.
     pub contacts: HashMap<String, PeerDevice>,
+    /// Devices that have proven their fingerprint with their certificate at least once: a
+    /// later request that claims one of them without proof is shown as not verified. Devices
+    /// that never prove it (apps that send without a certificate) are not marked.
+    pub proven_once: HashSet<String>,
     /// Claims (an announcement, a registration, a plain-HTTP answer) that would move or change
     /// a device known by its certificate: each is asked, over a connection pinned to that
     /// certificate, before it is believed (see [`AppState::claim`]).
@@ -686,6 +691,7 @@ impl AppState {
             to_prove: Vec::new(),
             proof_asked: HashMap::new(),
             contacts: HashMap::new(),
+            proven_once: HashSet::new(),
             queue: Vec::new(),
             web_share_active: false,
             transfers: Vec::new(),
@@ -852,11 +858,14 @@ impl AppState {
     pub fn note_sender(&mut self, peer: PeerDevice, proven: bool) -> bool {
         let favorite = self.is_favorite(&peer.fingerprint);
         let known = favorite || self.contacts.contains_key(&peer.fingerprint);
+        if proven {
+            self.proven_once.insert(peer.fingerprint.clone());
+        }
         if proven || !known {
             self.remember(peer);
             return false;
         }
-        favorite
+        favorite || self.proven_once.contains(&peer.fingerprint)
     }
 
     /// Remembers a device that sent or was sent to, with its newest address.
@@ -1409,7 +1418,16 @@ impl AppState {
         let presence: Vec<PresenceEvent> =
             kept[kept.len().saturating_sub(HISTORY_LIMIT)..].iter().map(|e| (*e).clone()).collect();
         let me = self.my_presence.clone();
-        serde_json::to_string(&StoredHistory { version: 1, contacts, transfers, links, presence, me })
+        let mut proven: Vec<String> = contacts
+            .iter()
+            .map(|c| &c.fingerprint)
+            .chain(self.favorites.keys())
+            .filter(|key| self.proven_once.contains(*key))
+            .cloned()
+            .collect();
+        proven.sort_unstable();
+        proven.dedup();
+        serde_json::to_string(&StoredHistory { version: 1, contacts, transfers, links, presence, me, proven })
             .unwrap_or_default()
     }
 
@@ -1421,6 +1439,7 @@ impl AppState {
         for c in history.contacts {
             self.contacts.entry(c.fingerprint.clone()).or_insert(c);
         }
+        self.proven_once.extend(history.proven);
         self.link_events.extend(history.links);
         self.presence_events.extend(history.presence);
         self.my_presence.extend(history.me);
@@ -1446,6 +1465,48 @@ impl AppState {
         let keep =
             self.is_favorite(key) || self.is_trusted(key) || self.transfers.iter().any(|t| t.peer == key);
         !keep && self.contacts.remove(key).is_some()
+    }
+
+    /// Deletes the message `id` from its chat, unless it is still moving or waiting for an
+    /// answer. Returns it.
+    pub fn delete_transfer(&mut self, id: u64) -> Option<Transfer> {
+        let at = self.transfers.iter().position(|t| t.id == id && !t.status.is_active())?;
+        Some(self.transfers.remove(at))
+    }
+
+    /// The files these messages received and saved on this device, each with how many folders
+    /// above it its transfer made ("Trip/Day 1/a.jpg" made 2), and their bytes. What was sent is
+    /// the user's own originals, and never among them.
+    pub fn received_files<'a>(
+        transfers: impl IntoIterator<Item = &'a Transfer>,
+    ) -> (Vec<(PathBuf, usize)>, u64) {
+        let mut files = Vec::new();
+        let mut bytes = 0;
+        for t in transfers.into_iter().filter(|t| t.direction == TransferDirection::Receiving) {
+            for f in &t.files {
+                if let Some(path) = &f.saved_path {
+                    let depth =
+                        f.name.split(['/', '\\']).filter(|part| !part.is_empty()).count().saturating_sub(1);
+                    files.push((path.clone(), depth));
+                    bytes += f.size;
+                }
+            }
+        }
+        (files, bytes)
+    }
+
+    /// The save folders received files may be in (see [`crate::trash::discard`]): the usual one
+    /// and those picked for single requests.
+    pub fn save_folders(&self) -> Vec<crate::savefolder::Picked> {
+        let mut folders: Vec<crate::savefolder::Picked> = self.save_folder.iter().cloned().collect();
+        for t in &self.transfers {
+            if let Some((picked, _)) = &t.save_to {
+                if !folders.contains(picked) {
+                    folders.push(picked.clone());
+                }
+            }
+        }
+        folders
     }
 
     /// Deletes the chats with `keys` from the list: their finished messages (the files stay
@@ -1580,6 +1641,9 @@ struct StoredHistory {
     /// "You joined" and "You left" (added in 0.5.20).
     #[serde(default)]
     me: Vec<PresenceEvent>,
+    /// The devices kept that have proven their certificate (added in 0.5.34).
+    #[serde(default)]
+    proven: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -2018,6 +2082,23 @@ mod tests {
         let mut restarted = fresh_state();
         restarted.load_history(&st.history_json());
         assert!(restarted.transfers.iter().any(|t| t.peer == "aa" && t.unverified));
+    }
+
+    /// A contact that once proved its certificate is marked, like a favorite, when a request
+    /// claims it without proof, after a restart too. One that never proved it is not.
+    #[test]
+    fn a_contact_that_proved_itself_once_is_not_claimed_quietly() {
+        use super::{TransferDirection, TransferStatus};
+        let mut st = fresh_state();
+        st.remember(device("Phone", "cc", 12));
+        assert!(!st.note_sender(device("Impostor", "cc", 66), false), "never proven: not marked");
+        assert!(!st.note_sender(device("Phone", "cc", 12), true));
+        assert!(st.note_sender(device("Impostor", "cc", 66), false));
+        st.add_transfer(TransferDirection::Receiving, "cc".into(), Vec::new(), TransferStatus::Done);
+        let mut restarted = fresh_state();
+        restarted.load_history(&st.history_json());
+        assert!(restarted.note_sender(device("Impostor", "cc", 66), false));
+        assert_eq!(restarted.device("cc").map(|d| d.alias.as_str()), Some("Phone"));
     }
 
     #[test]
@@ -2544,5 +2625,60 @@ mod tests {
         assert_eq!(names, ["beta", "zed"]);
         let keys: Vec<String> = st.forward_targets("nobody").into_iter().map(|(key, ..)| key).collect();
         assert_eq!(keys, ["a", "b", "z"]);
+    }
+
+    /// A finished message can be deleted, one still moving or waiting cannot. Only what was
+    /// received and saved here is offered for deleting from this device, with the folders a
+    /// received folder made above each file; what was sent never is.
+    #[test]
+    fn a_deleted_message_offers_only_the_files_it_received() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        let file = |name: &str, size: u64, saved: Option<&str>| TransferFile {
+            id: name.into(),
+            name: name.into(),
+            size,
+            transferred: size,
+            finished: true,
+            saved_path: saved.map(PathBuf::from),
+            text: None,
+        };
+        let mut st = fresh_state();
+        let got = st.add_transfer(
+            TransferDirection::Receiving,
+            "phone".into(),
+            vec![
+                file("Trip/Day 1/a.jpg", 4, Some("/dl/Trip/Day 1/a.jpg")),
+                file("b.pdf", 6, Some("/dl/b.pdf")),
+                file("skipped.bin", 9, None),
+            ],
+            TransferStatus::Done,
+        );
+        let sent = st.add_transfer(
+            TransferDirection::Sending,
+            "phone".into(),
+            vec![file("mine.mov", 50, Some("/Users/me/mine.mov"))],
+            TransferStatus::Done,
+        );
+        let moving = st.add_transfer(
+            TransferDirection::Receiving,
+            "phone".into(),
+            vec![file("c", 1, None)],
+            TransferStatus::Running,
+        );
+
+        let (files, bytes) = AppState::received_files(st.transfers.iter());
+        assert_eq!(
+            files,
+            vec![(PathBuf::from("/dl/Trip/Day 1/a.jpg"), 2), (PathBuf::from("/dl/b.pdf"), 0)],
+            "the sent original is never offered"
+        );
+        assert_eq!(bytes, 10);
+
+        assert!(st.delete_transfer(moving).is_none(), "still moving");
+        assert!(st.transfer(moving).is_some());
+        assert_eq!(st.delete_transfer(got).map(|t| t.files.len()), Some(3));
+        assert!(st.transfer(got).is_none());
+        assert!(st.delete_transfer(sent).is_some());
+        assert!(st.delete_transfer(sent).is_none(), "gone already");
     }
 }

@@ -25,6 +25,11 @@ pub trait DocumentFolder: Send + Sync + fmt::Debug {
     fn rename(&self, from: &Path, to: &Path) -> io::Result<PathBuf>;
     /// Deletes the file at `path`.
     fn remove(&self, path: &Path) -> io::Result<()>;
+    /// Opens the file at `path` for reading (a received file sent on, or a text copied). The
+    /// default reads by path.
+    fn open(&self, path: &Path) -> io::Result<File> {
+        File::open(path)
+    }
     /// The files directly in the folder, with when each last changed.
     fn files(&self) -> io::Result<Vec<(PathBuf, SystemTime)>>;
     /// Free bytes on the drive holding the folder, when known.
@@ -62,6 +67,14 @@ impl Folder {
             Some(documents) => documents.remove(path),
             None => std::fs::remove_file(path),
         };
+    }
+
+    /// Opens the received file at `path` for reading.
+    pub fn open(&self, path: &Path) -> io::Result<File> {
+        match &self.documents {
+            Some(documents) => documents.open(path),
+            None => File::open(path),
+        }
     }
 
     /// Gives the received file at `temp` its name: `file_name` as the sender sent it, with the
@@ -134,7 +147,34 @@ pub fn available_space(dir: &Path) -> Option<u64> {
     Some((st.f_bavail as u64).saturating_mul(st.f_frsize as u64))
 }
 
-#[cfg(not(unix))]
+/// Free bytes on the drive holding `dir` (or its nearest existing parent), for this user (a
+/// quota counts).
+#[cfg(windows)]
+pub fn available_space(dir: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetDiskFreeSpaceExW(
+            dir: *const u16,
+            free_to_caller: *mut u64,
+            total: *mut u64,
+            total_free: *mut u64,
+        ) -> i32;
+    }
+    let mut probe = dir;
+    while !probe.exists() {
+        probe = probe.parent()?;
+    }
+    let wide: Vec<u16> = probe.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut free = 0u64;
+    // SAFETY: `wide` is a NUL-terminated UTF-16 path; ULARGE_INTEGER is a u64; the totals may
+    // be null.
+    let ok =
+        unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
+    (ok != 0).then_some(free)
+}
+
+#[cfg(not(any(unix, windows)))]
 pub fn available_space(_dir: &Path) -> Option<u64> {
     None
 }

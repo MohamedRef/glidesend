@@ -221,8 +221,22 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
     fun handleIncomingShareIntent(intent: Intent?) {
         if (intent == null) return
         when (intent.action) {
-            Intent.ACTION_SEND -> extractSingleUri(intent)?.takeIf(::sharable)?.let {
-                handOffUris(listOf(it), fromPicker = false)
+            Intent.ACTION_SEND -> {
+                val uri = extractSingleUri(intent)
+                if (uri != null) {
+                    uri.takeIf(::sharable)?.let { handOffUris(listOf(it), fromPicker = false) }
+                } else {
+                    // A text or a link shared from another app: it waits for a device as a message.
+                    intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+                        ?.takeIf { it.isNotBlank() && it.length <= SHARED_TEXT_MAX }
+                        ?.let { text ->
+                            try {
+                                nativeOnSharedText(text)
+                            } catch (e: UnsatisfiedLinkError) {
+                                Log.w(TAG, "Native library missing", e)
+                            }
+                        }
+                }
             }
             Intent.ACTION_SEND_MULTIPLE -> handOffUris(extractMultipleUris(intent).filter(::sharable), fromPicker = false)
         }
@@ -416,6 +430,12 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
 
         @JvmStatic
         external fun nativeOnBatchDone(fromPicker: Boolean)
+
+        /** A shared text longer than this (in UTF-16 units) is not taken. */
+        private const val SHARED_TEXT_MAX = 1_000_000
+
+        @JvmStatic
+        external fun nativeOnSharedText(text: String)
 
         @JvmStatic
         external fun nativeOnMediaPicked(

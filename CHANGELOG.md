@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.5.36 (2026-12-09)
+
+Windows and Linux builds only.
+
+### Fixed
+
+- **The window shows GlideSend's icon** in its title bar, the Windows taskbar and the Linux
+  window list. It showed the Dioxus logo, the framework's default.
+- **Linux runs one GlideSend at a time**, as Windows does since 0.5.35: opening it again brings
+  the open window forward. Only the same user's GlideSend is asked; another user's is left alone.
+
+## 0.5.35 (2026-12-09)
+
+A Windows build only.
+
+### Fixed
+
+- **Windows runs one GlideSend at a time.** Opening it again brings the open window forward,
+  also when it is minimized, instead of starting a second copy beside it.
+- **The Windows app has GlideSend's icon** in File Explorer and its version in the file's
+  Properties. It had a blank icon when built on a Mac.
+
+## 0.5.34 (2026-12-09)
+
+### Added
+
+- **Delete a message from a chat, and the files it brought if you want.** Every finished message
+  has a delete button (an icon). For a message you received, the dialog offers to delete its
+  saved files from this device too, unticked until you tick it, with their size: on a Mac and
+  Linux they go to the Trash, on Windows to the Recycle Bin, on Android they are deleted for
+  good (the dialog says which). Folders a received folder made go with its files when they are
+  left empty. For a message you sent, only the chat entry goes: the files you sent are your
+  originals and are never touched. Deleting whole chats offers the same tick box for the files
+  received in them, and a line afterwards says what went.
+- **Text or a link shared to GlideSend from another Android app** now waits for a device as a
+  message, as shared files do. It did nothing before.
+
+### Security and privacy
+
+- **A device that may be pretending is marked.** A device that once proved who it is (favorite
+  or not) is remembered; another device claiming its name without proof shows *Not verified*,
+  and auto-copy takes texts only from devices that proved themselves.
+- **Floods are capped.** One waiting request per address, a 256 KiB cap on what a request may
+  show, at most 30 messages a minute from one address without asking, a PIN lockout across all
+  addresses after 30 wrong PINs in 5 minutes, and an upload that stalls for a minute is closed.
+  Discovery answers each address at most once in 30 seconds.
+- **Fast Mode sends what is waiting only to the first device that joins.**
+- **Names cannot hide what they are.** Device and file names lose hidden direction and
+  zero-width characters before they are shown, the real extension of a file is never cut off,
+  and every name Windows reserves (COM0–9, LPT0–9 and their ¹²³ forms) is renamed.
+- **A warning when received files include a program** ("open it only if you trust who sent
+  it").
+- Received files are marked as downloaded (quarantine on the Mac, Mark of the Web on Windows).
+- Android: GlideSend's private files are left out of backups, and a share of a `file://` path or
+  of GlideSend's own files is refused. Linux: the private folder is readable by you alone.
+- Connections that arrive on the phone's mobile-data link are dropped: receiving stays on the
+  local network.
+- GlideSend still sends nothing to any server: it only talks to devices on your network.
+
+### Fixed
+
+- **Windows shows chat times in local time, with the date.** They were in UTC.
+- **Copy, paste and opening links work on Windows and Linux** (Linux uses wl-copy, xclip or
+  xsel, whichever is there).
+- **Forward and auto-copy work for files saved in a folder picked on Android.**
+- **A folder whose name a file already has in the save folder is saved beside it**
+  ("Trip (1)"), instead of stopping the transfer.
+- A file whose last reply got lost is no longer reported as declined when the sender tries it
+  again.
+- Linux: a file name that is not valid UTF-8 keeps its name instead of becoming
+  "unnamed.bin".
+- Windows: the free-space check before receiving works.
+- Show in folder: Mac app bundles are revealed, not opened, and Windows paths with spaces or
+  commas select the file.
+
+### Faster
+
+- Progress is redrawn at most ten times a second, and the progress bar no longer animates, so
+  the screen does less work during a transfer.
+- The receive server checks for old sessions once every 30 seconds when idle instead of twice a
+  second.
+
 ## 0.5.33 (2026-12-09)
 
 ### Fixed

@@ -15,6 +15,7 @@ desktop = ["dioxus/desktop"]
 mobile = ["dioxus/mobile"]
 
 [dependencies]
+mime_guess.workspace = true
 futures-util.workspace = true
 dioxus = { version = "0.7" }
 dirs.workspace = true
@@ -37,6 +38,10 @@ libc = "0.2"
 rfd = "0.15"
 sys-locale = "0.3"
 
+# Decodes the window icon on Windows and Linux; the same png crate Dioxus already builds.
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
+png = "0.18"
+
 # Notifications and the Dock icon's progress bar on a Mac (UserNotifications, AppKit), through
 # the objc2 crates tao already uses.
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -55,8 +60,11 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
 ] }
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std",
+    "bitflags",
     "NSBundle",
     "NSError",
+    "NSFileManager",
+    "NSURL",
     "NSGeometry",
     "NSString",
 ] }

@@ -1,0 +1,2 @@
+• Windows and Linux: the window and the taskbar show the GlideSend icon.
+• Linux: opening GlideSend again brings its open window forward instead of starting a second copy.

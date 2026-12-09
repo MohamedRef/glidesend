@@ -322,7 +322,9 @@ fn drag_leave(mut drag: Signal<FileDrag>) {
 }
 
 /// A drag that ended without a drop (Escape) may leave a pane marked; the pointer moving
-/// again, which it cannot while dragging, clears it.
+/// again, which it cannot while dragging, clears it. Called on `mouseover` (the pointer
+/// crossing into another element), not on every move, which on desktop crossed from the page
+/// into Rust many times a second.
 fn drag_reset(mut drag: Signal<FileDrag>) {
     if drag.peek().depth > 0 {
         drag.set(FileDrag::default());
@@ -376,7 +378,7 @@ fn DevicesPage(app_state: Signal<AppState>) -> Element {
                 ondragenter: move |e| drag_enter(list_drag, &e),
                 ondragleave: move |_| drag_leave(list_drag),
                 ondragover: move |e| if list_drag.peek().shown() { e.prevent_default() },
-                onmousemove: move |_| drag_reset(list_drag),
+                onmouseover: move |_| drag_reset(list_drag),
                 ondrop: move |e| {
                     let paths = dropped(list_drag, &e);
                     if !paths.is_empty() {
@@ -392,7 +394,7 @@ fn DevicesPage(app_state: Signal<AppState>) -> Element {
                 ondragenter: move |e| drag_enter(chat_drag, &e),
                 ondragleave: move |_| drag_leave(chat_drag),
                 ondragover: move |e| if chat_drag.peek().shown() { e.prevent_default() },
-                onmousemove: move |_| drag_reset(chat_drag),
+                onmouseover: move |_| drag_reset(chat_drag),
                 ondrop: move |e| {
                     let paths = dropped(chat_drag, &e);
                     if paths.is_empty() {
@@ -711,13 +713,24 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
     let mut fast_open = use_signal(|| false);
     // A device joined the network this phone opened from its code: as in SHAREit, the code gives
     // way to that device's chat, and what was chosen first goes to it.
+    // Only the first device to join gets what was chosen, and not in Multiple mode, where
+    // the files stay chosen: anyone who reads the code off this screen can join too, and every
+    // later device (or one more fingerprint) would get the files again without being picked.
     use_effect(move || {
         let Some(key) = app_state.read().guest_arrived.clone() else {
             return;
         };
+        let first = {
+            let st = app_state.peek();
+            st.fast_guests.1.len() == 1 && st.send_mode != SendMode::Multiple
+        };
         app_state.write().guest_arrived = None;
         fast_open.set(false);
-        tap_device(app_state, key);
+        if first {
+            tap_device(app_state, key);
+        } else {
+            open_chat(app_state, key);
+        }
     });
     let mut scan_open = use_signal(|| false);
     // Reconnect leaves the list a few minutes after a link drops: while one may still be up, the
@@ -1280,8 +1293,10 @@ fn PickBar(
     visible: Vec<String>,
 ) -> Element {
     let mut confirm_delete = use_signal(|| false);
+    let delete_files = use_signal(|| false);
     let st = app_state.read();
     let lang = st.lang;
+    let (received, received_bytes) = received_in(&st, &keys);
     let all_favorite = keys.iter().all(|k| st.is_favorite(k));
     let all_pinned = keys.iter().all(|k| st.pinned.contains(k));
     let any_online = keys.iter().any(|k| st.peers.contains_key(k.as_str()));
@@ -1364,11 +1379,26 @@ fn PickBar(
                         }
                     }
                     div { class: "muted",
-                        {tr(
-                            lang,
-                            "الرسايل هتتمسح من الجهاز ده، والملفات نفسها هتفضل مكانها. الأجهزة اللي على الشبكة أو في المفضلة هتفضل في القايمة من غير رسايل.",
-                            "Their messages go from this device; the files themselves stay where they are. Devices on the network or in your favorites stay in the list, without messages.",
-                        )}
+                        if delete_files() {
+                            {tr(
+                                lang,
+                                "الرسايل هتتمسح من الجهاز ده. الأجهزة اللي على الشبكة أو في المفضلة هتفضل في القايمة من غير رسايل.",
+                                "Their messages go from this device. Devices on the network or in your favorites stay in the list, without messages.",
+                            )}
+                        } else {
+                            {tr(
+                                lang,
+                                "الرسايل هتتمسح من الجهاز ده، والملفات نفسها هتفضل مكانها. الأجهزة اللي على الشبكة أو في المفضلة هتفضل في القايمة من غير رسايل.",
+                                "Their messages go from this device; the files themselves stay where they are. Devices on the network or in your favorites stay in the list, without messages.",
+                            )}
+                        }
+                    }
+                    if !received.is_empty() {
+                        CheckRow {
+                            on: delete_files,
+                            text: discard_words(None, received.len(), received_bytes, lang).0,
+                            sub: discard_words(None, received.len(), received_bytes, lang).1,
+                        }
                     }
                     div { class: "dialog-actions",
                         button { class: "text-btn", onclick: move |_| confirm_delete.set(false), {tr(lang, "إلغاء", "Cancel")} }
@@ -1377,7 +1407,7 @@ fn PickBar(
                             "data-confirm-delete": "",
                             onclick: move |_| {
                                 confirm_delete.set(false);
-                                delete_picked(app_state, picked, &delete_keys);
+                                delete_picked(app_state, picked, &delete_keys, delete_files());
                             },
                             {tr(lang, "امسح", "Delete")}
                         }
@@ -1484,23 +1514,40 @@ fn pin_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec<Str
     picked.set(None);
 }
 
-/// Deletes the picked chats (see [`AppState::delete_chats`]).
-fn delete_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec<String>>>, keys: &[String]) {
-    {
+/// Deletes the picked chats (see [`AppState::delete_chats`]); with `files`, also the files
+/// they received, from this device (see [`crate::trash`]).
+fn delete_picked(
+    mut app_state: Signal<AppState>,
+    mut picked: Signal<Option<Vec<String>>>,
+    keys: &[String],
+    files: bool,
+) {
+    let (list, folders, lang) = {
         let mut st = app_state.write();
         let lang = st.lang;
+        // Before the messages go: what they saved, and the folders they saved it to.
+        let list = if files { received_in(&st, keys).0 } else { Vec::new() };
+        let folders = st.save_folders();
         st.delete_chats(keys);
         crate::actions::save_history(&st);
         save_auto_copy(&st);
         save_pref(&st.config_dir, "pinned", &st.pinned.join(" "));
-        st.status_banner = Some(match (keys.len(), lang.is_ar()) {
-            (1, true) => "اتمسحت المحادثة.".to_string(),
-            (1, false) => lang.t("Chat deleted.").to_owned(),
-            (n, true) => format!("اتمسحت {n} محادثات."),
-            (n, false) => lang.format("{n} chats deleted.", &[("n", n.to_string())]),
-        });
-    }
+        (list, folders, lang)
+    };
+    crate::actions::discard_and_say(
+        app_state,
+        list,
+        folders,
+        crate::actions::Deleted::Chats(keys.len()),
+        lang,
+    );
     picked.set(None);
+}
+
+/// The files the finished messages of these chats received and saved here (deleting a chat
+/// keeps what is still moving), and their bytes.
+fn received_in(st: &AppState, keys: &[String]) -> (Vec<(PathBuf, usize)>, u64) {
+    AppState::received_files(st.transfers.iter().filter(|t| keys.contains(&t.peer) && !t.status.is_active()))
 }
 
 #[component]
@@ -2811,6 +2858,8 @@ struct Bubble {
     can_retry: bool,
     skipped: usize,
     unverified: bool,
+    /// A received file that runs as a program or installs one, while the request is asked.
+    program: Option<String>,
     /// Bytes already on the receiver when this try began (see `Transfer::carried`).
     carried: u64,
     /// Free space the receiving end reported (see `Transfer::room`).
@@ -2839,6 +2888,9 @@ impl Bubble {
             speed: t.speed(now).map(|s| s as u64),
             skipped: t.skipped,
             unverified: t.unverified,
+            program: (t.direction == TransferDirection::Receiving && t.status == TransferStatus::Asking)
+                .then(|| first_program(&t.files))
+                .flatten(),
             carried: t.carried,
             room: t.room,
             dropped: t.dropped,
@@ -3443,6 +3495,10 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
     let mut tree_open = use_signal(|| false);
     // The devices to forward it to, in their own window.
     let mut forward_open = use_signal(|| false);
+    // Asks whether to delete it, and what it received too.
+    let mut delete_open = use_signal(|| false);
+    // Finished, in whatever way: it can go from the chat.
+    let deletable = !b.status.is_active();
     let can_forward = b.can_forward;
     // Files of an incoming request that the user left out (tapped off).
     let mut left_out = use_signal(HashSet::<String>::new);
@@ -3589,6 +3645,12 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                     div { class: "bubble-warning", role: "note",
                         Icon { name: Ic::Error, size: 16 }
                         span { {unverified_text(&alias, lang)} }
+                    }
+                }
+                if let Some(name) = b.program.as_deref() {
+                    div { class: "bubble-warning", role: "note",
+                        Icon { name: Ic::Error, size: 16 }
+                        span { {program_text(name, lang)} }
                     }
                 }
                 if is_text {
@@ -3859,9 +3921,19 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                 span { {tr(lang, "حوّل", "Forward")} }
                             }
                         }
+                        if deletable {
+                            button {
+                                class: "text-btn plain icon-only",
+                                "data-delete-message": "{id}",
+                                title: tr(lang, "امسح", "Delete"),
+                                "aria-label": tr(lang, "امسح", "Delete"),
+                                onclick: move |_| delete_open.set(true),
+                                Icon { name: Ic::Delete, size: 18 }
+                            }
+                        }
                     }
                 }
-                if b.status.is_active() || b.can_retry || (b.status == TransferStatus::Done && !saved.is_empty()) || (can_forward && !is_text) {
+                if b.status.is_active() || b.can_retry || (b.status == TransferStatus::Done && !saved.is_empty()) || (can_forward && !is_text) || (deletable && !is_text) {
                     div { class: "bubble-actions",
                         if b.status == TransferStatus::Done && !saved.is_empty() {
                             button {
@@ -3932,12 +4004,25 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                 span { {tr(lang, "إلغاء", "Cancel")} }
                             }
                         }
+                        if deletable && !is_text {
+                            button {
+                                class: "text-btn plain icon-only",
+                                "data-delete-message": "{id}",
+                                title: tr(lang, "امسح", "Delete"),
+                                "aria-label": tr(lang, "امسح", "Delete"),
+                                onclick: move |_| delete_open.set(true),
+                                Icon { name: Ic::Delete, size: 18 }
+                            }
+                        }
                     }
                 }
             }
             // Outside the bubble, whose entry animation would hold a fixed window inside it.
             if forward_open() {
                 ForwardDialog { app_state, id, lang, open: forward_open }
+            }
+            if delete_open() {
+                DeleteMessageDialog { app_state, id, lang, open: delete_open }
             }
             if tree_open() {
                 if let Some(rows) = tree {
@@ -4589,7 +4674,7 @@ fn RequestBanner(app_state: Signal<AppState>) -> Element {
     let lang = st.lang;
     let on_screen = (st.tab == ActiveTab::Devices).then(|| st.open_chat.clone()).flatten();
     #[allow(clippy::type_complexity)]
-    let asks: Vec<(u64, String, String, usize, u64, Option<String>, bool, Option<u64>)> = st
+    let asks: Vec<(u64, String, String, usize, u64, Option<String>, bool, Option<u64>, Option<String>)> = st
         .transfers
         .iter()
         .filter(|t| t.direction == TransferDirection::Receiving && t.status == TransferStatus::Asking)
@@ -4606,11 +4691,13 @@ fn RequestBanner(app_state: Signal<AppState>) -> Element {
                 t.unverified,
                 // Too big for the free space here: the free space.
                 t.room.filter(|&room| t.asked_bytes() > room),
+                first_program(&t.files),
             )
         })
         .collect();
     drop(st);
-    let Some((id, peer, alias, count, total, message, unverified, too_big)) = asks.first().cloned() else {
+    let Some((id, peer, alias, count, total, message, unverified, too_big, program)) = asks.first().cloned()
+    else {
         return rsx! {};
     };
     let more = asks.len() - 1;
@@ -4648,6 +4735,9 @@ fn RequestBanner(app_state: Signal<AppState>) -> Element {
                     }
                     if unverified {
                         span { class: "request-warning", {unverified_text(&alias, lang)} }
+                    }
+                    if let Some(name) = program.as_deref() {
+                        span { class: "request-warning", {program_text(name, lang)} }
                     }
                     if let Some(room) = too_big {
                         span { class: "request-warning",
@@ -5666,6 +5756,76 @@ fn set_save_folder(mut app_state: Signal<AppState>, picked: Option<crate::savefo
 // ---------------------------------------------------------------------------------------------
 
 /// Said on a request from a device that claimed a favorite's fingerprint without proving it.
+/// The first of `files` that runs as a program or installs one, by its extension.
+fn first_program(files: &[TransferFile]) -> Option<String> {
+    files.iter().find(|f| runs_as_program(&f.name)).map(|f| f.name.clone())
+}
+
+/// Whether a file of this name runs as a program, a script or an installer when opened on
+/// some system GlideSend runs on.
+fn runs_as_program(name: &str) -> bool {
+    let Some((_, ext)) = name.rsplit_once('.') else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "exe"
+            | "msi"
+            | "msix"
+            | "appx"
+            | "bat"
+            | "cmd"
+            | "com"
+            | "scr"
+            | "pif"
+            | "cpl"
+            | "msc"
+            | "hta"
+            | "vbs"
+            | "vbe"
+            | "js"
+            | "jse"
+            | "wsf"
+            | "wsh"
+            | "ps1"
+            | "psm1"
+            | "lnk"
+            | "reg"
+            | "inf"
+            | "jar"
+            | "apk"
+            | "xapk"
+            | "apks"
+            | "aab"
+            | "pkg"
+            | "mpkg"
+            | "app"
+            | "command"
+            | "tool"
+            | "scpt"
+            | "workflow"
+            | "terminal"
+            | "sh"
+            | "run"
+            | "bin"
+            | "appimage"
+            | "deb"
+            | "rpm"
+    )
+}
+
+fn program_text(name: &str, lang: UiLang) -> String {
+    let name = first_chars(name, 60);
+    if lang.is_ar() {
+        format!("فيه برنامج ({name}): افتحه بس لو واثق في اللي باعته")
+    } else {
+        lang.format(
+            "Has a program ({name}): open it only if you trust who sent it",
+            &[("name", name.to_string())],
+        )
+    }
+}
+
 fn unverified_text(alias: &str, lang: UiLang) -> String {
     if lang.is_ar() {
         format!("غير موثّق: الجهاز ده ماأثبتش إنه {alias}")
@@ -5743,12 +5903,72 @@ fn local_time(secs: u64) -> Option<(i32, i32, i32, i32, i32, i32)> {
     (!filled.is_null()).then_some((tm.tm_year, tm.tm_yday, tm.tm_mday, tm.tm_mon + 1, tm.tm_hour, tm.tm_min))
 }
 
-/// Without the C library's time zone support, UTC.
+/// Without the C library: the local clock from the system's time zone (see [`local_offset`]).
 #[cfg(not(unix))]
 fn local_time(secs: u64) -> Option<(i32, i32, i32, i32, i32, i32)> {
-    let days = i32::try_from(secs / 86_400).ok()?;
-    let in_day = secs % 86_400;
-    Some((0, days, 0, 0, (in_day / 3600) as i32, (in_day % 3600 / 60) as i32))
+    let day = local_day(secs)?;
+    let in_day = (i64::try_from(secs).ok()? + local_offset(secs)).rem_euclid(86_400);
+    let yday = i32::try_from(day.number - days_from_civil(day.year, 1, 1)).ok()?;
+    Some((day.year - 1900, yday, day.mday, day.month, (in_day / 3600) as i32, (in_day % 3600 / 60) as i32))
+}
+
+/// Seconds the local clock is ahead of UTC at `secs`, summer time included: Windows says it
+/// for that date (SystemTimeToTzSpecificLocalTime).
+#[cfg(windows)]
+fn local_offset(secs: u64) -> i64 {
+    #[repr(C)]
+    #[derive(Default)]
+    struct SystemTime {
+        year: u16,
+        month: u16,
+        wday: u16,
+        day: u16,
+        hour: u16,
+        minute: u16,
+        second: u16,
+        ms: u16,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn SystemTimeToTzSpecificLocalTime(
+            tz: *const std::ffi::c_void,
+            utc: *const SystemTime,
+            local: *mut SystemTime,
+        ) -> i32;
+    }
+    let Ok(utc_secs) = i64::try_from(secs) else {
+        return 0;
+    };
+    let Some(day) = civil_day(utc_secs.div_euclid(86_400)) else {
+        return 0;
+    };
+    let in_day = utc_secs.rem_euclid(86_400);
+    let utc = SystemTime {
+        year: day.year as u16,
+        month: day.month as u16,
+        wday: day.wday as u16,
+        day: day.mday as u16,
+        hour: (in_day / 3600) as u16,
+        minute: (in_day % 3600 / 60) as u16,
+        second: (in_day % 60) as u16,
+        ms: 0,
+    };
+    let mut local = SystemTime::default();
+    // SAFETY: both are valid SYSTEMTIMEs; a null zone means the system's current one.
+    if unsafe { SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc, &mut local) } == 0 {
+        return 0;
+    }
+    let local_secs = days_from_civil(i32::from(local.year), i32::from(local.month), i32::from(local.day))
+        * 86_400
+        + i64::from(local.hour) * 3600
+        + i64::from(local.minute) * 60
+        + i64::from(local.second);
+    local_secs - utc_secs
+}
+
+#[cfg(not(any(unix, windows)))]
+fn local_offset(_secs: u64) -> i64 {
+    0
 }
 
 /// When a message was sent: "14:05" today, "Yesterday 22:10", else "3/12 09:41".
@@ -5804,11 +6024,15 @@ fn local_day(secs: u64) -> Option<LocalDay> {
     })
 }
 
-/// Without the C library's time zone support, UTC (the civil date from the day number, after
-/// Howard Hinnant's `civil_from_days`).
+/// Without the C library: the local day from the system's time zone (see [`local_offset`]).
 #[cfg(not(unix))]
 fn local_day(secs: u64) -> Option<LocalDay> {
-    let number = i64::try_from(secs / 86_400).ok()?;
+    civil_day((i64::try_from(secs).ok()? + local_offset(secs)).div_euclid(86_400))
+}
+
+/// The calendar day of day `number` since 1970-01-01 (Howard Hinnant's `civil_from_days`).
+#[cfg_attr(unix, allow(dead_code))]
+fn civil_day(number: i64) -> Option<LocalDay> {
     let z = number + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -6036,6 +6260,128 @@ fn span_text(secs: u64, lang: UiLang) -> String {
 
 /// Forwarding a message: the devices on the network now, but the one it is with. A tap sends it
 /// there and opens that chat, where it shows as any send does.
+/// A tick box in a dialog: `text`, with `sub` under it in smaller type.
+#[component]
+fn CheckRow(mut on: Signal<bool>, text: String, sub: String) -> Element {
+    let ticked = on();
+    rsx! {
+        button {
+            class: "check-row",
+            role: "checkbox",
+            "aria-checked": if ticked { "true" } else { "false" },
+            "data-check": "",
+            onclick: move |_| on.set(!ticked),
+            span { class: if ticked { "check-box on" } else { "check-box" },
+                if ticked {
+                    Icon { name: Ic::Check, size: 18 }
+                }
+            }
+            span { class: "check-text",
+                span { "{text}" }
+                span { class: "check-sub", dir: "auto", "{sub}" }
+            }
+        }
+    }
+}
+
+/// The tick box that also deletes what was received, from this device: its words, and the
+/// line under them. `files` names the files of one message; `None` is a whole chat's.
+fn discard_words(files: Option<&str>, count: usize, bytes: u64, lang: UiLang) -> (String, String) {
+    use crate::trash::{Bin, BIN};
+    let size = format_size(bytes);
+    let text = match (files, BIN, lang.is_ar()) {
+        (Some(files), _, true) => format!("وامسح كمان {files} من الجهاز ده"),
+        (None, _, true) => "وامسح كمان الملفات اللي وصلتلك فيها من الجهاز ده".to_string(),
+        (Some(files), Bin::Trash, false) => {
+            lang.format("Also move its {files} to the Trash", &[("files", files.to_string())])
+        }
+        (Some(files), Bin::Recycle, false) => {
+            lang.format("Also move its {files} to the Recycle Bin", &[("files", files.to_string())])
+        }
+        (Some(files), Bin::None, false) => {
+            lang.format("Also delete its {files} from this device", &[("files", files.to_string())])
+        }
+        (None, Bin::Trash, false) => lang.t("Also move the files you received to the Trash").to_owned(),
+        (None, Bin::Recycle, false) => {
+            lang.t("Also move the files you received to the Recycle Bin").to_owned()
+        }
+        (None, Bin::None, false) => lang.t("Also delete the files you received from this device").to_owned(),
+    };
+    let mut sub = match (BIN, lang.is_ar()) {
+        (Bin::None, true) => format!("\u{2066}{size}\u{2069} · مش هترجع تاني"),
+        (_, true) => format!("\u{2066}{size}\u{2069} · هتروح سلة المهملات، وتقدر ترجّعها"),
+        (Bin::Trash, false) => {
+            lang.format("{size} · you can put them back from the Trash", &[("size", size)])
+        }
+        (Bin::Recycle, false) => {
+            lang.format("{size} · you can put them back from the Recycle Bin", &[("size", size)])
+        }
+        (Bin::None, false) => lang.format("{size} · they can't be brought back", &[("size", size)]),
+    };
+    if files.is_none() {
+        let files = count_word(count, lang, ("file", "files"), ["ملف واحد", "ملفين", "ملفات", "ملف"]);
+        sub = format!("{files} · {sub}");
+    }
+    (text, sub)
+}
+
+/// Asks before deleting a message from its chat. One that received files offers to delete
+/// them from this device too (to the Trash where there is one); off until ticked. One that sent
+/// files never touches them: they are the user's own originals.
+#[component]
+fn DeleteMessageDialog(
+    app_state: Signal<AppState>,
+    id: u64,
+    lang: UiLang,
+    mut open: Signal<bool>,
+) -> Element {
+    let with_files = use_signal(|| false);
+    let st = app_state.read();
+    let Some(t) = st.transfer(id) else {
+        return rsx! {};
+    };
+    let sent_files = t.direction == TransferDirection::Sending && !t.is_text();
+    let (received, bytes) = AppState::received_files([t]);
+    drop(st);
+    let count = received.len();
+    let files = count_word(count, lang, ("file", "files"), ["الملف", "الملفين", "ملفات", "ملف"]);
+    let files = if lang.is_ar() && count > 2 { format!("الـ{files}") } else { files };
+    let (text, sub) = discard_words(Some(&files), count, bytes, lang);
+    rsx! {
+        div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
+            div { class: "dialog", role: "alertdialog", onclick: move |ev| ev.stop_propagation(),
+                div { class: "dialog-title", {tr(lang, "تمسح الرسالة دي؟", "Delete this message?")} }
+                div { class: "muted",
+                    if sent_files {
+                        {tr(
+                            lang,
+                            "هتتمسح من الشات ده بس. الملفات اللي بعتها هتفضل مكانها: دي الأصل بتاعك.",
+                            "It goes from this chat only. The files you sent stay where they are: they are your originals.",
+                        )}
+                    } else {
+                        {tr(lang, "هتتمسح من الشات ده.", "It goes from this chat.")}
+                    }
+                }
+                if count > 0 {
+                    CheckRow { on: with_files, text, sub }
+                }
+                div { class: "dialog-actions",
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "إلغاء", "Cancel")} }
+                    button {
+                        class: "text-btn danger",
+                        "data-confirm-delete": "",
+                        onclick: move |_| {
+                            open.set(false);
+                            crate::actions::delete_message(app_state, id, with_files());
+                        },
+                        {tr(lang, "امسح", "Delete")}
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[component]
 fn ForwardDialog(app_state: Signal<AppState>, id: u64, lang: UiLang, mut open: Signal<bool>) -> Element {
     let st = app_state.read();
@@ -6095,7 +6441,7 @@ fn ForwardDialog(app_state: Signal<AppState>, id: u64, lang: UiLang, mut open: S
 }
 
 /// "1 update", "3 updates"; in Arabic one, two, a few (3–10) and many take their own words.
-fn count_word(n: usize, lang: UiLang, en: (&'static str, &'static str), ar: [&str; 4]) -> String {
+pub(crate) fn count_word(n: usize, lang: UiLang, en: (&'static str, &'static str), ar: [&str; 4]) -> String {
     match (lang.is_ar(), n) {
         (false, 1) => format!("1 {}", lang.t(en.0)),
         (false, _) => format!("{n} {}", lang.t(en.1)),
@@ -6423,6 +6769,7 @@ mod tests {
             speed: None,
             skipped: 0,
             unverified: false,
+            program: None,
             can_retry: false,
             can_forward: false,
             carried: 0,
@@ -6718,6 +7065,7 @@ mod tests {
             speed: None,
             skipped: 0,
             unverified: false,
+            program: None,
             can_retry: false,
             can_forward: false,
             carried: 0,

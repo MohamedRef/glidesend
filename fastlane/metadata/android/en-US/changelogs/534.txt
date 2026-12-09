@@ -1,0 +1,4 @@
+• Delete a message from a chat, and if you want the files it brought too: on a computer they go to the Trash.
+• Safer on shared networks: limits on requests and PIN tries, a "Not verified" mark on a device that may be pretending, and a warning when files include a program.
+• Windows shows local times and dates; copy, paste and links work on Windows and Linux.
+• Text or a link shared from another Android app arrives as a message.

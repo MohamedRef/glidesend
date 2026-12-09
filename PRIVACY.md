@@ -6,12 +6,21 @@ includes no advertising or analytics SDKs.
 ## Network and storage
 
 Device discovery announces your device’s display name, type and certificate fingerprint to
-peers on the local network. Transfers go directly between devices or between a device and a
+peers on the local network. Receive is off until you turn it on: until then nothing can send to
+your device. Transfers go directly between devices or between a device and a
 browser when link sharing is enabled. Android Fast Mode can create a direct Wi-Fi link and show
 the credentials in a QR code for the device you want to connect.
 
-Settings, trusted devices and chat history are stored on your device. Received files are saved
-to the folder you choose. Removing a chat removes its history from GlideSend. Files already
+GlideSend makes no connection to any server of its own or of anyone else: no update checks, no
+crash reports, no usage counts. Every connection it makes is to a device on your local network
+(or to one you type in), and transfers to devices that run GlideSend are encrypted with each
+device's own certificate.
+
+Settings, trusted devices and chat history are stored on your device, in a folder only your
+user account can read. On Android they are left out of cloud backups and device-to-device
+copies, so the device's private key never leaves it. Received files are saved to the folder you
+choose; on macOS and Windows they are marked as coming from another computer, so the system
+checks them before they open. Removing a chat removes its history from GlideSend. Files already
 saved to the destination remain there.
 
 The 0.5.30 test builds keep a battery log, a file in the app's own folder that records how long

@@ -117,7 +117,7 @@ version by version, is in the [changelog](../CHANGELOG.md).
 - 0.5.28: this device's own name shows in full on the top card.
 - 0.5.29: hover colours apply only to real pointers, so a picked row stays picked on touch.
 
-## 0.5.30: battery, translations and screenshots (next)
+## 0.5.30: battery, translations and screenshots (2026-12-09)
 
 - On Android, the wake lock taken for a transfer is released one minute after the last byte
   moved. Before, it could stay held for up to 30 minutes.
@@ -129,3 +129,27 @@ version by version, is in the [changelog](../CHANGELOG.md).
 - The command-line tool can set its device model and type.
 - Retried multi-connection transfers report 100% only after every part is acknowledged.
 - New screenshots on every platform, in light and dark.
+
+## 0.5.31 to 0.5.33: chats from notifications, incoming first (2026-12-09)
+
+- 0.5.31: on a phone the device list starts near the middle of the screen, and sending
+  starts from one tile (File, Media, Paste, Folder, App).
+- 0.5.31: Android's Receive notification has Turn off Receive and Exit.
+- 0.5.32: a device sending to you is first in the list, and its row says what is happening.
+- 0.5.32: a tapped notification, banner or "Message from…" line opens its chat.
+- 0.5.33: Turn off Receive on the notification answers at once.
+
+## 0.5.34 to 0.5.36: deleting, safety and Windows and Linux fixes (2026-12-09)
+
+- 0.5.34: a message can be deleted from a chat, and the files it brought too if you tick it.
+  On a computer they go to the Trash or Recycle Bin. Sent files, your originals, are never
+  touched.
+- 0.5.34: a device claiming another's name without proof shows "Not verified". Requests,
+  PIN tries and messages from one address are capped. A warning shows when received files
+  include a program.
+- 0.5.34: text or a link shared from another Android app arrives as a message.
+- 0.5.34: Windows shows local times, and copy, paste and links work on Windows and Linux.
+- 0.5.35 (Windows only): one GlideSend at a time; opening it again brings its window forward.
+  The app file has GlideSend's icon.
+- 0.5.36 (Windows and Linux only): the window and taskbar show GlideSend's icon instead of the
+  Dioxus logo. Linux also runs one GlideSend at a time.

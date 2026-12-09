@@ -118,9 +118,9 @@ impl MulticastAnnouncementDto {
 
     pub fn into_peer(self, ip: IpAddr) -> PeerDevice {
         PeerDevice {
-            alias: self.alias,
+            alias: shown_alias(&self.alias),
             version: self.version,
-            device_model: self.device_model,
+            device_model: self.device_model.as_deref().map(shown_alias),
             device_type: self.device_type,
             fingerprint: self.fingerprint,
             ip,
@@ -175,9 +175,9 @@ pub struct PeerDevice {
 impl PeerDevice {
     pub fn from_register(reg: RegisterDto, ip: IpAddr) -> Self {
         Self {
-            alias: reg.alias,
+            alias: shown_alias(&reg.alias),
             version: reg.version,
-            device_model: reg.device_model,
+            device_model: reg.device_model.as_deref().map(shown_alias),
             device_type: reg.device_type,
             fingerprint: reg.fingerprint,
             ip,
@@ -346,7 +346,8 @@ pub type BoxedByteStream = Pin<Box<dyn futures_util::Stream<Item = std::io::Resu
 
 impl FileSource {
     pub async fn from_path(path: PathBuf) -> Result<Self, GlideSendError> {
-        let display_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("unnamed.bin").to_string();
+        let display_name =
+            path.file_name().map_or_else(|| "unnamed.bin".to_string(), |n| n.to_string_lossy().into_owned());
         Self::from_path_with_name(path, display_name).await
     }
 
@@ -497,6 +498,12 @@ impl QueuedFile {
             modified: self.source.modified(),
         }
     }
+}
+
+/// A device's alias or model as another device sent it, cleaned for showing (see
+/// [`crate::sanitize::shown_name`]).
+pub fn shown_alias(alias: &str) -> String {
+    crate::sanitize::shown_name(alias, crate::sanitize::ALIAS_CHARS)
 }
 
 #[cfg(test)]

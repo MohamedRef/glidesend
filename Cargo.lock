@@ -5077,7 +5077,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "glidesend-app"
-version = "0.5.33"
+version = "0.5.36"
 dependencies = [
  "base64 0.22.1",
  "block2",
@@ -5086,11 +5086,13 @@ dependencies = [
  "futures-util",
  "jni 0.21.1",
  "libc",
+ "mime_guess",
  "ndk-context",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-user-notifications",
+ "png 0.18.1",
  "qrcodegen",
  "reqwest",
  "rfd 0.15.4",
@@ -5107,7 +5109,7 @@ dependencies = [
 
 [[package]]
 name = "glidesend-cli"
-version = "0.5.33"
+version = "0.5.36"
 dependencies = [
  "clap",
  "dirs",
@@ -5119,7 +5121,7 @@ dependencies = [
 
 [[package]]
 name = "glidesend-core"
-version = "0.5.33"
+version = "0.5.36"
 dependencies = [
  "axum",
  "bytes",
