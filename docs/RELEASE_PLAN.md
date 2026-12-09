@@ -1,8 +1,25 @@
 # Release plan
 
-GlideSend is at version 0.5.29. The planned first public release is 1.0.0. Android and macOS
-have been used on physical devices. The Linux workflow builds and tests packages on x86-64
-and ARM64 runners. The Windows workflow builds portable preview packages for x64 and ARM64.
+GlideSend 0.5.29 is a development build. The planned first public release is 1.0.0.
+Use the platform build guides to reproduce packages from the commit selected for release.
+Record the source commit, target architecture, package checksum, and test environment for each
+candidate. [Android](ANDROID.md) · [Linux](LINUX.md) · [Windows](WINDOWS.md)
+
+## Release coverage targets
+
+Use LocalSend 1.19.0 as the reference for mobile and desktop distribution, and ArtCraft
+0.41.1 as the reference for Linux packaging. The table lists the formats to work toward.
+Record the outcome of each build and runtime check against the selected release commit.
+[LocalSend release](https://github.com/localsend/localsend/releases/tag/v1.19.0) ·
+[ArtCraft release](https://github.com/storytold/artcraft/releases/tag/artcraft-v0.41.1)
+
+| Platform | Target coverage | Release checks |
+|---|---|---|
+| Android | ARM64, ARMv7, and x86-64 APKs, plus F-Droid and Google Play candidates | ABI and version checks, installation, file picker, background transfers, and channel signing |
+| macOS | Apple silicon and Intel disk images | Application and Share extension launches, signature verification, and notarization for public distribution |
+| Linux | x86-64 and ARM64 Debian, RPM, AppImage, portable, Flatpak, and Arch packages. RISC-V Debian, RPM, and portable packages. | Architecture, install or extraction, launch, and transfers on representative distributions |
+| Windows | x64 and ARM64 portable ZIPs and installers | Installation, launch, transfers with WebView2, and uninstall on matching Windows systems |
+| iOS | App Store candidate after the iOS port | Simulator and device tests for local-network discovery, file access, and app lifecycle |
 
 ## Before publishing
 
@@ -10,8 +27,9 @@ and ARM64 runners. The Windows workflow builds portable preview packages for x64
   repository after owner approval.
 - Keep the existing Android app ID, `dev.glidesend.app`, unless the owner chooses to change it
   before publication. Changing it creates a separate installation on devices.
-- Test transfers over wired networks and guest Wi-Fi, Android picker and notification behavior,
-  low storage, interrupted transfers, and the Linux app on a physical desktop.
+- Test transfers over wired networks and guest Wi-Fi. Include Android picker and notification
+  behavior, low storage, interrupted transfers, and launch and transfer checks on the supported
+  desktop systems.
 - Add English and Arabic release notes before cutting the release. Version 1.0.0 uses Android
   version code 10000. The release script builds the signed APK and macOS app from the same source.
 - Save the Android signing key separately from the source. Use the same key for later releases

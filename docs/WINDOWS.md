@@ -1,9 +1,9 @@
 # Windows preview builds
 
-Choose the `x64` ZIP for an Intel or AMD PC, or the `arm64` ZIP for a Windows on Arm PC.
-Extract the entire archive and open `glidesend-app.exe`. Keep the assets next to the executable.
+Choose the `x64` ZIP for a 64-bit Intel or AMD PC, or the `arm64` ZIP for a Windows on Arm PC.
+Extract the complete ZIP and open `glidesend-app.exe`. Keep the packaged files together.
 GlideSend uses the [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution).
-Use the Evergreen Runtime if it is missing from your Windows installation. To discover and
+Install the Evergreen Runtime if Windows does not already have it. To discover and
 transfer with other devices, allow GlideSend on your private network if Windows Firewall asks.
 
 The preview uses whole-file uploads for incoming transfers. Resuming and receiving a single

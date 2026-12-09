@@ -1,8 +1,8 @@
 # Linux builds
 
 GlideSend builds natively on x86-64 and ARM64 Linux. GitHub Actions uses Ubuntu 24.04 for both
-architectures. The packaging workflow follows ArtCraft’s native build matrix and derives the
-portable archive from the Debian package. [ArtCraft Linux workflow](https://github.com/storytold/artcraft/blob/main/.github/workflows/artcraft-linux-publish.yml)
+architectures. The two-architecture packaging workflow follows the approach used by ArtCraft. GlideSend
+derives its portable archive from the Debian package. [ArtCraft Linux workflow](https://github.com/storytold/artcraft/blob/main/.github/workflows/artcraft-linux-publish.yml)
 
 On Ubuntu 24.04, install the development and smoke test packages.
 
