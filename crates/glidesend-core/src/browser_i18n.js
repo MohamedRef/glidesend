@@ -1,9 +1,12 @@
 (function () {
   "use strict";
   var catalog = /* CATALOG */ {};
+  var has = function (object, key) {
+    return Object.prototype.hasOwnProperty.call(object, key);
+  };
   var tag = (navigator.language || "en").split(/[.@]/)[0].replace(/_/g, "-").toLowerCase();
   var language = tag.split("-")[0];
-  if (tag !== "ar" && !Object.prototype.hasOwnProperty.call(catalog, tag)) {
+  if (!has(catalog, tag)) {
     if (language === "zh") {
       tag = /-hk$/.test(tag) ? "zh-hk" : /-(hant|tw|mo)(-|$)/.test(tag) ? "zh-tw" : "zh-cn";
     } else if (language === "sr") {
@@ -15,13 +18,15 @@
       tag = defaults[language] || language;
     }
   }
-  if (tag !== "ar" && !Object.prototype.hasOwnProperty.call(catalog, tag)) tag = "en";
-  if (tag === "ar" || ["fa", "he", "ur"].indexOf(tag) >= 0) {
+  if (!has(catalog, tag)) tag = "en";
+  if (["ar", "fa", "he", "ur"].indexOf(tag) >= 0) {
     document.documentElement.dir = "rtl";
   }
   document.documentElement.lang = tag;
-  var translations = catalog[tag] || {};
-  window.glideSendText = function (ar, en) {
-    return tag === "ar" ? ar : (Object.prototype.hasOwnProperty.call(translations, en) ? translations[en] : en);
+  var own = catalog[tag] || {};
+  var english = catalog.en || {};
+  // The text named `key` (browser_i18n.json) in the browser's language, else in English.
+  window.glideSendText = function (key) {
+    return has(own, key) ? own[key] : has(english, key) ? english[key] : key;
   };
 })();

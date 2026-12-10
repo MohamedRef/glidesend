@@ -25,8 +25,16 @@ saved to the destination remain there.
 
 The 0.5.30 test builds keep a battery log, a file in the app's own folder that records how long
 the app was on and off screen and how much work it did in the background. It is never sent
-anywhere. You see it in Settings › Other › Battery log, and it leaves the device only if you
-copy it. It will be removed before the first public release.
+anywhere. You see it in Settings › Diagnostics › Battery log, and it leaves the device only if
+you copy it. It will be removed before the first public release.
+
+Since 0.5.38 GlideSend also keeps a diagnostic log in the app's own folder, to find the cause of
+a problem afterwards: when Receive was turned on or off, devices joining and leaving, each
+transfer request and how it ended, and connections that failed. It holds device names, network
+addresses and file names, never what the files hold, PINs or keys, and keeps about 2 MB at most.
+It is never sent anywhere by itself. You see it in Settings › Diagnostics › Log; it leaves the
+device only when you share, save or copy it there, and Clear empties it. On Android the same
+lines also go to the system log, which apps cannot read without a developer connection.
 
 ## Android permissions
 

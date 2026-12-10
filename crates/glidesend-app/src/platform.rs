@@ -1782,6 +1782,21 @@ fn query_android_files_dir_via_jni() -> Option<PathBuf> {
     Some(PathBuf::from(path_str))
 }
 
+/// Hands `path`, the copy of the diagnostic log in the config folder's `diag/`, to another app
+/// through Android's share sheet. False where there is none (the desktops save it instead).
+pub fn share_log(path: &Path, chooser_title: &str) -> bool {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_string_method("shareGlideSendLog", &[&path.to_string_lossy(), chooser_title]);
+        true
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (path, chooser_title);
+        false
+    }
+}
+
 /// "Turn off Receive" was tapped under the service's notification.
 #[cfg(target_os = "android")]
 #[no_mangle]
@@ -1790,6 +1805,19 @@ pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeTurnOffReceive<'loc
     _class: jni::objects::JClass<'local>,
 ) {
     RECEIVE_OFF.notify_one();
+}
+
+/// "Exit" was tapped under the service's notification. Receive is saved as off before Kotlin ends
+/// the process, so GlideSend opens next time with Receive off and stays unseen until then. Written
+/// here, at once, rather than by the UI's task, which the end of the process would cut short.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeBeforeExit<'local>(
+    _env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+) {
+    tracing::info!("notification: Exit tapped; Receive saved as off, every process ends");
+    save_pref(&resolve_private_config_dir(), "receive", "off");
 }
 
 /// A tap on one of GlideSend's notifications opened the app: the chat with `peer` opens.
@@ -1801,7 +1829,10 @@ pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeOnOpenChat<'local>(
     peer: jni::objects::JString<'local>,
 ) {
     match env.get_string(&peer).map(String::from) {
-        Ok(peer) => request_chat(peer),
+        Ok(peer) => {
+            tracing::info!("notification tapped: opening a chat");
+            request_chat(peer)
+        }
         Err(_) => clear_java_exception(&env),
     }
 }

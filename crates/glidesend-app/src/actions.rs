@@ -233,37 +233,77 @@ pub fn sync_quick_save(app_state: Signal<AppState>) {
 /// Sends what the message `id` holds on to the device `to`, in the chat with that device (see
 /// [`AppState::forwardable`]). Saved files that are no longer where they were saved are left
 /// out, and the banner says how many.
-pub fn forward(mut app_state: Signal<AppState>, id: u64, to: String) {
-    let items = app_state.peek().forwardable(id);
-    if items.is_empty() {
+pub fn forward(app_state: Signal<AppState>, id: u64, to: String) {
+    forward_many(app_state, &[id], to);
+}
+
+/// Sends what the messages `ids` hold to the device `to`, in chat order: the files of messages
+/// next to each other as one send, each text message as one of its own between them. A saved file
+/// that is gone is left out, and a line says so.
+pub fn forward_many(mut app_state: Signal<AppState>, ids: &[u64], to: String) {
+    let messages: Vec<Vec<ForwardItem>> = {
+        let st = app_state.peek();
+        st.transfers.iter().filter(|t| ids.contains(&t.id)).map(|t| t.forwardable()).collect()
+    };
+    if messages.iter().all(Vec::is_empty) {
         return;
     }
     let folders = app_state.peek().save_folders();
     spawn_detached(async move {
-        let mut files = Vec::with_capacity(items.len());
+        let mut sends: Vec<Vec<QueuedFile>> = Vec::new();
+        let mut files = Vec::new();
         let mut missing = 0usize;
-        for item in items {
-            match item {
-                ForwardItem::Text(text) => files.push(QueuedFile::new(FileSource::from_text_message(text))),
-                ForwardItem::Sent(file) => files.push(file),
-                ForwardItem::Saved { path, name } => match saved_source(path, name, &folders).await {
-                    Ok(source) => files.push(QueuedFile::new(source)),
-                    Err(_) => missing += 1,
-                },
+        for items in messages {
+            if !items.is_empty() && items.iter().all(|item| matches!(item, ForwardItem::Text(_))) {
+                if !files.is_empty() {
+                    sends.push(std::mem::take(&mut files));
+                }
+                let texts = items.into_iter().filter_map(|item| match item {
+                    ForwardItem::Text(text) => Some(QueuedFile::new(FileSource::from_text_message(text))),
+                    _ => None,
+                });
+                sends.push(texts.collect());
+                continue;
             }
+            for item in items {
+                match item {
+                    ForwardItem::Text(text) => files.push(QueuedFile::new(FileSource::from_text_message(text))),
+                    ForwardItem::Sent(file) => files.push(file),
+                    ForwardItem::Saved { path, name } => match saved_source(path, name, &folders).await {
+                        Ok(source) => files.push(QueuedFile::new(source)),
+                        Err(_) => missing += 1,
+                    },
+                }
+            }
+        }
+        if !files.is_empty() {
+            sends.push(files);
         }
         if missing > 0 {
             let mut st = app_state.write();
-            let ar = st.lang == UiLang::Ar;
-            st.status_banner = Some(match (ar, files.is_empty()) {
-                (true, true) => "الملفات دي مابقتش في المكان اللي اتحفظت فيه".to_string(),
-                (false, true) => "These files are no longer where they were saved".to_string(),
-                (true, false) => format!("{missing} ملف مابقاش في المكان اللي اتحفظ فيه، واتبعت الباقي"),
-                (false, false) => format!("{missing} file(s) no longer where they were saved; sent the rest"),
+            let lang = st.lang;
+            st.status_banner = Some(if sends.is_empty() {
+                lang.t("actions.files_no_longer_where_saved").to_owned()
+            } else {
+                lang.format("actions.some_files_no_longer_where_saved", &[("missing", missing.to_string())])
             });
         }
-        send_files(app_state, to, files);
+        for files in sends {
+            send_files(app_state, to.clone(), files);
+        }
     });
+}
+
+/// Which of `paths` are still on this device: there by path, or opened through the folder they
+/// were saved in (an Android document tree is read only through it). Blocks: run it off the
+/// screen's thread.
+pub fn still_here(paths: Vec<std::path::PathBuf>, folders: &[crate::savefolder::Picked]) -> HashSet<std::path::PathBuf> {
+    paths
+        .into_iter()
+        .filter(|path| {
+            std::fs::symlink_metadata(path).is_ok() || crate::savefolder::open_saved(path, folders).is_ok()
+        })
+        .collect()
 }
 
 /// Puts `files` in the chat with `peer` and sends them as soon as that device is free.
@@ -340,6 +380,7 @@ pub fn set_receiving(mut app_state: Signal<AppState>, on: bool) {
         st.receiving = on;
         st.config_dir.clone()
     };
+    tracing::info!("Receive turned {}", if on { "on" } else { "off" });
     crate::platform::save_pref(&dir, "receive", if on { "on" } else { "off" });
     crate::platform::hold_multicast(on);
     receive_wanted().send_replace(on);
@@ -403,7 +444,7 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
         match device {
             None => {
                 t.status = TransferStatus::Failed;
-                t.error = Some(text(lang, "الجهاز ده مش معروف عنوانه.", "This device's address is unknown."));
+                t.error = Some(text(lang, "actions.this_devices_address_is_unknown"));
                 None
             }
             Some(device) => {
@@ -471,13 +512,8 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                     Err(GlideSendError::Cancelled) => t.status = TransferStatus::Cancelled,
                     Err(GlideSendError::Rejected) => t.status = TransferStatus::Declined,
                     Err(GlideSendError::NoAnswer) => {
-                        let text = match lang {
-                            UiLang::Ar => format!("{alias} ماردّش في خلال دقيقتين"),
-                            _ => lang.format(
-                                "{alias} didn't answer within 2 minutes",
-                                &[("alias", alias.to_string())],
-                            ),
-                        };
+                        let text =
+                            lang.format("actions.alias_didnt_answer_within_2_minutes", &[("alias", alias.to_string())]);
                         t.status = TransferStatus::Failed;
                         t.error = Some(text.clone());
                         unanswered = Some(text);
@@ -487,14 +523,10 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                         let (room_text, needed_text) = (format_size(room), format_size(needed));
                         t.status = TransferStatus::Failed;
                         t.room = Some(room);
-                        t.error = Some(match lang {
-                            UiLang::Ar => {
-                                format!("{alias} فيه {room_text} بس فاضيين، والملفات دي محتاجة {needed_text}")
-                            }
-                            _ => {
-                                format!("{alias} has only {room_text} free; these files need {needed_text}")
-                            }
-                        });
+                        t.error = Some(lang.format(
+                            "actions.alias_has_only_room_free",
+                            &[("alias", alias.to_string()), ("room", room_text), ("needed", needed_text)],
+                        ));
                     }
                     Err(GlideSendError::PinRequired) => {
                         t.status = TransferStatus::Failed;
@@ -699,8 +731,8 @@ pub fn send_only(mut app_state: Signal<AppState>, id: u64, keep: HashSet<String>
     send_again(app_state, id, None);
 }
 
-fn text(lang: UiLang, ar: &'static str, en: &'static str) -> String {
-    lang.text(ar, en).to_owned()
+fn text(lang: UiLang, key: &'static str) -> String {
+    lang.t(key).to_owned()
 }
 
 /// Why a send failed, in words for the chat.
@@ -739,43 +771,15 @@ async fn still_there(
 
 fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
     match err {
-        GlideSendError::SessionBusy => text(
-            lang,
-            "الجهاز التاني مشغول بنقل تاني. جرب كمان شوية.",
-            "The other device is busy with another transfer. Try again in a moment.",
-        ),
-        GlideSendError::InsufficientStorage(_) => text(
-            lang,
-            "مفيش مساحة كفاية على الجهاز التاني.",
-            "The receiver does not have enough free storage.",
-        ),
-        GlideSendError::TooManyPinAttempts => text(
-            lang,
-            "محاولات PIN غلط كتير. استنى شوية وجرب تاني.",
-            "Too many wrong PINs. Wait a little and try again.",
-        ),
-        GlideSendError::Stalled(_) => text(
-            lang,
-            "الاتصال اتقطع: مفيش حاجة اتبعتت لمدة دقيقتين. جرّب تاني.",
-            "The connection was lost: nothing could be sent for 2 minutes. Try again.",
-        ),
+        GlideSendError::SessionBusy => text(lang, "actions.the_other_device_is_busy_with"),
+        GlideSendError::InsufficientStorage(_) => text(lang, "actions.the_receiver_does_not_have_enough"),
+        GlideSendError::TooManyPinAttempts => text(lang, "actions.too_many_wrong_pins_wait_a"),
+        GlideSendError::Stalled(_) => text(lang, "actions.the_connection_was_lost_nothing_could"),
         // The device did not answer at all: closed app, other network, or an old address.
-        err if unreachable(err) => text(
-            lang,
-            "تعذّر الوصول إلى الجهاز. تأكد أن GlideSend مفتوح عليه وأنه على نفس شبكة الواي فاي.",
-            "Couldn't reach the device. Make sure GlideSend is open on it and it is on the same Wi-Fi.",
-        ),
-        GlideSendError::Http(_) => text(
-            lang,
-            "انقطع الاتصال بالجهاز أثناء الإرسال. جرّب مرة تانية.",
-            "The connection to the device broke off. Try again.",
-        ),
+        err if unreachable(err) => text(lang, "actions.couldnt_reach_the_device_make_sure"),
+        GlideSendError::Http(_) => text(lang, "actions.the_connection_to_the_device_broke"),
         other => {
-            let detail = other.to_string();
-            match lang {
-                UiLang::Ar => format!("ماوصلش: {detail}"),
-                _ => lang.format("Not delivered: {detail}", &[("detail", detail.to_string())]),
-            }
+            lang.format("actions.not_delivered_detail", &[("detail", other.to_string())])
         }
     }
 }
@@ -841,6 +845,7 @@ mod tests {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Deleted {
     Message,
+    Messages(usize),
     Chats(usize),
 }
 
@@ -861,7 +866,26 @@ pub fn delete_message(mut app_state: Signal<AppState>, id: u64, files: bool) {
     discard_and_say(app_state, list, folders, Deleted::Message, lang);
 }
 
-/// Sends `files` to the Trash in the background, then says what went.
+/// Deletes the messages `ids` from their chat, and `files` (received files the user ticked)
+/// from this device (see [`crate::trash`]). A line says what went.
+pub fn delete_messages(mut app_state: Signal<AppState>, ids: &[u64], files: Vec<(std::path::PathBuf, usize)>) {
+    let (count, folders, lang) = {
+        let mut st = app_state.write();
+        // Before the messages go: a folder picked for one alone is kept on it.
+        let folders = st.save_folders();
+        let count = ids.iter().filter(|id| st.delete_transfer(**id).is_some()).count();
+        save_history(&st);
+        (count, folders, st.lang)
+    };
+    if count == 0 {
+        return;
+    }
+    let what = if count == 1 { Deleted::Message } else { Deleted::Messages(count) };
+    discard_and_say(app_state, files, folders, what, lang);
+}
+
+/// Sends `files` to the Trash in the background, then says what went. The dialog that asked
+/// closes at once, so the work belongs to the app (see [`spawn_detached`]), not to it.
 pub fn discard_and_say(
     mut app_state: Signal<AppState>,
     files: Vec<(std::path::PathBuf, usize)>,
@@ -869,7 +893,7 @@ pub fn discard_and_say(
     what: Deleted,
     lang: UiLang,
 ) {
-    spawn(async move {
+    spawn_detached(async move {
         let done = if files.is_empty() {
             crate::trash::Discarded::default()
         } else {
@@ -884,39 +908,31 @@ pub fn discard_and_say(
 /// "Message deleted. 3 files moved to the Trash.", and what could not be deleted.
 pub fn deleted_text(what: Deleted, done: crate::trash::Discarded, lang: UiLang) -> String {
     use crate::trash::{Bin, BIN};
-    let files =
-        |n: usize| crate::ui::count_word(n, lang, ("file", "files"), ["ملف واحد", "ملفين", "ملفات", "ملف"]);
-    let mut text = match (what, lang.is_ar()) {
-        (Deleted::Message, true) => "اتمسحت الرسالة.".to_string(),
-        (Deleted::Message, false) => lang.t("Message deleted.").to_owned(),
-        (Deleted::Chats(1), true) => "اتمسحت المحادثة.".to_string(),
-        (Deleted::Chats(1), false) => lang.t("Chat deleted.").to_owned(),
-        (Deleted::Chats(n), true) => format!("اتمسحت {n} محادثات."),
-        (Deleted::Chats(n), false) => lang.format("{n} chats deleted.", &[("n", n.to_string())]),
+    let files = |n: usize| lang.plural("common.n_files", n as u64, &[]);
+    // A sentence that more follows ends the way the language links on ("…،" in Arabic).
+    let more = done.gone > 0;
+    let mut text = match (what, more) {
+        (Deleted::Message, false) => lang.t("actions.message_deleted").to_owned(),
+        (Deleted::Message, true) => lang.t("actions.message_deleted_then").to_owned(),
+        (Deleted::Messages(n), false) => lang.plural("actions.messages_deleted", n as u64, &[]),
+        (Deleted::Messages(n), true) => lang.plural("actions.messages_deleted_then", n as u64, &[]),
+        (Deleted::Chats(1), false) => lang.t("actions.chat_deleted").to_owned(),
+        (Deleted::Chats(1), true) => lang.t("actions.chat_deleted_then").to_owned(),
+        (Deleted::Chats(n), false) => lang.plural("actions.chats_deleted", n as u64, &[]),
+        (Deleted::Chats(n), true) => lang.plural("actions.chats_deleted_then", n as u64, &[]),
     };
-    if done.gone > 0 {
-        let gone = files(done.gone);
-        if lang.is_ar() {
-            text.pop();
-            text.push('،');
-        }
+    if more {
+        let key = match BIN {
+            Bin::Trash => "actions.files_moved_to_the_trash",
+            Bin::Recycle => "actions.files_moved_to_the_recycle_bin",
+            Bin::None => "actions.files_deleted_from_this_device",
+        };
         text.push(' ');
-        text.push_str(&match (BIN, lang.is_ar()) {
-            (Bin::None, true) => format!("واتمسح {gone} من الجهاز."),
-            (_, true) => format!("وراح {gone} لسلة المهملات."),
-            (Bin::Trash, false) => lang.format("{files} moved to the Trash.", &[("files", gone)]),
-            (Bin::Recycle, false) => lang.format("{files} moved to the Recycle Bin.", &[("files", gone)]),
-            (Bin::None, false) => lang.format("{files} deleted from this device.", &[("files", gone)]),
-        });
+        text.push_str(&lang.format(key, &[("files", files(done.gone))]));
     }
     if done.failed > 0 {
-        let failed = files(done.failed);
         text.push(' ');
-        text.push_str(&if lang.is_ar() {
-            format!("ماقدرتش أمسح {failed}.")
-        } else {
-            lang.format("{count} could not be deleted.", &[("count", failed)])
-        });
+        text.push_str(&lang.format("actions.count_could_not_be_deleted", &[("count", files(done.failed))]));
     }
     text
 }
@@ -933,7 +949,12 @@ mod delete_tests {
         let three = Discarded { gone: 3, failed: 0 };
         let mixed = Discarded { gone: 1, failed: 2 };
         assert_eq!(deleted_text(Deleted::Message, none, UiLang::En), "Message deleted.");
-        assert_eq!(deleted_text(Deleted::Chats(2), none, UiLang::Ar), "اتمسحت 2 محادثات.");
+        // Arabic counts: two have their own word, 3 to 10 the plural, 11 and up the singular.
+        assert_eq!(deleted_text(Deleted::Chats(2), none, UiLang::Ar), "اتمسحت المحادثتين.");
+        assert_eq!(deleted_text(Deleted::Chats(3), none, UiLang::Ar), "اتمسحت 3 محادثات.");
+        assert_eq!(deleted_text(Deleted::Chats(12), none, UiLang::Ar), "اتمسحت 12 محادثة.");
+        assert_eq!(deleted_text(Deleted::Messages(4), none, UiLang::En), "4 messages deleted.");
+        assert_eq!(deleted_text(Deleted::Messages(2), none, UiLang::Ar), "اتمسحت رسالتين.");
         let en = deleted_text(Deleted::Message, three, UiLang::En);
         let ar = deleted_text(Deleted::Message, three, UiLang::Ar);
         if cfg!(target_os = "macos") {

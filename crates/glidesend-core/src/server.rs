@@ -622,6 +622,12 @@ impl ConnLimiter {
         *total += 1;
         Some(ConnPermit { limiter: self.clone(), ip })
     }
+
+    /// Connections open now, in all and from each address.
+    fn open(&self) -> (usize, Vec<(IpAddr, usize)>) {
+        let guard = self.counts.lock().unwrap_or_else(|p| p.into_inner());
+        (guard.0, guard.1.iter().map(|(ip, n)| (*ip, *n)).collect())
+    }
 }
 
 impl Drop for ConnPermit {
@@ -906,6 +912,7 @@ impl GlideSendServer {
         };
 
         let listener = TcpListener::bind(bind_addr).await?;
+        tracing::info!("receiving on port {} over {protocol:?}", bind_addr.port());
         let app_router = build_router(self.shared.clone());
 
         // Spawn idle-session & expired Web Share token reaper. It ends with this `serve`: the
@@ -916,6 +923,8 @@ impl GlideSendServer {
         tokio::spawn(async move {
             // Right away, then every few minutes.
             let mut next_sweep = Instant::now();
+            // While transfers are open: what is open, in the diagnostic log every half minute.
+            let mut next_status = Instant::now();
             // Every second while there is something to end; with nothing (Receive on and no
             // one sending, the usual case) every half minute, so an idle phone is not woken
             // twice a second.
@@ -934,6 +943,33 @@ impl GlideSendServer {
                 wait = if busy { Duration::from_secs(1) } else { Duration::from_secs(30) };
                 let idle_limit = shared.cfg.read().await.session_idle_timeout;
                 let now = Instant::now();
+                if busy && now >= next_status {
+                    next_status = now + Duration::from_secs(30);
+                    let sessions: Vec<String> = {
+                        let guard = shared.sessions.read().await;
+                        guard
+                            .values()
+                            .map(|s| {
+                                format!(
+                                    "{} from {} ({} file(s), {} writing, idle {} s)",
+                                    short_id(&s.session_id),
+                                    s.peer_ip,
+                                    s.files.len(),
+                                    s.in_flight_temp_paths.len(),
+                                    now.saturating_duration_since(s.last_activity).as_secs()
+                                )
+                            })
+                            .collect()
+                    };
+                    let (open, by_ip) = shared.connections.open();
+                    let by_ip: Vec<String> = by_ip.iter().map(|(ip, n)| format!("{ip}: {n}")).collect();
+                    tracing::info!(
+                        "status: {} transfer(s) open [{}], {open} connection(s) [{}]",
+                        sessions.len(),
+                        sessions.join("; "),
+                        by_ip.join(", ")
+                    );
+                }
 
                 let expired: Vec<String> = {
                     let guard = shared.sessions.read().await;
@@ -978,10 +1014,12 @@ impl GlideSendServer {
             // carriers, and through 464XLAT): nothing that comes in that way is from the local
             // network.
             if tcp_stream.local_addr().is_ok_and(|local| on_mobile_data(&self.shared, local.ip())) {
+                tracing::info!("connection from {} dropped: it came in over mobile data", peer_addr.ip());
                 drop(tcp_stream);
                 continue;
             }
             let Some(permit) = self.shared.connections.try_acquire(peer_addr.ip()) else {
+                tracing::warn!("connection from {} refused: too many connections open", peer_addr.ip());
                 drop(tcp_stream);
                 continue;
             };
@@ -1022,16 +1060,26 @@ impl GlideSendServer {
                         let router = router.clone();
                         let cert = cert.clone();
                         async move {
+                            let log = RequestLog::start(&req, peer_ip);
                             req.extensions_mut().insert(PeerIp(peer_ip));
                             req.extensions_mut().insert(cert);
                             let axum_req = req.map(Body::new);
-                            router.oneshot(axum_req).await
+                            let response = router.oneshot(axum_req).await;
+                            if let Ok(answer) = &response {
+                                log.answered(answer.status());
+                            }
+                            response
                         }
                     })
                 };
 
                 if let Some(tls) = acceptor {
                     let handshake = tokio::time::timeout(TLS_HANDSHAKE_TIMEOUT, tls.accept(tcp_stream)).await;
+                    match &handshake {
+                        Ok(Ok(_)) => {}
+                        Ok(Err(err)) => tracing::info!("secure connection with {peer_ip} failed: {err}"),
+                        Err(_) => tracing::info!("secure connection with {peer_ip} timed out"),
+                    }
                     if let Ok(Ok(tls_stream)) = handshake {
                         let cert = tls_stream
                             .get_ref()
@@ -1342,6 +1390,71 @@ impl Drop for PromptWithdrawal {
     }
 }
 
+/// One request in the diagnostic log: when it came, how it ended and after how long. A request
+/// that never ends (a transfer stuck at 0 B) shows as a start with no end. The presence checks
+/// (`info`, `register`) come every few seconds from every device and are logged at debug only.
+/// Tokens and PINs in the query are never written; sessions and files go by their first 8
+/// characters.
+struct RequestLog {
+    ip: IpAddr,
+    what: String,
+    started: Instant,
+    quiet: bool,
+    answered: bool,
+}
+
+impl RequestLog {
+    fn start<B>(req: &hyper::Request<B>, ip: IpAddr) -> Self {
+        let name = req.uri().path().rsplit('/').find(|part| !part.is_empty()).unwrap_or("page");
+        let quiet = matches!(name, "info" | "register");
+        let query = req.uri().query();
+        let mut what = format!("{} {name}", req.method());
+        for (key, label) in [("sessionId", "session"), ("fileId", "file")] {
+            if let Some(value) = query_value(query, key) {
+                what.push_str(&format!(" {label} {}", short_id(value)));
+            }
+        }
+        if let (Some(offset), Some(length)) = (query_value(query, "offset"), query_value(query, "length")) {
+            what.push_str(&format!(" part {offset}+{length}"));
+        }
+        if quiet {
+            tracing::debug!("{ip} asks: {what}");
+        } else {
+            tracing::info!("{ip} asks: {what}");
+        }
+        Self { ip, what, started: Instant::now(), quiet, answered: false }
+    }
+
+    fn answered(mut self, status: StatusCode) {
+        self.answered = true;
+        let ms = self.started.elapsed().as_millis();
+        if self.quiet && status.is_success() {
+            tracing::debug!("{} answered {} for {} after {ms} ms", self.ip, status.as_u16(), self.what);
+        } else {
+            tracing::info!("{} answered {} for {} after {ms} ms", self.ip, status.as_u16(), self.what);
+        }
+    }
+}
+
+impl Drop for RequestLog {
+    fn drop(&mut self) {
+        if !self.answered {
+            let ms = self.started.elapsed().as_millis();
+            tracing::info!("{}: {} ended without an answer after {ms} ms (connection closed)", self.ip, self.what);
+        }
+    }
+}
+
+/// The value of `key` in a URL query, as it is (only ids and numbers are looked up).
+fn query_value<'a>(query: Option<&'a str>, key: &str) -> Option<&'a str> {
+    query?.split('&').find_map(|pair| pair.split_once('=').filter(|(k, _)| *k == key).map(|(_, v)| v))
+}
+
+/// The first 8 characters of an id: enough to follow one transfer through the log.
+fn short_id(id: &str) -> &str {
+    id.char_indices().nth(8).map_or(id, |(at, _)| &id[..at])
+}
+
 fn build_router(shared: Arc<SharedServerState>) -> Router {
     Router::new()
         .route("/", get(handle_web_portal))
@@ -1443,6 +1556,23 @@ async fn handle_prepare_upload(
                 None => false,
             }
         });
+    tracing::info!(
+        "request {} from {:?} ({peer_ip}, {}): {} file(s), {total} bytes{}, {}",
+        short_id(&session_id),
+        req.info.alias,
+        if proven { "certificate checked" } else { "no certificate" },
+        req.files.len(),
+        if continues.is_some() { ", going on from a broken transfer" } else { "" },
+        if message.is_some() && auto_accept {
+            "a message"
+        } else if auto_accept {
+            "taken without asking"
+        } else if fits {
+            "asking"
+        } else {
+            "asking: it does not fit"
+        }
+    );
     let peer = PeerDevice::from_register(req.info, peer_ip);
 
     if auto_accept {
@@ -1500,6 +1630,7 @@ async fn handle_prepare_upload(
             }
             Ok(Err(_)) => IncomingSessionDecision::Reject,
             Err(_) => {
+                tracing::info!("request {}: no answer in time", short_id(&session_id));
                 shared.folder_for.lock().unwrap_or_else(|p| p.into_inner()).remove(&session_id);
                 return (StatusCode::FORBIDDEN, [(NO_ANSWER_HEADER, "1")]).into_response();
             }
@@ -1521,8 +1652,12 @@ async fn handle_prepare_upload(
     let accepted_ids: HashSet<String> = match decision {
         IncomingSessionDecision::AcceptAll => req.files.keys().cloned().collect(),
         IncomingSessionDecision::AcceptSelected(ids) => ids,
-        IncomingSessionDecision::Reject => return StatusCode::FORBIDDEN.into_response(),
+        IncomingSessionDecision::Reject => {
+            tracing::info!("request {}: declined", short_id(&session_id));
+            return StatusCode::FORBIDDEN.into_response();
+        }
     };
+    tracing::info!("request {}: {} of {} file(s) taken", short_id(&session_id), accepted_ids.len(), req.files.len());
 
     // Nothing taken, or a message: its text came with the request.
     if accepted_ids.is_empty() || message.is_some() {
@@ -2295,9 +2430,9 @@ async fn handle_web_portal(State(shared): State<Arc<SharedServerState>>) -> Resp
             "padding:2rem;text-align:center'>",
             "<h2 id='heading'>GlideSend Ready</h2><p id='empty'>Web Share currently has no active files.</p>",
             "<script>/* GLIDESEND_LOCALES */</script><script>",
-            "document.getElementById('heading').textContent=glideSendText('GlideSend جاهز','GlideSend Ready');",
+            "document.getElementById('heading').textContent=glideSendText('browser.glidesend_ready');",
             "document.getElementById('empty').textContent=glideSendText(",
-            "'مفيش ملفات متاحة للمشاركة من المتصفح دلوقتي.','Web Share currently has no active files.');",
+            "'browser.web_share_currently_has_no_active');",
             "</script>",
             "</body></html>",
         );
@@ -2325,18 +2460,18 @@ async fn handle_web_portal(State(shared): State<Arc<SharedServerState>>) -> Resp
             "<p id='msg' style='color:#fca5a5'></p>",
             "<ul id='files' style='list-style:none;padding:0'></ul>",
             "<script>/* GLIDESEND_LOCALES */</script><script>",
-            "document.getElementById('heading').textContent=glideSendText('مشاركة GlideSend عبر المتصفح','GlideSend Web Share');",
-            "document.getElementById('unlock').textContent=glideSendText('افتح','Unlock');",
+            "document.getElementById('heading').textContent=glideSendText('browser.glidesend_web_share');",
+            "document.getElementById('unlock').textContent=glideSendText('browser.unlock');",
             "async function loadFiles(){{",
             "const p=document.getElementById('pin').value;",
             "const q=p?('?pin='+encodeURIComponent(p)):'';",
             "const r=await fetch('/api/localsend/v2/prepare-download'+q,{{method:'POST'}});",
             "if(r.status===429){{",
-            "document.getElementById('msg').textContent=glideSendText('محاولات PIN غلط كتير. جرّب بعدين.','Too many wrong PINs. Try again later.');return;}}",
+            "document.getElementById('msg').textContent=glideSendText('browser.too_many_wrong_pins_try_again');return;}}",
             "if(r.status===401){{",
             "document.getElementById('pin-box').style.display='flex';",
-            "document.getElementById('msg').textContent=glideSendText('محتاج PIN صحيح.','PIN required or invalid.');return;}}",
-            "if(!r.ok){{document.getElementById('msg').textContent=glideSendText('حصل خطأ {{status}}','Error {{status}}').replace('{{status}}',r.status);return;}}",
+            "document.getElementById('msg').textContent=glideSendText('browser.pin_required_or_invalid');return;}}",
+            "if(!r.ok){{document.getElementById('msg').textContent=glideSendText('browser.error_status').replace('{{status}}',r.status);return;}}",
             "document.getElementById('msg').textContent='';",
             "const d=await r.json();const ul=document.getElementById('files');ul.innerHTML='';",
             "for(const f of Object.values(d.files)){{",
@@ -2346,7 +2481,7 @@ async fn handle_web_portal(State(shared): State<Arc<SharedServerState>>) -> Resp
             "const a=document.createElement('a');",
             "a.href='/api/localsend/v2/download?sessionId='+encodeURIComponent(d.sessionId)",
             "+'&fileId='+encodeURIComponent(f.id);",
-            "a.textContent=glideSendText('نزّل','Download');a.style='color:#60a5fa';",
+            "a.textContent=glideSendText('browser.download');a.style='color:#60a5fa';",
             "const sp=document.createElement('span');sp.textContent=f.fileName;",
             "li.appendChild(sp);li.appendChild(a);ul.appendChild(li);}}}}",
             "if({auto_load})loadFiles();",
@@ -2361,6 +2496,45 @@ async fn handle_web_portal(State(shared): State<Arc<SharedServerState>>) -> Resp
 #[cfg(test)]
 mod admission_tests {
     use super::*;
+
+    /// Every text the browser pages ask for is in English and Arabic, and the other languages
+    /// name only keys English has, with the same fields.
+    #[test]
+    fn browser_texts_are_named_keys_in_every_language() {
+        type Texts = std::collections::BTreeMap<String, String>;
+        let catalog: std::collections::BTreeMap<String, Texts> =
+            serde_json::from_str(include_str!("browser_i18n.json")).unwrap();
+        let (english, arabic) = (&catalog["en"], &catalog["ar"]);
+        let fields = |text: &str| {
+            let mut names: Vec<String> = text
+                .split('{')
+                .skip(1)
+                .filter_map(|part| part.split_once('}'))
+                .map(|(name, _)| name.to_string())
+                .collect();
+            names.sort();
+            names
+        };
+        for (tag, texts) in &catalog {
+            for (key, text) in texts {
+                let base = english.get(key).unwrap_or_else(|| panic!("{tag}: {key} is not in English"));
+                assert!(!text.trim().is_empty(), "{tag}: {key} is empty");
+                assert_eq!(fields(text), fields(base), "{tag}: {key} names other fields than English");
+            }
+        }
+        assert_eq!(english.keys().collect::<Vec<_>>(), arabic.keys().collect::<Vec<_>>());
+        for page in [include_str!("receive_page.html"), include_str!("server.rs")] {
+            for call in ["t(\"", "glideSendText('"] {
+                for (at, _) in page.match_indices(call) {
+                    let rest = &page[at + call.len()..];
+                    let key = &rest[..rest.find(['"', '\'']).unwrap_or(0)];
+                    if key.starts_with("browser.") {
+                        assert!(english.contains_key(key), "{key} is asked for but not in browser_i18n.json");
+                    }
+                }
+            }
+        }
+    }
 
     fn test_server(pin: Option<&str>) -> GlideSendServer {
         let (tx, _rx) = mpsc::unbounded_channel();

@@ -28,8 +28,8 @@ use crate::platform::{
     share_own_app, InstalledApp, CAN_PICK_FOLDER, CAN_SAVE_TO_GALLERY, CAN_SHARE_APP_SHEET,
 };
 use crate::state::{
-    ActiveTab, AppState, Clip, LangChoice, LinkEvent, PresenceEvent, QuickSave, SendMode, Transfer,
-    TransferDirection, TransferFile, TransferStatus, UiLang, UiTheme,
+    ActiveTab, AppState, Clip, LangChoice, LinkEvent, PartKind, PickedPart, PresenceEvent, QuickSave, SendMode,
+    Transfer, TransferDirection, TransferFile, TransferStatus, UiLang, UiTheme,
 };
 use futures_util::StreamExt;
 use glidesend_core::{
@@ -50,9 +50,9 @@ fn own_apk_name() -> String {
 /// GlideSend's logo (scripts/icon/logo.svg) as an inline vector, sharp at any size.
 const APP_LOGO_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824" aria-hidden="true"><defs><linearGradient id="ss-logo-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee0cc"/><stop offset="0.5" stop-color="#17a597"/><stop offset="1" stop-color="#0b6b63"/></linearGradient><linearGradient id="ss-logo-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.2"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect x="100" y="100" width="824" height="824" rx="186" fill="url(#ss-logo-body)"/><rect x="100" y="100" width="824" height="824" rx="186" fill="url(#ss-logo-sheen)"/><circle cx="512" cy="512" r="318" fill="#fff" fill-opacity="0.09"/><circle cx="512" cy="512" r="250" fill="#fff" fill-opacity="0.09"/><g transform="rotate(-8 512 512)" fill="none" stroke-width="104" stroke-linecap="round"><path stroke="#05453f" stroke-opacity="0.2" transform="translate(0 12)" d="M632.3 377.8A128 100 0 1 0 512 512A128 100 0 1 1 391.7 646.2"/><path stroke="#fff" d="M632.3 377.8A128 100 0 1 0 512 512A128 100 0 1 1 391.7 646.2"/></g></svg>"##;
 
-/// Use the existing Arabic copy or look up the selected locale’s translation.
-pub(crate) fn tr(lang: UiLang, ar: &'static str, en: &'static str) -> &'static str {
-    lang.text(ar, en)
+/// The text named `key` in the chosen language, from `i18n/<tag>.json`.
+pub(crate) fn tr(lang: UiLang, key: &'static str) -> &'static str {
+    lang.t(key)
 }
 
 #[component]
@@ -108,8 +108,8 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
     drop(st);
 
     let destinations = [
-        (ActiveTab::Devices, Ic::Chat, tr(lang, "الأجهزة", "Devices")),
-        (ActiveTab::Settings, Ic::Settings, tr(lang, "الإعدادات", "Settings")),
+        (ActiveTab::Devices, Ic::Chat, tr(lang, "common.devices")),
+        (ActiveTab::Settings, Ic::Settings, tr(lang, "common.settings")),
     ];
 
     rsx! {
@@ -138,6 +138,7 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
             PinDialog { app_state }
             WhatsNewDialog { app_state }
             BatteryDialog { app_state }
+            DiagDialog { app_state }
 
             if let Some(msg) = banner {
                 Snackbar { key: "{msg}", app_state, msg, lang }
@@ -179,7 +180,7 @@ fn Snackbar(mut app_state: Signal<AppState>, msg: String, lang: UiLang) -> Eleme
                     ev.stop_propagation();
                     app_state.write().status_banner = None;
                 },
-                {tr(lang, "تمام", "OK")}
+                {tr(lang, "common.ok")}
             }
         }
     }
@@ -365,10 +366,9 @@ fn DevicesPage(app_state: Signal<AppState>) -> Element {
     };
     let list_drag = use_signal(FileDrag::default);
     let chat_drag = use_signal(FileDrag::default);
-    let pick_later = tr(lang, "سيبهم هنا، وبعدين اختار هتبعتهم لمين", "Drop here, then pick who gets them");
+    let pick_later = tr(lang, "devices_page.drop_here_then_pick_who_gets");
     let chat_hint = match &chat_name {
-        Some(name) if lang.is_ar() => format!("سيبهم هنا يتبعتوا لـ {name}"),
-        Some(name) => lang.format("Drop to send to {name}", &[("name", name.clone())]),
+        Some(name) => lang.format("devices_page.drop_to_send_to_name", &[("name", name.clone())]),
         None => pick_later.to_string(),
     };
     let chat_peer = open.clone();
@@ -491,23 +491,23 @@ impl ListFilter {
 /// How long a press lasts before it picks the device instead of opening it.
 const LONG_PRESS_MS: u64 = 450;
 
-/// Picks or unpicks `key`; picking ends with the last one unpicked.
-fn toggle_pick(mut picked: Signal<Option<Vec<String>>>, key: &str) {
+/// Picks or unpicks `key` (a device, or a message); picking ends with the last one unpicked.
+fn toggle_pick<K: Clone + PartialEq + 'static>(mut picked: Signal<Option<Vec<K>>>, key: &K) {
     let mut keys = picked.peek().clone().unwrap_or_default();
     match keys.iter().position(|k| k == key) {
         Some(i) => {
             keys.remove(i);
         }
-        None => keys.push(key.to_string()),
+        None => keys.push(key.clone()),
     }
     picked.set((!keys.is_empty()).then_some(keys));
 }
 
 /// A long press (or a right-click) starts picking with `key`, or adds it.
-fn start_pick(mut picked: Signal<Option<Vec<String>>>, key: &str) {
+fn start_pick<K: Clone + PartialEq + 'static>(mut picked: Signal<Option<Vec<K>>>, key: &K) {
     let mut keys = picked.peek().clone().unwrap_or_default();
-    if !keys.iter().any(|k| k == key) {
-        keys.push(key.to_string());
+    if !keys.contains(key) {
+        keys.push(key.clone());
     }
     picked.set(Some(keys));
 }
@@ -562,9 +562,9 @@ fn device_rows(st: &AppState, now: Instant, wall: u64) -> Vec<DeviceRow> {
             .filter(|e| mine.last().is_none_or(|t| e.created >= t.created));
         let mut spoken = None;
         let line = if let Some(text) = asked_message {
-            format!("{} {}", tr(lang, "رسالة:", "Message:"), first_chars(text, 120))
+            format!("{} {}", tr(lang, "device_rows.message"), first_chars(text, 120))
         } else if asking {
-            tr(lang, "عايز يبعتلك ملفات", "Wants to send you files").to_string()
+            tr(lang, "device_rows.wants_to_send_you_files").to_string()
         } else if !running.is_empty() {
             let speed: f64 = running.iter().filter_map(|t| t.speed(now)).sum();
             let pct = progress.unwrap_or(0.0);
@@ -576,30 +576,30 @@ fn device_rows(st: &AppState, now: Instant, wall: u64) -> Vec<DeviceRow> {
             }
         } else if let Some(e) = link_line {
             if e.connected {
-                tr(lang, "متوصلين بالوضع السريع", "Connected by Fast Mode").to_string()
+                tr(lang, "device_rows.connected_by_fast_mode").to_string()
             } else {
-                tr(lang, "الاتصال اتقطع", "Disconnected").to_string()
+                tr(lang, "common.disconnected").to_string()
             }
         } else if let Some(t) = mine.last() {
             summary(t, lang)
         } else {
-            tr(lang, "دوس عشان تبعت", "Tap to send").to_string()
+            tr(lang, "device_rows.tap_to_send").to_string()
         };
         // Said as in its chat, so the list and the chat agree.
         let receiving_now = running.iter().any(|t| t.direction == TransferDirection::Receiving);
         let status = if asking {
             Some(RowStatus {
                 icon: Ic::Down,
-                text: tr(lang, "مستني ردك", "Waiting for your answer").to_string(),
+                text: tr(lang, "common.waiting_for_your_answer").to_string(),
                 tone: "ask",
             })
         } else if !running.is_empty() {
             Some(RowStatus {
                 icon: if receiving_now { Ic::Down } else { Ic::Up },
                 text: if receiving_now {
-                    tr(lang, "بيوصل", "Receiving").to_string()
+                    tr(lang, "common.receiving").to_string()
                 } else {
-                    tr(lang, "بيتبعت", "Sending").to_string()
+                    tr(lang, "common.sending").to_string()
                 },
                 tone: "moving",
             })
@@ -609,17 +609,13 @@ fn device_rows(st: &AppState, now: Instant, wall: u64) -> Vec<DeviceRow> {
         {
             Some(RowStatus {
                 icon: Ic::Clock,
-                text: if lang.is_ar() {
-                    format!("مستني {} يقبل", dev.alias)
-                } else {
-                    lang.format("Waiting for {alias} to accept", &[("alias", dev.alias.to_string())])
-                },
+                text: lang.format("common.waiting_for_alias_to_accept", &[("alias", dev.alias.to_string())]),
                 tone: "wait",
             })
         } else if mine.iter().any(|t| t.status == TransferStatus::Queued) {
             Some(RowStatus {
                 icon: Ic::Clock,
-                text: tr(lang, "في الدور", "Waiting for its turn").to_string(),
+                text: tr(lang, "common.waiting_for_its_turn").to_string(),
                 tone: "wait",
             })
         } else {
@@ -677,15 +673,13 @@ fn summary(t: &Transfer, lang: UiLang) -> String {
         short.replace('\n', " ")
     } else if t.files.len() == 1 {
         t.files[0].name.clone()
-    } else if lang.is_ar() {
-        format!("{} ملفات", t.files.len())
     } else {
-        lang.format("{value} files", &[("value", (t.files.len()).to_string())])
+        lang.plural("common.n_files", t.files.len() as u64, &[])
     };
     let note = match t.status {
-        TransferStatus::Declined => tr(lang, " (اترفض)", " (declined)"),
-        TransferStatus::Cancelled => tr(lang, " (اتلغى)", " (cancelled)"),
-        TransferStatus::Failed => tr(lang, " (ماوصلش)", " (not delivered)"),
+        TransferStatus::Declined => tr(lang, "summary.declined"),
+        TransferStatus::Cancelled => tr(lang, "summary.cancelled"),
+        TransferStatus::Failed => tr(lang, "summary.not_delivered"),
         _ => "",
     };
     format!("{arrow} {what}{note}")
@@ -803,7 +797,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
     let id_line = if server_error.is_none() {
         suffixes.join(" ")
     } else {
-        tr(lang, "غير متصل", "Offline").to_string()
+        tr(lang, "device_list.offline").to_string()
     };
 
     rsx! {
@@ -818,7 +812,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                             value: "{draft}",
                             placeholder: "{own_name}",
                             maxlength: "64",
-                            "aria-label": tr(lang, "اسم الجهاز ده عند الأجهزة التانية", "This device's name on other devices"),
+                            "aria-label": tr(lang, "device_list.this_devices_name_on_other_devices"),
                             onmounted: move |ev| async move {
                                 let _ = ev.set_focus(true).await;
                             },
@@ -843,7 +837,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                     } else {
                         button {
                             class: "me-alias",
-                            title: tr(lang, "غيّر الاسم", "Rename"),
+                            title: tr(lang, "device_list.rename"),
                             onclick: {
                                 let typed = if alias != own_name { alias.clone() } else { String::new() };
                                 move |_| renaming.set(Some(typed.clone()))
@@ -855,9 +849,9 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                     div { class: "me-sub",
                         span { dir: "ltr", "{id_line}" }
                         if running {
-                            span { {tr(lang, " · جاهز يستلم", " · Ready to receive")} }
+                            span { {tr(lang, "device_list.ready_to_receive")} }
                         } else if !receiving {
-                            span { {tr(lang, " · الاستلام مقفول", " · Not receiving")} }
+                            span { {tr(lang, "device_list.not_receiving")} }
                         }
                     }
                 }
@@ -865,19 +859,17 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                     button {
                         class: if receiving { "switch on" } else { "switch" },
                         role: "switch",
-                        title: tr(lang,
-                            "وهو مقفول، الأجهزة التانية مش بتشوف الجهاز ده ومش بتقدر تبعتله، وبيوفر بطارية. تقدر تبعت عادي.",
-                            "While off, other devices neither see nor reach this one, which saves battery. You can still send."),
-                        "aria-label": tr(lang, "استلام", "Receive"),
+                        title: tr(lang, "device_list.while_off_other_devices_neither_see"),
+                        "aria-label": tr(lang, "device_list.receive"),
                         "aria-checked": if receiving { "true" } else { "false" },
                         onclick: move |_| crate::actions::set_receiving(app_state, !receiving),
                         span { class: "switch-thumb" }
                     }
-                    span { class: "me-receive-label", {tr(lang, "استلام", "Receive")} }
+                    span { class: "me-receive-label", {tr(lang, "device_list.receive")} }
                 }
                 button {
                     class: "icon-btn",
-                    title: tr(lang, "معلومات", "Info"),
+                    title: tr(lang, "device_list.info"),
                     onclick: move |_| show_info.set(!show_info()),
                     Icon { name: Ic::Info }
                 }
@@ -886,10 +878,10 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 // under the name, so a long name keeps the card's width.
                 div { class: "row-badges me-badges", dir: "ltr",
                     if alias != own_name {
-                        span { class: "badge", title: tr(lang, "اسم الجهاز", "Device name"), "{own_name}" }
+                        span { class: "badge", title: tr(lang, "device_list.device_name"), "{own_name}" }
                     }
                     if let Some(model) = model {
-                        span { class: "badge", title: tr(lang, "الموديل", "Model"), "{model}" }
+                        span { class: "badge", title: tr(lang, "device_list.model"), "{model}" }
                     }
                     if running {
                         span { class: "badge", if https { "HTTPS" } else { "HTTP" } }
@@ -910,29 +902,25 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 div { class: "notice",
                     Icon { name: Ic::Info, size: 20 }
                     span {
-                        if lang.is_ar() {
-                            "البورت {DEFAULT_PORT} مستخدم من برنامج تاني على الجهاز ده، فالاستلام شغال على البورت {port}."
-                        } else {
-                            {lang.format("Port {DEFAULT_PORT} is in use by another app on this computer, so receiving runs on port {port}.", &[("DEFAULT_PORT", DEFAULT_PORT.to_string()), ("port", port.to_string())])}
-                        }
+                        {lang.format("device_list.port_default_port_is_in_use", &[("DEFAULT_PORT", DEFAULT_PORT.to_string()), ("port", port.to_string())])}
                     }
                 }
             }
             if show_info() {
                 div { class: "card info-card",
                     div { class: "info-grid",
-                        span { {tr(lang, "الاسم:", "Alias:")} }
+                        span { {tr(lang, "device_list.alias")} }
                         span { class: "selectable", "{alias}" }
                         span { "IP:" }
                         span { class: "selectable",
                             if ips.is_empty() {
-                                {tr(lang, "مش معروف", "Unknown")}
+                                {tr(lang, "device_list.unknown")}
                             }
                             for ip in ips.iter() {
                                 div { "{ip}" }
                             }
                         }
-                        span { {tr(lang, "البورت:", "Port:")} }
+                        span { {tr(lang, "common.port")} }
                         span { class: "selectable", "{port}" }
                     }
                 }
@@ -940,11 +928,11 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
             div { class: "quick-save-row",
                 div {
                     div { class: "quick-save-label",
-                        {tr(lang, "حفظ سريع", "Quick Save")}
+                        {tr(lang, "common.quick_save")}
                         // Phone only (CSS): the explanation below opens from here.
                         button {
                             class: "quick-save-info",
-                            title: tr(lang, "معلومات", "Info"),
+                            title: tr(lang, "device_list.info"),
                             "aria-expanded": if quick_save_help() { "true" } else { "false" },
                             onclick: move |_| quick_save_help.set(!quick_save_help()),
                             Icon { name: Ic::Info, size: 18 }
@@ -957,11 +945,11 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 div {
                     class: "segmented",
                     role: "radiogroup",
-                    "aria-label": tr(lang, "حفظ سريع", "Quick Save"),
-                    for (mode, ar, en) in [
-                        (QuickSave::Off, "مقفول", "Off"),
-                        (QuickSave::Favorites, "المفضلة", "Favorites"),
-                        (QuickSave::On, "شغال", "On"),
+                    "aria-label": tr(lang, "common.quick_save"),
+                    for (mode, key) in [
+                        (QuickSave::Off, "settings_tab.off"),
+                        (QuickSave::Favorites, "common.favorites"),
+                        (QuickSave::On, "settings_tab.on"),
                     ] {
                         button {
                             key: "{mode.as_str()}",
@@ -969,7 +957,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                             role: "radio",
                             "aria-checked": if quick_save == mode { "true" } else { "false" },
                             onclick: move |_| set_quick_save(app_state, mode),
-                            {tr(lang, ar, en)}
+                            {tr(lang, key)}
                         }
                     }
                 }
@@ -983,26 +971,22 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
             if receive_link {
                 div { class: "card selection-card",
                     div { class: "selection-head",
-                        div { class: "title-medium", {tr(lang, "استلام بلينك", "Receive via link")} }
+                        div { class: "title-medium", {tr(lang, "common.receive_via_link")} }
                         button {
                             class: "icon-btn secondary",
-                            title: tr(lang, "اقفل", "Turn off"),
+                            title: tr(lang, "device_list.turn_off"),
                             onclick: move |_| set_receive_link(app_state, false),
                             Icon { name: Ic::Close }
                         }
                     }
                     div { class: "muted",
-                        {tr(lang,
-                            "افتح اللينك ده في متصفح على نفس الواي فاي عشان تبعت ملفات للجهاز ده:",
-                            "Open this link in a browser on the same Wi-Fi to send files to this device:")}
+                        {tr(lang, "device_list.open_this_link_in_a_browser")}
                     }
                     for ip in ips.iter() {
                         div { key: "{ip}", class: "link-text selectable", dir: "ltr", "{link_scheme}://{ip}:{port}/receive" }
                     }
                     div { class: "muted",
-                        {tr(lang,
-                            "كل إرسال بيسألك الأول (إلا لو الحفظ السريع شغال)، والـPIN مطلوب لو حاطه.",
-                            "Each transfer asks you first (unless Quick Save is on), and needs your PIN if you set one.")}
+                        {tr(lang, "device_list.each_transfer_asks_you_first_unless")}
                     }
                 }
             }
@@ -1014,43 +998,43 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                         class: "send-chip",
                         onclick: move |_| async move { add_to_selection(app_state, pick_files().await) },
                         Icon { name: Ic::File, size: 24 }
-                        span { {tr(lang, "ملف", "File")} }
+                        span { {tr(lang, "device_list.file")} }
                     }
                     button {
                         class: "send-chip",
-                        title: tr(lang, "صور وفيديو", "Photos & videos"),
+                        title: tr(lang, "common.photos_videos"),
                         onclick: move |_| async move { add_to_selection(app_state, pick_media().await) },
                         Icon { name: Ic::Image, size: 24 }
-                        span { {tr(lang, "ميديا", "Media")} }
+                        span { {tr(lang, "device_list.media")} }
                     }
                     button {
                         class: "send-chip",
-                        title: tr(lang, "اللي في الحافظة", "What is on the clipboard"),
+                        title: tr(lang, "device_list.what_is_on_the_clipboard"),
                         onclick: move |_| paste_into_selection(app_state),
                         Icon { name: Ic::Paste, size: 24 }
-                        span { {tr(lang, "لصق", "Paste")} }
+                        span { {tr(lang, "common.paste")} }
                     }
                     button {
                         class: "send-chip text-chip",
                         onclick: move |_| text_open.set(true),
                         Icon { name: Ic::Text, size: 24 }
-                        span { {tr(lang, "نص", "Text")} }
+                        span { {tr(lang, "common.text")} }
                     }
                     if CAN_PICK_FOLDER {
                         button {
                             class: "send-chip",
                             onclick: move |_| async move { add_to_selection(app_state, pick_folder().await) },
                             Icon { name: Ic::Folder, size: 24 }
-                            span { {tr(lang, "مجلد", "Folder")} }
+                            span { {tr(lang, "common.folder")} }
                         }
                     }
                     if crate::platform::picks_apps() {
                         button {
                             class: "send-chip",
-                            title: tr(lang, "تطبيقات متثبتة", "Installed apps"),
+                            title: tr(lang, "device_list.installed_apps"),
                             onclick: move |_| apps_open.set(true),
                             Icon { name: Ic::Apps, size: 24 }
-                            span { {tr(lang, "تطبيق", "App")} }
+                            span { {tr(lang, "device_list.app")} }
                         }
                     }
                     // As in SHAREit: the app itself, for a phone that does not have it yet. The
@@ -1058,7 +1042,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                     if has_own_apk {
                         button {
                             class: "send-chip app-chip",
-                            title: tr(lang, "ابعت GlideSend", "Send GlideSend"),
+                            title: tr(lang, "common.send_glidesend"),
                             onclick: move |_| share_app_open.set(true),
                             span { class: "app-logo", dangerous_inner_html: APP_LOGO_SVG }
                             span { "GlideSend" }
@@ -1083,10 +1067,10 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 PickBar { app_state, picked, keys, visible: visible_keys.clone() }
             } else {
             div { class: "devices-head",
-                div { class: "title-medium", {tr(lang, "الأجهزة", "Devices")} }
+                div { class: "title-medium", {tr(lang, "common.devices")} }
                 button {
                     class: if scanning { "icon-btn spinning" } else { "icon-btn" },
-                    title: tr(lang, "مسح الشبكة", "Scan"),
+                    title: tr(lang, "device_list.scan"),
                     onclick: move |_| {
                         if !scanning {
                             start_network_scan(app_state);
@@ -1096,47 +1080,47 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 }
                 button {
                     class: "icon-btn",
-                    title: tr(lang, "إرسال يدوي (IP)", "Manual sending"),
+                    title: tr(lang, "device_list.manual_sending"),
                     onclick: move |_| address_open.set(true),
                     Icon { name: Ic::Target }
                 }
                 button {
                     class: if fast_running || on_phone_network || fast_join.is_active() { "icon-btn selected" } else { "icon-btn" },
-                    title: tr(lang, "الوضع السريع", "Fast Mode"),
+                    title: tr(lang, "common.fast_mode"),
                     onclick: move |_| fast_open.set(true),
                     Icon { name: Ic::FastMode }
                 }
                 if hosts_fast_mode() {
                     button {
                         class: "icon-btn",
-                        title: tr(lang, "صوّر كود", "Scan code"),
+                        title: tr(lang, "common.scan_code"),
                         onclick: move |_| scan_open.set(true),
                         Icon { name: Ic::Scan }
                     }
                 }
                 button {
                     class: "icon-btn",
-                    title: tr(lang, "المفضلة", "Favorites"),
+                    title: tr(lang, "common.favorites"),
                     onclick: move |_| favorites_open.set(true),
                     Icon { name: Ic::FavoriteBorder }
                 }
                 span { class: "menu-anchor",
                     button {
                         class: if send_menu_open() { "icon-btn selected" } else { "icon-btn" },
-                        title: tr(lang, "طريقة الإرسال", "Send mode"),
+                        title: tr(lang, "device_list.send_mode"),
                         onclick: move |_| send_menu_open.set(!send_menu_open()),
                         Icon { name: Ic::Settings }
                     }
                     if send_menu_open() {
                         div { class: "menu-scrim", "data-back": "2", onclick: move |_| send_menu_open.set(false) }
                         div { class: "menu",
-                            for (mode, ar, en) in [
-                                (Some(SendMode::Single), "جهاز واحد", "Single recipient"),
-                                (Some(SendMode::Multiple), "أكتر من جهاز", "Multiple recipients"),
-                                (None, "مشاركة بلينك", "Share via link"),
+                            for (mode, key) in [
+                                (Some(SendMode::Single), "device_list.single_recipient"),
+                                (Some(SendMode::Multiple), "device_list.multiple_recipients"),
+                                (None, "selection_card.share_via_link"),
                             ] {
                                 button {
-                                    key: "{en}",
+                                    key: "{key}",
                                     class: "menu-item",
                                     onclick: move |_| {
                                         send_menu_open.set(false);
@@ -1147,7 +1131,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                                             Icon { name: Ic::CheckCircle, size: 18 }
                                         }
                                     }
-                                    span { {tr(lang, ar, en)} }
+                                    span { {tr(lang, key)} }
                                 }
                             }
                         }
@@ -1158,17 +1142,17 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
 
             if any_rows {
                 div { class: "list-filters", role: "tablist",
-                    for (choice, ar, en, count) in [
-                        (ListFilter::All, "الكل", "All", None),
-                        (ListFilter::Online, "أونلاين", "Online", Some(online_count)),
-                        (ListFilter::Favorites, "المفضلة", "Favorites", Some(favorite_count)),
+                    for (choice, key, count) in [
+                        (ListFilter::All, "device_list.all", None),
+                        (ListFilter::Online, "device_list.online", Some(online_count)),
+                        (ListFilter::Favorites, "common.favorites", Some(favorite_count)),
                     ] {
                         button {
-                            key: "{en}",
+                            key: "{key}",
                             class: if shown == choice { "filter-chip on" } else { "filter-chip" },
                             role: "tab",
                             "aria-selected": if shown == choice { "true" } else { "false" },
-                            "data-filter": "{en}",
+                            "data-filter": "{key}",
                             onclick: move |_| {
                                 // What is picked stays what is shown.
                                 filter.set(choice);
@@ -1177,7 +1161,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                             if shown == choice {
                                 Icon { name: Ic::Check, size: 18 }
                             }
-                            span { {tr(lang, ar, en)} }
+                            span { {tr(lang, key)} }
                             if let Some(n) = count {
                                 span { class: "filter-count", "{n}" }
                             }
@@ -1190,9 +1174,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 div { class: "notice",
                     Icon { name: Ic::Info, size: 20 }
                     span {
-                        {tr(lang,
-                            "البحث التلقائي مقفول لأن برنامج تاني ماسك البورت 53317 على الجهاز ده. الأجهزة بتظهر بمسح الشبكة بدل كده.",
-                            "Automatic discovery is off because another app holds port 53317 on this computer. Devices are found by scanning the network instead.")}
+                        {tr(lang, "device_list.automatic_discovery_is_off_because_another")}
                     }
                 }
             }
@@ -1207,9 +1189,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 div { class: "notice",
                     Icon { name: Ic::FastMode, size: 20 }
                     span {
-                        {tr(lang,
-                            "الجهاز ده على شبكة الوضع السريع بتاعة جهاز تاني، والشبكة دي مفيهاش إنترنت. ارجع لشبكتك المعتادة لما تخلص.",
-                            "This device is on another device's Fast Mode network, which has no internet. Switch back to your usual Wi-Fi when you're done.")}
+                        {tr(lang, "device_list.this_device_is_on_another_devices")}
                     }
                 }
             }
@@ -1218,12 +1198,12 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 div { class: "list-empty",
                     if shown == ListFilter::Favorites {
                         {if cfg!(any(target_os = "android", target_os = "ios")) {
-                            tr(lang, "مفيش مفضلة لسه. دوس مطوّل على جهاز وبعدين على القلب.", "No favorites yet. Long-press a device, then tap the heart.")
+                            tr(lang, "device_list.no_favorites_yet_long_press_a")
                         } else {
-                            tr(lang, "مفيش مفضلة لسه. دوس كليك يمين على جهاز وبعدين على القلب.", "No favorites yet. Right-click a device, then click the heart.")
+                            tr(lang, "device_list.no_favorites_yet_right_click_a")
                         }}
                     } else {
-                        {tr(lang, "مفيش أجهزة على الشبكة دلوقتي.", "No devices on the network right now.")}
+                        {tr(lang, "device_list.no_devices_on_the_network_right")}
                     }
                 }
             } else if rows.is_empty() {
@@ -1235,8 +1215,8 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                         Icon { name: Ic::Terminal, size: 28 }
                     }
                     span { class: "device-row-body",
-                        span { class: "device-row-title", {tr(lang, "بيدور على أجهزة…", "Looking for devices…")} }
-                        span { class: "device-row-line", {tr(lang, "افتح GlideSend على الجهاز التاني.", "Open GlideSend on the other device.")} }
+                        span { class: "device-row-title", {tr(lang, "device_list.looking_for_devices")} }
+                        span { class: "device-row-line", {tr(lang, "device_list.open_glidesend_on_the_other_device")} }
                     }
                 }
             } else {
@@ -1251,13 +1231,11 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 button {
                     class: "text-btn",
                     onclick: move |_| troubleshoot_open.set(true),
-                    {tr(lang, "حل المشاكل", "Troubleshoot")}
+                    {tr(lang, "common.troubleshoot")}
                 }
             }
             p { class: "help-text",
-                {tr(lang,
-                    "تأكد إن الجهاز المطلوب على نفس شبكة الواي فاي.",
-                    "Please ensure that the desired target is also on the same Wi-Fi network.")}
+                {tr(lang, "device_list.please_ensure_that_the_desired_target")}
             }
             div { style: "height: 24px;" }
 
@@ -1313,17 +1291,17 @@ fn PickBar(
                 class: "icon-btn",
                 "data-back": "2",
                 "data-pick-close": "",
-                title: tr(lang, "خلّص التحديد", "Done"),
+                title: tr(lang, "pick_bar.done"),
                 onclick: move |_| picked.set(None),
                 Icon { name: Ic::Close }
             }
             div { class: "title-medium", "aria-live": "polite",
-                if lang.is_ar() { "اخترت {count}" } else { {lang.format("{count} selected", &[("count", count.to_string())])} }
+                {lang.format("pick_bar.count_selected", &[("count", count.to_string())])}
             }
             if !all_picked {
                 button {
                     class: "icon-btn",
-                    title: tr(lang, "اختار الكل", "Select all"),
+                    title: tr(lang, "pick_bar.select_all"),
                     onclick: move |_| picked.set(Some(visible.clone())),
                     Icon { name: Ic::SelectAll }
                 }
@@ -1333,9 +1311,9 @@ fn PickBar(
                 "data-pick-send": "",
                 disabled: !any_online,
                 title: if any_online {
-                    tr(lang, "ابعت ملفات للأجهزة دي", "Send files to them")
+                    tr(lang, "pick_bar.send_files_to_them")
                 } else {
-                    tr(lang, "مفيش منهم حد على الشبكة", "None of them is on the network")
+                    tr(lang, "pick_bar.none_of_them_is_on_the")
                 },
                 onclick: move |_| send_to_picked(app_state, picked, send_keys.clone()),
                 Icon { name: Ic::Send }
@@ -1344,9 +1322,9 @@ fn PickBar(
                 class: if all_favorite { "icon-btn selected" } else { "icon-btn" },
                 "data-pick-favorite": "",
                 title: if all_favorite {
-                    tr(lang, "شيل من المفضلة", "Remove from favorites")
+                    tr(lang, "pick_bar.remove_from_favorites")
                 } else {
-                    tr(lang, "ضيف للمفضلة", "Add to favorites")
+                    tr(lang, "pick_bar.add_to_favorites")
                 },
                 onclick: move |_| favorite_picked(app_state, picked, &fav_keys),
                 Icon { name: if all_favorite { Ic::Favorite } else { Ic::FavoriteBorder } }
@@ -1354,14 +1332,14 @@ fn PickBar(
             button {
                 class: if all_pinned { "icon-btn selected" } else { "icon-btn" },
                 "data-pick-pin": "",
-                title: if all_pinned { tr(lang, "شيل التثبيت", "Unpin") } else { tr(lang, "ثبّت فوق", "Pin to the top") },
+                title: if all_pinned { tr(lang, "pick_bar.unpin") } else { tr(lang, "pick_bar.pin_to_the_top") },
                 onclick: move |_| pin_picked(app_state, picked, &pin_keys),
                 Icon { name: Ic::Pin }
             }
             button {
                 class: "icon-btn",
                 "data-pick-delete": "",
-                title: tr(lang, "امسح", "Delete"),
+                title: tr(lang, "common.delete"),
                 onclick: move |_| confirm_delete.set(true),
                 Icon { name: Ic::Delete }
             }
@@ -1371,26 +1349,16 @@ fn PickBar(
                 div { class: "dialog", onclick: move |ev| ev.stop_propagation(),
                     div { class: "dialog-title",
                         if count == 1 {
-                            {tr(lang, "تمسح المحادثة دي؟", "Delete this chat?")}
-                        } else if lang.is_ar() {
-                            "تمسح {count} محادثات؟"
+                            {tr(lang, "pick_bar.delete_this_chat")}
                         } else {
-                            {lang.format("Delete {count} chats?", &[("count", count.to_string())])}
+                            {lang.format("pick_bar.delete_count_chats", &[("count", count.to_string())])}
                         }
                     }
                     div { class: "muted",
                         if delete_files() {
-                            {tr(
-                                lang,
-                                "الرسايل هتتمسح من الجهاز ده. الأجهزة اللي على الشبكة أو في المفضلة هتفضل في القايمة من غير رسايل.",
-                                "Their messages go from this device. Devices on the network or in your favorites stay in the list, without messages.",
-                            )}
+                            {tr(lang, "pick_bar.their_messages_go_from_this_device")}
                         } else {
-                            {tr(
-                                lang,
-                                "الرسايل هتتمسح من الجهاز ده، والملفات نفسها هتفضل مكانها. الأجهزة اللي على الشبكة أو في المفضلة هتفضل في القايمة من غير رسايل.",
-                                "Their messages go from this device; the files themselves stay where they are. Devices on the network or in your favorites stay in the list, without messages.",
-                            )}
+                            {tr(lang, "pick_bar.their_messages_go_from_this_device_2")}
                         }
                     }
                     if !received.is_empty() {
@@ -1401,7 +1369,7 @@ fn PickBar(
                         }
                     }
                     div { class: "dialog-actions",
-                        button { class: "text-btn", onclick: move |_| confirm_delete.set(false), {tr(lang, "إلغاء", "Cancel")} }
+                        button { class: "text-btn", onclick: move |_| confirm_delete.set(false), {tr(lang, "common.cancel")} }
                         button {
                             class: "text-btn danger",
                             "data-confirm-delete": "",
@@ -1409,7 +1377,7 @@ fn PickBar(
                                 confirm_delete.set(false);
                                 delete_picked(app_state, picked, &delete_keys, delete_files());
                             },
-                            {tr(lang, "امسح", "Delete")}
+                            {tr(lang, "common.delete")}
                         }
                     }
                 }
@@ -1452,20 +1420,9 @@ fn send_to_picked(
             return;
         }
         let left_out = keys.len() - online.len();
-        let mut note = if lang.is_ar() {
-            format!("بيبعت لـ {} أجهزة.", online.len())
-        } else {
-            lang.format("Sending to {value} devices.", &[("value", (online.len()).to_string())])
-        };
+        let mut note = lang.format("send_to_picked.sending_to_value_devices", &[("value", online.len().to_string())]);
         if left_out > 0 {
-            note.push_str(&if lang.is_ar() {
-                format!(" {left_out} مش على الشبكة ماتبعتلهمش.")
-            } else {
-                lang.format(
-                    " {left_out} off the network were left out.",
-                    &[("left_out", left_out.to_string())],
-                )
-            });
+            note.push_str(&lang.format("send_to_picked.left_out_off_the_network_were", &[("left_out", left_out.to_string())]));
         }
         app_state.write().status_banner = Some(note);
     });
@@ -1484,9 +1441,9 @@ fn favorite_picked(
         save_favorites(&st);
         st.status_banner = Some(
             if on {
-                tr(lang, "اتضافوا للمفضلة.", "Added to favorites.")
+                tr(lang, "favorite_picked.added_to_favorites")
             } else {
-                tr(lang, "اتشالوا من المفضلة.", "Removed from favorites.")
+                tr(lang, "favorite_picked.removed_from_favorites")
             }
             .to_string(),
         );
@@ -1504,9 +1461,9 @@ fn pin_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec<Str
         save_pref(&st.config_dir, "pinned", &st.pinned.join(" "));
         st.status_banner = Some(
             if on {
-                tr(lang, "اتثبتت فوق.", "Pinned to the top.")
+                tr(lang, "pin_picked.pinned_to_the_top")
             } else {
-                tr(lang, "اتشال التثبيت.", "Unpinned.")
+                tr(lang, "pin_picked.unpinned")
             }
             .to_string(),
         );
@@ -1636,12 +1593,12 @@ fn DeviceRowView(
                 span { class: "device-row-top",
                     span { class: "device-row-title", "{row.alias}" }
                     if row.pinned.is_some() {
-                        span { class: "fav-mark pin-mark", title: tr(lang, "متثبتة فوق", "Pinned"),
+                        span { class: "fav-mark pin-mark", title: tr(lang, "device_row_view.pinned"),
                             Icon { name: Ic::Pin, size: 14 }
                         }
                     }
                     if row.favorite {
-                        span { class: "fav-mark", title: tr(lang, "في المفضلة", "In favorites"),
+                        span { class: "fav-mark", title: tr(lang, "device_row_view.in_favorites"),
                             Icon { name: Ic::Favorite, size: 14 }
                         }
                     }
@@ -1693,7 +1650,7 @@ fn DeviceRowView(
         if let Some(hosted) = row.reconnect.filter(|_| !picking) {
             button {
                 class: "row-again",
-                title: if hosted { tr(lang, "اعرض الكود تاني", "Show your code again") } else { tr(lang, "صوّر الكود تاني", "Scan the code again") },
+                title: if hosted { tr(lang, "device_row_view.show_your_code_again") } else { tr(lang, "device_row_view.scan_the_code_again") },
                 onclick: move |_| {
                     if hosted {
                         if !matches!(app_state.peek().fast_mode, FastMode::On(_) | FastMode::Starting) {
@@ -1705,7 +1662,7 @@ fn DeviceRowView(
                     }
                 },
                 Icon { name: Ic::Retry, size: 18 }
-                span { {tr(lang, "وصّل تاني", "Reconnect")} }
+                span { {tr(lang, "common.reconnect")} }
             }
         }
         // Linked now: end the link from the list too, as the chat's Fast Mode switch does. Not
@@ -1715,9 +1672,9 @@ fn DeviceRowView(
                 class: "row-again row-unlink",
                 disabled: row.busy,
                 title: if row.busy {
-                    tr(lang, "استنى لما النقل يخلص", "Wait for the transfer to finish")
+                    tr(lang, "common.wait_for_the_transfer_to_finish")
                 } else {
-                    tr(lang, "اقفل الوصلة المباشرة مع الجهاز ده", "End the direct link with this device")
+                    tr(lang, "device_row_view.end_the_direct_link_with_this")
                 },
                 onclick: {
                     let key = row.key.clone();
@@ -1726,13 +1683,13 @@ fn DeviceRowView(
                     }
                 },
                 Icon { name: Ic::Close, size: 18 }
-                span { {tr(lang, "اقطع الاتصال", "Disconnect")} }
+                span { {tr(lang, "device_row_view.disconnect")} }
             }
         }
         if !picking {
             button {
                 class: "icon-btn row-info",
-                title: tr(lang, "معلومات الجهاز", "Device info"),
+                title: tr(lang, "device_row_view.device_info"),
                 onclick: move |_| info_for.set(Some(info_key.clone())),
                 Icon { name: Ic::Info, size: 20 }
             }
@@ -1762,14 +1719,9 @@ fn tap_device(mut app_state: Signal<AppState>, key: String) {
     send_files(app_state, key.clone(), chosen);
     if keep {
         let alias = app_state.read().alias_of(&key);
-        app_state.write().status_banner = Some(if lang.is_ar() {
-            format!("بيبعت لـ {alias}. اختار جهاز تاني لو عايز تبعت نفس الملفات.")
-        } else {
-            lang.format(
-                "Sending to {alias}. Pick another device to send the same files.",
-                &[("alias", alias.to_string())],
-            )
-        });
+        app_state.write().status_banner = Some(
+            lang.format("tap_device.sending_to_alias_pick_another_device", &[("alias", alias.to_string())]),
+        );
     } else {
         open_chat(app_state, key);
     }
@@ -1816,22 +1768,22 @@ fn DeviceInfoDialog(
         return rsx! {};
     };
     let kind = match d.device_type {
-        Some(DeviceType::Mobile) => tr(lang, "موبايل", "Mobile"),
-        Some(DeviceType::Desktop) => tr(lang, "كمبيوتر", "Desktop"),
-        Some(DeviceType::Web) => tr(lang, "متصفح", "Web"),
-        Some(DeviceType::Headless) => tr(lang, "سطر أوامر", "Headless"),
-        Some(DeviceType::Server) => tr(lang, "سيرفر", "Server"),
+        Some(DeviceType::Mobile) => tr(lang, "device_info_dialog.mobile"),
+        Some(DeviceType::Desktop) => tr(lang, "device_info_dialog.desktop"),
+        Some(DeviceType::Web) => tr(lang, "device_info_dialog.web"),
+        Some(DeviceType::Headless) => tr(lang, "device_info_dialog.headless"),
+        Some(DeviceType::Server) => tr(lang, "device_info_dialog.server"),
         None => "—",
     };
     let model = d.device_model.clone().unwrap_or_else(|| "—".into());
     let connection = match d.protocol {
-        ProtocolType::Https => tr(lang, "HTTPS (مشفّر)", "HTTPS (encrypted)"),
-        ProtocolType::Http => tr(lang, "HTTP (غير مشفّر)", "HTTP (not encrypted)"),
+        ProtocolType::Https => tr(lang, "device_info_dialog.https_encrypted"),
+        ProtocolType::Http => tr(lang, "device_info_dialog.http_not_encrypted"),
     };
     let state = if online {
-        tr(lang, "متصل", "Online")
+        tr(lang, "common.online")
     } else {
-        tr(lang, "مش ظاهر دلوقتي", "Not seen now")
+        tr(lang, "device_info_dialog.not_seen_now")
     };
     let chat_key = key.clone();
     let fav_key = key.clone();
@@ -1840,21 +1792,21 @@ fn DeviceInfoDialog(
             div { class: "dialog", onclick: move |ev| ev.stop_propagation(),
                 div { class: "dialog-title", "{d.alias}" }
                 div { class: "info-grid device-info",
-                    span { {tr(lang, "الحالة:", "Status:")} }
+                    span { {tr(lang, "device_info_dialog.status")} }
                     span { "{state}" }
-                    span { {tr(lang, "النوع:", "Type:")} }
+                    span { {tr(lang, "device_info_dialog.type")} }
                     span { "{kind}" }
-                    span { {tr(lang, "الموديل:", "Model:")} }
+                    span { {tr(lang, "device_info_dialog.model")} }
                     span { class: "selectable", "{model}" }
                     span { "IP:" }
                     span { class: "selectable", dir: "ltr", "{d.ip}" }
-                    span { {tr(lang, "البورت:", "Port:")} }
+                    span { {tr(lang, "common.port")} }
                     span { class: "selectable", dir: "ltr", "{d.port}" }
-                    span { {tr(lang, "الاتصال:", "Connection:")} }
+                    span { {tr(lang, "device_info_dialog.connection")} }
                     span { "{connection}" }
-                    span { {tr(lang, "إصدار البروتوكول:", "Protocol version:")} }
+                    span { {tr(lang, "device_info_dialog.protocol_version")} }
                     span { dir: "ltr", "{d.version}" }
-                    span { {tr(lang, "البصمة:", "Fingerprint:")} }
+                    span { {tr(lang, "device_info_dialog.fingerprint")} }
                     span { class: "selectable fingerprint", dir: "ltr", "{d.fingerprint}" }
                 }
                 div { class: "dialog-actions",
@@ -1862,20 +1814,20 @@ fn DeviceInfoDialog(
                         class: "text-btn",
                         onclick: move |_| toggle_favorite(app_state, &fav_key),
                         if favorite {
-                            {tr(lang, "شيله من المفضلة", "Remove from favorites")}
+                            {tr(lang, "common.remove_from_favorites")}
                         } else {
-                            {tr(lang, "ضيفه للمفضلة", "Add to favorites")}
+                            {tr(lang, "common.add_to_favorites")}
                         }
                     }
                     span { class: "grow" }
-                    button { class: "text-btn", onclick: move |_| open.set(None), {tr(lang, "قفل", "Close")} }
+                    button { class: "text-btn", onclick: move |_| open.set(None), {tr(lang, "common.close")} }
                     button {
                         class: "text-btn",
                         onclick: move |_| {
                             open.set(None);
                             open_chat(app_state, chat_key.clone());
                         },
-                        {tr(lang, "افتح المحادثة", "Open chat")}
+                        {tr(lang, "device_info_dialog.open_chat")}
                     }
                 }
             }
@@ -1885,56 +1837,30 @@ fn DeviceInfoDialog(
 
 /// "Nobody yet", "1 device", "3 devices".
 fn joined_text(lang: UiLang, clients: u32) -> String {
-    match (clients, lang.is_ar()) {
-        (0, true) => "لسه محدش".into(),
-        (0, false) => lang.t("Nobody yet").to_owned(),
-        (1, true) => "جهاز واحد".into(),
-        (1, false) => lang.t("1 device").to_owned(),
-        (2, true) => "جهازين".into(),
-        (n, true) => format!("{n} أجهزة"),
-        (n, false) => lang.format("{n} devices", &[("n", n.to_string())]),
+    if clients == 0 {
+        lang.t("joined_text.nobody_yet").to_owned()
+    } else {
+        lang.plural("joined_text.devices", u64::from(clients), &[])
     }
 }
 
 /// Why Fast Mode stopped, in words.
 fn fast_stop_text(lang: UiLang, reason: StopReason) -> String {
-    let (ar, en) = match reason {
-        StopReason::Permission => (
-            "الوضع السريع محتاج إذن «الأجهزة القريبة» (أو «الموقع» على أندرويد 12 وأقدم).",
-            "Fast Mode needs the Nearby devices permission (Location on Android 12 and older).",
-        ),
-        StopReason::WifiOff => (
-            "شغّل الواي فاي الأول. مش لازم يكون متوصل بشبكة.",
-            "Turn Wi-Fi on first. It doesn't need to be connected to a network.",
-        ),
+    let key = match reason {
+        StopReason::Permission => "fast_stop_text.fast_mode_needs_the_nearby_devices",
+        StopReason::WifiOff => "fast_stop_text.turn_wi_fi_on_first_it",
         StopReason::Unsupported => {
-            ("الجهاز ده مفيهوش Wi-Fi Direct.", "This device doesn't support Wi-Fi Direct.")
+            "fast_stop_text.this_device_doesnt_support_wi_fi"
         }
-        StopReason::Busy => (
-            "الـ Wi-Fi Direct مشغول دلوقتي (ممكن تطبيق تاني بيستخدمه). جرّب كمان شوية.",
-            "Wi-Fi Direct is busy (another app may be using it). Try again shortly.",
-        ),
-        StopReason::NoGroup => ("الشبكة مفتحتش. جرّب تاني.", "The network didn't open. Try again."),
+        StopReason::Busy => "fast_stop_text.wi_fi_direct_is_busy_another",
+        StopReason::NoGroup => "fast_stop_text.the_network_didnt_open_try_again",
         StopReason::Error(code) => {
-            return if lang.is_ar() {
-                format!("الوضع السريع مشتغلش (خطأ {code}). جرّب تاني.")
-            } else {
-                lang.format(
-                    "Fast Mode couldn't start (error {code}). Try again.",
-                    &[("code", code.to_string())],
-                )
-            }
+            return lang.format("fast_stop_text.fast_mode_couldnt_start_error_code", &[("code", code.to_string())]);
         }
-        StopReason::Lost => (
-            "الشبكة اتقفلت (الواي فاي أو تطبيق تاني قفلها).",
-            "The network closed (Wi-Fi, or another app, ended it).",
-        ),
-        StopReason::Idle => (
-            "الوضع السريع اتقفل لوحده بعد 10 دقايق من غير إرسال.",
-            "Fast Mode turned off after 10 minutes without transfers.",
-        ),
+        StopReason::Lost => "fast_stop_text.the_network_closed_wi_fi_or",
+        StopReason::Idle => "fast_stop_text.fast_mode_turned_off_after_10",
     };
-    tr(lang, ar, en).to_string()
+    tr(lang, key).to_string()
 }
 
 /// The running Fast Mode on the Devices page (Android): its network, and Stop.
@@ -1946,13 +1872,13 @@ fn FastModeCard(app_state: Signal<AppState>, mut open: Signal<bool>) -> Element 
     drop(st);
     let (title, line, on) = match &fast {
         FastMode::Starting => {
-            (tr(lang, "الوضع السريع بيفتح…", "Fast Mode is starting…"), String::new(), false)
+            (tr(lang, "fast_mode_card.fast_mode_is_starting"), String::new(), false)
         }
         FastMode::On(net) => {
             // The name and the password are in the dialog; the line keeps what changes.
             let mut parts: Vec<String> = net.band_label().map(str::to_string).into_iter().collect();
             parts.push(joined_text(lang, net.clients));
-            (tr(lang, "الوضع السريع شغال", "Fast Mode is on"), parts.join(" · "), true)
+            (tr(lang, "fast_mode_card.fast_mode_is_on"), parts.join(" · "), true)
         }
         _ => return rsx! {},
     };
@@ -1966,12 +1892,12 @@ fn FastModeCard(app_state: Signal<AppState>, mut open: Signal<bool>) -> Element 
                 }
             }
             if on {
-                button { class: "text-btn", onclick: move |_| open.set(true), {tr(lang, "الكود", "Code")} }
+                button { class: "text-btn", onclick: move |_| open.set(true), {tr(lang, "fast_mode_card.code")} }
             }
             button {
                 class: "text-btn",
                 onclick: move |_| crate::fastmode::send(FastInput::Stop),
-                {tr(lang, "إيقاف", "Stop")}
+                {tr(lang, "common.stop")}
             }
         }
     }
@@ -1979,40 +1905,18 @@ fn FastModeCard(app_state: Signal<AppState>, mut open: Signal<bool>) -> Element 
 
 /// Why joining a scanned network stopped, in words.
 fn join_error_text(lang: UiLang, error: JoinError) -> String {
-    let (ar, en) = match error {
-        JoinError::Permission => (
-            "الدخول على شبكة الوضع السريع محتاج إذن «الأجهزة القريبة» (أو «الموقع» على أندرويد 12 وأقدم).",
-            "Joining needs the Nearby devices permission (Location on Android 12 and older).",
-        ),
-        JoinError::WifiOff => (
-            "شغّل الواي فاي الأول. مش لازم يكون متوصل بشبكة.",
-            "Turn Wi-Fi on first. It doesn't need to be connected to a network.",
-        ),
-        JoinError::Unsupported => (
-            "الدخول بالكود محتاج أندرويد 10 أو أحدث. ادخل الشبكة من إعدادات الواي فاي بالاسم والباسورد اللي على الموبايل التاني.",
-            "Joining by code needs Android 10 or later. Join the network in Wi-Fi settings with the name and password the other phone shows.",
-        ),
-        JoinError::Busy => (
-            "الـ Wi-Fi Direct مشغول دلوقتي. جرّب كمان شوية.",
-            "Wi-Fi Direct is busy right now. Try again shortly.",
-        ),
-        JoinError::NotFound => (
-            "مالقاش شبكة الموبايل التاني. خلي الموبايلين قريبين من بعض والوضع السريع شغال عليه، وصوّر الكود تاني.",
-            "Couldn't find the other phone's network. Keep the phones close, with Fast Mode on there, and scan again.",
-        ),
-        JoinError::Lost => (
-            "شبكة الموبايل التاني اتقفلت.",
-            "The other phone's network closed.",
-        ),
+    let key = match error {
+        JoinError::Permission => "join_error_text.joining_needs_the_nearby_devices_permission",
+        JoinError::WifiOff => "fast_stop_text.turn_wi_fi_on_first_it",
+        JoinError::Unsupported => "join_error_text.joining_by_code_needs_android_10",
+        JoinError::Busy => "join_error_text.wi_fi_direct_is_busy_right",
+        JoinError::NotFound => "join_error_text.couldnt_find_the_other_phones_network",
+        JoinError::Lost => "join_error_text.the_other_phones_network_closed",
         JoinError::Error(code) => {
-            return if lang.is_ar() {
-                format!("مقدرش يدخل الشبكة (خطأ {code}). جرّب تاني.")
-            } else {
-                lang.format("Couldn't join the network (error {code}). Try again.", &[("code", code.to_string())])
-            }
+            return lang.format("join_error_text.couldnt_join_the_network_error_code", &[("code", code.to_string())]);
         }
     };
-    tr(lang, ar, en).to_string()
+    tr(lang, key).to_string()
 }
 
 /// Joining another phone's Fast Mode network from its scanned code, on the Devices page.
@@ -2024,15 +1928,15 @@ fn FastJoinCard(app_state: Signal<AppState>, mut scan_open: Signal<bool>) -> Ele
     drop(st);
     let (title, line, failed) = match &join {
         FastJoin::Joining { ssid } => {
-            (tr(lang, "بيدخل شبكة الموبايل التاني…", "Joining the other phone…"), ssid.clone(), false)
+            (tr(lang, "fast_join_card.joining_the_other_phone"), ssid.clone(), false)
         }
         FastJoin::Joined { ssid, .. } => (
-            tr(lang, "متوصل بالوضع السريع بتاع الموبايل التاني", "Connected to the other phone's Fast Mode"),
+            tr(lang, "fast_join_card.connected_to_the_other_phones_fast"),
             ssid.clone(),
             false,
         ),
         FastJoin::Failed(error) => {
-            (tr(lang, "مقدرش يتوصل", "Couldn't connect"), join_error_text(lang, *error), true)
+            (tr(lang, "fast_join_card.couldnt_connect"), join_error_text(lang, *error), true)
         }
         FastJoin::Off => return rsx! {},
     };
@@ -2050,11 +1954,11 @@ fn FastJoinCard(app_state: Signal<AppState>, mut scan_open: Signal<bool>) -> Ele
                         crate::fastmode::send(FastInput::Leave);
                         scan_open.set(true);
                     },
-                    {tr(lang, "صوّر تاني", "Scan again")}
+                    {tr(lang, "fast_join_card.scan_again")}
                 }
                 button {
                     class: "icon-btn",
-                    title: tr(lang, "قفل", "Dismiss"),
+                    title: tr(lang, "fast_join_card.dismiss"),
                     onclick: move |_| crate::fastmode::send(FastInput::Leave),
                     Icon { name: Ic::Close, size: 20 }
                 }
@@ -2062,7 +1966,7 @@ fn FastJoinCard(app_state: Signal<AppState>, mut scan_open: Signal<bool>) -> Ele
                 button {
                     class: "text-btn",
                     onclick: move |_| crate::fastmode::send(FastInput::Leave),
-                    {tr(lang, "اخرج", "Leave")}
+                    {tr(lang, "fast_join_card.leave")}
                 }
             }
         }
@@ -2115,11 +2019,7 @@ pub fn find_fast_mode_host(mut app_state: Signal<AppState>, address: Ipv4Addr) {
             tokio::time::sleep(Duration::from_millis(300)).await;
         }
         app_state.write().status_banner = Some(
-            tr(
-                lang,
-                "دخلت شبكة الموبايل التاني بس GlideSend مردش عليه. اتأكد إنه مفتوح هناك.",
-                "Joined the other phone's network, but GlideSend there didn't answer. Make sure it's open.",
-            )
+            tr(lang, "find_fast_mode_host.joined_the_other_phones_network_but")
             .to_string(),
         );
     });
@@ -2140,41 +2040,31 @@ fn FastModeDialog(
     let joined_here = on_fast_mode_network(&st.local_ips);
     drop(st);
 
-    let intro = tr(
-        lang,
-        "جهاز بيفتح شبكة واي فاي خاصة بيه والتاني بيدخل عليها، فالملفات بتروح بين الجهازين على طول وفي الاتجاهين من غير راوتر. وبيشتغل كمان في مكان مفيهوش أي شبكة.",
-        "One device opens its own Wi-Fi network and the other joins it, so files go straight between the two, both ways, without a router. It also works where there is no Wi-Fi network at all.",
-    );
-    let join_intro = tr(
-        lang,
-        "موبايل أو تابلت أندرويد عليه GlideSend بيفتح شبكة واي فاي خاصة بيه والكمبيوتر ده بيدخل عليها، فالملفات بتروح بينهم على طول من غير راوتر.",
-        "An Android phone or tablet with GlideSend opens its own Wi-Fi network and this computer joins it, so files go straight between the two without a router.",
-    );
+    let intro = tr(lang, "fast_mode_dialog.one_device_opens_its_own_wi");
+    let join_intro = tr(lang, "fast_mode_dialog.an_android_phone_or_tablet_with");
 
     if !hosts_fast_mode() {
         return rsx! {
             div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
                 div { class: "dialog fast-dialog", onclick: move |ev| ev.stop_propagation(),
-                    div { class: "dialog-title", {tr(lang, "الوضع السريع", "Fast Mode")} }
+                    div { class: "dialog-title", {tr(lang, "common.fast_mode")} }
                     div { class: "muted", {join_intro} }
                     ol { class: "fast-steps",
-                        li { {tr(lang, "على الموبايل أو التابلت: افتح GlideSend ودوس على زرار الوضع السريع جنب «الأجهزة».", "On the phone or tablet: open GlideSend and tap the Fast Mode button next to Devices.")} }
-                        li { {tr(lang, "هنا: افتح قائمة الواي فاي واختار الشبكة اللي اسمها بيبدأ بـ DIRECT-SS-.", "Here: open the Wi-Fi menu and choose the network whose name starts with DIRECT-SS-.")} }
-                        li { {tr(lang, "اكتب الباسورد اللي ظاهر عليه.", "Type the password it shows.")} }
+                        li { {tr(lang, "fast_mode_dialog.on_the_phone_or_tablet_open")} }
+                        li { {tr(lang, "fast_mode_dialog.here_open_the_wi_fi_menu")} }
+                        li { {tr(lang, "fast_mode_dialog.type_the_password_it_shows")} }
                     }
                     div { class: "muted",
-                        {tr(lang,
-                            "GlideSend بيلاقيه لوحده أول ما تدخل الشبكة. وانت عليها الكمبيوتر ده مش هيبقى عليه إنترنت، فارجع لشبكتك المعتادة لما تخلص.",
-                            "GlideSend finds it by itself once you're on its network. While there, this computer has no internet, so switch back to your usual Wi-Fi when you're done.")}
+                        {tr(lang, "fast_mode_dialog.glidesend_finds_it_by_itself_once")}
                     }
                     if joined_here {
                         div { class: "notice fast-joined",
                             Icon { name: Ic::CheckCircle, size: 20 }
-                            span { {tr(lang, "الجهاز ده دلوقتي على شبكة الوضع السريع.", "This computer is on a Fast Mode network now.")} }
+                            span { {tr(lang, "fast_mode_dialog.this_computer_is_on_a_fast")} }
                         }
                     }
                     div { class: "dialog-actions",
-                        button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "تمام", "OK")} }
+                        button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.ok")} }
                     }
                 }
             }
@@ -2188,7 +2078,7 @@ fn FastModeDialog(
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog fast-dialog", onclick: move |ev| ev.stop_propagation(),
-                div { class: "dialog-title", {tr(lang, "الوضع السريع", "Fast Mode")} }
+                div { class: "dialog-title", {tr(lang, "common.fast_mode")} }
                 match &fast {
                     FastMode::On(net) => {
                         let qr = crate::fastmode::qr_svg(&net.join_code()).unwrap_or_default();
@@ -2197,39 +2087,33 @@ fn FastModeDialog(
                         rsx! {
                             div { class: "fast-qr", role: "img", dangerous_inner_html: "{qr}" }
                             div { class: "info-grid fast-info",
-                                span { {tr(lang, "الشبكة:", "Network:")} }
+                                span { {tr(lang, "fast_mode_dialog.network")} }
                                 span { class: "selectable", dir: "ltr", "{net.ssid}" }
-                                span { {tr(lang, "الباسورد:", "Password:")} }
+                                span { {tr(lang, "fast_mode_dialog.password")} }
                                 span { class: "selectable fast-pass", dir: "ltr", "{net.passphrase}" }
                                 if let Some(b) = band {
-                                    span { {tr(lang, "النطاق:", "Band:")} }
+                                    span { {tr(lang, "fast_mode_dialog.band")} }
                                     span { dir: "ltr", "{b}" }
                                 }
-                                span { {tr(lang, "متصل:", "Joined:")} }
+                                span { {tr(lang, "fast_mode_dialog.joined")} }
                                 span { "{joined}" }
                             }
                             div { class: "muted",
-                                {tr(lang,
-                                    "وهو شغال، الواي فاي العادي على الجهاز ده بيبقى أبطأ لأنهم بيتشاركوا نفس الراديو، فاقفله لما تخلص.",
-                                    "While it is on, this device's usual Wi-Fi is slower (they share one radio), so stop it when you're done.")}
+                                {tr(lang, "fast_mode_dialog.while_it_is_on_this_devices")}
                             }
                             if band == Some("2.4 GHz") {
                                 div { class: "muted",
-                                    {tr(lang, "الـ 5 جيجا مكانتش متاحة دلوقتي، فالسرعة هتبقى أقل.", "5 GHz wasn't available right now, so speeds will be lower.")}
+                                    {tr(lang, "fast_mode_dialog.5_ghz_wasnt_available_right_now")}
                                 }
                             }
                             div { class: "muted",
-                                {tr(lang,
-                                    "موبايل تاني عليه GlideSend: يدوس «صوّر كود» ويصوّر الكود ده، ويتوصل لوحده. موبايل من غيره: يصوّر الكود بكاميرته. كمبيوتر: يختار الشبكة دي من قائمة الواي فاي ويكتب الباسورد، ويفتح GlideSend.",
-                                    "Another phone with GlideSend: tap Scan code and point it at this code; it connects by itself. A phone without it: scan the code with its camera. A computer: choose this network in its Wi-Fi menu, type the password, and open GlideSend.")}
+                                {tr(lang, "fast_mode_dialog.another_phone_with_glidesend_tap_scan")}
                             }
                         }
                     }
                     FastMode::Starting => rsx! {
                         div { class: "muted",
-                            {tr(lang,
-                                "بيفتح الشبكة… لو أندرويد طلب إذن «الأجهزة القريبة» وافق عليه.",
-                                "Opening the network… If Android asks for the Nearby devices permission, allow it.")}
+                            {tr(lang, "fast_mode_dialog.opening_the_network_if_android_asks")}
                         }
                     },
                     FastMode::Off | FastMode::Stopped(_) => {
@@ -2255,11 +2139,9 @@ fn FastModeDialog(
                                     },
                                     Icon { name: Ic::QrCode, size: 32 }
                                     span { class: "fast-choice-text",
-                                        span { class: "fast-choice-title", {tr(lang, "اعرض الكود", "Show code")} }
+                                        span { class: "fast-choice-title", {tr(lang, "fast_mode_dialog.show_code")} }
                                         span { class: "muted",
-                                            {tr(lang,
-                                                "الجهاز ده يفتح شبكته، والتاني يصوّر الكود.",
-                                                "This device opens its network; the other one scans the code.")}
+                                            {tr(lang, "fast_mode_dialog.this_device_opens_its_network_the")}
                                         }
                                     }
                                 }
@@ -2271,11 +2153,9 @@ fn FastModeDialog(
                                     },
                                     Icon { name: Ic::Scan, size: 32 }
                                     span { class: "fast-choice-text",
-                                        span { class: "fast-choice-title", {tr(lang, "صوّر كود", "Scan code")} }
+                                        span { class: "fast-choice-title", {tr(lang, "common.scan_code")} }
                                         span { class: "muted",
-                                            {tr(lang,
-                                                "صوّر الكود اللي على الموبايل التاني وادخل شبكته.",
-                                                "Scan the code on the other phone and join its network.")}
+                                            {tr(lang, "fast_mode_dialog.scan_the_code_on_the_other")}
                                         }
                                     }
                                 }
@@ -2288,7 +2168,7 @@ fn FastModeDialog(
                         button {
                             class: "text-btn",
                             onclick: move |_| copy_message(app_state, &pass),
-                            {tr(lang, "انسخ الباسورد", "Copy password")}
+                            {tr(lang, "fast_mode_dialog.copy_password")}
                         }
                         span { class: "grow" }
                     }
@@ -2296,11 +2176,11 @@ fn FastModeDialog(
                         button {
                             class: "text-btn",
                             onclick: move |_| crate::fastmode::send(FastInput::Stop),
-                            {tr(lang, "إيقاف", "Stop")}
+                            {tr(lang, "common.stop")}
                         }
-                        button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "تمام", "Done")} }
+                        button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "fast_mode_dialog.done")} }
                     } else {
-                        button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "قفل", "Close")} }
+                        button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.close")} }
                     }
                 }
             }
@@ -2316,47 +2196,27 @@ fn TroubleshootDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> El
     let port = st.self_info.port;
     let addresses: Vec<String> = st.local_ips.iter().map(|ip| format!("{ip}:{port}")).collect();
     drop(st);
-    let tips: [(&str, &str, &str, &str); 4] = [
-        (
-            "الجهاز التاني مش ظاهر",
-            "اتأكد إن الجهازين على نفس شبكة الواي فاي، وإن GlideSend مفتوح على التاني. شبكات الضيوف وبعض الراوترات بتمنع الأجهزة تشوف بعض (عزل الأجهزة)؛ ساعتها دوس على مسح الشبكة، أو ابعت يدوي بعنوان IP الجهاز التاني.",
-            "The other device does not show up",
-            "Both devices must be on the same Wi-Fi, with GlideSend open on the other one. Guest networks and some routers keep devices from seeing each other (client isolation): tap Scan, or use manual sending with the other device's IP address.",
-        ),
-        (
-            "الجهاز ده مش ظاهر عند التاني",
-            "على الماك اسمح لـ GlideSend بالشبكة المحلية (إعدادات النظام ← الخصوصية والأمان ← الشبكة المحلية). على أندرويد خلي التطبيق مفتوح لحد ما الإرسال يبدأ. الجهاز التاني يقدر كمان يبعت يدوي لعنوان من العناوين اللي تحت.",
-            "This device does not show up on the other",
-            "On a Mac, allow GlideSend on the local network (System Settings › Privacy & Security › Local Network). On Android, keep the app open until the transfer starts. The other device can also send manually to one of the addresses below.",
-        ),
-        (
-            "الإرسال بيفشل",
-            "الـ VPN أو الجدار الناري ممكن يقفل البورت 53317 (TCP و UDP). اقفل الـ VPN أو اسمح لـ GlideSend، وجرّب تاني.",
-            "Sending fails",
-            "A VPN or a firewall can block port 53317 (TCP and UDP). Turn the VPN off or allow GlideSend, then try again.",
-        ),
-        (
-            "برنامج تاني ماسك البورت على نفس الجهاز",
-            "الاتنين مش هيقدروا ياخدوا نفس البورت، فـ GlideSend بيستلم على بورت تاني وبيبان للأجهزة التانية بمسح الشبكة.",
-            "Another app holds the port on this device",
-            "Both cannot hold the same port, so GlideSend receives on another port and other devices find it by scanning the network.",
-        ),
+    let tips: [(&str, &str); 4] = [
+        ("troubleshoot_dialog.other_device_hidden_title", "troubleshoot_dialog.other_device_hidden_body"),
+        ("troubleshoot_dialog.this_device_hidden_title", "troubleshoot_dialog.this_device_hidden_body"),
+        ("troubleshoot_dialog.sending_fails_title", "troubleshoot_dialog.sending_fails_body"),
+        ("troubleshoot_dialog.port_taken_title", "troubleshoot_dialog.port_taken_body"),
     ];
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog apps-dialog", onclick: move |ev| ev.stop_propagation(),
-                div { class: "dialog-title", {tr(lang, "حل المشاكل", "Troubleshoot")} }
+                div { class: "dialog-title", {tr(lang, "common.troubleshoot")} }
                 div { class: "apps-list troubleshoot",
-                    for (ar_title, ar_body, en_title, en_body) in tips {
-                        div { key: "{en_title}", class: "tip",
-                            div { class: "tip-title", {tr(lang, ar_title, en_title)} }
-                            div { class: "tip-body", {tr(lang, ar_body, en_body)} }
+                    for (title, body) in tips {
+                        div { key: "{title}", class: "tip",
+                            div { class: "tip-title", {tr(lang, title)} }
+                            div { class: "tip-body", {tr(lang, body)} }
                         }
                     }
                     div { class: "tip",
-                        div { class: "tip-title", {tr(lang, "عناوين الجهاز ده", "This device's addresses")} }
+                        div { class: "tip-title", {tr(lang, "troubleshoot_dialog.this_devices_addresses")} }
                         if addresses.is_empty() {
-                            div { class: "tip-body", {tr(lang, "مش متصل بشبكة.", "Not connected to a network.")} }
+                            div { class: "tip-body", {tr(lang, "troubleshoot_dialog.not_connected_to_a_network")} }
                         }
                         for a in addresses {
                             div { key: "{a}", class: "tip-body selectable", dir: "ltr", "{a}" }
@@ -2364,7 +2224,7 @@ fn TroubleshootDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> El
                     }
                 }
                 div { class: "dialog-actions",
-                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "قفل", "Close")} }
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.close")} }
                 }
             }
         }
@@ -2398,9 +2258,9 @@ fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
             div { class: "selection-head",
                 div { class: "title-medium",
                     if web_share {
-                        {tr(lang, "مشاركة بلينك", "Share via link")}
+                        {tr(lang, "selection_card.share_via_link")}
                     } else {
-                        {tr(lang, "ملفات مستنية جهاز", "Files waiting for a device")}
+                        {tr(lang, "selection_card.files_waiting_for_a_device")}
                     }
                 }
                 if count > 0 {
@@ -2408,14 +2268,14 @@ fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
                         class: "text-btn plain",
                         onclick: move |_| editing.set(!editing()),
                         if editing() {
-                            {tr(lang, "تم", "Done")}
+                            {tr(lang, "selection_card.done")}
                         } else {
-                            {tr(lang, "تعديل", "Edit")}
+                            {tr(lang, "selection_card.edit")}
                         }
                     }
                     button {
                         class: "icon-btn secondary",
-                        title: tr(lang, "مسح الاختيار", "Clear selection"),
+                        title: tr(lang, "selection_card.clear_selection"),
                         onclick: move |_| clear_selection(app_state),
                         Icon { name: Ic::Close }
                     }
@@ -2423,11 +2283,7 @@ fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
             }
             if count > 0 {
                 div { class: "selection-meta",
-                    if lang.is_ar() {
-                        "{count} ملف · {format_size(total)}"
-                    } else {
-                        {lang.format("{count} file(s) · {size}", &[("count", count.to_string()), ("size", format_size(total))])}
-                    }
+                    {lang.format("selection_card.count_file_s_size", &[("count", count.to_string()), ("size", format_size(total))])}
                 }
                 div { class: "thumb-strip",
                     for item in queue.iter() {
@@ -2456,24 +2312,24 @@ fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
             if web_share {
                 div { class: "muted",
                     if count == 0 {
-                        {tr(lang, "اختار ملفات، وبعدين افتح اللينك من أي متصفح على نفس الشبكة.", "Choose files, then open the link in any browser on the same network.")}
+                        {tr(lang, "selection_card.choose_files_then_open_the_link")}
                     } else {
-                        {tr(lang, "افتح اللينك ده من أي متصفح على نفس الشبكة:", "Open this link in any browser on the same network:")}
+                        {tr(lang, "selection_card.open_this_link_in_any_browser")}
                     }
                 }
                 if count > 0 {
                     if let Some(qr) = share_qr.as_ref() {
-                        div { class: "share-qr", role: "img", "aria-label": tr(lang, "كود اللينك", "The link's code"), dangerous_inner_html: "{qr}" }
+                        div { class: "share-qr", role: "img", "aria-label": tr(lang, "selection_card.the_links_code"), dangerous_inner_html: "{qr}" }
                     }
                 }
                 for ip in ips.iter() {
                     div { class: "link-text selectable", "{scheme}://{ip}:{port}" }
                 }
                 if pin_set {
-                    div { class: "muted", {tr(lang, "محمي بالـPIN.", "Protected by your PIN.")} }
+                    div { class: "muted", {tr(lang, "selection_card.protected_by_your_pin")} }
                 }
             } else {
-                div { class: "muted", {tr(lang, "دوس على جهاز تحت عشان تبعتله الملفات دي.", "Tap a device below to send these.")} }
+                div { class: "muted", {tr(lang, "selection_card.tap_a_device_below_to_send")} }
             }
             if web_share {
                 div { class: "selection-actions",
@@ -2486,19 +2342,19 @@ fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
                             }
                         },
                         Icon { name: Ic::Close, size: 18 }
-                        span { {tr(lang, "وقّف المشاركة", "Stop sharing")} }
+                        span { {tr(lang, "selection_card.stop_sharing")} }
                     }
                     button {
                         class: "text-btn plain",
                         onclick: move |_| async move { add_to_selection(app_state, pick_media().await) },
                         Icon { name: Ic::Image, size: 18 }
-                        span { {tr(lang, "صور وفيديو", "Photos & videos")} }
+                        span { {tr(lang, "common.photos_videos")} }
                     }
                     button {
                         class: "elevated-btn primary",
                         onclick: move |_| async move { add_to_selection(app_state, pick_files().await) },
                         Icon { name: Ic::Add, size: 18 }
-                        span { {tr(lang, "ملفات", "Files")} }
+                        span { {tr(lang, "common.files")} }
                     }
                 }
             }
@@ -2514,7 +2370,7 @@ fn paste_into_selection(mut app_state: Signal<AppState>) {
             let mut st = app_state.write();
             let lang = st.lang;
             st.status_banner =
-                Some(tr(lang, "مفيش نص في الحافظة.", "There is no text on the clipboard.").to_string());
+                Some(tr(lang, "paste_into_selection.there_is_no_text_on_the").to_string());
         }
     }
 }
@@ -2525,13 +2381,9 @@ fn copy_message(mut app_state: Signal<AppState>, text: &str) {
     let mut st = app_state.write();
     let lang = st.lang;
     st.status_banner = Some(if copied {
-        tr(lang, "اتنسخ.", "Copied.").to_string()
+        tr(lang, "common.copied").to_string()
     } else {
-        tr(
-            lang,
-            "النسخ مش متاح هنا. حدد النص وانسخه.",
-            "Copying is not available here. Select the text and copy it.",
-        )
+        tr(lang, "common.copying_is_not_available_here_select")
         .to_string()
     });
 }
@@ -2550,17 +2402,17 @@ fn TextDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Element {
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog text-dialog", onclick: move |ev| ev.stop_propagation(),
-                div { class: "dialog-title", {tr(lang, "نص", "Text")} }
+                div { class: "dialog-title", {tr(lang, "common.text")} }
                 textarea {
                     key: "{pastes}",
                     class: "filled-field text-area",
                     dir: "auto",
-                    placeholder: tr(lang, "اكتب رسالة أو لينك", "Type a message or a link"),
+                    placeholder: tr(lang, "common.type_a_message_or_a_link"),
                     initial_value: "{draft}",
                     oninput: move |ev| draft.set(ev.value()),
                 }
                 if as_file {
-                    div { class: "muted", {tr(lang, "النص طويل، فهيتبعت كملف ‎.txt.", "This text is long, so it is sent as a .txt file.")} }
+                    div { class: "muted", {tr(lang, "text_dialog.this_text_is_long_so_it")} }
                 }
                 div { class: "dialog-actions",
                     button {
@@ -2571,10 +2423,10 @@ fn TextDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Element {
                                 pastes += 1;
                             }
                         },
-                        {tr(lang, "لصق", "Paste")}
+                        {tr(lang, "common.paste")}
                     }
                     span { class: "grow" }
-                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "إلغاء", "Cancel")} }
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.cancel")} }
                     button {
                         class: "text-btn",
                         disabled: draft.read().trim().is_empty(),
@@ -2585,7 +2437,7 @@ fn TextDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Element {
                             }
                             open.set(false);
                         },
-                        {tr(lang, "إضافة", "Add")}
+                        {tr(lang, "text_dialog.add")}
                     }
                 }
             }
@@ -2615,24 +2467,24 @@ fn AppsDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Element {
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog apps-dialog", onclick: move |ev| ev.stop_propagation(),
-                div { class: "dialog-title", {tr(lang, "تطبيقات", "Apps")} }
+                div { class: "dialog-title", {tr(lang, "apps_dialog.apps")} }
                 input {
                     class: "filled-field",
-                    placeholder: tr(lang, "بحث", "Search"),
+                    placeholder: tr(lang, "apps_dialog.search"),
                     oninput: move |ev| query.set(ev.value()),
                 }
                 div { class: "apps-list",
                     if loaded.is_none() {
-                        div { class: "muted", {tr(lang, "بيجهز قايمة التطبيقات…", "Loading the apps…")} }
+                        div { class: "muted", {tr(lang, "apps_dialog.loading_the_apps")} }
                     } else if shown.is_empty() {
-                        div { class: "muted", {tr(lang, "مفيش تطبيقات.", "No apps found.")} }
+                        div { class: "muted", {tr(lang, "apps_dialog.no_apps_found")} }
                     }
                     for app in shown {
                         AppRow { key: "{app.package}", app: app.clone(), chosen }
                     }
                 }
                 div { class: "dialog-actions",
-                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "إلغاء", "Cancel")} }
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.cancel")} }
                     button {
                         class: "text-btn",
                         disabled: picked == 0 || adding(),
@@ -2650,11 +2502,7 @@ fn AppsDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Element {
                             adding.set(false);
                             open.set(false);
                         },
-                        if lang.is_ar() {
-                            "إضافة ({picked})"
-                        } else {
-                            {lang.format("Add ({picked})", &[("picked", picked.to_string())])}
-                        }
+                        {lang.format("apps_dialog.add_picked", &[("picked", picked.to_string())])}
                     }
                 }
             }
@@ -2685,7 +2533,7 @@ fn ShareAppDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                 }
                 open.set(false);
             }
-            None => note.set(Some(tr(lang, "مش لاقي ملف التطبيق.", "The app's file was not found."))),
+            None => note.set(Some(tr(lang, "share_app_dialog.the_apps_file_was_not_found"))),
         }
         busy.set(false);
     };
@@ -2696,8 +2544,8 @@ fn ShareAppDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                 div { class: "share-app-head",
                     span { class: "app-logo large", dangerous_inner_html: APP_LOGO_SVG }
                     div {
-                        div { class: "dialog-title", {tr(lang, "ابعت GlideSend", "Send GlideSend")} }
-                        div { class: "share-app-why", {tr(lang, "لحد معندوش التطبيق", "To someone who doesn't have the app")} }
+                        div { class: "dialog-title", {tr(lang, "common.send_glidesend")} }
+                        div { class: "share-app-why", {tr(lang, "share_app_dialog.to_someone_who_doesnt_have_the")} }
                         div { class: "muted body-small", dir: "ltr", "{name}" }
                     }
                 }
@@ -2711,20 +2559,20 @@ fn ShareAppDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                                 note.set(None);
                                 let shown = share_own_app(
                                     &own_apk_name(),
-                                    tr(lang, "ابعت GlideSend", "Send GlideSend"),
+                                    tr(lang, "common.send_glidesend"),
                                 )
                                 .await;
                                 busy.set(false);
                                 if shown {
                                     open.set(false);
                                 } else {
-                                    note.set(Some(tr(lang, "صفحة المشاركة ما فتحتش. جرّب اللينك.", "The share sheet did not open. Try the link.")));
+                                    note.set(Some(tr(lang, "share_app_dialog.the_share_sheet_did_not_open")));
                                 }
                             },
                             span { class: "app-icon", Icon { name: Ic::Share, size: 26 } }
                             span { class: "app-row-body",
-                                span { class: "app-row-title", {tr(lang, "Quick Share وبلوتوث وغيرهم", "Quick Share, Bluetooth and more")} }
-                                span { class: "app-row-sub", {tr(lang, "صفحة المشاركة بتاعة الموبايل", "Your phone's share sheet")} }
+                                span { class: "app-row-title", {tr(lang, "share_app_dialog.quick_share_bluetooth_and_more")} }
+                                span { class: "app-row-sub", {tr(lang, "share_app_dialog.your_phones_share_sheet")} }
                             }
                         }
                     }
@@ -2734,11 +2582,9 @@ fn ShareAppDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                         onclick: move |_| queue_it(true),
                         span { class: "app-icon", Icon { name: Ic::Link, size: 26 } }
                         span { class: "app-row-body",
-                            span { class: "app-row-title", {tr(lang, "بلينك وكود QR", "By link and QR code")} }
+                            span { class: "app-row-title", {tr(lang, "share_app_dialog.by_link_and_qr_code")} }
                             span { class: "app-row-sub",
-                                {tr(lang,
-                                    "يصوّر الكود بكاميرا موبايله وينزّله من المتصفح، من غير أي تطبيق",
-                                    "They scan the code with their camera and download it in the browser, no app needed")}
+                                {tr(lang, "share_app_dialog.they_scan_the_code_with_their")}
                             }
                         }
                     }
@@ -2749,24 +2595,22 @@ fn ShareAppDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                             onclick: move |_| queue_it(false),
                             span { class: "app-icon", Icon { name: Ic::Send, size: 24 } }
                             span { class: "app-row-body",
-                                span { class: "app-row-title", {tr(lang, "لجهاز في القايمة", "To a device in the list")} }
-                                span { class: "app-row-sub", {tr(lang, "جهاز ظاهر عندك في القايمة", "One already in your list")} }
+                                span { class: "app-row-title", {tr(lang, "share_app_dialog.to_a_device_in_the_list")} }
+                                span { class: "app-row-sub", {tr(lang, "share_app_dialog.one_already_in_your_list")} }
                             }
                         }
                     }
                 }
                 if hosts_fast_mode() {
                     div { class: "muted",
-                        {tr(lang,
-                            "مش على نفس الواي فاي؟ شغّل الوضع السريع الأول، وخلّيه يصوّر كوده بالكاميرا عشان يدخل الشبكة، وبعدين ابعتله اللينك.",
-                            "Not on the same Wi-Fi? Start Fast Mode first and have them scan its code with their camera to join, then use the link.")}
+                        {tr(lang, "share_app_dialog.not_on_the_same_wi_fi")}
                     }
                 }
                 if let Some(text) = note() {
                     div { class: "error-text", "{text}" }
                 }
                 div { class: "dialog-actions",
-                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "إغلاق", "Close")} }
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "share_app_dialog.close")} }
                 }
             }
         }
@@ -2831,12 +2675,10 @@ fn ChatPlaceholder(app_state: Signal<AppState>) -> Element {
         div { class: "chat-placeholder",
             Emblem { size: 160, live: true }
             div { class: "title-medium",
-                {tr(lang, "اختار جهاز", "Choose a device")}
+                {tr(lang, "chat_placeholder.choose_a_device")}
             }
             div { class: "muted",
-                {tr(lang,
-                    "ابعت واستقبل صور وفيديوهات وملفات ورسايل، وضيف حاجات جديدة وهي لسه بتتبعت.",
-                    "Send and receive photos, videos, files and messages, and add more while others are still on their way.")}
+                {tr(lang, "chat_placeholder.send_and_receive_photos_videos_files")}
             }
         }
     }
@@ -2939,23 +2781,16 @@ impl SpaceView {
             0 => 0.0,
             _ => (selected as f64 * 100.0 / room as f64).min(100.0),
         };
-        let line = if lang.is_ar() {
-            format!("محتاج {} · الفاضي هنا {}", format_size(selected), format_size(room))
-        } else {
-            lang.format(
-                "Needs {value} · {value2} free here",
-                &[
-                    ("value", (format_size(selected)).to_string()),
-                    ("value2", (format_size(room)).to_string()),
-                ],
-            )
-        };
+        let line = lang.format(
+            "of.needs_value_value2_free_here",
+            &[("value", format_size(selected)), ("value2", format_size(room))],
+        );
         let mut picks = Vec::new();
         if asked_total > room && asked.len() > 1 {
             let sizes: Vec<(String, u64)> = asked.iter().map(|f| (f.id.clone(), f.size)).collect();
             let many = fit::most_files(&sizes, room);
             let big = fit::most_data(&sizes, room);
-            let mut add = |pick: &fit::Pick, ar: &'static str, en: &'static str| {
+            let mut add = |pick: &fit::Pick, key: &'static str| {
                 if pick.ids.is_empty() {
                     return;
                 }
@@ -2963,37 +2798,23 @@ impl SpaceView {
                     sizes.iter().map(|f| &f.0).filter(|id| !pick.ids.contains(id)).cloned().collect();
                 let on = out == *left_out;
                 let label =
-                    format!("{} ({} · {})", tr(lang, ar, en), pick.ids.len(), format_size(pick.bytes));
+                    format!("{} ({} · {})", tr(lang, key), pick.ids.len(), format_size(pick.bytes));
                 picks.push((label, out, on));
             };
             if many == big {
-                add(&many, "خد اللي يكفي", "Take what fits");
+                add(&many, "of.take_what_fits");
             } else {
-                add(&many, "أكتر عدد ملفات", "Most files");
-                add(&big, "أكبر حجم", "Most data");
+                add(&many, "of.most_files");
+                add(&big, "of.most_data");
             }
         }
         let note = if over {
             let extra = format_size(selected - room);
-            Some(match (lang.is_ar(), picks.is_empty()) {
-                (true, false) => format!("مش هيكفي: زيادة {extra} عن المساحة الفاضية. سيب ملفات، أو اختار:"),
-                (false, false) => lang.format(
-                    "Doesn't fit: {extra} more than the free space. Leave files out, or pick:",
-                    &[("extra", extra)],
-                ),
-                (true, true) => format!("مش هيكفي: فضّي {extra} على الجهاز ده، وبعدين خلّيه يبعت تاني."),
-                (false, true) => lang.format(
-                    "Doesn't fit: free up {extra} on this device, then have it sent again.",
-                    &[("extra", extra)],
-                ),
-            })
+            let key = if picks.is_empty() { "of.doesnt_fit_free_up_extra_on" } else { "of.doesnt_fit_extra_more_than_the" };
+            Some(lang.format(key, &[("extra", extra)]))
         } else if b.total > room {
             let spare = format_size(room - selected);
-            Some(if lang.is_ar() {
-                format!("كده يكفي، وهيفضل {spare} فاضي.")
-            } else {
-                lang.format("Fits now, with {spare} to spare.", &[("spare", spare.to_string())])
-            })
+            Some(lang.format("of.fits_now_with_spare_to_spare", &[("spare", spare)]))
         } else {
             None
         };
@@ -3008,6 +2829,12 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
     // Reconnect: the code shown again (this phone opened the network), or the scanner.
     let mut code_open = use_signal(|| false);
     let mut scan_open = use_signal(|| false);
+    // Groups of Joined/Left lines opened here, by when their first line came.
+    let mut opened_groups = use_signal(HashSet::<u64>::new);
+    // Messages picked to forward or delete together: `Some` while picking, even with none yet.
+    let mut picked = use_signal(|| None::<Vec<u64>>);
+    let mut forward_picked = use_signal(|| false);
+    let mut delete_picked = use_signal(|| false);
     let st = app_state.read();
     let lang = st.lang;
     let now = Instant::now();
@@ -3024,7 +2851,16 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
     let transferring = st.transfers.iter().any(|t| t.peer == peer && t.status.is_active());
     // A browser cannot join a Fast Mode network.
     let can_link = device.as_ref().and_then(|d| d.device_type) != Some(DeviceType::Web);
+    // What can be picked: the messages that are over, in whatever way.
+    let pickable: Vec<u64> = bubbles.iter().filter(|b| !b.status.is_active()).map(|b| b.id).collect();
+    // Those picked that are still here and over (one may go, or start again, meanwhile).
+    let chosen: Option<Vec<u64>> =
+        picked.read().as_ref().map(|ids| ids.iter().copied().filter(|id| pickable.contains(id)).collect());
+    let can_forward_chosen =
+        chosen.as_ref().is_some_and(|ids| ids.iter().any(|id| st.transfer(*id).is_some_and(Transfer::can_forward)));
     drop(st);
+    let picking = chosen.is_some();
+    let all_ids = pickable.clone();
     // The device is back: the code it scanned has done its work. Read inside the effect, so
     // it runs again when the link comes (the view is keyed by its peer).
     let link_peer = peer.clone();
@@ -3043,15 +2879,19 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
             scan_open.set(true);
         }
     };
-    let items = with_days(chat_items(bubbles.clone(), lines, presence), crate::state::unix_now(), lang);
+    let items = grouped_presence(with_days(
+        chat_items(bubbles.clone(), lines, presence),
+        crate::state::unix_now(),
+        lang,
+    ));
 
     let alias = device.as_ref().map_or_else(|| "?".to_string(), |d| d.alias.clone());
     let icon = device_icon(device.as_ref().and_then(|d| d.device_type));
     let model = device.as_ref().and_then(|d| d.device_model.clone());
     let subtitle = match (&online, &model) {
-        (Some(addr), Some(m)) => format!("{} · {addr} · {m}", tr(lang, "متصل", "Online")),
-        (Some(addr), None) => format!("{} · {addr}", tr(lang, "متصل", "Online")),
-        (None, _) => tr(lang, "مش ظاهر على الشبكة دلوقتي", "Not seen on the network now").to_string(),
+        (Some(addr), Some(m)) => format!("{} · {addr} · {m}", tr(lang, "common.online")),
+        (Some(addr), None) => format!("{} · {addr}", tr(lang, "common.online")),
+        (None, _) => tr(lang, "chat_view.not_seen_on_the_network_now").to_string(),
     };
     let can_clear = bubbles.iter().any(|b| !b.status.is_active());
     let clear_peer = peer.clone();
@@ -3065,41 +2905,48 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
         st.quick_save == QuickSave::On || (st.quick_save == QuickSave::Favorites && favorite)
     };
     let trust_hint = match (trusted, quick_saved) {
-        (true, _) => tr(
-            lang,
-            "شغّال: اللي يبعته يوصل على طول من غير ما يسألك.",
-            "On: what it sends arrives at once, without asking you.",
-        ),
-        (false, true) => tr(
-            lang,
-            "مقفول، بس الحفظ السريع بيقبل منه من غير سؤال.",
-            "Off, but Quick Save already accepts it without asking.",
-        ),
-        (false, false) => tr(
-            lang,
-            "مقفول: بيسألك الأول قبل ما يستلم منه.",
-            "Off: you are asked before anything it sends arrives.",
-        ),
+        (true, _) => tr(lang, "chat_view.on_what_it_sends_arrives_at"),
+        (false, true) => tr(lang, "chat_view.off_but_quick_save_already_accepts"),
+        (false, false) => tr(lang, "chat_view.off_you_are_asked_before_anything"),
     };
     let copies = app_state.read().copies_texts(&peer);
     let copy_peer = peer.clone();
     let copy_hint = if copies {
-        tr(
-            lang,
-            "شغّال: أي رسالة منه تتنسخ أول ما توصل، مهما كانت طويلة.",
-            "On: each text it sends goes to the clipboard as it arrives, however long.",
-        )
+        tr(lang, "chat_view.on_each_text_it_sends_goes")
     } else {
-        tr(lang, "مقفول: بتنسخ رسايله بإيدك.", "Off: you copy its texts yourself.")
+        tr(lang, "chat_view.off_you_copy_its_texts_yourself")
     };
 
     rsx! {
-        div { class: "chat",
+        div { class: if picking { "chat picking" } else { "chat" },
+            if let Some(ids) = chosen.clone() {
+                div { class: "chat-bar pick-bar chat-pick-bar",
+                    button {
+                        class: "icon-btn",
+                        "data-back": "2",
+                        "data-pick-close": "",
+                        title: tr(lang, "pick_bar.done"),
+                        onclick: move |_| picked.set(None),
+                        Icon { name: Ic::Close }
+                    }
+                    div { class: "title-medium", "aria-live": "polite",
+                        {lang.format("pick_bar.count_selected", &[("count", ids.len().to_string())])}
+                    }
+                    if ids.len() < pickable.len() {
+                        button {
+                            class: "text-btn",
+                            "data-pick-all": "",
+                            onclick: move |_| picked.set(Some(all_ids.clone())),
+                            {tr(lang, "pick_bar.select_all")}
+                        }
+                    }
+                }
+            } else {
             div { class: "chat-bar",
                 button {
                     class: "icon-btn chat-back",
                     "data-back": "1",
-                    title: tr(lang, "رجوع", "Back"),
+                    title: tr(lang, "chat_view.back"),
                     onclick: move |_| close_chat(app_state),
                     span { class: "flip-rtl",
                         Icon { name: Ic::Back }
@@ -3117,7 +2964,7 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                         if trusted {
                             span {
                                 class: "trust-mark",
-                                title: tr(lang, "بيستلم منه من غير ما يسألك", "Received from without asking"),
+                                title: tr(lang, "chat_view.received_from_without_asking"),
                                 Icon { name: Ic::VerifiedUser, size: 16 }
                             }
                         }
@@ -3127,7 +2974,7 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                 if device.is_some() {
                     button {
                         class: if favorite { "icon-btn fav-on" } else { "icon-btn" },
-                        title: if favorite { tr(lang, "شيله من المفضلة", "Remove from favorites") } else { tr(lang, "ضيفه للمفضلة", "Add to favorites") },
+                        title: if favorite { tr(lang, "common.remove_from_favorites") } else { tr(lang, "common.add_to_favorites") },
                         onclick: move |_| toggle_favorite(app_state, &fav_peer),
                         Icon { name: if favorite { Ic::Favorite } else { Ic::FavoriteBorder } }
                     }
@@ -3135,7 +2982,7 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                 span { class: "menu-anchor",
                     button {
                         class: if menu_open() { "icon-btn selected" } else { "icon-btn" },
-                        title: tr(lang, "اختيارات", "More options"),
+                        title: tr(lang, "chat_view.more_options"),
                         "aria-haspopup": "menu",
                         onclick: move |_| menu_open.set(!menu_open()),
                         Icon { name: Ic::MoreVert }
@@ -3143,6 +2990,22 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                     if menu_open() {
                         div { class: "menu-scrim", "data-back": "2", onclick: move |_| menu_open.set(false) }
                         div { class: "menu chat-menu", role: "menu",
+                            if !pickable.is_empty() {
+                                button {
+                                    class: "menu-item",
+                                    role: "menuitem",
+                                    "data-pick-messages": "",
+                                    onclick: move |_| {
+                                        menu_open.set(false);
+                                        picked.set(Some(Vec::new()));
+                                    },
+                                    span { class: "menu-icon",
+                                        Icon { name: Ic::SelectAll, size: 22 }
+                                    }
+                                    span { class: "menu-title", {tr(lang, "chat_pick.select_messages")} }
+                                }
+                                div { class: "menu-divider" }
+                            }
                             // A switch, not a tick: it shows its state either way. The menu stays
                             // open so the switch is seen to turn.
                             button {
@@ -3155,7 +3018,7 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                                     Icon { name: Ic::VerifiedUser, size: 22 }
                                 }
                                 span { class: "menu-text",
-                                    span { class: "menu-title", {tr(lang, "استلم منه من غير ما يسألني", "Receive without asking")} }
+                                    span { class: "menu-title", {tr(lang, "chat_view.receive_without_asking")} }
                                     span { class: "menu-hint", "{trust_hint}" }
                                 }
                                 span {
@@ -3174,7 +3037,7 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                                     Icon { name: Ic::Copy, size: 22 }
                                 }
                                 span { class: "menu-text",
-                                    span { class: "menu-title", {tr(lang, "انسخ رسايله على طول", "Copy texts automatically")} }
+                                    span { class: "menu-title", {tr(lang, "chat_view.copy_texts_automatically")} }
                                     span { class: "menu-hint", "{copy_hint}" }
                                 }
                                 span {
@@ -3195,12 +3058,13 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                                     span { class: "menu-icon",
                                         Icon { name: Ic::Delete, size: 22 }
                                     }
-                                    span { class: "menu-title", {tr(lang, "مسح المحادثة", "Clear chat")} }
+                                    span { class: "menu-title", {tr(lang, "chat_view.clear_chat")} }
                                 }
                             }
                         }
                     }
                 }
+            }
             }
             // Fast Mode from the chat itself, as in SHAREit: its state with this device, and the
             // switch that opens (or ends) the direct link, or Reconnect once it dropped.
@@ -3208,16 +3072,16 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                 div { class: if linked { "link-strip on" } else { "link-strip" },
                     Icon { name: Ic::FastMode, size: 20 }
                     div { class: "link-strip-text",
-                        span { class: "link-strip-title", {tr(lang, "الوضع السريع", "Fast Mode")} }
+                        span { class: "link-strip-title", {tr(lang, "common.fast_mode")} }
                         span { class: "link-strip-line",
                             if linked {
-                                {tr(lang, "متوصلين على طول، من غير راوتر", "Connected directly, no router")}
+                                {tr(lang, "chat_view.connected_directly_no_router")}
                             } else if offer.is_some() {
-                                {tr(lang, "الاتصال اتقطع", "Disconnected")}
+                                {tr(lang, "common.disconnected")}
                             } else if online.is_none() {
-                                {tr(lang, "مش على نفس الشبكة؟ وصّلهم على طول", "Not on the same Wi-Fi? Link them directly")}
+                                {tr(lang, "chat_view.not_on_the_same_wi_fi")}
                             } else {
-                                {tr(lang, "وصلة مباشرة أسرع من غير راوتر", "A faster direct link, no router")}
+                                {tr(lang, "chat_view.a_faster_direct_link_no_router")}
                             }
                         }
                     }
@@ -3226,21 +3090,21 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                             class: "text-btn link-strip-again",
                             onclick: move |_| reconnect(e.hosted),
                             Icon { name: Ic::Retry, size: 18 }
-                            span { {tr(lang, "وصّل تاني", "Reconnect")} }
+                            span { {tr(lang, "common.reconnect")} }
                         }
                     } else {
                         button {
                             class: if linked { "switch on" } else { "switch" },
                             role: "switch",
-                            "aria-label": tr(lang, "الوضع السريع", "Fast Mode"),
+                            "aria-label": tr(lang, "common.fast_mode"),
                             "aria-checked": if linked { "true" } else { "false" },
                             disabled: linked && transferring,
                             title: if linked && transferring {
-                                tr(lang, "استنى لما النقل يخلص", "Wait for the transfer to finish")
+                                tr(lang, "common.wait_for_the_transfer_to_finish")
                             } else if linked {
-                                tr(lang, "اقفل الوصلة المباشرة", "End the direct link")
+                                tr(lang, "chat_view.end_the_direct_link")
                             } else {
-                                tr(lang, "شغّل الوضع السريع", "Turn on Fast Mode")
+                                tr(lang, "chat_view.turn_on_fast_mode")
                             },
                             onclick: {
                                 let peer = peer.clone();
@@ -3262,19 +3126,18 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                     div { class: "chat-empty",
                         Icon { name: Ic::Chat, size: 44 }
                         div {
-                            if lang.is_ar() {
-                                "ابعت لـ {alias} صور أو فيديوهات أو ملفات أو رسالة. اللي يبعتهولك هيظهر هنا برضه."
-                            } else {
-                                {lang.format("Send {alias} photos, videos, files or a message. What it sends you shows up here too.", &[("alias", alias.to_string())])}
-                            }
+                            {lang.format("chat_view.send_alias_photos_videos_files_or", &[("alias", alias.to_string())])}
                         }
                     }
                 }
                 for item in items.into_iter().rev() {
                     match item {
-                        ChatItem::Bubble(b) => rsx! {
-                            BubbleView { key: "{b.id}", app_state, b, lang, alias: alias.clone() }
-                        },
+                        ChatItem::Bubble(b) => {
+                            let on = chosen.as_ref().map(|ids| ids.contains(&b.id));
+                            rsx! {
+                                BubbleView { key: "{b.id}", app_state, b, lang, alias: alias.clone(), picking: on, picked }
+                            }
+                        }
                         ChatItem::Link(n, line) => {
                             let last = offer.as_ref() == Some(&line);
                             rsx! {
@@ -3290,6 +3153,25 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                         ChatItem::Presence(n, line) => rsx! {
                             PresenceLine { key: "presence-{n}", line, lang, alias: alias.clone() }
                         },
+                        ChatItem::Presences(group) => {
+                            let first = group[0].1.created;
+                            let open = opened_groups.read().contains(&first);
+                            rsx! {
+                                PresenceGroup {
+                                    key: "presences-{first}",
+                                    lines: group,
+                                    lang,
+                                    alias: alias.clone(),
+                                    open,
+                                    on_toggle: move |_| {
+                                        let mut opened = opened_groups.write();
+                                        if !opened.remove(&first) {
+                                            opened.insert(first);
+                                        }
+                                    },
+                                }
+                            }
+                        }
                         ChatItem::Day(n, label) => rsx! {
                             div { key: "day-{n}", class: "day-divider", role: "heading", "aria-level": "3",
                                 span { "{label}" }
@@ -3298,7 +3180,35 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                     }
                 }
             }
-            Composer { app_state, peer: peer.clone() }
+            if let Some(ids) = chosen.clone() {
+                div { class: "pick-actions",
+                    button {
+                        class: "pick-action",
+                        "data-pick-forward": "",
+                        disabled: !can_forward_chosen,
+                        title: if can_forward_chosen { "" } else { tr(lang, "chat_pick.nothing_to_forward") },
+                        onclick: move |_| forward_picked.set(true),
+                        Icon { name: Ic::Forward, size: 20 }
+                        span { {lang.format("chat_pick.forward_count", &[("count", ids.len().to_string())])} }
+                    }
+                    button {
+                        class: "pick-action danger",
+                        "data-pick-delete": "",
+                        disabled: ids.is_empty(),
+                        onclick: move |_| delete_picked.set(true),
+                        Icon { name: Ic::Delete, size: 20 }
+                        span { {lang.format("chat_pick.delete_count", &[("count", ids.len().to_string())])} }
+                    }
+                }
+                if forward_picked() {
+                    ForwardPickedDialog { app_state, ids: ids.clone(), from: peer.clone(), lang, open: forward_picked, picked }
+                }
+                if delete_picked() {
+                    DeletePickedDialog { app_state, ids: ids.clone(), lang, open: delete_picked, picked }
+                }
+            } else {
+                Composer { app_state, peer: peer.clone() }
+            }
             if code_open() {
                 FastModeDialog { app_state, open: code_open, scan_open }
             }
@@ -3309,16 +3219,14 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                 div { class: "scrim", "data-back": "2", onclick: move |_| app_state.write().leave_asked = false,
                     div { class: "dialog", onclick: move |ev| ev.stop_propagation(),
                         div { class: "dialog-title",
-                            if lang.is_ar() { "تقطع الاتصال بـ{alias}؟" } else { {lang.format("Disconnect from {alias}?", &[("alias", alias.to_string())])} }
+                            {lang.format("chat_view.disconnect_from_alias", &[("alias", alias.to_string())])}
                         }
                         div { class: "muted",
-                            {tr(lang,
-                                "الخروج من المحادثة بيقطع الاتصال المباشر، واللي بيتبعت دلوقتي هيقف.",
-                                "Leaving the chat ends the direct connection, and the transfer under way stops.")}
+                            {tr(lang, "chat_view.leaving_the_chat_ends_the_direct")}
                         }
                         div { class: "dialog-actions",
-                            button { class: "text-btn", onclick: move |_| app_state.write().leave_asked = false, {tr(lang, "خليك", "Stay")} }
-                            button { class: "text-btn", onclick: move |_| leave_chat(app_state, true), {tr(lang, "اقطع", "Disconnect")} }
+                            button { class: "text-btn", onclick: move |_| app_state.write().leave_asked = false, {tr(lang, "chat_view.stay")} }
+                            button { class: "text-btn", onclick: move |_| leave_chat(app_state, true), {tr(lang, "chat_view.disconnect")} }
                         }
                     }
                 }
@@ -3326,12 +3234,12 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
             if confirm_clear() {
                 div { class: "scrim", "data-back": "2", onclick: move |_| confirm_clear.set(false),
                     div { class: "dialog", onclick: move |ev| ev.stop_propagation(),
-                        div { class: "dialog-title", {tr(lang, "مسح المحادثة؟", "Clear this chat?")} }
+                        div { class: "dialog-title", {tr(lang, "chat_view.clear_this_chat")} }
                         div { class: "muted",
-                            {tr(lang, "الملفات نفسها هتفضل مكانها على الجهاز.", "The files themselves stay where they are.")}
+                            {tr(lang, "chat_view.the_files_themselves_stay_where_they")}
                         }
                         div { class: "dialog-actions",
-                            button { class: "text-btn", onclick: move |_| confirm_clear.set(false), {tr(lang, "إلغاء", "Cancel")} }
+                            button { class: "text-btn", onclick: move |_| confirm_clear.set(false), {tr(lang, "common.cancel")} }
                             button {
                                 class: "text-btn",
                                 onclick: move |_| {
@@ -3347,7 +3255,7 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                                         close_chat(app_state);
                                     }
                                 },
-                                {tr(lang, "مسح", "Clear")}
+                                {tr(lang, "chat_view.clear")}
                             }
                         }
                     }
@@ -3367,6 +3275,8 @@ enum ChatItem {
     Link(usize, LinkEvent),
     /// A Joined/Left line, with its place among this chat's presence lines.
     Presence(usize, PresenceEvent),
+    /// [`PRESENCE_GROUP_MIN`] or more Joined/Left lines in a row, shown as one line that opens.
+    Presences(Vec<(usize, PresenceEvent)>),
     /// Where a new day starts: its running number (its key) and its name.
     Day(i64, String),
 }
@@ -3377,6 +3287,7 @@ impl ChatItem {
             ChatItem::Bubble(b) => b.created,
             ChatItem::Link(_, e) => e.created,
             ChatItem::Presence(_, e) => e.created,
+            ChatItem::Presences(group) => group.first().map_or(0, |(_, e)| e.created),
             ChatItem::Day(..) => 0,
         }
     }
@@ -3425,20 +3336,90 @@ fn chat_items(bubbles: Vec<Bubble>, lines: Vec<LinkEvent>, presence: Vec<Presenc
     items.into_iter().map(|(_, _, item)| item).collect()
 }
 
+/// From this many Joined/Left lines in a row, they show as one line that opens to show them.
+const PRESENCE_GROUP_MIN: usize = 3;
+
+/// Gathers Joined/Left lines that come one after another, [`PRESENCE_GROUP_MIN`] or more,
+/// under one line ("8 updates · 23:04 – 23:06"), so that a device going on and off the network
+/// does not push the messages apart. A message, a file, a Fast Mode line or a new day ends a
+/// run; fewer lines stay as they are.
+fn grouped_presence(items: Vec<ChatItem>) -> Vec<ChatItem> {
+    fn end_run(run: &mut Vec<(usize, PresenceEvent)>, out: &mut Vec<ChatItem>) {
+        if run.len() >= PRESENCE_GROUP_MIN {
+            out.push(ChatItem::Presences(std::mem::take(run)));
+        } else {
+            out.extend(run.drain(..).map(|(n, e)| ChatItem::Presence(n, e)));
+        }
+    }
+    let mut out = Vec::with_capacity(items.len());
+    let mut run = Vec::new();
+    for item in items {
+        match item {
+            ChatItem::Presence(n, e) => run.push((n, e)),
+            other => {
+                end_run(&mut run, &mut out);
+                out.push(other);
+            }
+        }
+    }
+    end_run(&mut run, &mut out);
+    out
+}
+
+/// The line that stands for a run of Joined/Left lines: how many, and from when to when. A tap
+/// shows them in place under it, as ordinary lines, and another tap folds them again.
+#[component]
+fn PresenceGroup(
+    lines: Vec<(usize, PresenceEvent)>,
+    lang: UiLang,
+    alias: String,
+    open: bool,
+    on_toggle: EventHandler<()>,
+) -> Element {
+    let count = lines.len();
+    let from = lines.first().map(|(_, e)| hour_minute(e.created)).unwrap_or_default();
+    let to = lines.last().map(|(_, e)| hour_minute(e.created)).unwrap_or_default();
+    let span = if from == to { from } else { format!("{from} – {to}") };
+    let label = lang.plural("common.n_updates", count as u64, &[]);
+    let hint = if open {
+        tr(lang, "presence_group.hide_the_updates")
+    } else {
+        tr(lang, "presence_group.show_the_updates")
+    };
+    rsx! {
+        div { class: "presence-group",
+            button {
+                class: "presence-summary",
+                "aria-expanded": if open { "true" } else { "false" },
+                title: "{hint}",
+                onclick: move |_| on_toggle.call(()),
+                span { class: "presence-pair",
+                    span { class: "presence-dot on" }
+                    span { class: "presence-dot" }
+                }
+                span { class: "presence-count", "{label}" }
+                span { class: "link-time", "· {span}" }
+                span { class: if open { "presence-chevron open" } else { "presence-chevron" }, "⌄" }
+            }
+            if open {
+                for (n , line) in lines {
+                    PresenceLine { key: "presence-{n}", line, lang, alias: alias.clone() }
+                }
+            }
+        }
+    }
+}
+
 /// "S24 Ultra joined · 14:05" or "… left" (for this device: "You joined", "You left"), centred
 /// and quiet between the messages: a dot that is lit when the device came on the network.
 #[component]
 fn PresenceLine(line: PresenceEvent, lang: UiLang, alias: String) -> Element {
     let time = hour_minute(line.created);
-    let text = match (line.is_mine(), line.online, lang.is_ar()) {
-        (true, true, true) => "إنت دخلت الشبكة".to_string(),
-        (true, true, false) => lang.t("You joined").to_owned(),
-        (true, false, true) => "إنت خرجت من الشبكة".to_string(),
-        (true, false, false) => lang.t("You left").to_owned(),
-        (false, true, true) => format!("{alias} دخل الشبكة"),
-        (false, true, false) => lang.format("{alias} joined", &[("alias", alias.to_string())]),
-        (false, false, true) => format!("{alias} خرج من الشبكة"),
-        (false, false, false) => lang.format("{alias} left", &[("alias", alias.to_string())]),
+    let text = match (line.is_mine(), line.online) {
+        (true, true) => lang.t("presence_line.you_joined").to_owned(),
+        (true, false) => lang.t("presence_line.you_left").to_owned(),
+        (false, true) => lang.format("presence_line.alias_joined", &[("alias", alias.to_string())]),
+        (false, false) => lang.format("presence_line.alias_left", &[("alias", alias.to_string())]),
     };
     rsx! {
         div { class: "presence-line", role: "status",
@@ -3454,19 +3435,14 @@ fn PresenceLine(line: PresenceEvent, lang: UiLang, alias: String) -> Element {
 fn LinkLine(line: LinkEvent, lang: UiLang, alias: String, on_reconnect: Option<EventHandler<()>>) -> Element {
     let time = hour_minute(line.created);
     let text = if line.connected {
-        tr(lang, "اتوصلتوا بالوضع السريع", "Connected by Fast Mode")
+        tr(lang, "link_line.connected_by_fast_mode")
     } else {
-        tr(lang, "الاتصال اتقطع", "Disconnected")
+        tr(lang, "common.disconnected")
     };
-    let hint = match (line.hosted, lang.is_ar()) {
-        (true, true) => format!("هيظهر الكود تاني عشان {alias} يصوّره."),
-        (true, false) => {
-            lang.format("Shows your code again, for {alias} to scan.", &[("alias", alias.to_string())])
-        }
-        (false, true) => format!("هتفتح الكاميرا عشان تصوّر كود {alias}."),
-        (false, false) => {
-            lang.format("Opens the camera, to scan {alias}'s code.", &[("alias", alias.to_string())])
-        }
+    let hint = if line.hosted {
+        lang.format("link_line.shows_your_code_again_for_alias", &[("alias", alias.to_string())])
+    } else {
+        lang.format("link_line.opens_the_camera_to_scan_alias", &[("alias", alias.to_string())])
     };
     rsx! {
         div { class: "link-line", role: "status",
@@ -3480,7 +3456,7 @@ fn LinkLine(line: LinkEvent, lang: UiLang, alias: String, on_reconnect: Option<E
                     class: "elevated-btn primary link-again",
                     onclick: move |_| on_reconnect.call(()),
                     Icon { name: Ic::Retry, size: 18 }
-                    span { {tr(lang, "وصّل تاني", "Reconnect")} }
+                    span { {tr(lang, "common.reconnect")} }
                 }
                 div { class: "link-hint", "{hint}" }
             }
@@ -3489,8 +3465,19 @@ fn LinkLine(line: LinkEvent, lang: UiLang, alias: String, on_reconnect: Option<E
 }
 
 #[component]
-fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: String) -> Element {
+fn BubbleView(
+    app_state: Signal<AppState>,
+    b: Bubble,
+    lang: UiLang,
+    alias: String,
+    /// While messages are picked in the chat: whether this one is.
+    picking: Option<bool>,
+    picked: Signal<Option<Vec<u64>>>,
+) -> Element {
     let mut expanded = use_signal(|| false);
+    // A finger held on it: picked once LONG_PRESS_MS pass (see the device list).
+    let mut press = use_signal(|| 0u64);
+    let mut held = use_signal(|| false);
     // The whole folder tree, in its own window.
     let mut tree_open = use_signal(|| false);
     // The devices to forward it to, in their own window.
@@ -3537,57 +3524,41 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
             if st.save_folder.is_some() {
                 folder_name(&st.destination_dir)
             } else {
-                tr(lang, "التنزيلات", "Downloads").to_string()
+                tr(lang, "common.downloads").to_string()
             }
         })
     });
     let own_folder = b.save_to.is_some();
 
     let (status_icon, status_text): (Option<Ic>, String) = match (b.status, b.sending) {
-        (TransferStatus::Queued, _) => (Some(Ic::Clock), tr(lang, "في الدور", "Waiting for its turn").into()),
+        (TransferStatus::Queued, _) => (Some(Ic::Clock), tr(lang, "common.waiting_for_its_turn").into()),
         (TransferStatus::Asking, true) => (
             Some(Ic::Clock),
-            if lang.is_ar() {
-                format!("مستني {alias} يقبل")
-            } else {
-                lang.format("Waiting for {alias} to accept", &[("alias", alias.to_string())])
-            },
+            lang.format("common.waiting_for_alias_to_accept", &[("alias", alias.to_string())]),
         ),
-        (TransferStatus::Asking, false) => (None, tr(lang, "مستني ردك", "Waiting for your answer").into()),
-        (TransferStatus::Running, true) => (Some(Ic::Up), tr(lang, "بيتبعت", "Sending").into()),
-        (TransferStatus::Running, false) => (Some(Ic::Down), tr(lang, "بيوصل", "Receiving").into()),
-        (TransferStatus::Done, true) => (Some(Ic::CheckCircle), tr(lang, "اتبعت", "Sent").into()),
-        (TransferStatus::Done, false) => (Some(Ic::CheckCircle), tr(lang, "وصل", "Received").into()),
+        (TransferStatus::Asking, false) => (None, tr(lang, "common.waiting_for_your_answer").into()),
+        (TransferStatus::Running, true) => (Some(Ic::Up), tr(lang, "common.sending").into()),
+        (TransferStatus::Running, false) => (Some(Ic::Down), tr(lang, "common.receiving").into()),
+        (TransferStatus::Done, true) => (Some(Ic::CheckCircle), tr(lang, "bubble_view.sent").into()),
+        (TransferStatus::Done, false) => (Some(Ic::CheckCircle), tr(lang, "bubble_view.received").into()),
         (TransferStatus::Declined, true) => (
             Some(Ic::Close),
-            if lang.is_ar() {
-                format!("{alias} رفض")
-            } else {
-                lang.format("{alias} declined", &[("alias", alias.to_string())])
-            },
+            lang.format("bubble_view.alias_declined", &[("alias", alias.to_string())]),
         ),
-        (TransferStatus::Declined, false) => (Some(Ic::Close), tr(lang, "رفضته", "You declined").into()),
-        (TransferStatus::Cancelled, _) => (Some(Ic::Close), tr(lang, "اتلغى", "Cancelled").into()),
+        (TransferStatus::Declined, false) => (Some(Ic::Close), tr(lang, "bubble_view.you_declined").into()),
+        (TransferStatus::Cancelled, _) => (Some(Ic::Close), tr(lang, "bubble_view.cancelled").into()),
         (TransferStatus::Failed, _) if b.pin_required => (
             Some(Ic::Error),
-            if lang.is_ar() {
-                format!("{alias} طالب PIN")
-            } else {
-                lang.format("{alias} asks for a PIN", &[("alias", alias.to_string())])
-            },
+            lang.format("bubble_view.alias_asks_for_a_pin", &[("alias", alias.to_string())]),
         ),
         // The sender broke it off: what arrived waits for it to go on (in this message).
         (TransferStatus::Failed, false) if b.error.is_none() => (
             Some(Ic::Error),
-            if lang.is_ar() {
-                format!("اتوقف عند {pct:.0}%")
-            } else {
-                lang.format("Stopped at {pct}%", &[("pct", format!("{:.0}", pct))])
-            },
+            lang.format("bubble_view.stopped_at_pct", &[("pct", format!("{:.0}", pct))]),
         ),
         (TransferStatus::Failed, _) => (
             Some(Ic::Error),
-            b.error.clone().unwrap_or_else(|| tr(lang, "ماوصلش", "Not delivered").to_string()),
+            b.error.clone().unwrap_or_else(|| tr(lang, "bubble_view.not_delivered").to_string()),
         ),
     };
     // How far it got: the bar, and under it how much of how much and how fast. It stays on a
@@ -3633,13 +3604,76 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
     let tree_summary = files_summary(count, b.total, lang);
     let time = hour_minute(b.created);
     let row_class = if b.sending { "bubble-row out" } else { "bubble-row in" };
+    // Over, in whatever way: it can be picked with others, to forward or delete.
+    let pickable = deletable;
+    let row_class = match picking {
+        Some(true) if pickable => format!("{row_class} picked"),
+        Some(_) if pickable => format!("{row_class} pickable"),
+        _ => row_class.to_string(),
+    };
+    // Its own buttons give way to the picking bar while it is picked with others.
+    let own_actions = picking.is_none() || !pickable;
     let bubble_class = match b.status {
         TransferStatus::Failed | TransferStatus::Declined | TransferStatus::Cancelled => "bubble ended",
         _ => "bubble",
     };
 
     rsx! {
-        div { class: row_class,
+        div {
+            class: "{row_class}",
+            onclick: move |_| {
+                if *held.peek() {
+                    held.set(false);
+                } else if picking.is_some() && pickable {
+                    toggle_pick(picked, &id);
+                }
+            },
+            // Held down on a touch screen, it starts picking; a right-click (or Android's long
+            // press, which comes as one) does too. A mouse held down still selects text.
+            onpointerdown: move |ev| {
+                held.set(false);
+                if picking.is_some() || !pickable || ev.pointer_type() != "touch" {
+                    return;
+                }
+                static PRESSES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                let n = PRESSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                press.set(n);
+                spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(LONG_PRESS_MS)).await;
+                    if *press.peek() == n {
+                        press.set(0);
+                        held.set(true);
+                        start_pick(picked, &id);
+                    }
+                });
+            },
+            onpointerup: move |_| press.set(0),
+            onpointercancel: move |_| press.set(0),
+            onpointerleave: move |_| press.set(0),
+            oncontextmenu: move |ev| {
+                if !pickable {
+                    return;
+                }
+                ev.prevent_default();
+                press.set(0);
+                // The held finger already picked it: the long press that follows is the same one.
+                if *held.peek() {
+                    return;
+                }
+                held.set(true);
+                if picking.is_some() {
+                    toggle_pick(picked, &id);
+                } else {
+                    start_pick(picked, &id);
+                }
+            },
+            if let (Some(on), true) = (picking, pickable) {
+                span { class: if on { "pick-tick on" } else { "pick-tick" }, "aria-hidden": "true",
+                    if on {
+                        Icon { name: Ic::Check, size: 16 }
+                    }
+                }
+            }
             div { class: bubble_class,
                 if b.unverified {
                     div { class: "bubble-warning", role: "note",
@@ -3673,9 +3707,9 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                         if tree_hidden > 0 {
                             button {
                                 class: "more-files",
-                                title: if lang.is_ar() { format!("اعرض الـ{count} كلهم") } else { lang.format("Show all {count} files", &[("count", count.to_string())]) },
+                                title: lang.format("bubble_view.show_all_count_files", &[("count", count.to_string())]),
                                 onclick: move |_| tree_open.set(true),
-                                {tr(lang, "… كمان", "… more")}
+                                {tr(lang, "bubble_view.more")}
                             }
                         }
                     }
@@ -3693,11 +3727,7 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                         }
                         if hidden > 0 {
                             button { class: "more-files", onclick: move |_| expanded.set(true),
-                                if lang.is_ar() {
-                                    "+{hidden} كمان"
-                                } else {
-                                    {lang.format("+{hidden} more", &[("hidden", hidden.to_string())])}
-                                }
+                                {lang.format("bubble_view.hidden_more", &[("hidden", hidden.to_string())])}
                             }
                         }
                     }
@@ -3706,20 +3736,14 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                     div { class: "bubble-ask",
                         div {
                             if is_text && count == 1 {
-                                if lang.is_ar() {
-                                    "رسالة من {alias}"
-                                } else {
-                                    {lang.format("Message from {alias}", &[("alias", alias.to_string())])}
-                                }
-                            } else if lang.is_ar() {
-                                "{alias} عايز يبعتلك {asked} ملف ({format_size(asked_total)})"
+                                {lang.format("common.message_from_alias", &[("alias", alias.to_string())])}
                             } else {
-                                {lang.format("{alias} wants to send you {asked} file(s) ({size})", &[("alias", alias.to_string()), ("asked", asked.to_string()), ("size", format_size(asked_total))])}
+                                {lang.format("bubble_view.alias_wants_to_send_you_asked", &[("alias", alias.to_string()), ("asked", asked.to_string()), ("size", format_size(asked_total))])}
                             }
                         }
                         if choosing {
                             div { class: "bubble-hint",
-                                {tr(lang, "دوس على ملف عشان تسيبه.", "Tap a file to leave it out.")}
+                                {tr(lang, "bubble_view.tap_a_file_to_leave_it")}
                             }
                         }
                         if let Some(v) = space.clone() {
@@ -3756,11 +3780,11 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                         if let Some(place) = save_to_here {
                             div { class: "save-to-line",
                                 Icon { name: Ic::Folder, size: 15 }
-                                span { {tr(lang, "هيتحفظ في", "Save to")} }
+                                span { {tr(lang, "bubble_view.save_to")} }
                                 button {
                                     class: "save-to-link",
                                     "data-request-save-to": "1",
-                                    title: tr(lang, "اختار مجلد للطلب ده بس", "Pick a folder for this request only"),
+                                    title: tr(lang, "bubble_view.pick_a_folder_for_this_request"),
                                     onclick: move |_| {
                                         spawn(pick_request_folder(app_state, id));
                                     },
@@ -3770,7 +3794,7 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                     button {
                                         class: "icon-btn save-to-undo",
                                         "data-request-save-usual": "1",
-                                        "aria-label": tr(lang, "المجلد المعتاد", "Usual folder"),
+                                        "aria-label": tr(lang, "bubble_view.usual_folder"),
                                         onclick: move |_| set_request_folder(app_state, id, None, None),
                                         Icon { name: Ic::Close, size: 16 }
                                     }
@@ -3782,7 +3806,7 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                 class: "text-btn",
                                 "data-decline": "1",
                                 onclick: move |_| answer_request(app_state, id, false),
-                                {tr(lang, "رفض", "Decline")}
+                                {tr(lang, "common.decline")}
                             }
                             button {
                                 class: "elevated-btn primary",
@@ -3800,9 +3824,9 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                 Icon { name: Ic::CheckCircle, size: 18 }
                                 span {
                                     if taking < asked {
-                                        if lang.is_ar() { "قبول ({taking})" } else { {lang.format("Accept ({taking})", &[("taking", taking.to_string())])} }
+                                        {lang.format("bubble_view.accept_taking", &[("taking", taking.to_string())])}
                                     } else {
-                                        {tr(lang, "قبول", "Accept")}
+                                        {tr(lang, "common.accept")}
                                     }
                                 }
                             }
@@ -3831,32 +3855,22 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                     div { class: "bubble-meta resumed",
                         Icon { name: Ic::Retry, size: 14 }
                         span {
-                            if lang.is_ar() {
-                                "كمّل من {format_size(b.carried)} كانوا وصلوا"
-                            } else {
-                                {lang.format("Went on from the {size} already there", &[("size", format_size(b.carried))])}
-                            }
+                            {lang.format("bubble_view.went_on_from_the_size_already", &[("size", format_size(b.carried))])}
                         }
                     }
                 }
                 if skipped > 0 {
                     div { class: "bubble-meta",
                         if b.sending {
-                            if lang.is_ar() { "{alias} ساب {skipped} ملف" } else { {lang.format("{alias} left out {skipped} file(s)", &[("alias", alias.to_string()), ("skipped", skipped.to_string())])} }
-                        } else if lang.is_ar() {
-                            "سبت {skipped} ملف"
+                            {lang.format("bubble_view.alias_left_out_skipped_file_s", &[("alias", alias.to_string()), ("skipped", skipped.to_string())])}
                         } else {
-                            {lang.format("You left out {skipped} file(s)", &[("skipped", skipped.to_string())])}
+                            {lang.format("bubble_view.you_left_out_skipped_file_s", &[("skipped", skipped.to_string())])}
                         }
                     }
                 }
                 if dropped > 0 {
                     div { class: "bubble-meta",
-                        if lang.is_ar() {
-                            "سبت {dropped} ملف ماكانش ليهم مكان هناك"
-                        } else {
-                            {lang.format("You left out {dropped} file(s) that had no room there", &[("dropped", dropped.to_string())])}
-                        }
+                        {lang.format("bubble_view.you_left_out_dropped_file_s", &[("dropped", dropped.to_string())])}
                     }
                 }
                 div { class: "bubble-foot",
@@ -3870,19 +3884,19 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                     Clip::Copied => rsx! {
                         div { class: "bubble-meta clip-mark",
                             Icon { name: Ic::Copy, size: 14 }
-                            span { {tr(lang, "اتنسخت", "Copied")} }
+                            span { {tr(lang, "bubble_view.copied")} }
                         }
                     },
                     Clip::Waiting | Clip::Copying => rsx! {
                         div { class: "bubble-meta clip-mark",
                             Icon { name: Ic::Copy, size: 14 }
-                            span { {tr(lang, "بنسخها…", "Copying…")} }
+                            span { {tr(lang, "bubble_view.copying")} }
                         }
                     },
                     Clip::Failed => rsx! {
                         div { class: "bubble-meta clip-mark failed",
                             Icon { name: Ic::Copy, size: 14 }
-                            span { {tr(lang, "ماعرفتش أنسخها", "Couldn't copy it")} }
+                            span { {tr(lang, "bubble_view.couldnt_copy_it")} }
                         }
                     },
                     Clip::None => rsx! {},
@@ -3890,11 +3904,11 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                 if let Some((place, full)) = saved_where {
                     div { class: "bubble-meta saved-where", title: "{full}",
                         Icon { name: Ic::Folder, size: 14 }
-                        span { {tr(lang, "اتحفظ في", "Saved in")} }
+                        span { {tr(lang, "bubble_view.saved_in")} }
                         span { class: "saved-place", dir: "auto", "{place}" }
                     }
                 }
-                if is_text && b.status != TransferStatus::Asking {
+                if own_actions && is_text && b.status != TransferStatus::Asking {
                     div { class: "bubble-actions",
                         if let Some(link) = link_in(&message).map(str::to_string) {
                             button {
@@ -3903,14 +3917,14 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                     open_link(&link);
                                 },
                                 Icon { name: Ic::Link, size: 18 }
-                                span { {tr(lang, "افتح اللينك", "Open link")} }
+                                span { {tr(lang, "bubble_view.open_link")} }
                             }
                         }
                         button {
                             class: "text-btn plain",
                             onclick: move |_| copy_message(app_state, &message),
                             Icon { name: Ic::Copy, size: 18 }
-                            span { {tr(lang, "نسخ", "Copy")} }
+                            span { {tr(lang, "bubble_view.copy")} }
                         }
                         if can_forward {
                             button {
@@ -3918,22 +3932,22 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                 "data-forward": "{id}",
                                 onclick: move |_| forward_open.set(true),
                                 Icon { name: Ic::Forward, size: 18 }
-                                span { {tr(lang, "حوّل", "Forward")} }
+                                span { {tr(lang, "bubble_view.forward")} }
                             }
                         }
                         if deletable {
                             button {
                                 class: "text-btn plain icon-only",
                                 "data-delete-message": "{id}",
-                                title: tr(lang, "امسح", "Delete"),
-                                "aria-label": tr(lang, "امسح", "Delete"),
+                                title: tr(lang, "common.delete"),
+                                "aria-label": tr(lang, "common.delete"),
                                 onclick: move |_| delete_open.set(true),
                                 Icon { name: Ic::Delete, size: 18 }
                             }
                         }
                     }
                 }
-                if b.status.is_active() || b.can_retry || (b.status == TransferStatus::Done && !saved.is_empty()) || (can_forward && !is_text) || (deletable && !is_text) {
+                if own_actions && (b.status.is_active() || b.can_retry || (b.status == TransferStatus::Done && !saved.is_empty()) || (can_forward && !is_text) || (deletable && !is_text)) {
                     div { class: "bubble-actions",
                         if b.status == TransferStatus::Done && !saved.is_empty() {
                             button {
@@ -3942,9 +3956,9 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                 Icon { name: Ic::Folder, size: 18 }
                                 span {
                                     if count == 1 {
-                                        {tr(lang, "افتح", "Open")}
+                                        {tr(lang, "bubble_view.open")}
                                     } else {
-                                        {tr(lang, "افتح المجلد", "Open folder")}
+                                        {tr(lang, "bubble_view.open_folder")}
                                     }
                                 }
                             }
@@ -3955,7 +3969,7 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                 "data-forward": "{id}",
                                 onclick: move |_| forward_open.set(true),
                                 Icon { name: Ic::Forward, size: 18 }
-                                span { {tr(lang, "حوّل", "Forward")} }
+                                span { {tr(lang, "bubble_view.forward")} }
                             }
                         }
                         if let Some(pick) = fits_there {
@@ -3968,11 +3982,7 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                 },
                                 Icon { name: Ic::Up, size: 18 }
                                 span {
-                                    if lang.is_ar() {
-                                        "ابعت اللي يكفي ({pick.ids.len()} · {format_size(pick.bytes)})"
-                                    } else {
-                                        {lang.format("Send what fits ({count} · {size})", &[("count", pick.ids.len().to_string()), ("size", format_size(pick.bytes))])}
-                                    }
+                                    {lang.format("bubble_view.send_what_fits_count_size", &[("count", pick.ids.len().to_string()), ("size", format_size(pick.bytes))])}
                                 }
                             }
                         }
@@ -3989,9 +3999,9 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                 Icon { name: Ic::Retry, size: 18 }
                                 span {
                                     if b.pin_required {
-                                        {tr(lang, "اكتب الـPIN", "Enter PIN")}
+                                        {tr(lang, "bubble_view.enter_pin")}
                                     } else {
-                                        {tr(lang, "حاول تاني", "Retry")}
+                                        {tr(lang, "bubble_view.retry")}
                                     }
                                 }
                             }
@@ -4001,20 +4011,29 @@ fn BubbleView(app_state: Signal<AppState>, b: Bubble, lang: UiLang, alias: Strin
                                 class: "text-btn plain",
                                 onclick: move |_| cancel_transfer(app_state, id),
                                 Icon { name: Ic::Close, size: 18 }
-                                span { {tr(lang, "إلغاء", "Cancel")} }
+                                span { {tr(lang, "common.cancel")} }
                             }
                         }
                         if deletable && !is_text {
                             button {
                                 class: "text-btn plain icon-only",
                                 "data-delete-message": "{id}",
-                                title: tr(lang, "امسح", "Delete"),
-                                "aria-label": tr(lang, "امسح", "Delete"),
+                                title: tr(lang, "common.delete"),
+                                "aria-label": tr(lang, "common.delete"),
                                 onclick: move |_| delete_open.set(true),
                                 Icon { name: Ic::Delete, size: 18 }
                             }
                         }
                     }
+                }
+            }
+            // Over the whole row while picking: a tap anywhere picks or unpicks it.
+            if let (Some(on), true) = (picking, pickable) {
+                button {
+                    class: "pick-cover",
+                    "aria-pressed": if on { "true" } else { "false" },
+                    "aria-label": tr(lang, "chat_pick.select"),
+                    "data-pick-message": "{id}",
                 }
             }
             // Outside the bubble, whose entry animation would hold a fixed window inside it.
@@ -4202,14 +4221,7 @@ fn tree_window_title(rows: &[TreeRow], count: usize, lang: UiLang) -> String {
 }
 
 fn files_count(count: usize, lang: UiLang) -> String {
-    match (lang.is_ar(), count) {
-        (true, 1) => "ملف واحد".to_string(),
-        (true, 2) => "ملفين".to_string(),
-        (true, 3..=10) => format!("{count} ملفات"),
-        (true, _) => format!("{count} ملف"),
-        (false, 1) => "1 file".to_string(),
-        (false, _) => lang.format("{count} files", &[("count", count.to_string())]),
-    }
+    lang.plural("common.n_files", count as u64, &[])
 }
 
 fn files_summary(count: usize, size: u64, lang: UiLang) -> String {
@@ -4288,7 +4300,7 @@ fn TreeLine(
                     if let Some(folded) = folded {
                         button {
                             class: if folded { "tree-fold flip-rtl" } else { "tree-fold open" },
-                            "aria-label": if folded { tr(lang, "افتح المجلد", "Open the folder") } else { tr(lang, "اقفل المجلد", "Fold the folder") },
+                            "aria-label": if folded { tr(lang, "tree_line.open_the_folder") } else { tr(lang, "tree_line.fold_the_folder") },
                             "aria-expanded": if folded { "false" } else { "true" },
                             onclick: move |ev| {
                                 ev.stop_propagation();
@@ -4491,7 +4503,7 @@ fn TreeDialog(
                     }
                 }
                 div { class: "dialog-actions",
-                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "قفل", "Close")} }
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.close")} }
                 }
             }
         }
@@ -4569,8 +4581,8 @@ fn FileLine(
 }
 
 fn open_files(mut app_state: Signal<AppState>, paths: &[PathBuf], lang: UiLang) {
-    let nothing_opens = tr(lang, "مفيش تطبيق ملفات يقدر يفتح المجلد", "No file manager can open the folder");
-    let open_with = tr(lang, "افتح بـ", "Open with");
+    let nothing_opens = tr(lang, "open_files.no_file_manager_can_open_the");
+    let open_with = tr(lang, "open_files.open_with");
     if let Err(err) = open_saved_location(paths, open_with, nothing_opens) {
         app_state.write().status_banner = Some(format!("{nothing_opens}: {err}"));
     }
@@ -4621,32 +4633,32 @@ fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
         div { class: "composer",
             button {
                 class: "composer-btn",
-                title: tr(lang, "صور وفيديو", "Photos & videos"),
+                title: tr(lang, "common.photos_videos"),
                 onclick: move |_| pick_into_chat(app_state, p_media.clone(), Pick::Media),
                 Icon { name: Ic::Image }
-                span { class: "composer-label", {tr(lang, "صور وفيديو", "Media")} }
+                span { class: "composer-label", {tr(lang, "composer.media")} }
             }
             button {
                 class: "composer-btn",
-                title: tr(lang, "ملفات", "Files"),
+                title: tr(lang, "common.files"),
                 onclick: move |_| pick_into_chat(app_state, p_files.clone(), Pick::Files),
                 Icon { name: Ic::File }
-                span { class: "composer-label", {tr(lang, "ملفات", "Files")} }
+                span { class: "composer-label", {tr(lang, "common.files")} }
             }
             if CAN_PICK_FOLDER {
                 button {
                     class: "composer-btn",
-                    title: tr(lang, "مجلد", "Folder"),
+                    title: tr(lang, "common.folder"),
                     onclick: move |_| pick_into_chat(app_state, p_folder.clone(), Pick::Folder),
                     Icon { name: Ic::Folder }
-                    span { class: "composer-label", {tr(lang, "مجلد", "Folder")} }
+                    span { class: "composer-label", {tr(lang, "common.folder")} }
                 }
             }
             input {
                 id: "composer-input",
                 class: "composer-input",
                 dir: "auto",
-                placeholder: tr(lang, "اكتب رسالة أو لينك", "Type a message or a link"),
+                placeholder: tr(lang, "common.type_a_message_or_a_link"),
                 oninput: move |ev| draft.set(ev.value()),
                 onkeydown: move |ev| {
                     if ev.key() == Key::Enter {
@@ -4656,7 +4668,7 @@ fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
             }
             button {
                 class: if has_text { "send-btn ready" } else { "send-btn" },
-                title: tr(lang, "إرسال", "Send"),
+                title: tr(lang, "composer.send"),
                 disabled: !has_text,
                 onclick: move |_| send_text(p_send.clone()),
                 span { class: "flip-rtl",
@@ -4720,15 +4732,9 @@ fn RequestBanner(app_state: Signal<AppState>) -> Element {
                 }
                 span { class: "request-text",
                     if message.is_some() {
-                        if lang.is_ar() {
-                            "رسالة من {alias}"
-                        } else {
-                            {lang.format("Message from {alias}", &[("alias", alias.to_string())])}
-                        }
-                    } else if lang.is_ar() {
-                        "{alias} عايز يبعتلك {count} ملف ({format_size(total)})"
+                        {lang.format("common.message_from_alias", &[("alias", alias.to_string())])}
                     } else {
-                        {lang.format("{alias} wants to send you {count} file(s) ({size})", &[("alias", alias.to_string()), ("count", count.to_string()), ("size", format_size(total))])}
+                        {lang.format("request_banner.alias_wants_to_send_you_count", &[("alias", alias.to_string()), ("count", count.to_string()), ("size", format_size(total))])}
                     }
                     if more > 0 {
                         span { class: "muted", " +{more}" }
@@ -4741,11 +4747,7 @@ fn RequestBanner(app_state: Signal<AppState>) -> Element {
                     }
                     if let Some(room) = too_big {
                         span { class: "request-warning",
-                            if lang.is_ar() {
-                                "مش هيكفي: الفاضي هنا {format_size(room)}"
-                            } else {
-                                {lang.format("Doesn't fit: {size} free here", &[("size", format_size(room))])}
-                            }
+                            {lang.format("request_banner.doesnt_fit_size_free_here", &[("size", format_size(room))])}
                         }
                     }
                     if let Some(text) = message {
@@ -4761,7 +4763,7 @@ fn RequestBanner(app_state: Signal<AppState>) -> Element {
                         ev.stop_propagation();
                         answer_request(app_state, id, false);
                     },
-                    {tr(lang, "رفض", "Decline")}
+                    {tr(lang, "common.decline")}
                 }
                 if too_big.is_some() {
                     button {
@@ -4771,7 +4773,7 @@ fn RequestBanner(app_state: Signal<AppState>) -> Element {
                             ev.stop_propagation();
                             open_chat(app_state, chat_peer.clone());
                         },
-                        {tr(lang, "اختار", "Choose")}
+                        {tr(lang, "request_banner.choose")}
                     }
                 } else {
                     button {
@@ -4781,7 +4783,7 @@ fn RequestBanner(app_state: Signal<AppState>) -> Element {
                             ev.stop_propagation();
                             answer_request(app_state, id, true);
                         },
-                        {tr(lang, "قبول", "Accept")}
+                        {tr(lang, "common.accept")}
                     }
                 }
             }
@@ -4839,24 +4841,12 @@ fn set_quick_save(mut app_state: Signal<AppState>, mode: QuickSave) {
 /// in its chat's menu), which no mode changes.
 fn quick_save_hint(mode: QuickSave, any_trusted: bool, lang: UiLang) -> &'static str {
     match mode {
-        QuickSave::Off if any_trusted => tr(
-            lang,
-            "بيسألك قبل ما يستلم، إلا من الأجهزة اللي اخترت تستلم منها من غير سؤال",
-            "Asks before receiving, except from devices you receive from without asking",
-        ),
-        QuickSave::Favorites if any_trusted => tr(
-            lang,
-            "يقبل من المفضلة والأجهزة اللي اخترتها من غير ما يسألك",
-            "Accepts from your favorites and the devices you chose without asking",
-        ),
-        QuickSave::Off => tr(lang, "بيسألك قبل ما يستلم أي حاجة", "Asks before receiving anything"),
-        QuickSave::Favorites => tr(
-            lang,
-            "يقبل من أجهزتك المفضلة من غير ما يسألك",
-            "Accepts from your favorite devices without asking",
-        ),
+        QuickSave::Off if any_trusted => tr(lang, "quick_save_hint.asks_before_receiving_except_from_devices"),
+        QuickSave::Favorites if any_trusted => tr(lang, "quick_save_hint.accepts_from_your_favorites_and_the"),
+        QuickSave::Off => tr(lang, "quick_save_hint.asks_before_receiving_anything"),
+        QuickSave::Favorites => tr(lang, "quick_save_hint.accepts_from_your_favorite_devices_without"),
         QuickSave::On => {
-            tr(lang, "يقبل من أي جهاز من غير ما يسألك", "Accepts from any device without asking")
+            tr(lang, "quick_save_hint.accepts_from_any_device_without_asking")
         }
     }
 }
@@ -4870,18 +4860,12 @@ fn toggle_auto_copy(mut app_state: Signal<AppState>, key: &str) {
         let alias = st.alias_of(key);
         let on = st.toggle_auto_copy(key);
         save_auto_copy(&st);
-        st.status_banner = Some(match (on, lang.is_ar()) {
-            (true, true) => format!("أي رسالة من {alias} هتتنسخ أول ما توصل."),
-            (true, false) => lang.format(
-                "Texts from {alias} now go to the clipboard as they arrive.",
-                &[("alias", alias.to_string())],
-            ),
-            (false, true) => format!("رسايل {alias} مش هتتنسخ لوحدها."),
-            (false, false) => lang.format(
-                "Texts from {alias} are no longer copied by themselves.",
-                &[("alias", alias.to_string())],
-            ),
-        });
+        let key = if on {
+            "toggle_auto_copy.texts_from_alias_now_go_to"
+        } else {
+            "toggle_auto_copy.texts_from_alias_are_no_longer"
+        };
+        st.status_banner = Some(lang.format(key, &[("alias", alias.to_string())]));
     }
     copy_arrived_texts(app_state);
 }
@@ -4893,17 +4877,12 @@ fn toggle_trusted(mut app_state: Signal<AppState>, key: &str) {
         let alias = st.alias_of(key);
         let on = st.toggle_trusted(key);
         save_trusted(&st);
-        st.status_banner = Some(match (on, lang.is_ar()) {
-            (true, true) => format!("اللي يبعته {alias} هيوصل من غير ما يسألك."),
-            (true, false) => {
-                lang.format("What {alias} sends now arrives without asking.", &[("alias", alias.to_string())])
-            }
-            (false, true) => format!("هيسألك تاني قبل ما يستلم من {alias}."),
-            (false, false) => lang.format(
-                "You will be asked again before receiving from {alias}.",
-                &[("alias", alias.to_string())],
-            ),
-        });
+        let key = if on {
+            "toggle_trusted.what_alias_sends_now_arrives_without"
+        } else {
+            "toggle_trusted.you_will_be_asked_again_before"
+        };
+        st.status_banner = Some(lang.format(key, &[("alias", alias.to_string())]));
     }
     sync_quick_save(app_state);
 }
@@ -4915,9 +4894,9 @@ fn toggle_favorite(mut app_state: Signal<AppState>, key: &str) {
         let on = st.toggle_favorite(key);
         save_favorites(&st);
         let note = if on {
-            tr(lang, "اتضاف للمفضلة.", "Added to favorites.")
+            tr(lang, "toggle_favorite.added_to_favorites")
         } else {
-            tr(lang, "اتشال من المفضلة.", "Removed from favorites.")
+            tr(lang, "toggle_favorite.removed_from_favorites")
         };
         st.status_banner = Some(note.to_string());
     }
@@ -4946,12 +4925,10 @@ fn FavoritesDialog(mut app_state: Signal<AppState>, mut open: Signal<bool>) -> E
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog apps-dialog", onclick: move |ev| ev.stop_propagation(),
-                div { class: "dialog-title", {tr(lang, "المفضلة", "Favorites")} }
+                div { class: "dialog-title", {tr(lang, "common.favorites")} }
                 if list.is_empty() {
                     div { class: "muted",
-                        {tr(lang,
-                            "مفيش أجهزة في المفضلة. افتح محادثة جهاز ودوس على القلب.",
-                            "No favorites yet. Open a device's chat and tap the heart.")}
+                        {tr(lang, "favorites_dialog.no_favorites_yet_open_a_devices")}
                     }
                 } else {
                     div { class: "apps-list",
@@ -4961,7 +4938,7 @@ fn FavoritesDialog(mut app_state: Signal<AppState>, mut open: Signal<bool>) -> E
                     }
                 }
                 div { class: "dialog-actions",
-                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "قفل", "Close")} }
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.close")} }
                 }
             }
         }
@@ -4980,9 +4957,9 @@ fn FavoriteRow(
     let remove_key = key.clone();
     let address = short_address(&device);
     let sub = if online {
-        format!("{} · {address}", tr(lang, "متصل", "Online"))
+        format!("{} · {address}", tr(lang, "common.online"))
     } else {
-        format!("{} · {address}", tr(lang, "آخر عنوان", "Last address"))
+        format!("{} · {address}", tr(lang, "favorite_row.last_address"))
     };
     rsx! {
         div { class: "app-row",
@@ -5005,7 +4982,7 @@ fn FavoriteRow(
             }
             button {
                 class: "icon-btn",
-                title: tr(lang, "شيله من المفضلة", "Remove from favorites"),
+                title: tr(lang, "common.remove_from_favorites"),
                 onclick: move |_| toggle_favorite(app_state, &remove_key),
                 Icon { name: Ic::Delete, size: 20 }
             }
@@ -5078,7 +5055,7 @@ fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bool>) -> Ele
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog", onclick: move |ev| ev.stop_propagation(),
-                div { class: "dialog-title", {tr(lang, "إرسال يدوي", "Manual sending")} }
+                div { class: "dialog-title", {tr(lang, "address_dialog.manual_sending")} }
                 div { class: "field-row",
                     input {
                         class: "filled-field grow",
@@ -5096,7 +5073,7 @@ fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bool>) -> Ele
                     div { class: "muted", "{msg}" }
                 }
                 div { class: "dialog-actions",
-                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "إلغاء", "Cancel")} }
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.cancel")} }
                     button {
                         class: "text-btn",
                         disabled: busy(),
@@ -5104,7 +5081,7 @@ fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bool>) -> Ele
                             let ip: Option<IpAddr> = ip_draft.read().trim().parse().ok();
                             let port: Option<u16> = port_draft.read().trim().parse().ok();
                             let (Some(ip), Some(port)) = (ip, port) else {
-                                status.set(Some(tr(lang, "العنوان مش صحيح.", "That address is not valid.").to_string()));
+                                status.set(Some(tr(lang, "address_dialog.that_address_is_not_valid").to_string()));
                                 return;
                             };
                             let (tuning, identity) = {
@@ -5115,7 +5092,7 @@ fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bool>) -> Ele
                                 return;
                             };
                             busy.set(true);
-                            status.set(Some(tr(lang, "بيتواصل مع الجهاز…", "Contacting the device…").to_string()));
+                            status.set(Some(tr(lang, "address_dialog.contacting_the_device").to_string()));
                             let found = client.probe(ip, port, Duration::from_secs(3)).await;
                             busy.set(false);
                             match found {
@@ -5126,10 +5103,10 @@ fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bool>) -> Ele
                                     // As in LocalSend: files waiting go to this device at once.
                                     tap_device(app_state, key);
                                 }
-                                None => status.set(Some(tr(lang, "مفيش جهاز رد على العنوان ده.", "No device answered at that address.").to_string())),
+                                None => status.set(Some(tr(lang, "address_dialog.no_device_answered_at_that_address").to_string())),
                             }
                         },
-                        {tr(lang, "تأكيد", "Confirm")}
+                        {tr(lang, "common.confirm")}
                     }
                 }
             }
@@ -5199,11 +5176,7 @@ fn PinDialog(mut app_state: Signal<AppState>) -> Element {
             div { class: "dialog",
                 div { class: "dialog-title", "PIN" }
                 div { class: "muted",
-                    if lang.is_ar() {
-                        "{peer_alias} طالب PIN."
-                    } else {
-                        {lang.format("{peer_alias} requires a PIN.", &[("peer_alias", peer_alias.clone())])}
-                    }
+                    {lang.format("pin_dialog.peer_alias_requires_a_pin", &[("peer_alias", peer_alias.clone())])}
                 }
                 input {
                     class: "filled-field",
@@ -5218,7 +5191,7 @@ fn PinDialog(mut app_state: Signal<AppState>) -> Element {
                             app_state.write().pin_for = None;
                             pin_input.set(String::new());
                         },
-                        {tr(lang, "إلغاء", "Cancel")}
+                        {tr(lang, "common.cancel")}
                     }
                     button {
                         class: "text-btn",
@@ -5230,7 +5203,7 @@ fn PinDialog(mut app_state: Signal<AppState>) -> Element {
                                 send_again(app_state, id, Some(code));
                             }
                         },
-                        {tr(lang, "تأكيد", "Confirm")}
+                        {tr(lang, "common.confirm")}
                     }
                 }
             }
@@ -5283,15 +5256,15 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
         .unwrap_or_else(|| dest.display().to_string());
     let dest_full = dest.display().to_string();
     let dest_label =
-        if picked_folder { dest_name } else { tr(lang, "التنزيلات", "Downloads").to_string() };
+        if picked_folder { dest_name } else { tr(lang, "common.downloads").to_string() };
 
     rsx! {
         div { class: "tab list-view settings",
-            div { class: "title-large center", {tr(lang, "الإعدادات", "Settings")} }
+            div { class: "title-large center", {tr(lang, "common.settings")} }
             div { style: "height: 30px;" }
 
-            SettingsSection { title: tr(lang, "عام", "General"),
-                SettingsEntry { label: tr(lang, "السطوع", "Brightness"),
+            SettingsSection { title: tr(lang, "settings_tab.general"),
+                SettingsEntry { label: tr(lang, "settings_tab.brightness"),
                     select {
                         class: "dropdown",
                         value: theme.as_str(),
@@ -5302,12 +5275,12 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                                 save_pref(&s.config_dir, "theme", next.as_str());
                             }
                         },
-                        option { value: "system", selected: theme == UiTheme::System, {tr(lang, "النظام", "System")} }
-                        option { value: "light", selected: theme == UiTheme::Light, {tr(lang, "فاتح", "Light")} }
-                        option { value: "dark", selected: theme == UiTheme::Dark, {tr(lang, "غامق", "Dark")} }
+                        option { value: "system", selected: theme == UiTheme::System, {tr(lang, "settings_tab.system")} }
+                        option { value: "light", selected: theme == UiTheme::Light, {tr(lang, "settings_tab.light")} }
+                        option { value: "dark", selected: theme == UiTheme::Dark, {tr(lang, "settings_tab.dark")} }
                     }
                 }
-                SettingsEntry { label: tr(lang, "اللغة", "Language"),
+                SettingsEntry { label: tr(lang, "settings_tab.language"),
                     select {
                         class: "dropdown",
                         value: lang_choice.as_str(),
@@ -5319,19 +5292,15 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                                 save_pref(&s.config_dir, "lang", next.as_str());
                             }
                         },
-                        option { value: "system", selected: lang_choice == LangChoice::System, {tr(lang, "النظام", "System")} }
+                        option { value: "system", selected: lang_choice == LangChoice::System, {tr(lang, "settings_tab.system")} }
                         for locale in &crate::locale::LANGUAGES {
                             option { key: "{locale.tag}", value: locale.tag, {locale.name} }
                         }
                     }
                 }
                 BooleanEntry {
-                    label: tr(lang, "الإشعارات", "Notifications"),
-                    description: tr(
-                        lang,
-                        "لما GlideSend يبقى في الخلفية: الطلبات والملفات والرسايل اللي توصل",
-                        "While GlideSend is in the background: requests, files and texts that arrive",
-                    ),
+                    label: tr(lang, "settings_tab.notifications"),
+                    description: tr(lang, "settings_tab.while_glidesend_is_in_the_background"),
                     value: notifications,
                     on_change: move |v: bool| {
                         let mut st = app_state.write();
@@ -5348,7 +5317,7 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                 }
                 if notifications {
                     SettingsEntry {
-                        label: tr(lang, "شكل الإشعار", "Notification style"),
+                        label: tr(lang, "settings_tab.notification_style"),
                         description: note_style_hint(note_style, lang),
                         select {
                             class: "dropdown",
@@ -5367,12 +5336,8 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         }
                     }
                     BooleanEntry {
-                        label: tr(lang, "تظهر على الشاشة بصوت", "Pop up with sound"),
-                        description: tr(
-                            lang,
-                            "لو مقفولة، الإشعارات بتروح لقايمة الإشعارات من غير صوت",
-                            "Off: they go quietly to the notification list",
-                        ),
+                        label: tr(lang, "settings_tab.pop_up_with_sound"),
+                        description: tr(lang, "settings_tab.off_they_go_quietly_to_the"),
                         value: note_popup,
                         on_change: move |v: bool| {
                             let mut st = app_state.write();
@@ -5383,9 +5348,9 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                 }
             }
 
-            SettingsSection { title: tr(lang, "الاستلام", "Receive"),
+            SettingsSection { title: tr(lang, "settings_tab.receive"),
                 SettingsEntry {
-                    label: tr(lang, "حفظ سريع", "Quick Save"),
+                    label: tr(lang, "common.quick_save"),
                     description: quick_save_hint(quick_save, any_trusted, lang),
                     select {
                         class: "dropdown",
@@ -5395,19 +5360,15 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                                 set_quick_save(app_state, next);
                             }
                         },
-                        option { value: "off", selected: quick_save == QuickSave::Off, {tr(lang, "مقفول", "Off")} }
-                        option { value: "favorites", selected: quick_save == QuickSave::Favorites, {tr(lang, "المفضلة", "Favorites")} }
-                        option { value: "on", selected: quick_save == QuickSave::On, {tr(lang, "شغال", "On")} }
+                        option { value: "off", selected: quick_save == QuickSave::Off, {tr(lang, "settings_tab.off")} }
+                        option { value: "favorites", selected: quick_save == QuickSave::Favorites, {tr(lang, "common.favorites")} }
+                        option { value: "on", selected: quick_save == QuickSave::On, {tr(lang, "settings_tab.on")} }
                     }
                 }
                 if CAN_SAVE_TO_GALLERY {
                     BooleanEntry {
-                        label: tr(lang, "احفظ الصور والفيديو في المعرض", "Save media to gallery"),
-                        description: picked_folder.then(|| tr(
-                            lang,
-                            "الصور والفيديو بيفضلوا في المجلد اللي اخترته، وبيظهروا في المعرض من هناك",
-                            "Photos and videos stay in the folder you picked; the gallery shows them from there",
-                        )),
+                        label: tr(lang, "settings_tab.save_media_to_gallery"),
+                        description: picked_folder.then(|| tr(lang, "settings_tab.photos_and_videos_stay_in_the")),
                         disabled: picked_folder,
                         value: save_to_gallery && !picked_folder,
                         on_change: move |v: bool| {
@@ -5421,12 +5382,12 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                     }
                 }
                 BooleanEntry {
-                    label: tr(lang, "استلام بلينك", "Receive via link"),
+                    label: tr(lang, "common.receive_via_link"),
                     value: receive_link,
                     on_change: move |v: bool| set_receive_link(app_state, v),
                 }
                 BooleanEntry {
-                    label: tr(lang, "احفظ السجل", "Save to history"),
+                    label: tr(lang, "settings_tab.save_to_history"),
                     value: keep_history,
                     on_change: move |v: bool| {
                         let mut st = app_state.write();
@@ -5437,7 +5398,7 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                 }
                 SettingsEntry {
                     label: "PIN",
-                    description: tr(lang, "فاضي = من غير PIN", "Empty = no PIN"),
+                    description: tr(lang, "settings_tab.empty_no_pin"),
                     input {
                         class: "filled-field center",
                         r#type: "password",
@@ -5461,7 +5422,7 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                 }
                 div { class: "settings-entry",
                     div { class: "settings-entry-text",
-                        div { {tr(lang, "مكان الحفظ", "Save to")} }
+                        div { {tr(lang, "settings_tab.save_to")} }
                         div { class: "body-small muted save-to-path", dir: "ltr", "{dest_full}" }
                     }
                     div { class: "settings-entry-control save-to",
@@ -5480,16 +5441,16 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                                 class: "text-btn save-to-default",
                                 "data-save-default": "",
                                 onclick: move |_| set_save_folder(app_state, None),
-                                {tr(lang, "رجّعه للتنزيلات", "Back to Downloads")}
+                                {tr(lang, "settings_tab.back_to_downloads")}
                             }
                         }
                     }
                 }
             }
 
-            SettingsSection { title: tr(lang, "الإرسال", "Send"),
+            SettingsSection { title: tr(lang, "settings_tab.send"),
                 BooleanEntry {
-                    label: tr(lang, "إنشاء checksums", "Create checksums"),
+                    label: tr(lang, "settings_tab.create_checksums"),
                     value: checksum_on,
                     on_change: move |v: bool| {
                         let mut st = app_state.write();
@@ -5498,8 +5459,8 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                     },
                 }
                 SettingsEntry {
-                    label: tr(lang, "ملفات في نفس الوقت", "Parallel uploads"),
-                    description: tr(lang, "عدد الملفات اللي بتتبعت مع بعض", "How many files go out at the same time"),
+                    label: tr(lang, "settings_tab.parallel_uploads"),
+                    description: tr(lang, "settings_tab.how_many_files_go_out_at"),
                     select {
                         class: "dropdown",
                         value: "{parallel}",
@@ -5517,8 +5478,8 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                 }
             }
 
-            SettingsSection { title: tr(lang, "الشبكة", "Network"),
-                SettingsEntry { label: tr(lang, "الاسم", "Alias"),
+            SettingsSection { title: tr(lang, "settings_tab.network"),
+                SettingsEntry { label: tr(lang, "settings_tab.alias"),
                     // Empty goes back to the device's own name, shown as the placeholder.
                     input {
                         class: "filled-field center",
@@ -5529,7 +5490,7 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         onchange: move |_| crate::actions::set_alias(app_state, &alias_draft.read()),
                     }
                 }
-                SettingsEntry { label: tr(lang, "نوع الجهاز", "Device type"),
+                SettingsEntry { label: tr(lang, "settings_tab.device_type"),
                     select {
                         class: "dropdown",
                         onchange: move |ev| {
@@ -5537,48 +5498,61 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                                 set_device(app_state, Some(next), None);
                             }
                         },
-                        for (value, kind, ar, en) in [
-                            ("mobile", DeviceType::Mobile, "موبايل", "Mobile"),
-                            ("desktop", DeviceType::Desktop, "كمبيوتر", "Desktop"),
-                            ("web", DeviceType::Web, "متصفح", "Web"),
-                            ("headless", DeviceType::Headless, "سطر أوامر", "Headless"),
-                            ("server", DeviceType::Server, "سيرفر", "Server"),
+                        for (value, kind, key) in [
+                            ("mobile", DeviceType::Mobile, "device_info_dialog.mobile"),
+                            ("desktop", DeviceType::Desktop, "device_info_dialog.desktop"),
+                            ("web", DeviceType::Web, "device_info_dialog.web"),
+                            ("headless", DeviceType::Headless, "device_info_dialog.headless"),
+                            ("server", DeviceType::Server, "device_info_dialog.server"),
                         ] {
-                            option { key: "{value}", value, selected: device_type == Some(kind), {tr(lang, ar, en)} }
+                            option { key: "{value}", value, selected: device_type == Some(kind), {tr(lang, key)} }
                         }
                     }
                 }
-                SettingsEntry { label: tr(lang, "موديل الجهاز", "Device model"),
+                SettingsEntry { label: tr(lang, "settings_tab.device_model"),
                     input {
                         class: "filled-field center",
                         initial_value: "{device_model_now}",
                         onchange: move |ev| set_device(app_state, None, Some(ev.value())),
                     }
                 }
-                SettingsEntry { label: tr(lang, "البورت", "Port"),
+                SettingsEntry { label: tr(lang, "settings_tab.port"),
                     div { class: "value-box", "{port}" }
                 }
-                BooleanEntry { label: tr(lang, "التشفير", "Encryption"), value: https, disabled: true, on_change: move |_| {} }
+                BooleanEntry { label: tr(lang, "settings_tab.encryption"), value: https, disabled: true, on_change: move |_| {} }
             }
 
-            SettingsSection { title: tr(lang, "أخرى", "Other"),
-                SettingsEntry { label: tr(lang, "الجديد", "What's new"),
+            SettingsSection { title: tr(lang, "settings_tab.diagnostics"),
+                SettingsEntry {
+                    label: tr(lang, "common.log"),
+                    description: tr(lang, "settings_tab.everything_glidesend_did_to_find_what"),
                     button {
                         class: "text-btn",
-                        "data-whats-new": "1",
-                        onclick: move |_| app_state.write().whats_new = Some(crate::whatsnew::history()),
-                        {tr(lang, "اعرض", "Show")}
+                        "data-diag": "1",
+                        onclick: move |_| app_state.write().diag_open = true,
+                        {tr(lang, "settings_tab.show")}
                     }
                 }
-                SettingsEntry { label: tr(lang, "سجل البطارية", "Battery log"),
+                SettingsEntry { label: tr(lang, "common.battery_log"),
                     button {
                         class: "text-btn",
                         "data-battery": "1",
                         onclick: move |_| app_state.write().battery_open = true,
-                        {tr(lang, "اعرض", "Show")}
+                        {tr(lang, "settings_tab.show")}
                     }
                 }
-                SettingsEntry { label: tr(lang, "عن التطبيق", "About"),
+            }
+
+            SettingsSection { title: tr(lang, "settings_tab.other"),
+                SettingsEntry { label: tr(lang, "common.whats_new"),
+                    button {
+                        class: "text-btn",
+                        "data-whats-new": "1",
+                        onclick: move |_| app_state.write().whats_new = Some(crate::whatsnew::history()),
+                        {tr(lang, "settings_tab.show")}
+                    }
+                }
+                SettingsEntry { label: tr(lang, "settings_tab.about"),
                     div { class: "value-box", "GlideSend {APP_VERSION}" }
                 }
             }
@@ -5640,27 +5614,23 @@ fn BooleanEntry(
 /// A notification style's name in Settings.
 fn note_style_name(style: NoteStyle, lang: UiLang) -> &'static str {
     match style {
-        NoteStyle::Detailed => tr(lang, "بالتفاصيل", "Detailed"),
-        NoteStyle::Compact => tr(lang, "مختصر", "Compact"),
-        NoteStyle::Minimal => tr(lang, "بسيط", "Minimal"),
-        NoteStyle::Private => tr(lang, "خاص", "Private"),
+        NoteStyle::Detailed => tr(lang, "note_style_name.detailed"),
+        NoteStyle::Compact => tr(lang, "note_style_name.compact"),
+        NoteStyle::Minimal => tr(lang, "note_style_name.minimal"),
+        NoteStyle::Private => tr(lang, "note_style_name.private"),
     }
 }
 
 /// What a notification in `style` tells, under its name in Settings.
 fn note_style_hint(style: NoteStyle, lang: UiLang) -> &'static str {
     match style {
-        NoteStyle::Detailed => tr(
-            lang,
-            "مين بعت، وأسماء الملفات وحجمها، ونص الرسالة، وتتفتح لأكتر من سطر",
-            "Who sent it, file names and sizes, the text itself; it opens up to more lines",
-        ),
-        NoteStyle::Compact => tr(lang, "مين بعت وسطر واحد قصير", "Who sent it and one short line"),
+        NoteStyle::Detailed => tr(lang, "note_style_hint.who_sent_it_file_names_and"),
+        NoteStyle::Compact => tr(lang, "note_style_hint.who_sent_it_and_one_short"),
         NoteStyle::Minimal => {
-            tr(lang, "مين بعت وإيه، من غير أسماء ولا نص", "Who sent what, without names or text")
+            tr(lang, "note_style_hint.who_sent_what_without_names_or")
         }
         NoteStyle::Private => {
-            tr(lang, "بس إن فيه جديد: لا مين ولا إيه", "Only that something came: not who, not what")
+            tr(lang, "note_style_hint.only_that_something_came_not_who")
         }
     }
 }
@@ -5714,11 +5684,7 @@ fn set_request_folder(
 fn unsupported_folder(mut app_state: Signal<AppState>) {
     let lang = app_state.read().lang;
     app_state.write().status_banner = Some(
-        tr(
-            lang,
-            "اختار مجلد من مساحة الجهاز أو كارت الذاكرة",
-            "Pick a folder on this device's storage or an SD card",
-        )
+        tr(lang, "unsupported_folder.pick_a_folder_on_this_devices")
         .to_string(),
     );
 }
@@ -5816,22 +5782,14 @@ fn runs_as_program(name: &str) -> bool {
 
 fn program_text(name: &str, lang: UiLang) -> String {
     let name = first_chars(name, 60);
-    if lang.is_ar() {
-        format!("فيه برنامج ({name}): افتحه بس لو واثق في اللي باعته")
-    } else {
-        lang.format(
-            "Has a program ({name}): open it only if you trust who sent it",
+    lang.format(
+            "program_text.has_a_program_name_open_it",
             &[("name", name.to_string())],
         )
-    }
 }
 
 fn unverified_text(alias: &str, lang: UiLang) -> String {
-    if lang.is_ar() {
-        format!("غير موثّق: الجهاز ده ماأثبتش إنه {alias}")
-    } else {
-        lang.format("Not verified: this device did not prove it is {alias}", &[("alias", alias.to_string())])
-    }
+    lang.format("unverified_text.not_verified_this_device_did_not", &[("alias", alias.to_string())])
 }
 
 fn device_icon(device_type: Option<DeviceType>) -> Ic {
@@ -5895,7 +5853,7 @@ fn speed_text(bytes_per_sec: u64) -> String {
 /// The local date and time of `secs` (seconds since 1970): year, day of the year, day of the
 /// month, month, hour, minute.
 #[cfg(unix)]
-fn local_time(secs: u64) -> Option<(i32, i32, i32, i32, i32, i32)> {
+pub(crate) fn local_time(secs: u64) -> Option<(i32, i32, i32, i32, i32, i32)> {
     let t: libc::time_t = secs.try_into().ok()?;
     // SAFETY: `tm` is plain data that `localtime_r` fills in; nothing else is shared.
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
@@ -5905,7 +5863,7 @@ fn local_time(secs: u64) -> Option<(i32, i32, i32, i32, i32, i32)> {
 
 /// Without the C library: the local clock from the system's time zone (see [`local_offset`]).
 #[cfg(not(unix))]
-fn local_time(secs: u64) -> Option<(i32, i32, i32, i32, i32, i32)> {
+pub(crate) fn local_time(secs: u64) -> Option<(i32, i32, i32, i32, i32, i32)> {
     let day = local_day(secs)?;
     let in_day = (i64::try_from(secs).ok()? + local_offset(secs)).rem_euclid(86_400);
     let yday = i32::try_from(day.number - days_from_civil(day.year, 1, 1)).ok()?;
@@ -5980,7 +5938,7 @@ fn clock(created: u64, lang: UiLang) -> String {
     if (t.0, t.1) == (now.0, now.1) {
         hm
     } else if t.0 == now.0 && now.1 - t.1 == 1 {
-        format!("{} {hm}", tr(lang, "امبارح", "Yesterday"))
+        format!("{} {hm}", tr(lang, "common.yesterday"))
     } else if t.2 > 0 {
         format!("{}/{} {hm}", t.2, t.3)
     } else {
@@ -6063,12 +6021,7 @@ fn WhatsNewDialog(mut app_state: Signal<AppState>) -> Element {
         Some(from) => format!(
             "\u{2066}{from} → {}\u{2069} · {}",
             shown.to,
-            count_word(
-                shown.notes.len(),
-                lang,
-                ("update", "updates"),
-                ["تحديث واحد", "تحديثين", "تحديثات", "تحديث"]
-            )
+            lang.plural("common.n_updates", shown.notes.len() as u64, &[])
         ),
         None => format!("GlideSend {}", shown.to),
     };
@@ -6104,7 +6057,7 @@ fn WhatsNewDialog(mut app_state: Signal<AppState>) -> Element {
         div { class: "scrim", "data-back": "2", onclick: close,
             div { class: "dialog whats-new", role: "dialog", onclick: move |ev| ev.stop_propagation(),
                 div { class: "whats-new-head",
-                    span { class: "dialog-title", {tr(lang, "الجديد", "What's new")} }
+                    span { class: "dialog-title", {tr(lang, "common.whats_new")} }
                     span { class: "file-size", "{summary}" }
                 }
                 div { class: "whats-new-list",
@@ -6124,7 +6077,7 @@ fn WhatsNewDialog(mut app_state: Signal<AppState>) -> Element {
                                 span { class: "release-date", "{date}" }
                                 if !open {
                                     span { class: "release-count",
-                                        {count_word(changes.len(), lang, ("change", "changes"), ["تغيير واحد", "تغييرين", "تغييرات", "تغيير"])}
+                                        {lang.plural("whats_new.n_changes", changes.len() as u64, &[])}
                                     }
                                 }
                             }
@@ -6140,7 +6093,7 @@ fn WhatsNewDialog(mut app_state: Signal<AppState>) -> Element {
                 }
                 div { class: "dialog-actions",
                     button { class: "text-btn", "data-whats-new-close": "1", onclick: close,
-                        if after_update { {tr(lang, "تمام", "Got it")} } else { {tr(lang, "قفل", "Close")} }
+                        if after_update { {tr(lang, "whats_new_dialog.got_it")} } else { {tr(lang, "common.close")} }
                     }
                 }
             }
@@ -6174,13 +6127,9 @@ fn BatteryDialog(mut app_state: Signal<AppState>) -> Element {
         let copied = crate::platform::copy_any_text(&crate::battery::hourly_text(&dir));
         let mut st = app_state.write();
         st.status_banner = Some(if copied {
-            tr(lang, "اتنسخ.", "Copied.").to_string()
+            tr(lang, "common.copied").to_string()
         } else {
-            tr(
-                lang,
-                "النسخ مش متاح هنا. حدد النص وانسخه.",
-                "Copying is not available here. Select the text and copy it.",
-            )
+            tr(lang, "common.copying_is_not_available_here_select")
             .to_string()
         });
     };
@@ -6188,57 +6137,170 @@ fn BatteryDialog(mut app_state: Signal<AppState>) -> Element {
         div { class: "scrim", "data-back": "2", onclick: close,
             div { class: "dialog battery-log", role: "dialog", onclick: move |ev| ev.stop_propagation(),
                 div { class: "whats-new-head",
-                    span { class: "dialog-title", {tr(lang, "سجل البطارية", "Battery log")} }
+                    span { class: "dialog-title", {tr(lang, "common.battery_log")} }
                     span { class: "file-size",
-                        {tr(
-                            lang,
-                            "اللي عمله GlideSend كل يوم، عشان نعرف إيه اللي بيصرف البطارية.",
-                            "What GlideSend did each day, to see what uses the battery.",
-                        )}
+                        {tr(lang, "battery_dialog.what_glidesend_did_each_day_to")}
                     }
                 }
                 div { class: "battery-days",
                     if days.is_empty() {
                         div { class: "body-small muted",
-                            {tr(lang, "لسه مفيش حاجة: السجل بيتملا وGlideSend شغال.", "Nothing yet: the log fills in as GlideSend runs.")}
+                            {tr(lang, "battery_dialog.nothing_yet_the_log_fills_in")}
                         }
                     }
                     for (label, t) in days {
                         div { key: "{label}", class: "battery-day",
                             div { class: "battery-day-head", "{label}" }
                             div { class: "battery-grid",
-                                span { {tr(lang, "على الشاشة", "On screen")} }
+                                span { {tr(lang, "battery_dialog.on_screen")} }
                                 span { {span_text(t.front, lang)} }
-                                span { {tr(lang, "برا الشاشة", "Off screen")} }
+                                span { {tr(lang, "battery_dialog.off_screen")} }
                                 span { {span_text(t.back, lang)} }
-                                span { {tr(lang, "جاهز للاستقبال برا الشاشة", "Ready to receive off screen")} }
+                                span { {tr(lang, "battery_dialog.ready_to_receive_off_screen")} }
                                 span { {span_text(t.ready, lang)} }
-                                span { {tr(lang, "وقت المعالج", "CPU time")} }
+                                span { {tr(lang, "battery_dialog.cpu_time")} }
                                 span { {span_text(t.cpu_ms.div_ceil(1000), lang)} }
                                 if cfg!(target_os = "android") {
-                                    span { {tr(lang, "صحّى الموبايل للنقل", "Kept awake for transfers")} }
+                                    span { {tr(lang, "battery_dialog.kept_awake_for_transfers")} }
                                     span { {span_text(t.wake_ms.div_ceil(1000), lang)} }
                                 }
-                                span { {tr(lang, "سؤال الأجهزة", "Presence checks")} }
+                                span { {tr(lang, "battery_dialog.presence_checks")} }
                                 span { "{t.probes}" }
-                                span { {tr(lang, "مسح الشبكة", "Network scans")} }
+                                span { {tr(lang, "battery_dialog.network_scans")} }
                                 span { "{t.scans}" }
-                                span { {tr(lang, "مرات التشغيل", "App starts")} }
+                                span { {tr(lang, "battery_dialog.app_starts")} }
                                 span { "{t.starts}" }
                             }
                         }
                     }
                 }
                 div { class: "body-small muted",
-                    {tr(
-                        lang,
-                        "انسخ السجل، وبعدين الصقه في شات عشان تبعته.",
-                        "Copy the log, then paste it into a chat to send it.",
-                    )}
+                    {tr(lang, "battery_dialog.copy_the_log_then_paste_it")}
                 }
                 div { class: "dialog-actions",
-                    button { class: "text-btn", "data-battery-copy": "1", onclick: copy, {tr(lang, "انسخ السجل", "Copy log")} }
-                    button { class: "text-btn", "data-battery-close": "1", onclick: close, {tr(lang, "قفل", "Close")} }
+                    button { class: "text-btn", "data-battery-copy": "1", onclick: copy, {tr(lang, "battery_dialog.copy_log")} }
+                    button { class: "text-btn", "data-battery-close": "1", onclick: close, {tr(lang, "common.close")} }
+                }
+            }
+        }
+    }
+}
+
+/// The diagnostic log (see `diag.rs`), its latest lines last, following new ones while open.
+/// Share hands the whole log to another app in one tap (Android's share sheet; a desktop saves
+/// it and shows it in the file manager instead, to attach from there); Save puts a copy in the
+/// Downloads folder; Copy puts it on the clipboard; Clear empties it.
+#[component]
+fn DiagDialog(mut app_state: Signal<AppState>) -> Element {
+    let st = app_state.read();
+    let open = st.diag_open;
+    let lang = st.lang;
+    let dir = st.config_dir.clone();
+    let downloads = st.default_destination.clone();
+    drop(st);
+    // The lines written so far: the view reads the log again when that changes.
+    let mut seen = use_signal(crate::diag::written);
+    use_future(move || async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if app_state.peek().diag_open && *seen.peek() != crate::diag::written() {
+                seen.set(crate::diag::written());
+            }
+        }
+    });
+    if !open {
+        return rsx! {};
+    }
+    let _ = seen();
+    const SHOWN: usize = 400;
+    let lines = crate::diag::tail(&dir, SHOWN);
+    let close = move |_| app_state.write().diag_open = false;
+    let mut say = move |text: String| app_state.write().status_banner = Some(text);
+    let save_dir = downloads.clone();
+    let save = move |_| {
+        let dir = app_state.peek().config_dir.clone();
+        match crate::diag::save_copy(&dir, &save_dir) {
+            Ok(path) => {
+                tracing::info!("log saved to {}", path.display());
+                let place = short_place(path.parent().unwrap_or(&save_dir), dirs::home_dir().as_deref());
+                say(lang.format(tr(lang, "diag_dialog.saved_in_place"), &[("place", place)]));
+            }
+            Err(err) => {
+                tracing::warn!("log not saved: {err}");
+                say(tr(lang, "diag_dialog.the_log_could_not_be_saved").to_string());
+            }
+        }
+    };
+    let share = move |_| {
+        let dir = app_state.peek().config_dir.clone();
+        let title = tr(lang, "diag_dialog.send_the_log");
+        if cfg!(target_os = "android") {
+            match crate::diag::copy_for_sharing(&dir) {
+                Ok(path) => {
+                    tracing::info!("log handed to the share sheet");
+                    crate::platform::share_log(&path, title);
+                }
+                Err(err) => {
+                    tracing::warn!("log not shared: {err}");
+                    say(tr(lang, "diag_dialog.the_log_could_not_be_prepared").to_string());
+                }
+            }
+            return;
+        }
+        // A desktop: saved in Downloads and shown there, ready to attach or drag into a chat.
+        match crate::diag::save_copy(&dir, &downloads) {
+            Ok(path) => {
+                tracing::info!("log saved to {} to share", path.display());
+                let _ = crate::platform::open_saved_location(&[path], title, "");
+            }
+            Err(err) => {
+                tracing::warn!("log not saved: {err}");
+                say(tr(lang, "diag_dialog.the_log_could_not_be_saved").to_string());
+            }
+        }
+    };
+    let copy = move |_| {
+        let dir = app_state.peek().config_dir.clone();
+        let copied = crate::platform::copy_any_text(&crate::diag::full_text(&dir));
+        say(if copied {
+            tr(lang, "common.copied").to_string()
+        } else {
+            tr(lang, "diag_dialog.copying_is_not_available_here_save")
+            .to_string()
+        });
+    };
+    let clear = move |_| {
+        let dir = app_state.peek().config_dir.clone();
+        crate::diag::clear(&dir);
+        tracing::info!("log cleared");
+        seen.set(crate::diag::written());
+    };
+    rsx! {
+        div { class: "scrim", "data-back": "2", onclick: close,
+            div { class: "dialog diag-log", role: "dialog", onclick: move |ev| ev.stop_propagation(),
+                div { class: "whats-new-head",
+                    span { class: "dialog-title", {tr(lang, "common.log")} }
+                    span { class: "file-size",
+                        {tr(lang, "diag_dialog.it_stays_on_this_device_until")}
+                    }
+                }
+                // Newest at the bottom, and the view starts there.
+                div { class: "diag-lines", dir: "ltr",
+                    div {
+                        if lines.is_empty() {
+                            div { class: "body-small muted", {tr(lang, "diag_dialog.the_log_is_empty")} }
+                        }
+                        for (i , line) in lines.iter().enumerate() {
+                            div { key: "{i}", class: "diag-line", "{line}" }
+                        }
+                    }
+                }
+                div { class: "dialog-actions diag-actions",
+                    button { class: "text-btn", "data-diag-clear": "1", onclick: clear, {tr(lang, "diag_dialog.clear")} }
+                    button { class: "text-btn", "data-diag-copy": "1", onclick: copy, {tr(lang, "diag_dialog.copy")} }
+                    button { class: "text-btn", "data-diag-save": "1", onclick: save, {tr(lang, "diag_dialog.save_to_downloads")} }
+                    button { class: "elevated-btn primary", "data-diag-share": "1", onclick: share, {tr(lang, "diag_dialog.share")} }
+                    button { class: "text-btn", "data-diag-close": "1", onclick: close, {tr(lang, "common.close")} }
                 }
             }
         }
@@ -6248,13 +6310,10 @@ fn BatteryDialog(mut app_state: Signal<AppState>) -> Element {
 /// A stretch of time, short: "45 s", "12 min", "3 h 05 min".
 fn span_text(secs: u64, lang: UiLang) -> String {
     let (h, m, s) = (secs / 3600, secs % 3600 / 60, secs % 60);
-    match (lang.is_ar(), h, m) {
-        (true, 0, 0) => format!("{s} ث"),
-        (true, 0, _) => format!("{m} د"),
-        (true, _, _) => format!("{h} س {m:02} د"),
-        (false, 0, 0) => lang.format("{s} s", &[("s", s.to_string())]),
-        (false, 0, _) => lang.format("{m} min", &[("m", m.to_string())]),
-        (false, _, _) => lang.format("{h} h {m} min", &[("h", h.to_string()), ("m", format!("{m:02}"))]),
+    match (h, m) {
+        (0, 0) => lang.format("span_text.s_s", &[("s", s.to_string())]),
+        (0, _) => lang.format("span_text.m_min", &[("m", m.to_string())]),
+        _ => lang.format("span_text.h_h_m_min", &[("h", h.to_string()), ("m", format!("{m:02}"))]),
     }
 }
 
@@ -6289,37 +6348,27 @@ fn CheckRow(mut on: Signal<bool>, text: String, sub: String) -> Element {
 fn discard_words(files: Option<&str>, count: usize, bytes: u64, lang: UiLang) -> (String, String) {
     use crate::trash::{Bin, BIN};
     let size = format_size(bytes);
-    let text = match (files, BIN, lang.is_ar()) {
-        (Some(files), _, true) => format!("وامسح كمان {files} من الجهاز ده"),
-        (None, _, true) => "وامسح كمان الملفات اللي وصلتلك فيها من الجهاز ده".to_string(),
-        (Some(files), Bin::Trash, false) => {
-            lang.format("Also move its {files} to the Trash", &[("files", files.to_string())])
+    let text = match (files, BIN) {
+        (Some(files), Bin::Trash) => {
+            lang.format("discard_words.also_move_its_files_to_the", &[("files", files.to_string())])
         }
-        (Some(files), Bin::Recycle, false) => {
-            lang.format("Also move its {files} to the Recycle Bin", &[("files", files.to_string())])
+        (Some(files), Bin::Recycle) => {
+            lang.format("discard_words.also_move_its_files_to_the_2", &[("files", files.to_string())])
         }
-        (Some(files), Bin::None, false) => {
-            lang.format("Also delete its {files} from this device", &[("files", files.to_string())])
+        (Some(files), Bin::None) => {
+            lang.format("discard_words.also_delete_its_files_from_this", &[("files", files.to_string())])
         }
-        (None, Bin::Trash, false) => lang.t("Also move the files you received to the Trash").to_owned(),
-        (None, Bin::Recycle, false) => {
-            lang.t("Also move the files you received to the Recycle Bin").to_owned()
-        }
-        (None, Bin::None, false) => lang.t("Also delete the files you received from this device").to_owned(),
+        (None, Bin::Trash) => lang.t("discard_words.also_move_the_files_you_received").to_owned(),
+        (None, Bin::Recycle) => lang.t("discard_words.also_move_the_files_you_received_2").to_owned(),
+        (None, Bin::None) => lang.t("discard_words.also_delete_the_files_you_received").to_owned(),
     };
-    let mut sub = match (BIN, lang.is_ar()) {
-        (Bin::None, true) => format!("\u{2066}{size}\u{2069} · مش هترجع تاني"),
-        (_, true) => format!("\u{2066}{size}\u{2069} · هتروح سلة المهملات، وتقدر ترجّعها"),
-        (Bin::Trash, false) => {
-            lang.format("{size} · you can put them back from the Trash", &[("size", size)])
-        }
-        (Bin::Recycle, false) => {
-            lang.format("{size} · you can put them back from the Recycle Bin", &[("size", size)])
-        }
-        (Bin::None, false) => lang.format("{size} · they can't be brought back", &[("size", size)]),
+    let mut sub = match BIN {
+        Bin::Trash => lang.format("discard_words.size_you_can_put_them_back", &[("size", size)]),
+        Bin::Recycle => lang.format("discard_words.size_you_can_put_them_back_2", &[("size", size)]),
+        Bin::None => lang.format("discard_words.size_they_cant_be_brought_back", &[("size", size)]),
     };
     if files.is_none() {
-        let files = count_word(count, lang, ("file", "files"), ["ملف واحد", "ملفين", "ملفات", "ملف"]);
+        let files = lang.plural("common.n_files", count as u64, &[]);
         sub = format!("{files} · {sub}");
     }
     (text, sub)
@@ -6344,29 +6393,24 @@ fn DeleteMessageDialog(
     let (received, bytes) = AppState::received_files([t]);
     drop(st);
     let count = received.len();
-    let files = count_word(count, lang, ("file", "files"), ["الملف", "الملفين", "ملفات", "ملف"]);
-    let files = if lang.is_ar() && count > 2 { format!("الـ{files}") } else { files };
+    let files = lang.plural("delete_message_dialog.its_files", count as u64, &[]);
     let (text, sub) = discard_words(Some(&files), count, bytes, lang);
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog", role: "alertdialog", onclick: move |ev| ev.stop_propagation(),
-                div { class: "dialog-title", {tr(lang, "تمسح الرسالة دي؟", "Delete this message?")} }
+                div { class: "dialog-title", {tr(lang, "delete_message_dialog.delete_this_message")} }
                 div { class: "muted",
                     if sent_files {
-                        {tr(
-                            lang,
-                            "هتتمسح من الشات ده بس. الملفات اللي بعتها هتفضل مكانها: دي الأصل بتاعك.",
-                            "It goes from this chat only. The files you sent stay where they are: they are your originals.",
-                        )}
+                        {tr(lang, "delete_message_dialog.it_goes_from_this_chat_only")}
                     } else {
-                        {tr(lang, "هتتمسح من الشات ده.", "It goes from this chat.")}
+                        {tr(lang, "delete_message_dialog.it_goes_from_this_chat")}
                     }
                 }
                 if count > 0 {
                     CheckRow { on: with_files, text, sub }
                 }
                 div { class: "dialog-actions",
-                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "إلغاء", "Cancel")} }
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.cancel")} }
                     button {
                         class: "text-btn danger",
                         "data-confirm-delete": "",
@@ -6374,7 +6418,7 @@ fn DeleteMessageDialog(
                             open.set(false);
                             crate::actions::delete_message(app_state, id, with_files());
                         },
-                        {tr(lang, "امسح", "Delete")}
+                        {tr(lang, "common.delete")}
                     }
                 }
             }
@@ -6389,9 +6433,9 @@ fn ForwardDialog(app_state: Signal<AppState>, id: u64, lang: UiLang, mut open: S
         return rsx! {};
     };
     let what = if t.is_text() {
-        count_word(t.files.len(), lang, ("text", "texts"), ["رسالة واحدة", "رسالتين", "رسايل", "رسالة"])
+        lang.plural("forward_dialog.n_texts", t.files.len() as u64, &[])
     } else {
-        let files = count_word(t.files.len(), lang, ("file", "files"), ["ملف واحد", "ملفين", "ملفات", "ملف"]);
+        let files = lang.plural("common.n_files", t.files.len() as u64, &[]);
         format!("{files} · {}", format_size(t.total_bytes()))
     };
     let targets = st.forward_targets(&t.peer);
@@ -6400,16 +6444,12 @@ fn ForwardDialog(app_state: Signal<AppState>, id: u64, lang: UiLang, mut open: S
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog forward-dialog", role: "dialog", onclick: move |ev| ev.stop_propagation(),
                 div { class: "forward-head",
-                    span { class: "dialog-title", {tr(lang, "حوّلها لـ", "Forward to")} }
+                    span { class: "dialog-title", {tr(lang, "forward_dialog.forward_to")} }
                     span { class: "file-size", "{what}" }
                 }
                 if targets.is_empty() {
                     div { class: "body-small muted",
-                        {tr(
-                            lang,
-                            "مفيش جهاز تاني قريب دلوقتي. الأجهزة بتظهر هنا لما تبقى على نفس الشبكة والاستلام شغال عندها.",
-                            "No other device is nearby now. Devices show here once they are on the same network with Receive on.",
-                        )}
+                        {tr(lang, "forward_dialog.no_other_device_is_nearby_now")}
                     }
                 } else {
                     div { class: "forward-list",
@@ -6433,22 +6473,338 @@ fn ForwardDialog(app_state: Signal<AppState>, id: u64, lang: UiLang, mut open: S
                     }
                 }
                 div { class: "dialog-actions",
-                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "إلغاء", "Cancel")} }
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.cancel")} }
                 }
             }
         }
     }
 }
 
-/// "1 update", "3 updates"; in Arabic one, two, a few (3–10) and many take their own words.
-pub(crate) fn count_word(n: usize, lang: UiLang, en: (&'static str, &'static str), ar: [&str; 4]) -> String {
-    match (lang.is_ar(), n) {
-        (false, 1) => format!("1 {}", lang.t(en.0)),
-        (false, _) => format!("{n} {}", lang.t(en.1)),
-        (true, 1) => ar[0].to_string(),
-        (true, 2) => ar[1].to_string(),
-        (true, 3..=10) => format!("{n} {}", ar[2]),
-        (true, _) => format!("{n} {}", ar[3]),
+/// One part of the picked messages as a sheet lists it: what it is, and what becomes of it.
+#[derive(Debug, Clone, PartialEq)]
+struct PartLine {
+    icon: Ic,
+    name: String,
+    /// It goes (Forward), or can be deleted (Delete).
+    ok: bool,
+    /// ✓ or ⚠ before the state, once it is known.
+    mark: Option<Ic>,
+    state: String,
+}
+
+/// The folder a received file's transfer saved into, named short ("Download › GlideSend").
+fn saved_place(path: &Path, depth: usize, home: Option<&Path>) -> Option<String> {
+    path.ancestors().nth(depth + 1).map(|dir| short_place(dir, home))
+}
+
+/// What forwarding does with `part`: `here` holds the saved files still on this device (`None`
+/// while that is being looked at).
+fn forward_line(part: &PickedPart, here: Option<&HashSet<PathBuf>>, home: Option<&Path>, lang: UiLang) -> PartLine {
+    let named = |icon: Ic| (icon, format!("{} · {}", part.name, format_size(part.size)));
+    let (icon, name) = match &part.kind {
+        PartKind::Text => (Ic::Text, format!("\u{201c}{}\u{201d}", part.name.lines().next().unwrap_or_default())),
+        _ => named(icon_for_name(&part.name)),
+    };
+    let ok = |state: String| PartLine { icon, name: name.clone(), ok: true, mark: Some(Ic::CheckCircle), state };
+    let left_out = |key: &'static str| PartLine {
+        icon,
+        name: name.clone(),
+        ok: false,
+        mark: Some(Ic::Error),
+        state: lang.t(key).to_owned(),
+    };
+    if !part.can_go() {
+        return match part.kind {
+            PartKind::Sent { held: false } if part.done => left_out("forward_picked.not_held_left_out"),
+            _ => left_out("forward_picked.unfinished_left_out"),
+        };
+    }
+    match &part.kind {
+        PartKind::Text => ok(lang.t("forward_picked.text").to_owned()),
+        PartKind::Saved { path, depth, .. } => {
+            let mut state = lang.t("forward_picked.on_this_device").to_owned();
+            if let Some(place) = saved_place(path, *depth, home) {
+                state = format!("{state} · {place}");
+            }
+            match here.map(|here| here.contains(path)) {
+                Some(false) => left_out("forward_picked.gone_left_out"),
+                Some(true) => ok(state),
+                // Still looking: where it should be, without a mark yet.
+                None => PartLine { mark: None, ..ok(state) },
+            }
+        }
+        _ => ok(lang.t("forward_picked.on_this_device").to_owned()),
+    }
+}
+
+/// Looks, away from the screen's thread, which saved files of `parts` are still on this device;
+/// `None` until it knows.
+fn use_still_here(app_state: Signal<AppState>, parts: &[PickedPart]) -> Signal<Option<HashSet<PathBuf>>> {
+    let mut found = use_signal(|| None);
+    let paths: Vec<PathBuf> = parts
+        .iter()
+        .filter_map(|p| match &p.kind {
+            PartKind::Saved { path, .. } => Some(path.clone()),
+            _ => None,
+        })
+        .collect();
+    use_hook(move || {
+        let folders = app_state.peek().save_folders();
+        spawn(async move {
+            let here = tokio::task::spawn_blocking(move || crate::actions::still_here(paths, &folders))
+                .await
+                .unwrap_or_default();
+            found.set(Some(here));
+        });
+    });
+    found
+}
+
+/// Forwards the messages picked in a chat: each file and text with what becomes of it (on this
+/// device, or gone and left out), then the devices to send what goes to.
+#[component]
+fn ForwardPickedDialog(
+    app_state: Signal<AppState>,
+    ids: Vec<u64>,
+    from: String,
+    lang: UiLang,
+    mut open: Signal<bool>,
+    mut picked: Signal<Option<Vec<u64>>>,
+) -> Element {
+    // What the messages held when the sheet opened.
+    let parts = use_hook(|| app_state.peek().picked_parts(&ids));
+    let here = use_still_here(app_state, &parts);
+    let targets = app_state.read().forward_targets(&from);
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let lines: Vec<PartLine> =
+        parts.iter().map(|p| forward_line(p, here.read().as_ref(), home.as_deref(), lang)).collect();
+    let total = lines.len();
+    let goes = lines.iter().filter(|l| l.ok).count();
+    let note = if goes == total {
+        None
+    } else if goes == 0 {
+        Some(tr(lang, "forward_picked.none_can_go").to_owned())
+    } else {
+        Some(lang.format("forward_picked.some_left_out", &[("goes", goes.to_string()), ("total", total.to_string())]))
+    };
+    rsx! {
+        div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
+            div { class: "dialog forward-dialog picked-sheet", role: "dialog", onclick: move |ev| ev.stop_propagation(),
+                div { class: "forward-head",
+                    span { class: "dialog-title", {lang.plural("forward_picked.title", ids.len() as u64, &[])} }
+                    if let Some(note) = note {
+                        span { class: "body-small muted", "{note}" }
+                    }
+                }
+                div { class: "part-list",
+                    for (n, line) in lines.into_iter().enumerate() {
+                        PartRow { key: "{n}", line }
+                    }
+                }
+                div { class: "part-section", {tr(lang, "forward_picked.send_to")} }
+                if targets.is_empty() {
+                    div { class: "body-small muted",
+                        {tr(lang, "forward_dialog.no_other_device_is_nearby_now")}
+                    }
+                } else {
+                    div { class: "forward-list targets",
+                        for (key, alias, kind) in targets {
+                            button {
+                                key: "{key}",
+                                class: "forward-target",
+                                "data-forward-to": "{key}",
+                                disabled: goes == 0,
+                                onclick: {
+                                    let key = key.clone();
+                                    let ids = ids.clone();
+                                    move |_| {
+                                        open.set(false);
+                                        picked.set(None);
+                                        crate::actions::forward_many(app_state, &ids, key.clone());
+                                        open_chat(app_state, key.clone());
+                                    }
+                                },
+                                span { class: "forward-icon", Icon { name: device_icon(kind), size: 22 } }
+                                span { class: "forward-name", dir: "auto", "{alias}" }
+                            }
+                        }
+                    }
+                }
+                div { class: "dialog-actions",
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.cancel")} }
+                }
+            }
+        }
+    }
+}
+
+/// A part of the picked messages in a sheet, as [`PartLine`] says.
+#[component]
+fn PartRow(line: PartLine) -> Element {
+    let (ok, icon) = (line.ok, line.icon);
+    rsx! {
+        div { class: if ok { "part-row" } else { "part-row dim" },
+            span { class: "part-icon", Icon { name: icon, size: 20 } }
+            PartText { line }
+        }
+    }
+}
+
+/// The name and state lines of a part.
+#[component]
+fn PartText(line: PartLine) -> Element {
+    rsx! {
+        span { class: "part-text",
+            span { class: "part-name", dir: "auto", "{line.name}" }
+            span { class: if line.ok { "part-state" } else { "part-state warn" },
+                if let Some(mark) = line.mark {
+                    Icon { name: mark, size: 14 }
+                }
+                span { dir: "auto", "{line.state}" }
+            }
+        }
+    }
+}
+
+/// Asks before deleting the messages picked in a chat. The files they received are listed, each
+/// with its own tick to delete it from this device too, and All; none is ticked until the user
+/// ticks it. A file already gone says so. Files sent are never touched: they are the originals.
+#[component]
+fn DeletePickedDialog(
+    app_state: Signal<AppState>,
+    ids: Vec<u64>,
+    lang: UiLang,
+    mut open: Signal<bool>,
+    mut picked: Signal<Option<Vec<u64>>>,
+) -> Element {
+    let parts = use_hook(|| app_state.peek().picked_parts(&ids));
+    let here = use_still_here(app_state, &parts);
+    let mut ticked = use_signal(HashSet::<PathBuf>::new);
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let sent_any = parts.iter().any(|p| matches!(p.kind, PartKind::Sent { .. }));
+    // The received files: where, how deep, their line, and whether they are still here.
+    let saved: Vec<(PathBuf, usize, u64, PartLine, bool)> = parts
+        .iter()
+        .filter_map(|p| {
+            let PartKind::Saved { path, depth, .. } = &p.kind else {
+                return None;
+            };
+            let gone = here.read().as_ref().is_some_and(|here| !here.contains(path));
+            let state = if gone {
+                tr(lang, "delete_picked.gone_nothing_to_delete").to_owned()
+            } else {
+                saved_place(path, *depth, home.as_deref()).unwrap_or_default()
+            };
+            let line = PartLine {
+                icon: icon_for_name(&p.name),
+                name: format!("{} · {}", p.name, format_size(p.size)),
+                ok: !gone,
+                mark: gone.then_some(Ic::Error),
+                state,
+            };
+            Some((path.clone(), *depth, p.size, line, gone))
+        })
+        .collect();
+    let can_tick: HashSet<PathBuf> = saved.iter().filter(|s| !s.4).map(|s| s.0.clone()).collect();
+    let chosen: Vec<(PathBuf, usize)> =
+        saved.iter().filter(|s| !s.4 && ticked.read().contains(&s.0)).map(|s| (s.0.clone(), s.1)).collect();
+    let chosen_bytes: u64 = saved.iter().filter(|s| !s.4 && ticked.read().contains(&s.0)).map(|s| s.2).sum();
+    let all = !can_tick.is_empty() && chosen.len() == can_tick.len();
+    let some = !chosen.is_empty() && !all;
+    let footer = if chosen.is_empty() {
+        tr(lang, "delete_picked.files_stay").to_owned()
+    } else {
+        discard_words(None, chosen.len(), chosen_bytes, lang).1
+    };
+    rsx! {
+        div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
+            div { class: "dialog forward-dialog picked-sheet", role: "alertdialog", onclick: move |ev| ev.stop_propagation(),
+                div { class: "forward-head",
+                    span { class: "dialog-title", {lang.plural("delete_picked.title", ids.len() as u64, &[])} }
+                    span { class: "body-small muted",
+                        if sent_any {
+                            {tr(lang, "delete_picked.they_go_sent_stay")}
+                        } else {
+                            {tr(lang, "delete_picked.they_go")}
+                        }
+                    }
+                }
+                if !saved.is_empty() {
+                    div { class: "part-section",
+                        span { {tr(lang, "delete_picked.also_from_this_device")} }
+                        if !can_tick.is_empty() {
+                            button {
+                                class: "part-all",
+                                role: "checkbox",
+                                "aria-checked": if all { "true" } else if some { "mixed" } else { "false" },
+                                "data-tick-all": "",
+                                onclick: move |_| ticked.set(if all { HashSet::new() } else { can_tick.clone() }),
+                                span { {tr(lang, "delete_picked.all")} }
+                                TickBox { on: all, some }
+                            }
+                        }
+                    }
+                    div { class: "part-list",
+                        for (path, _, _, line, gone) in saved {
+                            button {
+                                key: "{path.display()}",
+                                class: if gone { "part-row tick dim" } else { "part-row tick" },
+                                role: "checkbox",
+                                disabled: gone,
+                                "aria-checked": if ticked.read().contains(&path) && !gone { "true" } else { "false" },
+                                "data-tick": "",
+                                onclick: {
+                                    let path = path.clone();
+                                    move |_| {
+                                        let mut ticked = ticked.write();
+                                        if !ticked.remove(&path) {
+                                            ticked.insert(path.clone());
+                                        }
+                                    }
+                                },
+                                TickBox { on: ticked.read().contains(&path) && !gone, some: false, off: gone }
+                                span { class: "part-icon", Icon { name: line.icon, size: 20 } }
+                                PartText { line }
+                            }
+                        }
+                    }
+                    div { class: "part-foot", dir: "auto", "{footer}" }
+                }
+                div { class: "dialog-actions",
+                    button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.cancel")} }
+                    button {
+                        class: "text-btn danger",
+                        "data-confirm-delete": "",
+                        onclick: move |_| {
+                            open.set(false);
+                            picked.set(None);
+                            crate::actions::delete_messages(app_state, &ids, chosen.clone());
+                        },
+                        {tr(lang, "common.delete")}
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A tick box: ticked, partly (some of a list), or off; `off` for one that cannot be ticked.
+#[component]
+fn TickBox(on: bool, some: bool, #[props(default)] off: bool) -> Element {
+    let class = match (on, some, off) {
+        (_, _, true) => "check-box none",
+        (true, _, _) => "check-box on",
+        (_, true, _) => "check-box on some",
+        _ => "check-box",
+    };
+    rsx! {
+        span { class, "aria-hidden": "true",
+            if on {
+                Icon { name: Ic::Check, size: 16 }
+            } else if some {
+                span { class: "check-dash" }
+            }
+        }
     }
 }
 
@@ -6466,44 +6822,37 @@ fn days_from_civil(year: i32, month: i32, day: i32) -> i64 {
 /// A day divider's words: "Today", "Yesterday", a weekday within the last week, "Fri 5 Dec"
 /// this year, else "5 Dec 2025".
 fn day_label(day: LocalDay, today: LocalDay, lang: UiLang) -> String {
-    const DAYS_EN: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const DAYS_AR: [&str; 7] = ["الحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
-    const MONTHS_EN: [&str; 12] =
-        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const MONTHS_AR: [&str; 12] = [
-        "يناير",
-        "فبراير",
-        "مارس",
-        "أبريل",
-        "مايو",
-        "يونيو",
-        "يوليو",
-        "أغسطس",
-        "سبتمبر",
-        "أكتوبر",
-        "نوفمبر",
-        "ديسمبر",
+    const DAYS: [&str; 7] = ["date.sunday", "date.monday", "date.tuesday", "date.wednesday", "date.thursday", "date.friday", "date.saturday"];
+    const SHORT_DAYS: [&str; 7] = ["date.sunday_short", "date.monday_short", "date.tuesday_short", "date.wednesday_short", "date.thursday_short", "date.friday_short", "date.saturday_short"];
+    const MONTHS: [&str; 12] = [
+        "date.jan",
+        "date.feb",
+        "date.mar",
+        "date.apr",
+        "date.may",
+        "date.jun",
+        "date.jul",
+        "date.aug",
+        "date.sep",
+        "date.oct",
+        "date.nov",
+        "date.dec",
     ];
     let weekday = usize::try_from(day.wday).unwrap_or(0) % 7;
     let month = usize::try_from(day.month - 1).unwrap_or(0) % 12;
-    match (today.number - day.number, lang.is_ar()) {
-        (0, _) => tr(lang, "النهارده", "Today").to_string(),
-        (1, _) => tr(lang, "امبارح", "Yesterday").to_string(),
-        (2..=6, true) => DAYS_AR[weekday].to_string(),
-        (2..=6, false) => lang.t(DAYS_EN[weekday]).to_owned(),
-        (_, true) if day.year == today.year => {
-            format!("{} {} {}", DAYS_AR[weekday], day.mday, MONTHS_AR[month])
-        }
-        (_, false) if day.year == today.year => {
-            format!(
-                "{} {} {}",
-                &lang.t(DAYS_EN[weekday]).chars().take(3).collect::<String>(),
-                day.mday,
-                lang.t(MONTHS_EN[month])
-            )
-        }
-        (_, true) => format!("{} {} {}", day.mday, MONTHS_AR[month], day.year),
-        (_, false) => format!("{} {} {}", day.mday, lang.t(MONTHS_EN[month]), day.year),
+    let month = tr(lang, MONTHS[month]).to_string();
+    match today.number - day.number {
+        0 => tr(lang, "day_label.today").to_string(),
+        1 => tr(lang, "common.yesterday").to_string(),
+        2..=6 => tr(lang, DAYS[weekday]).to_string(),
+        _ if day.year == today.year => lang.format(
+            "date.this_year",
+            &[("weekday", tr(lang, SHORT_DAYS[weekday]).to_string()), ("day", day.mday.to_string()), ("month", month)],
+        ),
+        _ => lang.format(
+            "date.other_year",
+            &[("day", day.mday.to_string()), ("month", month), ("year", day.year.to_string())],
+        ),
     }
 }
 
@@ -6794,10 +7143,59 @@ mod tests {
                 ChatItem::Presence(_, e) => {
                     format!("{}{}", if e.online { "joined" } else { "left" }, e.created)
                 }
+                ChatItem::Presences(group) => format!("group{}", group.len()),
                 ChatItem::Day(n, _) => format!("day{n}"),
             })
             .collect();
         assert_eq!(order, ["joined100", "on100", "m1", "m2", "off100", "left100", "on150", "m3", "left170"]);
+    }
+
+    /// Three or more Joined/Left lines in a row become one line that opens; two stay as they
+    /// are; a message, a Fast Mode line or a new day ends a run.
+    #[test]
+    fn joined_and_left_lines_in_a_row_are_gathered_under_one_line() {
+        let seen = |n: usize, online: bool, created: u64| {
+            ChatItem::Presence(
+                n,
+                PresenceEvent {
+                    peer: if n.is_multiple_of(2) { String::new() } else { "p".into() },
+                    online,
+                    created,
+                },
+            )
+        };
+        let link =
+            ChatItem::Link(0, LinkEvent { peer: "p".into(), connected: true, hosted: true, created: 500 });
+        let items = vec![
+            ChatItem::Day(1, "Today".into()),
+            seen(0, false, 100),
+            seen(1, true, 110),
+            seen(2, true, 120),
+            seen(3, false, 130),
+            link,
+            seen(4, true, 600),
+            seen(5, false, 610),
+            ChatItem::Day(2, "Tomorrow".into()),
+            seen(6, true, 90_000),
+            seen(7, false, 90_010),
+            seen(8, true, 90_020),
+        ];
+        let shape: Vec<String> = grouped_presence(items)
+            .iter()
+            .map(|item| match item {
+                ChatItem::Presences(group) => {
+                    format!("group of {} from {}", group.len(), group[0].1.created)
+                }
+                ChatItem::Presence(n, _) => format!("line {n}"),
+                ChatItem::Link(..) => "link".into(),
+                ChatItem::Day(n, _) => format!("day {n}"),
+                ChatItem::Bubble(_) => "message".into(),
+            })
+            .collect();
+        assert_eq!(
+            shape,
+            ["day 1", "group of 4 from 100", "link", "line 4", "line 5", "day 2", "group of 3 from 90000"]
+        );
     }
 
     /// A day divider says Today, Yesterday, the weekday within a week, then the date, with the

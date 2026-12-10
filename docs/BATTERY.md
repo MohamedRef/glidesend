@@ -43,7 +43,7 @@ minutes late.
 ## Measuring it (temporary)
 
 The 0.5.30 test builds include a battery log to measure this over a few days. Open
-**Settings › Other › Battery log** to see, for each of the last seven days:
+**Settings › Diagnostics › Battery log** to see, for each of the last seven days:
 
 - how long the app was on screen and off screen;
 - how long it was ready to receive while off screen;

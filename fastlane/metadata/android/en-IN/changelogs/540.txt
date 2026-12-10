@@ -1,0 +1,1 @@
+• A transfer that finishes in under a second shows its speed too, next to its size.

@@ -1,0 +1,2 @@
+• Settings › Diagnostics › Log: what GlideSend did, to find the cause of a problem. Share sends it in one tap, Save to Downloads keeps a copy. It stays on your device until you send it.
+• The battery log moved to Diagnostics.

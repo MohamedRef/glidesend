@@ -28,7 +28,8 @@ import android.util.Log
  *
  * Its notification shows the transfer: Rust sends what to show about once a second (title,
  * one line, the expanded details and the progress), see [update]. Under it, "Turn off Receive"
- * (while Receive is on) and "Exit", which closes GlideSend altogether; Rust gives their labels.
+ * (while Receive is on) and "Exit", which turns Receive off and closes GlideSend altogether, every
+ * process of it; Rust gives their labels.
  *
  * Android may refuse a foreground service (Android 12+ when the app is in the background, or once
  * the `dataSync` time is used up). Every such refusal is caught: the transfer itself keeps going,
@@ -76,10 +77,12 @@ class TransferForegroundService : Service() {
     }
 
     /**
-     * Closes GlideSend altogether: the notification goes, the app's screens leave Recents, and the
-     * process ends, so nothing of it runs until it is opened again. Receive stays as it was set.
+     * Closes GlideSend altogether: Receive is saved as off, the notification goes, the app's
+     * screens leave Recents, and every process of the app ends, so nothing of it runs, and no other
+     * device finds it, until it is opened again. It then opens with Receive off.
      */
     private fun exitApp() {
+        Notifier.beforeExit()
         running = false
         releaseWakeLock()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -91,7 +94,20 @@ class TransferForegroundService : Service() {
         } catch (e: Exception) {
             Log.w(TAG, "Could not close GlideSend's screens", e)
         }
-        main.postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 300)
+        main.postDelayed({ endAllProcesses() }, 300)
+    }
+
+    /** Ends GlideSend's other processes (`:restart`, while it relaunches), then this one. */
+    private fun endAllProcesses() {
+        val me = android.os.Process.myPid()
+        try {
+            getSystemService(ActivityManager::class.java)?.runningAppProcesses
+                ?.filter { it.uid == android.os.Process.myUid() && it.pid != me }
+                ?.forEach { android.os.Process.killProcess(it.pid) }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not end GlideSend's other processes", e)
+        }
+        android.os.Process.killProcess(me)
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {

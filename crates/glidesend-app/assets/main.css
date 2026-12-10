@@ -25,6 +25,7 @@
   --surface-container-high: #e3eae7;
   --surface-container-highest: #dde4e1;
   --error: #ba1a1a;
+  --warn: #8a5a00;
   --on-error: #ffffff;
   --inverse-surface: #2b3230;
   --on-inverse-surface: #ecf2ef;
@@ -57,6 +58,7 @@
   --surface-container-high: #252b2a;
   --surface-container-highest: #303635;
   --error: #ffb4ab;
+  --warn: #f2c46d;
   --on-error: #690005;
   --inverse-surface: #dee4e1;
   --on-inverse-surface: #2b3230;
@@ -90,6 +92,7 @@
     --surface-container-high: #252b2a;
     --surface-container-highest: #303635;
     --error: #ffb4ab;
+    --warn: #f2c46d;
     --on-error: #690005;
     --inverse-surface: #dee4e1;
     --on-inverse-surface: #2b3230;
@@ -3131,6 +3134,51 @@ button:disabled {
   background: var(--primary);
 }
 
+/* Joined/Left lines in a row: one line that opens to show them, the lines then as usual. */
+.presence-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.presence-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px auto;
+  max-width: 90%;
+  padding: 5px 14px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 16px;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.presence-count {
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+
+.presence-pair {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+
+.presence-chevron {
+  color: var(--primary);
+  font-size: 13px;
+  line-height: 10px;
+  transform: translateY(-2px);
+}
+
+.presence-chevron.open {
+  transform: rotate(180deg) translateY(-2px);
+}
+
 /* ---------- Code scanner ---------- */
 
 .scan-screen {
@@ -3833,6 +3881,43 @@ a {
   text-align: end;
 }
 
+/* ---------- Diagnostic log ---------- */
+
+.diag-log {
+  width: min(720px, 100%);
+  max-height: min(88vh, 860px);
+}
+
+/* Reversed, so the view starts at the newest line, at the bottom. */
+.diag-lines {
+  flex: 1 1 auto;
+  min-height: 160px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-container-high);
+  font-family: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
+  font-size: 11.5px;
+  line-height: 16px;
+  text-align: left;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.diag-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 1px 0;
+}
+
+.diag-actions {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
 /* ---------- What's new ---------- */
 
 .whats-new {
@@ -4010,4 +4095,265 @@ a {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---------- Picking messages in a chat ---------- */
+
+/* The chat's head while messages are picked: the device list's picking bar, edge to edge. */
+.chat-bar.chat-pick-bar {
+  margin: 0;
+  border-radius: 0;
+  padding-inline: 4px 12px;
+}
+
+.chat-pick-bar .text-btn {
+  color: inherit;
+}
+
+.bubble-row {
+  position: relative;
+  -webkit-touch-callout: none;
+}
+
+/* Room at the start of each row for its tick. */
+.bubble-row.pickable,
+.bubble-row.picked {
+  padding-inline-start: 40px;
+  border-radius: 14px;
+}
+
+.bubble-row.picked {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.pick-tick {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--outline);
+  display: grid;
+  place-items: center;
+}
+
+.pick-tick.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+/* Over the whole row while picking: a tap picks the message, not a button inside it. */
+.pick-cover {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.pick-cover:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.chat.picking .selectable {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Forward and Delete, where the typing box was: near the thumb. */
+.pick-actions {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+}
+
+.pick-action {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border: 0;
+  border-radius: 23px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  cursor: pointer;
+}
+
+.pick-action.danger {
+  background: color-mix(in srgb, var(--error) 18%, var(--surface-container-high));
+  color: var(--error);
+}
+
+.pick-action:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+/* The Forward and Delete sheets: each file and text with its state. */
+.picked-sheet {
+  gap: 12px;
+}
+
+.part-list {
+  flex: 0 1 auto;
+  min-height: 48px;
+  max-height: 38vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -10px;
+}
+
+.part-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.part-row {
+  cursor: pointer;
+}
+
+button.part-row:disabled {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  button.part-row:not(:disabled):hover {
+    background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+  }
+}
+
+.part-row .check-box {
+  margin-top: 0;
+}
+
+.part-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.part-row.dim .part-icon,
+.part-row.dim .part-name {
+  opacity: 0.5;
+}
+
+/* Each line keeps to the start of the page's side, whatever its own words' direction. */
+.part-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.part-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+}
+
+.part-state {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--on-surface-variant);
+}
+
+.part-state .icon {
+  flex: none;
+  color: var(--primary);
+}
+
+.part-state.warn,
+.part-state.warn .icon {
+  color: var(--warn);
+}
+
+.part-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.part-all {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--on-surface);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.part-foot {
+  font-size: 12.5px;
+  color: var(--on-surface-variant);
+}
+
+.picked-sheet .forward-list.targets {
+  flex: 0 1 auto;
+  max-height: 30vh;
+}
+
+.check-box.none {
+  border-style: dashed;
+  opacity: 0.4;
+}
+
+.check-dash {
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
 }

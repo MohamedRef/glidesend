@@ -47,13 +47,13 @@
 (function () {
   var t = window.glideSendText;
   var $ = function (id) { return document.getElementById(id); };
-  $("sub").textContent = t("ابعت ملفات للجهاز ده من المتصفح.", "Send files to this device from your browser.");
-  $("pick-label").textContent = t("اختار ملفات", "Choose files");
-  $("send").textContent = t("ابعت", "Send");
+  $("sub").textContent = t("browser.send_files_to_this_device_from");
+  $("pick-label").textContent = t("browser.choose_files");
+  $("send").textContent = t("browser.send");
   $("pin").placeholder = "PIN";
 
   fetch("/api/localsend/v2/info").then(function (r) { return r.json(); }).then(function (info) {
-    if (info && info.alias) { $("title").textContent = t("ابعت لـ {device}", "Send to {device}").replace("{device}", function () { return info.alias; }); }
+    if (info && info.alias) { $("title").textContent = t("browser.send_to_device").replace("{device}", function () { return info.alias; }); }
   }).catch(function () {});
 
   // One browser keeps one identity, so its transfers stay in one chat on the receiver.
@@ -108,27 +108,27 @@
       files["f" + i] = { id: "f" + i, fileName: f.name, size: f.size, fileType: f.type || "application/octet-stream" };
     });
     var body = {
-      info: { alias: t("متصفح", "Browser"), version: "2.1", deviceModel: null, deviceType: "web", fingerprint: fp, port: 0, protocol: "https", download: false },
+      info: { alias: t("browser.browser"), version: "2.1", deviceModel: null, deviceType: "web", fingerprint: fp, port: 0, protocol: "https", download: false },
       files: files
     };
     var pin = $("pin").value;
-    say(t("مستني الجهاز يقبل…", "Waiting for the device to accept…"));
+    say(t("browser.waiting_for_the_device_to_accept"));
     fetch("/api/localsend/v2/prepare-upload" + (pin ? "?pin=" + encodeURIComponent(pin) : ""), {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
     }).then(function (r) {
-      if (r.status === 401) { $("pin-row").style.display = "flex"; throw t("محتاج PIN صحيح.", "A correct PIN is needed."); }
-      if (r.status === 403) throw t("الجهاز رفض.", "The device declined.");
-      if (r.status === 409) throw t("الجهاز مشغول دلوقتي. جرّب كمان شوية.", "The device is busy. Try again shortly.");
-      if (r.status === 429) throw t("محاولات PIN غلط كتير. جرّب بعدين.", "Too many wrong PINs. Try again later.");
-      if (r.status === 204) throw t("الجهاز مقبلش أي ملف.", "The device took none of the files.");
-      if (!r.ok) throw t("حصل خطأ {status}", "Error {status}").replace("{status}", r.status);
+      if (r.status === 401) { $("pin-row").style.display = "flex"; throw t("browser.a_correct_pin_is_needed"); }
+      if (r.status === 403) throw t("browser.the_device_declined");
+      if (r.status === 409) throw t("browser.the_device_is_busy_try_again");
+      if (r.status === 429) throw t("browser.too_many_wrong_pins_try_again");
+      if (r.status === 204) throw t("browser.the_device_took_none_of_the");
+      if (!r.ok) throw t("browser.error_status").replace("{status}", r.status);
       return r.json();
     }).then(function (d) {
       var ids = Object.keys(d.files || {});
       var picked = chosen.filter(function (f, i) { return ids.indexOf("f" + i) >= 0; });
       var total = picked.reduce(function (n, f) { return n + f.size; }, 0);
       var done = 0;
-      say(t("بيبعت…", "Sending…"));
+      say(t("browser.sending"));
       return chosen.reduce(function (p, f, i) {
         var id = "f" + i;
         if (!d.files[id]) return p;
@@ -140,10 +140,10 @@
       }, Promise.resolve()).then(function () {
         $("fill").style.width = "100%";
         var skipped = chosen.length - picked.length;
-        say(skipped ? t("اتبعت. الجهاز ساب {count} ملف.", "Sent. The device left out {count} file(s).").replace("{count}", skipped) : t("اتبعت.", "Sent."));
+        say(skipped ? t("browser.sent_the_device_left_out_count").replace("{count}", skipped) : t("browser.sent"));
       });
     }).catch(function (e) {
-      say(typeof e === "string" ? e : t("الإرسال وقف.", "The transfer stopped."), true);
+      say(typeof e === "string" ? e : t("browser.the_transfer_stopped"), true);
     }).then(function () { $("send").disabled = chosen.length === 0; });
   });
 })();

@@ -234,6 +234,41 @@ pub enum ForwardItem {
     Saved { path: PathBuf, name: String },
 }
 
+/// One file or text of the messages picked in a chat, as the Forward and Delete sheets list it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PickedPart {
+    /// The message it is in.
+    pub message: u64,
+    /// Its name with the folders it came in, or the text itself.
+    pub name: String,
+    pub size: u64,
+    /// Its message went through: only then can it be forwarded.
+    pub done: bool,
+    pub kind: PartKind,
+}
+
+/// Where a picked part is, for what can be done with it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PartKind {
+    /// A text: it goes again as it is.
+    Text,
+    /// A file this device sent; `held` while the app still has it open to send again.
+    Sent { held: bool },
+    /// A file saved here, with how many folders above it its transfer made; `whole` once all
+    /// of it arrived (a part kept to go on with is deleted with its message, never sent on).
+    Saved { path: PathBuf, depth: usize, whole: bool },
+    /// A file that did not arrive here.
+    NotHere,
+}
+
+impl PickedPart {
+    /// Whether forwarding sends it, as far as the message knows (a saved file may be gone since).
+    pub fn can_go(&self) -> bool {
+        self.done
+            && matches!(self.kind, PartKind::Text | PartKind::Sent { held: true } | PartKind::Saved { whole: true, .. })
+    }
+}
+
 /// A text on its way to the clipboard: one that came with its request, or one sent as a file
 /// (longer than a request carries), read from where it was saved.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -379,7 +414,9 @@ impl Transfer {
         Some(self.finished.unwrap_or(now).saturating_duration_since(started))
     }
 
-    /// Average speed in bytes per second, once there is enough to tell.
+    /// Average speed in bytes per second. While the transfer runs, only after its first 0.2 s
+    /// (before then the figure jumps about); once it has ended, however short it was, so that
+    /// a fast transfer shows its speed too.
     pub fn speed(&self, now: Instant) -> Option<f64> {
         if let Some(stored) = self.stored_speed {
             return Some(stored as f64);
@@ -387,7 +424,8 @@ impl Transfer {
         let secs = self.elapsed(now)?.as_secs_f64();
         // Only what moved on this try.
         let moved = self.moved_bytes().saturating_sub(self.carried);
-        (secs > 0.2 && moved > 0).then(|| moved as f64 / secs)
+        let long_enough = if self.finished.is_some() { secs > 0.0 } else { secs > 0.2 };
+        (long_enough && moved > 0).then(|| moved as f64 / secs)
     }
 
     /// Only text messages, no files.
@@ -560,6 +598,8 @@ pub struct AppState {
     pub whats_new: Option<crate::whatsnew::WhatsNew>,
     /// The battery log's window is open.
     pub battery_open: bool,
+    /// The diagnostic log's window is open (see `diag.rs`).
+    pub diag_open: bool,
     /// Devices marked with the heart, with their last known address, by fingerprint.
     pub favorites: HashMap<String, PeerDevice>,
     /// Chats pinned to the top of the list, the latest pinned first (saved as pref `pinned`).
@@ -681,6 +721,7 @@ impl AppState {
             alerts: Vec::new(),
             whats_new: None,
             battery_open: false,
+            diag_open: false,
             favorites: HashMap::new(),
             pinned: Vec::new(),
             trusted: HashSet::new(),
@@ -933,6 +974,7 @@ impl AppState {
         }
         self.heard.insert(peer.fingerprint.clone(), Instant::now());
         if !self.peers.contains_key(&peer.fingerprint) {
+            tracing::info!("{:?} is on the network at {}:{}", peer.alias, peer.ip, peer.port);
             self.presence(&peer.fingerprint, true);
         }
         self.peers.insert(peer.fingerprint.clone(), peer);
@@ -950,6 +992,7 @@ impl AppState {
             || self.link_events.iter().any(|e| e.peer == key)
             || self.is_favorite(key)
             || self.open_chat.as_deref() == Some(key);
+        tracing::info!("{:?} left the network: it stopped answering", peer.alias);
         if keep {
             self.contacts.entry(key.to_string()).or_insert(peer);
         }
@@ -994,6 +1037,7 @@ impl AppState {
             return false;
         }
         self.me_online = Some(online);
+        tracing::info!("this device {} the network", if online { "joined" } else { "left" });
         if self.my_presence.len() >= MY_PRESENCE_KEPT {
             self.my_presence.drain(..MY_PRESENCE_KEPT / 2);
         }
@@ -1274,8 +1318,33 @@ impl AppState {
     /// What forwarding the message `id` sends on: its texts, the files it sent (while the app
     /// still holds them open: not after a restart) or the files it saved here. Empty for a
     /// message that has not finished, or whose files cannot go again.
+    #[cfg(test)]
     pub fn forwardable(&self, id: u64) -> Vec<ForwardItem> {
         self.transfer(id).map(Transfer::forwardable).unwrap_or_default()
+    }
+
+    /// What the messages `ids` hold, part by part, in chat order; those still under way are not
+    /// among them.
+    pub fn picked_parts(&self, ids: &[u64]) -> Vec<PickedPart> {
+        let mut parts = Vec::new();
+        for t in self.transfers.iter().filter(|t| ids.contains(&t.id) && !t.status.is_active()) {
+            let done = t.status == TransferStatus::Done;
+            for f in &t.files {
+                let kind = if let Some(text) = &f.text {
+                    parts.push(PickedPart { message: t.id, name: text.clone(), size: 0, done, kind: PartKind::Text });
+                    continue;
+                } else if t.direction == TransferDirection::Sending {
+                    PartKind::Sent { held: !t.sources.is_empty() }
+                } else if let Some(path) = &f.saved_path {
+                    let depth = f.name.split(['/', '\\']).filter(|part| !part.is_empty()).count().saturating_sub(1);
+                    PartKind::Saved { path: path.clone(), depth, whole: f.finished }
+                } else {
+                    PartKind::NotHere
+                };
+                parts.push(PickedPart { message: t.id, name: f.name.clone(), size: f.size, done, kind });
+            }
+        }
+        parts
     }
 
     /// Devices a message can be forwarded to: those on the network now, but `from`, by name.
@@ -2612,6 +2681,71 @@ mod tests {
         st.transfer_mut(received).unwrap().status = TransferStatus::Running;
         assert!(st.forwardable(received).is_empty());
         assert!(!st.transfer(received).unwrap().can_forward());
+    }
+
+    /// Messages picked together list every file and text with where it is: what forwarding sends
+    /// and what deleting may take from this device (received files only, partial ones too).
+    #[test]
+    fn picked_messages_list_each_part_with_where_it_is() {
+        use super::{PartKind, TransferDirection, TransferFile, TransferStatus};
+        let file = |name: &str, text: Option<&str>, saved: Option<&str>, finished: bool| TransferFile {
+            id: name.into(),
+            name: name.into(),
+            size: 3,
+            transferred: if finished { 3 } else { 1 },
+            finished,
+            saved_path: saved.map(PathBuf::from),
+            text: text.map(str::to_string),
+        };
+        let mut st = fresh_state();
+        let text = st.add_transfer(
+            TransferDirection::Sending,
+            "phone".into(),
+            vec![file("message.txt", Some("see you"), None, true)],
+            TransferStatus::Done,
+        );
+        let received = st.add_transfer(
+            TransferDirection::Receiving,
+            "phone".into(),
+            vec![
+                file("Trip/a.jpg", None, Some("/d/Trip/a.jpg"), true),
+                file("Trip/b.mp4", None, Some("/d/Trip/b.mp4"), false),
+                file("c.pdf", None, None, false),
+            ],
+            TransferStatus::Failed,
+        );
+        let sent = st.add_transfer(
+            TransferDirection::Sending,
+            "phone".into(),
+            vec![file("x.zip", None, None, true)],
+            TransferStatus::Done,
+        );
+        let running = st.add_transfer(
+            TransferDirection::Receiving,
+            "phone".into(),
+            vec![file("y.jpg", None, None, false)],
+            TransferStatus::Running,
+        );
+
+        // In chat order, whatever order they were picked in; one under way is not among them.
+        let parts = st.picked_parts(&[running, sent, received, text]);
+        let kinds: Vec<(&str, &PartKind, bool)> = parts.iter().map(|p| (p.name.as_str(), &p.kind, p.can_go())).collect();
+        assert_eq!(
+            kinds,
+            [
+                ("see you", &PartKind::Text, true),
+                ("Trip/a.jpg", &PartKind::Saved { path: "/d/Trip/a.jpg".into(), depth: 1, whole: true }, false),
+                ("Trip/b.mp4", &PartKind::Saved { path: "/d/Trip/b.mp4".into(), depth: 1, whole: false }, false),
+                ("c.pdf", &PartKind::NotHere, false),
+                // Sent, but no longer held open after a restart: it cannot go again from here.
+                ("x.zip", &PartKind::Sent { held: false }, false),
+            ]
+        );
+
+        // A received file goes on once its message went through.
+        st.transfer_mut(received).unwrap().status = TransferStatus::Done;
+        let parts = st.picked_parts(&[received]);
+        assert!(parts[0].can_go() && !parts[1].can_go() && !parts[2].can_go());
     }
 
     #[test]

@@ -87,6 +87,7 @@ Every device has its own chat holding what was sent and received. Check these on
 - [ ] Fast Mode: turn it on. A QR code appears. Scan it with the iPhone Camera and join the DIRECT-… Wi-Fi it offers.
 - [ ] With the iPhone on the Fast Mode network, open LocalSend. Android appears; send a video both ways and note the speed.
 - [ ] Leave Receive on overnight. In the morning, send a screenshot of Settings, Battery log, and of Android's battery use for GlideSend.
+- [ ] Settings › Diagnostics › Log shows what GlideSend did, newest at the bottom. Share opens Android's share sheet with the log as a file; Save to Downloads puts a copy in Download › GlideSend.
 
 ## Windows only
 

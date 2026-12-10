@@ -398,8 +398,36 @@ impl GlideSendClient {
     }
 
     /// Sends `files` to `peer` using zero-copy streaming (`Path` or `AndroidFd`) with mTLS and
-    /// server certificate fingerprint pinning.
+    /// server certificate fingerprint pinning. The start and the end, with how it ended, go to
+    /// the diagnostic log.
     pub async fn send_files(
+        &self,
+        self_info: &RegisterDto,
+        peer: &PeerDevice,
+        files: Vec<QueuedFile>,
+        pin: Option<&str>,
+        cancel_flag: Arc<AtomicBool>,
+        progress_tx: Option<mpsc::UnboundedSender<UploadProgressEvent>>,
+    ) -> Result<(), GlideSendError> {
+        let started = Instant::now();
+        tracing::info!(
+            "sending {} file(s) to {:?} at {}:{}{}",
+            files.len(),
+            peer.alias,
+            peer.ip,
+            peer.port,
+            if pin.is_some() { " with a PIN" } else { "" }
+        );
+        let result = self.send_files_now(self_info, peer, files, pin, cancel_flag, progress_tx).await;
+        let secs = started.elapsed().as_secs_f64();
+        match &result {
+            Ok(()) => tracing::info!("send to {:?} done after {secs:.1} s", peer.alias),
+            Err(err) => tracing::info!("send to {:?} ended after {secs:.1} s: {err}", peer.alias),
+        }
+        result
+    }
+
+    async fn send_files_now(
         &self,
         self_info: &RegisterDto,
         peer: &PeerDevice,
@@ -514,8 +542,17 @@ impl GlideSendClient {
         let tokens = prep_data.files;
         let kept = prep_data.glidesend_resume;
 
+        let offered = files.len();
         let accepted_files: Vec<(QueuedFile, String)> =
             files.into_iter().filter_map(|qf| tokens.get(&qf.id).cloned().map(|tok| (qf, tok))).collect();
+        tracing::info!(
+            "{:?} took {} of {offered} file(s) (session {}, parts: {}, kept from before: {})",
+            resolved_peer.alias,
+            accepted_files.len(),
+            session_id.chars().take(8).collect::<String>(),
+            if prep_data.glidesend_ranges { "yes" } else { "no" },
+            kept.len()
+        );
         if let Some(tx) = &progress_tx {
             let file_ids = accepted_files.iter().map(|(qf, _)| qf.id.clone()).collect();
             let _ = tx.send(UploadProgressEvent::ReceiverAccepted { file_ids });

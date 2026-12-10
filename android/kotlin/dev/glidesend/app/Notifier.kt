@@ -126,4 +126,16 @@ object Notifier {
 
     @JvmStatic
     external fun nativeTurnOffReceive()
+
+    /** Before Exit ends GlideSend: Rust saves Receive as off. */
+    fun beforeExit() {
+        try {
+            nativeBeforeExit()
+        } catch (e: UnsatisfiedLinkError) {
+            android.util.Log.w("GlideSend", "Could not save Receive as off before Exit", e)
+        }
+    }
+
+    @JvmStatic
+    external fun nativeBeforeExit()
 }

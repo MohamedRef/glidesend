@@ -673,29 +673,17 @@ fn area(corners: &Corners) -> f32 {
 /// try the camera anyway, and it failed as if another app had it).
 fn camera_problem(lang: UiLang, name: &str, allowed: Option<bool>) -> (String, bool) {
     if allowed == Some(false) || matches!(name, "NotAllowedError" | "SecurityError") {
-        let text = tr(
-            lang,
-            "GlideSend محتاج الكاميرا عشان يصوّر الكود. اسمح له بيها وجرّب تاني.",
-            "GlideSend needs the camera to scan the code. Allow it, then try again.",
-        );
+        let text = tr(lang, "scanner.glidesend_needs_the_camera_to_scan");
         return (text.to_string(), true);
     }
     let text = match name {
         "NotFoundError" | "OverconstrainedError" | "NoCamera" => {
-            tr(lang, "مفيش كاميرا على الجهاز ده.", "This device has no camera.").to_string()
+            tr(lang, "scanner.this_device_has_no_camera").to_string()
         }
-        "NotReadableError" | "AbortError" => tr(
-            lang,
-            "الكاميرا مستخدمة في برنامج تاني. اقفله وجرّب تاني.",
-            "Another app is using the camera. Close it and try again.",
-        )
+        "NotReadableError" | "AbortError" => tr(lang, "scanner.another_app_is_using_the_camera")
         .to_string(),
         other => {
-            if lang.is_ar() {
-                format!("الكاميرا ماشتغلتش ({other}).")
-            } else {
-                lang.format("The camera didn't start ({other}).", &[("other", other.to_string())])
-            }
+            lang.format("scanner.the_camera_didnt_start_other", &[("other", other.to_string())])
         }
     };
     (text, false)
@@ -705,17 +693,9 @@ fn camera_problem(lang: UiLang, name: &str, allowed: Option<bool>) -> (String, b
 fn wrong_code_note(lang: UiLang, code: &ScannedCode) -> String {
     match code {
         ScannedCode::OtherWifi { ssid } => {
-            if lang.is_ar() {
-                format!("ده كود شبكة الواي فاي «{ssid}»، مش كود الوضع السريع. ادخلها من إعدادات الواي فاي.")
-            } else {
-                lang.format("That's the code of the Wi-Fi network “{ssid}”, not a Fast Mode code. Join it in Wi-Fi settings.", &[("ssid", ssid.to_string())])
-            }
+            lang.format("scanner.thats_the_code_of_the_wi", &[("ssid", ssid.to_string())])
         }
-        _ => tr(
-            lang,
-            "ده مش كود الوضع السريع. صوّر الكود اللي ظاهر على الموبايل التاني.",
-            "That isn't a Fast Mode code. Scan the code the other phone shows.",
-        )
+        _ => tr(lang, "scanner.that_isnt_a_fast_mode_code")
         .to_string(),
     }
 }
@@ -854,17 +834,17 @@ pub fn ScanDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                 button {
                     class: "icon-btn scan-close",
                     "data-back": "3",
-                    title: tr(lang, "قفل", "Close"),
-                    "aria-label": tr(lang, "قفل", "Close"),
+                    title: tr(lang, "common.close"),
+                    "aria-label": tr(lang, "common.close"),
                     onclick: move |_| open.set(false),
                     Icon { name: Ic::Close }
                 }
             }
             div { class: "scan-bottom",
                 if locked() {
-                    div { class: "scan-title", role: "status", {tr(lang, "لقيت الكود، بيتوصل…", "Got it. Connecting…")} }
+                    div { class: "scan-title", role: "status", {tr(lang, "scanner.got_it_connecting")} }
                 } else {
-                    div { class: "scan-title", {tr(lang, "صوّر الكود", "Scan the code")} }
+                    div { class: "scan-title", {tr(lang, "scanner.scan_the_code")} }
                 }
                 if let Some((text, in_settings)) = problem() {
                     div { class: "scan-problem", role: "alert", "{text}" }
@@ -875,7 +855,7 @@ pub fn ScanDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                                 onclick: move |_| {
                                     crate::platform::open_app_settings();
                                 },
-                                {tr(lang, "افتح الإعدادات", "Open settings")}
+                                {tr(lang, "scanner.open_settings")}
                             }
                         }
                         button {
@@ -885,14 +865,12 @@ pub fn ScanDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Elemen
                                 note.set(None);
                                 camera_task.restart();
                             },
-                            {tr(lang, "جرّب تاني", "Try again")}
+                            {tr(lang, "scanner.try_again")}
                         }
                     }
                 } else if !locked() {
                     div { class: "scan-hint",
-                        {tr(lang,
-                            "على الموبايل التاني: افتح GlideSend ودوس على الوضع السريع ثم «اعرض الكود»، ووجّه الكاميرا دي على الكود.",
-                            "On the other phone: open GlideSend, tap Fast Mode, then Show code, and point this camera at the code.")}
+                        {tr(lang, "scanner.on_the_other_phone_open_glidesend")}
                     }
                 }
                 if let Some(n) = note() {

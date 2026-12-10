@@ -1,0 +1,1 @@
+• Chats: three or more "joined" and "left" lines in a row fold into one line, such as "8 updates · 23:04 – 23:06". Tap it to see them.

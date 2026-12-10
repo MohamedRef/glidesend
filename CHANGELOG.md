@@ -1,5 +1,83 @@
 # Changelog
 
+## 0.5.42 (2026-12-10)
+
+### Added
+
+- **Picking messages in a chat.** A long press on a message (a right-click on a computer), or
+  "Select messages" in the chat's ⋮ menu, puts ticks beside the messages. The top bar shows how
+  many are picked and Select all; Forward and Delete take the typing box's place.
+- **Forward lists each file first**: on this device (and where), a text, or left out because
+  it is no longer on this device, did not finish, or can no longer be sent again from here.
+  The files of messages next to each other go as one send.
+- **Delete lists the received files**, each with its own tick and All, none ticked until you
+  tick them, to delete them from this device too. A file already gone says so. Files you sent
+  are never touched: they are your originals.
+
+### Changed
+
+- **Every word the app shows comes from its language files** (`crates/glidesend-app/i18n`),
+  by name, with English as the base; the browser pages too. Counts follow each language's
+  plural rules, so Arabic now reads "المحادثتين" and "12 محادثة".
+
+### Fixed
+
+- **Deleting always says what went.** The line after a delete, and the move of ticked files to
+  the Trash, ran in the dialog that had just closed and could be dropped with it.
+
+## 0.5.41 (2026-12-10)
+
+### Changed
+
+- **Joined and Left lines in a row fold into one line.** Three or more of them with nothing
+  between them show as "8 updates · 23:04 – 23:06"; a tap shows them in place as before, and
+  another folds them again. One or two stay as they are, and a message, a file, a Fast Mode
+  line or a new day starts a new run. Nothing is removed.
+
+## 0.5.40 (2026-12-09)
+
+### Fixed
+
+- **A fast transfer shows its speed.** A finished transfer showed no speed when the receiver
+  counted it as shorter than 0.2 s, and its clock started only at the first progress report,
+  about 0.1 s in: a 7 MB file that arrived in 0.3 s showed its size alone. The receiver now
+  counts from the moment it lets the transfer in, and a finished transfer shows its speed
+  however short it was. A running one still waits 0.2 s before showing a figure.
+
+## 0.5.39 (2026-12-09)
+
+### Changed
+
+- In Arabic, the Close and Dismiss buttons read "غلق" instead of "قفل".
+
+## 0.5.38 (2026-12-09)
+
+### Added
+
+- **Settings › Diagnostics › Log.** GlideSend writes down what it does: Receive turned on and
+  off, devices joining and leaving, each request it sends and receives with its answer and how
+  long it took, transfers starting, breaking off and ending, connections that failed or were
+  turned away, notification taps, and a status line every few minutes (every 30 seconds while
+  a transfer is open). A transfer that hangs shows as a request with no answer. The log keeps
+  about 2 MB on the device and opens at its newest lines. **Share** sends it with one tap
+  (Android's share sheet; on a Mac it is saved and shown in Finder), **Save to Downloads** keeps
+  a copy, **Copy** and **Clear** do what they say. On Android the same lines go to the system log
+  (`adb logcat -s GlideSend`), and a crash inside the app is written down with where it
+  happened.
+
+### Changed
+
+- The battery log moved to the new Diagnostics section of Settings.
+
+## 0.5.37 (2026-12-09)
+
+### Changed
+
+- **Exit under Android's notification turns Receive off and ends every GlideSend process.**
+  Before, Exit closed the app but kept Receive as it was, so GlideSend took up receiving again
+  at its next start. Receive is now saved as off first, and any other GlideSend process (one
+  that relaunches the app) is ended too. Until it is opened again, no other device finds it.
+
 ## 0.5.36 (2026-12-09)
 
 Windows and Linux builds only.

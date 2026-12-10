@@ -5077,7 +5077,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "glidesend-app"
-version = "0.5.36"
+version = "0.5.42"
 dependencies = [
  "base64 0.22.1",
  "block2",
@@ -5109,7 +5109,7 @@ dependencies = [
 
 [[package]]
 name = "glidesend-cli"
-version = "0.5.36"
+version = "0.5.42"
 dependencies = [
  "clap",
  "dirs",
@@ -5121,7 +5121,7 @@ dependencies = [
 
 [[package]]
 name = "glidesend-core"
-version = "0.5.36"
+version = "0.5.42"
 dependencies = [
  "axum",
  "bytes",

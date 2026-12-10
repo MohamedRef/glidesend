@@ -70,6 +70,7 @@ PROGUARD_RULES = """
     public void askGlideSendCamera();
     public java.lang.String glideSendCameraAnswer();
     public void shareGlideSendApp(java.lang.String, java.lang.String);
+    public void shareGlideSendLog(java.lang.String, java.lang.String);
     public java.lang.String glideSendAppShareAnswer();
     public void pickGlideSendSaveFolder();
     public java.lang.String glideSendSaveFolderAnswer();
@@ -505,6 +506,11 @@ def patch_main_activity(main_kt_path: Path) -> None:
     }
 
     fun glideSendAppShareAnswer(): String = AppSharer.answer
+
+    // Settings › Diagnostics › Share (Rust, diag.rs): the log's copy through the share sheet.
+    fun shareGlideSendLog(path: String, chooserTitle: String) {
+        AppSharer.shareLog(this, path, chooserTitle)
+    }
 
     // Settings → Save to (Rust, savefolder.rs): a folder picked with the system folder picker,
     // written through its document provider. The file calls come from Rust's worker threads.

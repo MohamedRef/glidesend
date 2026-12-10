@@ -1,0 +1,4 @@
+• Chats: long-press a message, or choose "Select messages" from the ⋮ menu, to pick several. Forward or delete them together.
+• Forwarding lists each file first: on this device, or no longer there and left out.
+• Deleting lists the files you received, each with its own tick, plus All, to delete them from this device too.
+• Deleting now always says what it deleted.

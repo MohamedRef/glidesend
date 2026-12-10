@@ -2,6 +2,7 @@ mod actions;
 mod battery;
 #[cfg(debug_assertions)]
 mod devpage;
+mod diag;
 mod fastmode;
 mod fit;
 mod icons;
@@ -30,7 +31,7 @@ use crate::platform::{
     system_dark_mode, system_language, transfer_service_active, wifi_frequency, CAN_SAVE_TO_GALLERY,
 };
 use crate::state::{
-    AppState, LangChoice, QuickSave, SendMode, TransferDirection, TransferFile, TransferStatus, UiLang,
+    AppState, LangChoice, QuickSave, SendMode, TransferDirection, TransferFile, TransferStatus,
     UiTheme,
 };
 use crate::ui::AppShell;
@@ -90,7 +91,7 @@ fn shell_config() -> ShellConfig {
 }
 
 fn main() {
-    let _ = tracing_subscriber::fmt().with_env_filter("info").try_init();
+    crate::diag::init();
 
     #[cfg(feature = "desktop")]
     {
@@ -118,6 +119,7 @@ fn main() {
                     urls.iter().filter_map(|url| url.to_file_path().ok()).collect(),
                 ),
                 Event::WindowEvent { event: WindowEvent::Focused(front), .. } => {
+                    tracing::info!("window {}", if *front { "in front" } else { "behind other windows" });
                     crate::platform::set_in_front(*front)
                 }
                 _ => {}
@@ -235,6 +237,7 @@ fn App() -> Element {
     use_future(move || async move {
         loop {
             crate::platform::RECEIVE_OFF.notified().await;
+            tracing::info!("notification: Turn off Receive tapped");
             crate::actions::set_receiving(app_state, false);
         }
     });
@@ -252,6 +255,7 @@ fn App() -> Element {
         let mut actions = if crate::platform::hosts_fast_mode() { host.on_launch() } else { Vec::new() };
         loop {
             for action in actions.drain(..) {
+                note_fast_mode(&action);
                 match action {
                     Action::ScanNetwork { after } => {
                         spawn(async move {
@@ -807,6 +811,9 @@ async fn watch_presence(
     let mut stamped = Instant::now();
     // The battery log takes its samples here, on a tick that runs anyway.
     let mut battery = crate::battery::Sampler::start(&app_state.peek().config_dir, crate::state::unix_now());
+    // The diagnostic log notes the app going on and off screen, and the state every 5 minutes.
+    let mut was_on_screen = None;
+    let mut next_status = Instant::now();
     loop {
         tick.tick().await;
         let started = Instant::now();
@@ -815,6 +822,24 @@ async fn watch_presence(
             let st = app_state.peek();
             let ready = crate::notice::wants_service(&st);
             battery.sample(&st.config_dir, crate::state::unix_now(), on_screen, ready);
+            if was_on_screen.replace(on_screen) != Some(on_screen) {
+                tracing::info!("app {}", if on_screen { "on screen" } else { "off screen" });
+            }
+            if started >= next_status {
+                next_status = started + Duration::from_secs(300);
+                let running = st
+                    .transfers
+                    .iter()
+                    .filter(|t| matches!(t.status, TransferStatus::Asking | TransferStatus::Running))
+                    .count();
+                tracing::info!(
+                    "status: {}, Receive {}, {} device(s) on the network, {running} transfer(s) under way, transfer service {}",
+                    if on_screen { "on screen" } else { "off screen" },
+                    if st.receiving { "on" } else { "off" },
+                    st.peers.len(),
+                    if crate::platform::transfer_service_running() { "running" } else { "not running" }
+                );
+            }
         }
         let alive_every = if on_screen { ALIVE_EVERY } else { ALIVE_EVERY_OFF_SCREEN };
         if started.duration_since(stamped) >= alive_every {
@@ -879,7 +904,63 @@ async fn watch_presence(
 
 /// Applies what the server reports to the transfers. Every transfer is found by its session,
 /// so several devices may send at once.
+/// Fast Mode's steps in the diagnostic log, without the network's password; the checks it
+/// repeats while waiting are left out.
+fn note_fast_mode(action: &Action) {
+    match action {
+        Action::Create { ssid, band, .. } => tracing::info!("Fast Mode: opening network {ssid:?} ({band:?})"),
+        Action::Join { ssid, .. } => tracing::info!("Fast Mode: joining network {ssid:?}"),
+        Action::Remove => tracing::info!("Fast Mode: closing the network"),
+        Action::Leave => tracing::info!("Fast Mode: leaving the network"),
+        Action::FindHost { address } => tracing::info!("Fast Mode: looking for the host at {address}"),
+        Action::QueryGroup { .. }
+        | Action::ScanNetwork { .. }
+        | Action::QueryLink
+        | Action::CheckJoin { .. } => {}
+    }
+}
+
+/// Each receiving event in the diagnostic log, but progress (several a second) and devices
+/// announcing themselves (every few seconds; joining and leaving are logged in `state.rs`).
+fn note_event(ev: &ServerEvent) {
+    let id = |session: &str| session.chars().take(8).collect::<String>();
+    match ev {
+        ServerEvent::IncomingTransferRequest { session_id, peer, files, room, .. } => tracing::info!(
+            "asking about {} file(s) from {:?} (session {}, room {})",
+            files.len(),
+            peer.alias,
+            id(session_id),
+            room.map_or_else(|| "unknown".to_string(), |r| format!("{r} bytes"))
+        ),
+        ServerEvent::SessionStarted { session_id, peer, files, continues, .. } => tracing::info!(
+            "receiving {} file(s) from {:?} (session {}{})",
+            files.len(),
+            peer.alias,
+            id(session_id),
+            if continues.is_some() { ", going on from a broken transfer" } else { "" }
+        ),
+        ServerEvent::FileResumed { session_id, from_bytes, .. } => {
+            tracing::info!("session {}: a file goes on from byte {from_bytes}", id(session_id))
+        }
+        ServerEvent::FileCompleted { session_id, saved_path, .. } => {
+            tracing::info!("session {}: saved {}", id(session_id), saved_path.display())
+        }
+        ServerEvent::MessageReceived { peer, .. } => tracing::info!("message from {:?}", peer.alias),
+        ServerEvent::SessionStopped { session_id } => {
+            tracing::info!("session {}: broke off, unfinished files kept", id(session_id))
+        }
+        ServerEvent::SessionCancelled { session_id } => {
+            tracing::info!("session {}: cancelled", id(session_id))
+        }
+        ServerEvent::NoRoom { session_id, needed, room } => {
+            tracing::info!("session {}: no room ({needed} bytes needed, {room} free)", id(session_id))
+        }
+        ServerEvent::FileProgress { .. } | ServerEvent::PeerRegistered(_) => {}
+    }
+}
+
 fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
+    note_event(&ev);
     let now = std::time::Instant::now();
     match ev {
         ServerEvent::PeerRegistered(peer) => {
@@ -922,6 +1003,8 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 Some(t) => {
                     t.status = TransferStatus::Running;
                     t.take_files(list);
+                    // The speed counts from here: the sender starts as soon as it is let in.
+                    t.started.get_or_insert(now);
                 }
                 None => {
                     // Quick Save: nobody was asked.
@@ -945,6 +1028,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                         t.session_id = Some(session_id);
                         t.unverified = unverified;
                         t.proven = proven;
+                        t.started.get_or_insert(now);
                     }
                 }
             }
@@ -968,7 +1052,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             if !t.status.is_active() {
                 return;
             }
-            // The speed counts from the first bytes.
+            // Normally set when the session started; a transfer from before then counts from here.
             t.started.get_or_insert(now);
             match t.files.iter_mut().find(|f| f.id == file_id) {
                 // A file sent in parts reports from several connections at once, so an older,
@@ -1026,15 +1110,10 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             // Said once the files are there, unless their chat is on screen anyway.
             if open_chat.as_deref() != Some(peer.as_str()) {
                 let alias = st.alias_of(&peer);
-                let msg = match (lang, is_text) {
-                    (UiLang::Ar, true) => format!("رسالة من {alias}"),
-                    (UiLang::Ar, false) => format!("وصلك {} من {alias}", files_word_ar(count)),
-                    (_, true) => lang.format("Message from {alias}", &[("alias", alias.to_string())]),
-                    (_, false) if count == 1 => format!("1 file from {alias}"),
-                    (_, false) => lang.format(
-                        "{count} files from {alias}",
-                        &[("count", count.to_string()), ("alias", alias.to_string())],
-                    ),
+                let msg = if is_text {
+                    lang.format("common.message_from_alias", &[("alias", alias.to_string())])
+                } else {
+                    lang.plural("main.files_from_alias", count as u64, &[("alias", alias.to_string())])
                 };
                 st.say_about(&peer, msg);
             }
@@ -1060,10 +1139,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             st.alert_arrival(id);
             if st.open_chat.as_deref() != Some(key.as_str()) {
                 let alias = st.alias_of(&key);
-                let msg = match st.lang {
-                    UiLang::Ar => format!("رسالة من {alias}"),
-                    lang => lang.format("Message from {alias}", &[("alias", alias.to_string())]),
-                };
+                let msg = st.lang.format("common.message_from_alias", &[("alias", alias.to_string())]);
                 st.say_about(&key, msg);
             }
             save_history(st);
@@ -1093,20 +1169,10 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             t.answer = None;
             t.finished = None;
             t.room = Some(room);
-            t.error = Some(match lang {
-                UiLang::Ar => format!(
-                    "مفيش مساحة كفاية هنا: محتاجين {}، والفاضي {}",
-                    crate::ui::format_size(needed),
-                    crate::ui::format_size(room)
-                ),
-                _ => lang.format(
-                    "Not enough space here: these files need {value}, {value2} is free",
-                    &[
-                        ("value", (crate::ui::format_size(needed)).to_string()),
-                        ("value2", (crate::ui::format_size(room)).to_string()),
-                    ],
-                ),
-            });
+            t.error = Some(lang.format(
+                "main.not_enough_space_here_these_files",
+                &[("value", crate::ui::format_size(needed)), ("value2", crate::ui::format_size(room))],
+            ));
             sync_transfer_service(st);
             save_history(st);
         }
@@ -1127,14 +1193,6 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
     }
 }
 
-fn files_word_ar(count: usize) -> String {
-    match count {
-        1 => "ملف".to_string(),
-        2 => "ملفين".to_string(),
-        3..=10 => format!("{count} ملفات"),
-        _ => format!("{count} ملف"),
-    }
-}
 
 /// A device type as Settings saves it ("mobile", "desktop", ...).
 pub fn parse_device_type(s: &str) -> Option<DeviceType> {
@@ -1147,6 +1205,13 @@ fn bootstrap_initial_state() -> AppState {
     // Before this run writes anything there: a first start is told apart from an update by it.
     let whats_new = crate::whatsnew::at_start(&cfg_dir);
     crate::platform::keep_private(&cfg_dir);
+    crate::diag::set_dir(&cfg_dir);
+    tracing::info!(
+        "GlideSend {} started on {} {}",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    );
     let lang_choice =
         load_pref(&cfg_dir, "lang").and_then(|l| LangChoice::parse(&l)).unwrap_or(LangChoice::System);
     let theme = load_pref(&cfg_dir, "theme").and_then(|t| UiTheme::parse(&t)).unwrap_or(UiTheme::System);
@@ -1250,11 +1315,9 @@ fn restore_save_folder(state: &mut AppState) {
         return;
     }
     let (gone, here) = (picked.dir.display(), state.default_destination.display());
-    state.status_banner = Some(if state.lang == UiLang::Ar {
-        format!("مش قادر أحفظ في {gone} دلوقتي، فبحفظ في {here}")
-    } else {
-        format!("Can't save to {gone} right now, so files go to {here}")
-    });
+    state.status_banner = Some(
+        state.lang.format("main.cant_save_to_gone_right_now", &[("gone", gone.to_string()), ("here", here.to_string())]),
+    );
 }
 
 #[cfg(test)]
@@ -1329,6 +1392,63 @@ mod tests {
         // 300 new bytes over a second, not 700.
         let one_second_on = t.started.expect("started") + Duration::from_secs(1);
         assert_eq!(t.speed(one_second_on).map(|s| s.round() as u64), Some(300));
+    }
+
+    /// A file that arrives in a fraction of a second shows its speed (7 MB in 0.3 s showed none
+    /// until 0.5.40): the receiver's clock starts when it lets the transfer in, not at the first
+    /// progress report, and a transfer that ended shows its speed however short it was. While
+    /// one runs, its first 0.2 s give no figure, which would jump about.
+    #[test]
+    fn a_file_that_arrives_at_once_shows_its_speed() {
+        let me = RegisterDto {
+            alias: "me".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "mine".into(),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let mut st = AppState::new(PathBuf::from("cfg"), me, Vec::new(), PathBuf::from("dl"));
+        let peer = PeerDevice {
+            alias: "Lab Mac".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "abc".into(),
+            ip: IpAddr::V4(Ipv4Addr::new(192, 168, 1, 4)),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let file = FileDto {
+            id: "f".into(),
+            file_name: "app.apk".into(),
+            size: 7_000_000,
+            file_type: "application/vnd.android.package-archive".into(),
+            sha256: None,
+            preview: None,
+            modified: None,
+        };
+        handle_server_event(
+            &mut st,
+            ServerEvent::SessionStarted {
+                session_id: "s".into(),
+                peer,
+                proven: true,
+                files: vec![file],
+                continues: None,
+            },
+        );
+        let t = st.received_mut("s").expect("the received transfer");
+        let started = t.started.expect("the clock starts with the session");
+        t.files[0].transferred = 700_000;
+        assert_eq!(t.speed(started + Duration::from_millis(100)), None);
+        assert_eq!(t.speed(started + Duration::from_millis(250)).map(|s| s.round() as u64), Some(2_800_000));
+
+        t.arrived(started + Duration::from_millis(100));
+        assert_eq!(t.speed(started + Duration::from_secs(5)).map(|s| s.round() as u64), Some(70_000_000));
     }
 
     /// The sender breaks a transfer off after one of its two files and 400 bytes of the other:

@@ -81,7 +81,37 @@ pub static LANGUAGES: [Locale; 59] = [
     locale!("zh-TW", "繁體中文（台灣）"),
 ];
 
-type Catalog = BTreeMap<String, String>;
+/// One text in a catalog: plain words, or a plural with one form per CLDR category
+/// ("zero", "one", "two", "few", "many", "other"), of which only "other" is required.
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
+enum Entry {
+    Text(String),
+    Forms(BTreeMap<String, String>),
+}
+
+impl Entry {
+    fn form(&self, category: &str) -> &str {
+        match self {
+            Self::Text(text) => text,
+            Self::Forms(forms) => forms
+                .get(category)
+                .or_else(|| forms.get("other"))
+                .map(String::as_str)
+                .unwrap_or_default(),
+        }
+    }
+}
+
+/// A language's texts by key (`i18n/<tag>.json`). `en.json` holds every key the app uses;
+/// another language falls back to it for a key it does not have yet.
+type Catalog = BTreeMap<String, Entry>;
+
+impl Locale {
+    fn texts(&self) -> &Catalog {
+        self.translations.get_or_init(|| serde_json::from_str(self.catalog).expect("embedded translations are valid JSON"))
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UiLang(&'static str);
@@ -124,10 +154,6 @@ impl UiLang {
         self.0
     }
 
-    pub fn is_ar(self) -> bool {
-        self == Self::Ar
-    }
-
     pub fn direction(self) -> &'static str {
         match self.0 {
             "ar" | "fa" | "he" | "ur" => "rtl",
@@ -135,50 +161,144 @@ impl UiLang {
         }
     }
 
-    pub fn text(self, ar: &'static str, en: &'static str) -> &'static str {
-        if self.is_ar() {
-            return ar;
-        }
-        self.t(en)
+    fn locale(self) -> &'static Locale {
+        LANGUAGES.iter().find(|l| l.tag == self.0).unwrap_or_else(|| Self::En.locale())
     }
 
-    pub fn t(self, en: &'static str) -> &'static str {
-        if self == Self::En || self == Self::Ar {
-            return en;
+    /// The entry for `key` and the language whose plural rules pick its form: this one's own,
+    /// else English's.
+    fn entry(self, key: &str) -> Option<(&'static Entry, Self)> {
+        if let Some(entry) = self.locale().texts().get(key) {
+            return Some((entry, self));
         }
-        LANGUAGES
-            .iter()
-            .find(|language| language.tag == self.0)
-            .and_then(|language| {
-                let translations = language.translations.get_or_init(|| {
-                    serde_json::from_str(language.catalog).expect("embedded translations are valid JSON")
-                });
-                translations.get(en).map(String::as_str)
-            })
-            .unwrap_or(en)
+        Self::En.locale().texts().get(key).map(|entry| (entry, Self::En))
     }
 
-    pub fn format(self, template: &'static str, arguments: &[(&str, String)]) -> String {
-        let mut output = String::new();
-        let mut rest = self.t(template);
-        while let Some((head, field)) = rest.split_once('{') {
-            output.push_str(head);
-            let Some((key, tail)) = field.split_once('}') else {
-                output.push('{');
-                rest = field;
-                break;
-            };
-            if let Some((_, value)) = arguments.iter().find(|(name, _)| *name == key) {
-                output.push_str(value);
+    /// The text named `key` in this language, else in English, else the key itself.
+    pub fn t(self, key: &'static str) -> &'static str {
+        self.entry(key).map(|(entry, _)| entry.form("other")).unwrap_or(key)
+    }
+
+    /// The text named `key` with each `{name}` in it replaced by its value from `arguments`.
+    pub fn format(self, key: &'static str, arguments: &[(&str, String)]) -> String {
+        fill(self.t(key), arguments)
+    }
+
+    /// The form of `key` that suits `count` here (one file, two files, …), with `{count}` and
+    /// the `arguments` filled in.
+    pub fn plural(self, key: &'static str, count: u64, arguments: &[(&str, String)]) -> String {
+        let template = match self.entry(key) {
+            Some((entry, rules)) => entry.form(plural_category(rules.0, count)),
+            None => key,
+        };
+        let mut all = Vec::with_capacity(arguments.len() + 1);
+        all.push(("count", count.to_string()));
+        all.extend(arguments.iter().map(|(name, value)| (*name, value.clone())));
+        fill(template, &all)
+    }
+}
+
+/// `template` with each `{name}` replaced by its value; unknown names stay as written.
+fn fill(template: &str, arguments: &[(&str, String)]) -> String {
+    let mut output = String::new();
+    let mut rest = template;
+    while let Some((head, field)) = rest.split_once('{') {
+        output.push_str(head);
+        let Some((key, tail)) = field.split_once('}') else {
+            output.push('{');
+            rest = field;
+            break;
+        };
+        if let Some((_, value)) = arguments.iter().find(|(name, _)| *name == key) {
+            output.push_str(value);
+        } else {
+            output.push('{');
+            output.push_str(key);
+            output.push('}');
+        }
+        rest = tail;
+    }
+    output.push_str(rest);
+    output
+}
+
+/// The CLDR plural category of a whole number in a language (unicode.org/cldr, plurals).
+fn plural_category(tag: &str, n: u64) -> &'static str {
+    let (n10, n100) = (n % 10, n % 100);
+    let slavic = |many: &'static str| match (n10, n100) {
+        (1, 11) => many,
+        (1, _) => "one",
+        (2..=4, 12..=14) => many,
+        (2..=4, _) => "few",
+        _ => many,
+    };
+    match tag {
+        "ar" => match (n, n100) {
+            (0, _) => "zero",
+            (1, _) => "one",
+            (2, _) => "two",
+            (_, 3..=10) => "few",
+            (_, 11..=99) => "many",
+            _ => "other",
+        },
+        "he" => match n {
+            1 => "one",
+            2 => "two",
+            _ => "other",
+        },
+        "ru" | "uk" | "be" => slavic("many"),
+        "sr" | "sr-Cyrl" => slavic("other"),
+        "pl" => match (n, n10, n100) {
+            (1, _, _) => "one",
+            (_, 2..=4, 12..=14) => "many",
+            (_, 2..=4, _) => "few",
+            _ => "many",
+        },
+        "cs" | "sk" => match n {
+            1 => "one",
+            2..=4 => "few",
+            _ => "other",
+        },
+        "sl" => match n100 {
+            1 => "one",
+            2 => "two",
+            3 | 4 => "few",
+            _ => "other",
+        },
+        "ga" => match n {
+            1 => "one",
+            2 => "two",
+            3..=6 => "few",
+            7..=10 => "many",
+            _ => "other",
+        },
+        "ro" => match (n, n100) {
+            (1, _) => "one",
+            (0, _) | (_, 2..=19) => "few",
+            _ => "other",
+        },
+        "fil-PH" => {
+            if matches!(n10, 4 | 6 | 9) {
+                "other"
             } else {
-                output.push('{');
-                output.push_str(key);
-                output.push('}');
+                "one"
             }
-            rest = tail;
         }
-        output.push_str(rest);
-        output
+        "fr" | "pt-BR" | "hy" | "hi" | "bn" | "gu" | "fa" | "si" => {
+            if n <= 1 {
+                "one"
+            } else {
+                "other"
+            }
+        }
+        "ja" | "ko" | "zh-CN" | "zh-HK" | "zh-TW" | "vi" | "th" | "id" | "ms" | "km" | "lo" => "other",
+        _ => {
+            if n == 1 {
+                "one"
+            } else {
+                "other"
+            }
+        }
     }
 }
 
@@ -206,27 +326,109 @@ mod tests {
             .filter(|name| !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
             .collect();
         fields.sort_unstable();
+        fields.dedup();
         fields
     }
 
+    fn forms(entry: &Entry) -> Vec<(&str, &str)> {
+        match entry {
+            Entry::Text(text) => vec![("other", text.as_str())],
+            Entry::Forms(forms) => forms.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect(),
+        }
+    }
+
     #[test]
-    fn locales_have_valid_catalogs_and_format_values_as_given() {
+    fn every_catalog_matches_english_keys_and_fields() {
+        let english = UiLang::En.locale().texts();
         for language in &LANGUAGES {
-            let lang = UiLang::from_tag(language.tag).unwrap();
             let catalog: Catalog = serde_json::from_str(language.catalog).unwrap();
-            for (key, value) in catalog {
-                assert!(!value.trim().is_empty(), "empty translation for {}: {key}", language.tag);
-                assert_eq!(
-                    named_fields(&key),
-                    named_fields(&value),
-                    "invalid fields for {}: {key}",
-                    language.tag
-                );
+            for (key, entry) in &catalog {
+                let base = english.get(key).unwrap_or_else(|| panic!("{}: {key} is not in en.json", language.tag));
+                let base_fields: Vec<&str> =
+                    forms(base).into_iter().flat_map(|(_, text)| named_fields(text)).collect();
+                for (category, text) in forms(entry) {
+                    assert!(!text.trim().is_empty(), "empty translation for {}: {key}", language.tag);
+                    assert!(
+                        ["zero", "one", "two", "few", "many", "other"].contains(&category),
+                        "{}: {key} has an unknown plural form {category}",
+                        language.tag
+                    );
+                    for field in named_fields(text) {
+                        assert!(
+                            base_fields.contains(&field) || field == "count",
+                            "{}: {key} names {{{field}}}, which English does not",
+                            language.tag
+                        );
+                    }
+                }
+                if let Entry::Forms(forms) = entry {
+                    assert!(forms.contains_key("other"), "{}: {key} has no \"other\" form", language.tag);
+                }
             }
-            assert_eq!(lang.format("{alias}", &[("alias", "{device} <screen>".into())]), "{device} <screen>",);
         }
         for tag in ["ar", "fa", "he", "ur"] {
             assert_eq!(UiLang::from_tag(tag).unwrap().direction(), "rtl");
+        }
+    }
+
+    #[test]
+    fn values_are_filled_in_as_given_and_missing_keys_fall_back_to_english() {
+        for language in &LANGUAGES {
+            let lang = UiLang::from_tag(language.tag).unwrap();
+            assert_eq!(fill("{alias}", &[("alias", "{device} <screen>".into())]), "{device} <screen>");
+            assert_eq!(lang.t("no.such.key"), "no.such.key");
+        }
+        assert_eq!(plural_category("ar", 0), "zero");
+        assert_eq!(plural_category("ar", 2), "two");
+        assert_eq!(plural_category("ar", 103), "few");
+        assert_eq!(plural_category("ar", 111), "many");
+        assert_eq!(plural_category("ar", 100), "other");
+        assert_eq!(plural_category("ru", 21), "one");
+        assert_eq!(plural_category("ru", 12), "many");
+        assert_eq!(plural_category("pl", 22), "few");
+        assert_eq!(plural_category("en", 0), "other");
+    }
+
+    /// Every key the code asks for is in en.json and ar.json, and every key there is asked for.
+    #[test]
+    fn the_code_and_the_catalogs_name_the_same_keys() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut asked = std::collections::BTreeSet::new();
+        let mut mentioned = std::collections::BTreeSet::new();
+        for file in std::fs::read_dir(&src).unwrap() {
+            let path = file.unwrap().path();
+            if path.extension().is_some_and(|e| e == "rs") {
+                // This file's own tests ask for keys that are not there on purpose.
+                if path.file_name().is_some_and(|name| name == "locale.rs") {
+                    continue;
+                }
+                let code = std::fs::read_to_string(&path).unwrap();
+                for call in ["tr(lang, \"", ".t(\"", ".format(\"", ".plural(\"", "text(lang, \""] {
+                    for (at, _) in code.match_indices(call) {
+                        let rest = &code[at + call.len()..];
+                        asked.insert(rest[..rest.find('"').unwrap()].to_string());
+                    }
+                }
+                // Any key-like word between quotes; char literals ('"') cannot throw this off.
+                for (at, _) in code.match_indices('"') {
+                    let rest = &code[at + 1..];
+                    let word = &rest[..rest.find('"').unwrap_or(0)];
+                    let key_like =
+                        |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'.';
+                    if word.contains('.') && word.bytes().all(key_like) {
+                        mentioned.insert(word.to_string());
+                    }
+                }
+            }
+        }
+        let english = UiLang::En.locale().texts();
+        let arabic = UiLang::Ar.locale().texts();
+        for key in &asked {
+            assert!(english.contains_key(key), "{key} is asked for but not in en.json");
+        }
+        for key in english.keys() {
+            assert!(arabic.contains_key(key), "{key} is in en.json but not in ar.json");
+            assert!(mentioned.contains(key), "{key} is in en.json but the code never uses it");
         }
     }
 }

@@ -153,3 +153,17 @@ version by version, is in the [changelog](../CHANGELOG.md).
   The app file has GlideSend's icon.
 - 0.5.36 (Windows and Linux only): the window and taskbar show GlideSend's icon instead of the
   Dioxus logo. Linux also runs one GlideSend at a time.
+
+## 0.5.37 to 0.5.41: Exit, the diagnostic log and quieter chats (2026-12-09 to 2026-12-10)
+
+- 0.5.37: Exit under Android's notification turns Receive off and ends every GlideSend
+  process. The app opens next time with Receive off.
+- 0.5.38: Settings › Diagnostics › Log records what GlideSend does: Receive on and off,
+  devices joining and leaving, each request with its answer and duration, transfers and how
+  they ended, failed connections, and a status line every few minutes. It stays on the device
+  until you share, save or copy it. Share sends it in one tap. The battery log moved to the
+  same section.
+- 0.5.39: in Arabic, Close buttons read "غلق".
+- 0.5.40: a transfer that finishes in under a second shows its speed too.
+- 0.5.41: three or more Joined and Left lines in a row fold into one line, "8 updates", that
+  opens with a tap.

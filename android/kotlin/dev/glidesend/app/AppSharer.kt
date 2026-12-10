@@ -80,4 +80,31 @@ object AppSharer {
         if (!partial.renameTo(target)) throw IOException("rename failed")
         return target
     }
+
+    /**
+     * Settings › Diagnostics › Share (Rust, diag.rs): the share sheet with the copy of the log
+     * Rust wrote in `files/glidesend/diag/`, the only folder of the app's files the FileProvider
+     * serves. Any other path is refused.
+     */
+    fun shareLog(activity: Activity, path: String, chooserTitle: String) {
+        activity.runOnUiThread {
+            try {
+                val file = File(path)
+                val folder = File(activity.filesDir, "glidesend/diag")
+                if (!file.isFile || file.parentFile?.canonicalPath != folder.canonicalPath) {
+                    throw IOException("not the log's copy")
+                }
+                val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .putExtra(Intent.EXTRA_SUBJECT, file.name)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                send.clipData = ClipData.newRawUri(file.name, uri)
+                activity.startActivity(Intent.createChooser(send, chooserTitle))
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not share the log", e)
+            }
+        }
+    }
 }

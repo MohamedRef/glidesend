@@ -1,0 +1,1 @@
+• Android: Exit under GlideSend's notification now turns Receive off and closes the app fully. It opens next time with Receive off.
