@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Төхөөрөмжид хүрч чадсангүй. Тэнд GlideSend нээлттэй, ижил Wi-Fi сүлжээнд байгаа эсэхийг шалгана уу.",
   "actions.not_delivered_detail": "Хүргэгдээгүй: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} файл хадгалсан газраа байхгүй; үлдсэнийг нь илгээлээ",
   "actions.the_connection_to_the_device_broke": "Төхөөрөмжтэй холболт тасарлаа. Дахин оролдоно уу.",
   "actions.the_connection_was_lost_nothing_could": "Холболт тасарлаа: 2 минутын турш юу ч илгээж чадсангүй. Дахин оролдоно уу.",
   "actions.the_other_device_is_busy_with": "Нөгөө төхөөрөмж өөр дамжуулалт хийж завгүй байна. Түр хүлээгээд дахин оролдоно уу.",
@@ -281,7 +280,6 @@
     "one": "{count} текст",
     "other": "{count} текст"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Одоогоор ойролцоо өөр төхөөрөмж алга. Төхөөрөмжүүд ижил сүлжээнд байж, Хүлээн авах асаалттай үед энд харагдана.",
   "forward_picked.text": "Текст",
   "join_error_text.couldnt_find_the_other_phones_network": "Нөгөө утасны сүлжээг олсонгүй. Утаснуудыг ойр байлгаж, тэнд Хурдан горимыг асаагаад дахин скан хийнэ үү.",
   "join_error_text.couldnt_join_the_network_error_code": "Сүлжээнд нэгдэж чадсангүй (алдаа {code}). Дахин оролдоно уу.",

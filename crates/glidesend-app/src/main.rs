@@ -233,6 +233,16 @@ fn App() -> Element {
         }
     });
 
+    // Accept or Decline under a request's notification: answered as from its card, while the
+    // app stays where it is, behind other apps or not on screen.
+    use_future(move || async move {
+        loop {
+            for (id, accept) in crate::platform::notice_answers().await {
+                crate::actions::answer_request(app_state, id, accept);
+            }
+        }
+    });
+
     // "Turn off Receive" under Android's notification: the same as the switch on the main page.
     use_future(move || async move {
         loop {
@@ -1062,6 +1072,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                     f.size = total_bytes;
                 }
                 None => t.files.push(TransferFile {
+                    origin: None,
                     id: file_id,
                     name: file_name,
                     size: total_bytes,
@@ -1087,6 +1098,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 }
                 // An empty file completes without any progress event before it.
                 None => t.files.push(TransferFile {
+                    origin: None,
                     id: file_id,
                     name: saved_path
                         .file_name()

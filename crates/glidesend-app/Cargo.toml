@@ -61,11 +61,13 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std",
     "bitflags",
+    "NSArray",
     "NSBundle",
     "NSError",
     "NSFileManager",
     "NSURL",
     "NSGeometry",
+    "NSSet",
     "NSString",
 ] }
 objc2-user-notifications = { version = "0.3", default-features = false, features = [
@@ -73,6 +75,8 @@ objc2-user-notifications = { version = "0.3", default-features = false, features
     "bitflags",
     "block2",
     "UNNotification",
+    "UNNotificationAction",
+    "UNNotificationCategory",
     "UNNotificationContent",
     "UNNotificationRequest",
     "UNNotificationResponse",

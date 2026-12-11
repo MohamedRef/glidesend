@@ -82,8 +82,10 @@ PROGUARD_RULES = """
     public java.lang.String glideSendDocOpen(java.lang.String, java.lang.String);
     public java.lang.String glideSendDocList(java.lang.String);
     public java.lang.String glideSendCopyLongText(java.lang.String);
-    public java.lang.String glideSendNotify(java.lang.String, java.lang.String, java.lang.String, java.lang.String);
+    public java.lang.String glideSendNotify(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
     public java.lang.String glideSendDocFree(java.lang.String);
+    public java.lang.String glideSendKeptHere(java.lang.String);
+    public java.lang.String glideSendKeptOpen(java.lang.String);
 }
 """
 
@@ -360,6 +362,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
         "import dev.glidesend.app.Notifier",
         "import dev.glidesend.app.FastModeHost",
         "import dev.glidesend.app.FolderOpener",
+        "import dev.glidesend.app.KeptFiles",
         "import dev.glidesend.app.RestartActivity",
         "import dev.glidesend.app.SaveFolder",
         "import dev.glidesend.app.TransferForegroundService",
@@ -538,9 +541,15 @@ def patch_main_activity(main_kt_path: Path) -> None:
     // A received text too long for the clipboard as text (Rust, platform.rs `copy_any_text`).
     fun glideSendCopyLongText(text: String): String = ClipText.copyAsFile(this, text)
 
-    fun glideSendNotify(title: String, body: String, peer: String, how: String): String = Notifier.post(this, title, body, peer, how)
+    fun glideSendNotify(title: String, body: String, peer: String, how: String, answer: String): String = Notifier.post(this, title, body, peer, how, answer)
 
     fun glideSendDocFree(tree: String): String = SaveFolder.freeSpace(this, tree)
+
+    // A sent file opened again where it was picked, to forward it after a restart (Rust,
+    // actions.rs `kept_source`).
+    fun glideSendKeptHere(item: String): String = KeptFiles.here(this, item)
+
+    fun glideSendKeptOpen(item: String): String = KeptFiles.open(this, item)
 
     override fun onDestroy() {
         multicastLock?.let { if (it.isHeld) it.release() }

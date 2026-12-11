@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Không liên lạc được với thiết bị. Hãy đảm bảo GlideSend đang mở trên thiết bị đó và thiết bị dùng cùng mạng Wi-Fi.",
   "actions.not_delivered_detail": "Không gửi được: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} tệp không còn ở nơi đã lưu; đã gửi các tệp còn lại",
   "actions.the_connection_to_the_device_broke": "Kết nối với thiết bị bị gián đoạn. Hãy thử lại.",
   "actions.the_connection_was_lost_nothing_could": "Mất kết nối: không gửi được gì trong 2 phút. Hãy thử lại.",
   "actions.the_other_device_is_busy_with": "Thiết bị kia đang bận với một lượt chuyển khác. Hãy thử lại sau giây lát.",
@@ -281,7 +280,6 @@
     "one": "{count} văn bản",
     "other": "{count} văn bản"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Hiện không có thiết bị nào khác ở gần. Thiết bị sẽ xuất hiện ở đây khi ở cùng mạng và đã bật Nhận.",
   "forward_picked.text": "Văn bản",
   "join_error_text.couldnt_find_the_other_phones_network": "Không tìm thấy mạng của điện thoại kia. Hãy để hai điện thoại gần nhau, bật Chế độ nhanh trên máy kia rồi quét lại.",
   "join_error_text.couldnt_join_the_network_error_code": "Không kết nối được với mạng (lỗi {code}). Hãy thử lại.",

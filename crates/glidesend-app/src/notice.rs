@@ -291,6 +291,9 @@ pub struct Alert {
     pub body: String,
     /// The device it is about, whose chat a tap on it opens.
     pub peer: String,
+    /// The request its own Accept and Decline answer, without opening the app: one that fits in
+    /// the free space (else its card offers what does).
+    pub request: Option<u64>,
 }
 
 /// How much a notification tells, chosen in Settings.
@@ -411,7 +414,9 @@ pub fn request_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
         ),
     };
     let body = if texts { text_line(t, lang) } else { names_line(t, lang) };
-    Alert { title, body, peer: t.peer.clone() }
+    let fits = t.room.is_none_or(|room| t.total_bytes() <= room);
+    let request = (t.status == TransferStatus::Asking && fits).then_some(t.id);
+    Alert { title, body, peer: t.peer.clone(), request }
 }
 
 /// Files or a text are all here.
@@ -421,6 +426,7 @@ pub fn arrival_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
             title: lang.format("notice.text_from_alias", &[("alias", alias.to_string())]),
             body: text_line(t, lang),
             peer: t.peer.clone(),
+            request: None,
         };
     }
     let count = t.files.len();
@@ -431,6 +437,7 @@ pub fn arrival_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
         ),
         body: names_line(t, lang),
         peer: t.peer.clone(),
+        request: None,
     }
 }
 
@@ -441,7 +448,7 @@ pub fn copied_alert(alias: &str, t: &Transfer, copied: bool, lang: UiLang) -> Al
     } else {
         lang.format("notice.couldnt_copy_the_text_from_alias", &[("alias", alias.to_string())])
     };
-    Alert { title, body: text_line(t, lang), peer: t.peer.clone() }
+    Alert { title, body: text_line(t, lang), peer: t.peer.clone(), request: None }
 }
 
 /// A path kept left to right inside Arabic text.
@@ -501,6 +508,7 @@ mod tests {
 
     fn file(name: &str, moved: u64, total: u64) -> TransferFile {
         TransferFile {
+            origin: None,
             id: name.into(),
             name: name.into(),
             size: total,
@@ -788,7 +796,10 @@ mod tests {
         assert_eq!(
             st.take_alerts(),
             [Alert {
-                title: "Copied from Galaxy".into(), body: "Meet at 6…".into(), peer: "galaxy".into()
+                title: "Copied from Galaxy".into(),
+                body: "Meet at 6…".into(),
+                peer: "galaxy".into(),
+                request: None,
             }]
         );
 
@@ -803,9 +814,16 @@ mod tests {
                 Alert {
                     title: "Mac wants to send you a text".into(),
                     body: "hello".into(),
-                    peer: "mac".into()
+                    peer: "mac".into(),
+                    // Answered from the notification too.
+                    request: Some(plain),
                 },
-                Alert { title: "Text from Mac".into(), body: "hello".into(), peer: "mac".into() },
+                Alert {
+                    title: "Text from Mac".into(),
+                    body: "hello".into(),
+                    peer: "mac".into(),
+                    request: None
+                },
             ]
         );
 
@@ -854,6 +872,7 @@ mod tests {
             body: "The meeting moved to Thursday at six, room 4, bring the printed slides and the charger…"
                 .into(),
             peer: "mac".into(),
+            request: None,
         };
         let shown = |style| alert.shown(style, UiLang::En);
 

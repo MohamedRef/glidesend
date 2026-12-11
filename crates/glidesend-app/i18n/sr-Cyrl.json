@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Уређај није доступан. Проверите да ли је GlideSend отворен на њему и да ли је на истој Wi-Fi мрежи.",
   "actions.not_delivered_detail": "Није испоручено: {detail}",
-  "actions.some_files_no_longer_where_saved": "Фајлова којих више нема тамо где су сачувани: {missing}; остали су послати",
   "actions.the_connection_to_the_device_broke": "Веза са уређајем је прекинута. Покушајте поново.",
   "actions.the_connection_was_lost_nothing_could": "Веза је изгубљена: 2 минута ништа није могло да се пошаље. Покушајте поново.",
   "actions.the_other_device_is_busy_with": "Уређај је заузет другим преносом. Покушајте поново за тренутак.",
@@ -281,7 +280,6 @@
     "one": "{count} текст",
     "other": "{count} текстова"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Тренутно нема других уређаја у близини. Уређаји се овде приказују када су на истој мрежи и имају укључено примање.",
   "forward_picked.text": "Текст",
   "join_error_text.couldnt_find_the_other_phones_network": "Мрежа другог телефона није пронађена. Држите телефоне близу, проверите да је на другом укључен брзи режим и скенирајте поново.",
   "join_error_text.couldnt_join_the_network_error_code": "Повезивање са мрежом није успело (грешка {code}). Покушајте поново.",

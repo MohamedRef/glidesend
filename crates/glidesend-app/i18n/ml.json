@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "ഉപകരണത്തിലേക്ക് എത്താനായില്ല. അതിൽ GlideSend തുറന്നിട്ടുണ്ടെന്നും അത് അതേ Wi-Fi-യിലാണെന്നും ഉറപ്പാക്കൂ.",
   "actions.not_delivered_detail": "എത്തിയില്ല: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} ഫയൽ(കൾ) സേവ് ചെയ്\u200cത സ്ഥലത്ത് ഇപ്പോഴില്ല; ബാക്കിയുള്ളവ അയച്ചു",
   "actions.the_connection_to_the_device_broke": "ഉപകരണവുമായുള്ള കണക്ഷൻ മുറിഞ്ഞു. വീണ്ടും ശ്രമിക്കൂ.",
   "actions.the_connection_was_lost_nothing_could": "കണക്ഷൻ നഷ്\u200cടമായി: 2 മിനിറ്റ് ഒന്നും അയയ്ക്കാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.",
   "actions.the_other_device_is_busy_with": "മറ്റേ ഉപകരണം മറ്റൊരു കൈമാറ്റത്തിൽ തിരക്കിലാണ്. അൽപ്പസമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കൂ.",
@@ -281,7 +280,6 @@
     "one": "{count} ടെക്\u200cസ്റ്റ്",
     "other": "{count} ടെക്\u200cസ്റ്റുകൾ"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "ഇപ്പോൾ സമീപത്ത് മറ്റ് ഉപകരണങ്ങളൊന്നുമില്ല. ഉപകരണങ്ങൾ അതേ നെറ്റ്\u200cവർക്കിലെത്തി അവയിൽ സ്വീകരിക്കൽ ഓണാകുമ്പോൾ ഇവിടെ കാണാം.",
   "forward_picked.text": "ടെക്\u200cസ്റ്റ്",
   "join_error_text.couldnt_find_the_other_phones_network": "മറ്റേ ഫോണിന്റെ നെറ്റ്\u200cവർക്ക് കണ്ടെത്താനായില്ല. ഫോണുകൾ അടുത്തടുത്ത് വയ്ക്കൂ, അതിൽ ഫാസ്റ്റ് മോഡ് ഓണാക്കി വയ്ക്കൂ, വീണ്ടും സ്കാൻ ചെയ്യൂ.",
   "join_error_text.couldnt_join_the_network_error_code": "നെറ്റ്\u200cവർക്കിൽ ചേരാനായില്ല (പിശക് {code}). വീണ്ടും ശ്രമിക്കൂ.",

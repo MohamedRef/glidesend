@@ -1,0 +1,2 @@
+• The device list puts first the devices you last sent to or received from. A device on the network keeps its place, marked with its green dot.
+• GlideSend opens on the Online chip; the chip you pick stays until GlideSend closes.

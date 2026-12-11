@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "ຕິດຕໍ່ອຸປະກອນບໍ່ໄດ້. ກວດໃຫ້ແນ່ໃຈວ່າເປີດ GlideSend ຢູ່ໃນອຸປະກອນນັ້ນ ແລະ ມັນຢູ່ໃນ Wi-Fi ດຽວກັນ.",
   "actions.not_delivered_detail": "ສົ່ງບໍ່ສຳເລັດ: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} ໄຟລ໌ບໍ່ຢູ່ບ່ອນທີ່ບັນທຶກໄວ້ແລ້ວ; ສົ່ງສ່ວນທີ່ເຫຼືອແລ້ວ",
   "actions.the_connection_to_the_device_broke": "ການເຊື່ອມຕໍ່ກັບອຸປະກອນຂາດ. ລອງໃໝ່.",
   "actions.the_connection_was_lost_nothing_could": "ການເຊື່ອມຕໍ່ຂາດ: ສົ່ງຫຍັງບໍ່ໄດ້ເລີຍເປັນເວລາ 2 ນາທີ. ລອງໃໝ່.",
   "actions.the_other_device_is_busy_with": "ອຸປະກອນອີກເຄື່ອງກຳລັງໂອນໄຟລ໌ອື່ນຢູ່. ລອງໃໝ່ໃນອີກຈັກໜ້ອຍ.",
@@ -281,7 +280,6 @@
     "one": "{count} ຂໍ້ຄວາມ",
     "other": "{count} ຂໍ້ຄວາມ"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "ຕອນນີ້ບໍ່ມີອຸປະກອນອື່ນຢູ່ໃກ້ຄຽງ. ອຸປະກອນຈະສະແດງຢູ່ນີ້ເມື່ອຢູ່ໃນເຄືອຂ່າຍດຽວກັນ ແລະ ເປີດການຮັບໄວ້.",
   "forward_picked.text": "ຂໍ້ຄວາມ",
   "join_error_text.couldnt_find_the_other_phones_network": "ບໍ່ພົບເຄືອຂ່າຍຂອງໂທລະສັບອີກເຄື່ອງ. ວາງໂທລະສັບໄວ້ໃກ້ກັນ, ໃຫ້ເຄື່ອງນັ້ນເປີດໂໝດໄວຢູ່, ແລ້ວສະແກນອີກຄັ້ງ.",
   "join_error_text.couldnt_join_the_network_error_code": "ເຂົ້າຮ່ວມເຄືອຂ່າຍບໍ່ໄດ້ (ຂໍ້ຜິດພາດ {code}). ລອງໃໝ່.",

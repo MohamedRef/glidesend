@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Nie można połączyć się z urządzeniem. Sprawdź, czy ma otwartą aplikację GlideSend i czy jest w tej samej sieci Wi-Fi.",
   "actions.not_delivered_detail": "Nie dostarczono: {detail}",
-  "actions.some_files_no_longer_where_saved": "Pliki, których nie ma już tam, gdzie je zapisano: {missing}; wysłano pozostałe",
   "actions.the_connection_to_the_device_broke": "Połączenie z urządzeniem zostało przerwane. Spróbuj ponownie.",
   "actions.the_connection_was_lost_nothing_could": "Utracono połączenie: przez 2 minuty nie udało się nic wysłać. Spróbuj ponownie.",
   "actions.the_other_device_is_busy_with": "Drugie urządzenie jest zajęte innym przesyłaniem. Spróbuj za chwilę.",
@@ -281,7 +280,6 @@
     "one": "{count} tekst",
     "other": "{count} teksty"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "W pobliżu nie ma teraz innych urządzeń. Pojawią się tutaj, gdy będą w tej samej sieci i będą miały włączone odbieranie.",
   "forward_picked.text": "Tekst",
   "join_error_text.couldnt_find_the_other_phones_network": "Nie znaleziono sieci drugiego telefonu. Zbliż telefony do siebie, sprawdź, czy na drugim jest włączony tryb szybki, i zeskanuj ponownie.",
   "join_error_text.couldnt_join_the_network_error_code": "Nie udało się połączyć z siecią (błąd {code}). Spróbuj ponownie.",

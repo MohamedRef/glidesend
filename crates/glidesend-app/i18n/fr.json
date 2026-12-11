@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Impossible de joindre l’appareil. Vérifiez que GlideSend y est ouvert et qu’il est connecté au même Wi-Fi.",
   "actions.not_delivered_detail": "Non distribué : {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} fichier(s) introuvable(s) à leur emplacement ; le reste a été envoyé",
   "actions.the_connection_to_the_device_broke": "La connexion avec l’appareil a été interrompue. Réessayez.",
   "actions.the_connection_was_lost_nothing_could": "Connexion perdue : rien n’a pu être envoyé pendant 2 minutes. Réessayez.",
   "actions.the_other_device_is_busy_with": "L’autre appareil est occupé par un autre transfert. Réessayez dans un instant.",
@@ -281,7 +280,6 @@
     "one": "{count} texte",
     "other": "{count} textes"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Aucun autre appareil à proximité pour l’instant. Les appareils s’affichent ici dès qu’ils sont sur le même réseau avec la Réception activée.",
   "forward_picked.text": "Texte",
   "join_error_text.couldnt_find_the_other_phones_network": "Réseau de l’autre téléphone introuvable. Rapprochez les téléphones, vérifiez que le Mode rapide y est activé et scannez à nouveau.",
   "join_error_text.couldnt_join_the_network_error_code": "Impossible de rejoindre le réseau (erreur {code}). Réessayez.",

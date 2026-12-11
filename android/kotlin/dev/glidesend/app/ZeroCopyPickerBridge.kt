@@ -161,6 +161,8 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
 
     private fun walkTree(tree: Uri) {
         val resolver = activity.contentResolver
+        // The picked folder kept open to the app keeps every file in it open too.
+        val kept = keep(tree, folder = true)
         val rootId = DocumentsContract.getTreeDocumentId(tree)
         val rootName = queryDisplayName(DocumentsContract.buildDocumentUriUsingTree(tree, rootId))
         val columns = arrayOf(
@@ -188,7 +190,11 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
                     } else {
                         try {
                             val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                            handOffUriZeroCopyWorker(uri, "$dirPath/${safeName(name)}")
+                            handOffUriZeroCopyWorker(
+                                uri,
+                                "$dirPath/${safeName(name)}",
+                                origin = if (kept) uri.toString() else "",
+                            )
                             files++
                         } catch (e: Exception) {
                             Log.w(TAG, "Could not open $name", e)
@@ -263,7 +269,10 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
                 // One unreadable item (revoked grant, deleted file, cloud error) must not stop
                 // the others, and an exception escaping an executor task would close the app.
                 try {
-                    handOffUriZeroCopyWorker(uri)
+                    // A picked item is kept open to the app where Android allows it, so that it
+                    // can be forwarded after a restart; one shared from another app cannot be.
+                    val kept = fromPicker && keep(uri, folder = false)
+                    handOffUriZeroCopyWorker(uri, origin = if (kept) uri.toString() else "")
                 } catch (e: Exception) {
                     Log.w(TAG, "Could not open $uri", e)
                 }
@@ -276,6 +285,19 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
         }
     }
 
+    /** [KeptFiles.keep], with why not in the app's log. */
+    private fun keep(uri: Uri, folder: Boolean): Boolean {
+        val why = KeptFiles.keep(activity, uri, folder)
+        if (why.isNotEmpty()) {
+            try {
+                nativeNote("not kept open to forward later: $why")
+            } catch (e: UnsatisfiedLinkError) {
+                Log.w(TAG, "Native library missing", e)
+            }
+        }
+        return why.isEmpty()
+    }
+
     private fun runOnIo(task: () -> Unit) {
         try {
             ioExecutor.execute(task)
@@ -284,7 +306,8 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
         }
     }
 
-    private fun handOffUriZeroCopyWorker(uri: Uri, pathInFolder: String? = null) {
+    /** `origin`: the item kept open to the app, for Rust to open it again later; "" for none. */
+    private fun handOffUriZeroCopyWorker(uri: Uri, pathInFolder: String? = null, origin: String = "") {
         val resolver = activity.contentResolver
         var displayName = "media_${System.currentTimeMillis()}"
         var sizeBytes = -1L
@@ -344,7 +367,7 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
 
         val detachedFd = seekablePfd.detachFd()
         ensureNativeLoaded()
-        nativeOnMediaPicked(detachedFd, displayName, sizeBytes, mimeType)
+        nativeOnMediaPicked(detachedFd, displayName, sizeBytes, mimeType, origin)
     }
 
     private fun isSeekableDescriptor(pfd: ParcelFileDescriptor): Boolean {
@@ -431,6 +454,9 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
         @JvmStatic
         external fun nativeOnBatchDone(fromPicker: Boolean)
 
+        @JvmStatic
+        external fun nativeNote(text: String)
+
         /** A shared text longer than this (in UTF-16 units) is not taken. */
         private const val SHARED_TEXT_MAX = 1_000_000
 
@@ -442,7 +468,8 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
             rawFd: Int,
             displayName: String,
             sizeBytes: Long,
-            mimeType: String
+            mimeType: String,
+            origin: String,
         )
     }
 }

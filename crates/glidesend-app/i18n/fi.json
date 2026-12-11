@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Laitetta ei tavoitettu. Varmista, että GlideSend on auki laitteessa ja että se on samassa Wi-Fi-verkossa.",
   "actions.not_delivered_detail": "Ei toimitettu: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} tiedosto(a) ei ole enää tallennuspaikassaan; loput lähetettiin",
   "actions.the_connection_to_the_device_broke": "Yhteys laitteeseen katkesi. Yritä uudelleen.",
   "actions.the_connection_was_lost_nothing_could": "Yhteys katkesi: mitään ei voitu lähettää 2 minuuttiin. Yritä uudelleen.",
   "actions.the_other_device_is_busy_with": "Toinen laite on varattu toiseen siirtoon. Yritä hetken päästä uudelleen.",
@@ -281,7 +280,6 @@
     "one": "{count} teksti",
     "other": "{count} tekstiä"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Lähellä ei ole nyt muita laitteita. Laitteet näkyvät täällä, kun ne ovat samassa verkossa ja niissä on Vastaanotto päällä.",
   "forward_picked.text": "Teksti",
   "join_error_text.couldnt_find_the_other_phones_network": "Toisen puhelimen verkkoa ei löytynyt. Pidä puhelimet lähellä toisiaan, jätä Pikatila päälle toiseen puhelimeen ja skannaa uudelleen.",
   "join_error_text.couldnt_join_the_network_error_code": "Verkkoon liittyminen epäonnistui (virhe {code}). Yritä uudelleen.",

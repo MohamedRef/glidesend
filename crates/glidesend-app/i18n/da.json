@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Kunne ikke få kontakt med enheden. Sørg for, at GlideSend er åben på den, og at den er på det samme Wi-Fi.",
   "actions.not_delivered_detail": "Ikke leveret: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} fil(er) er ikke længere, hvor de blev gemt; resten blev sendt",
   "actions.the_connection_to_the_device_broke": "Forbindelsen til enheden blev afbrudt. Prøv igen.",
   "actions.the_connection_was_lost_nothing_could": "Forbindelsen gik tabt: Intet kunne sendes i 2 minutter. Prøv igen.",
   "actions.the_other_device_is_busy_with": "Den anden enhed er optaget af en anden overførsel. Prøv igen om lidt.",
@@ -281,7 +280,6 @@
     "one": "{count} tekst",
     "other": "{count} tekster"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Der er ingen andre enheder i nærheden lige nu. Enheder vises her, når de er på det samme netværk og har Modtagelse slået til.",
   "forward_picked.text": "Tekst",
   "join_error_text.couldnt_find_the_other_phones_network": "Kunne ikke finde den anden telefons netværk. Hold telefonerne tæt på hinanden med Hurtigtilstand slået til på den anden, og scan igen.",
   "join_error_text.couldnt_join_the_network_error_code": "Kunne ikke oprette forbindelse til netværket (fejl {code}). Prøv igen.",

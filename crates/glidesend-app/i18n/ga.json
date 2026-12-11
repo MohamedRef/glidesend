@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Níorbh fhéidir teacht ar an ngléas. Cinntigh go bhfuil GlideSend oscailte air agus go bhfuil sé ar an Wi-Fi céanna.",
   "actions.not_delivered_detail": "Níor seachadadh: {detail}",
-  "actions.some_files_no_longer_where_saved": "Níl {missing} comhad san áit ar sábháladh iad a thuilleadh; seoladh an chuid eile",
   "actions.the_connection_to_the_device_broke": "Briseadh an ceangal leis an ngléas. Bain triail eile as.",
   "actions.the_connection_was_lost_nothing_could": "Cailleadh an ceangal: níorbh fhéidir aon rud a sheoladh ar feadh 2 nóiméad. Bain triail eile as.",
   "actions.the_other_device_is_busy_with": "Tá an gléas eile gafa le haistriú eile. Bain triail eile as i gceann nóiméid.",
@@ -281,7 +280,6 @@
     "one": "{count} téacs",
     "other": "{count} téacs"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Níl aon ghléas eile in aice láimhe anois. Taispeántar gléasanna anseo nuair a bhíonn siad ar an líonra céanna agus Glacadh ar siúl acu.",
   "forward_picked.text": "Téacs",
   "join_error_text.couldnt_find_the_other_phones_network": "Níor aimsíodh líonra an fhóin eile. Coinnigh na fóin gar dá chéile, le Mód Tapa ar siúl ar an bhfón eile, agus scan arís.",
   "join_error_text.couldnt_join_the_network_error_code": "Níorbh fhéidir dul isteach sa líonra (earráid {code}). Bain triail eile as.",

@@ -158,7 +158,12 @@ pub fn post_alerts(app_state: Signal<AppState>) {
         (st.note_style, st.note_popup, st.lang)
     };
     for alert in alerts {
-        crate::platform::notify(&alert.shown(style, lang), &alert.peer, popup);
+        let buttons = alert.request.map(|request| crate::platform::AnswerButtons {
+            request,
+            accept: lang.t("common.accept"),
+            decline: lang.t("common.decline"),
+        });
+        crate::platform::notify(&alert.shown(style, lang), &alert.peer, popup, buttons);
     }
 }
 
@@ -269,6 +274,10 @@ pub fn forward_many(mut app_state: Signal<AppState>, ids: &[u64], to: String) {
                 match item {
                     ForwardItem::Text(text) => files.push(QueuedFile::new(FileSource::from_text_message(text))),
                     ForwardItem::Sent(file) => files.push(file),
+                    ForwardItem::Kept { origin, name } => match kept_source(&origin, name, &folders).await {
+                        Ok(source) => files.push(QueuedFile::new(source).with_origin(origin)),
+                        Err(_) => missing += 1,
+                    },
                     ForwardItem::Saved { path, name } => match saved_source(path, name, &folders).await {
                         Ok(source) => files.push(QueuedFile::new(source)),
                         Err(_) => missing += 1,
@@ -283,9 +292,9 @@ pub fn forward_many(mut app_state: Signal<AppState>, ids: &[u64], to: String) {
             let mut st = app_state.write();
             let lang = st.lang;
             st.status_banner = Some(if sends.is_empty() {
-                lang.t("actions.files_no_longer_where_saved").to_owned()
+                lang.t("actions.files_no_longer_here").to_owned()
             } else {
-                lang.format("actions.some_files_no_longer_where_saved", &[("missing", missing.to_string())])
+                lang.plural("actions.some_files_no_longer_here", missing as u64, &[])
             });
         }
         for files in sends {
@@ -294,16 +303,40 @@ pub fn forward_many(mut app_state: Signal<AppState>, ids: &[u64], to: String) {
     });
 }
 
-/// Which of `paths` are still on this device: there by path, or opened through the folder they
-/// were saved in (an Android document tree is read only through it). Blocks: run it off the
-/// screen's thread.
+/// Which of `paths` are still on this device: there by path, opened through the folder they
+/// were saved in (an Android document tree is read only through it), or an Android item the
+/// app kept open (`content://…`, where a sent file was picked). Blocks: run it off the screen's
+/// thread.
 pub fn still_here(paths: Vec<std::path::PathBuf>, folders: &[crate::savefolder::Picked]) -> HashSet<std::path::PathBuf> {
     paths
         .into_iter()
-        .filter(|path| {
-            std::fs::symlink_metadata(path).is_ok() || crate::savefolder::open_saved(path, folders).is_ok()
+        .filter(|path| match path.to_str().filter(|p| p.starts_with(KEPT_SCHEME)) {
+            Some(item) => crate::platform::kept_item_here(item),
+            None => std::fs::symlink_metadata(path).is_ok() || crate::savefolder::open_saved(path, folders).is_ok(),
         })
         .collect()
+}
+
+/// How an Android item kept open to the app begins, unlike a file's path.
+const KEPT_SCHEME: &str = "content://";
+
+/// A sent file opened again where it was picked (`origin`, see [`TransferFile::origin`]), to
+/// go once more as `name`: an Android item kept open to the app, or a path, maybe in a folder
+/// picked on Android.
+async fn kept_source(
+    origin: &str,
+    name: String,
+    folders: &[crate::savefolder::Picked],
+) -> Result<FileSource, glidesend_core::GlideSendError> {
+    if origin.starts_with(KEPT_SCHEME) {
+        let item = origin.to_owned();
+        let opened = tokio::task::spawn_blocking(move || crate::platform::open_kept_item(&item))
+            .await
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        let (fd, size, mime_type) = opened.ok_or_else(|| std::io::Error::other("the item is no longer there"))?;
+        return Ok(FileSource::AndroidFd { fd: std::sync::Arc::new(fd), display_name: name, size, mime_type });
+    }
+    saved_source(std::path::PathBuf::from(origin), name, folders).await
 }
 
 /// Puts `files` in the chat with `peer` and sends them as soon as that device is free.
@@ -313,7 +346,16 @@ pub fn send_files(mut app_state: Signal<AppState>, peer: String, files: Vec<Queu
     }
     {
         let mut st = app_state.write();
-        let list = files.iter().map(TransferFile::from_queued).collect();
+        let mut files = files;
+        let mut list: Vec<TransferFile> = files.iter().map(TransferFile::from_queued).collect();
+        // Not kept where it was picked (shared in by another app, or Android said no): a file
+        // this device received itself goes on later from its own copy.
+        for (f, q) in list.iter_mut().zip(files.iter_mut()) {
+            if f.origin.is_none() && f.text.is_none() {
+                f.origin = st.saved_copy(&f.name, f.size);
+                q.origin.clone_from(&f.origin);
+            }
+        }
         let id = st.add_transfer(TransferDirection::Sending, peer.clone(), list, TransferStatus::Queued);
         if let Some(t) = st.transfer_mut(id) {
             t.sources = files;
@@ -507,7 +549,6 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                             f.finished = true;
                         }
                         t.finished.get_or_insert(now);
-                        t.sources.clear();
                     }
                     Err(GlideSendError::Cancelled) => t.status = TransferStatus::Cancelled,
                     Err(GlideSendError::Rejected) => t.status = TransferStatus::Declined,
@@ -543,6 +584,8 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                 }
             }
         }
+        // Its files stay open to forward, unless older sends hold too many already.
+        st.hold_sent();
         if wants_pin {
             st.pin_for = Some(id);
         }

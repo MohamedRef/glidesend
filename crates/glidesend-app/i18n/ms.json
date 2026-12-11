@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Tidak dapat menghubungi peranti. Pastikan GlideSend dibuka pada peranti itu dan ia berada pada Wi-Fi yang sama.",
   "actions.not_delivered_detail": "Gagal dihantar: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} fail tiada lagi di tempat ia disimpan; selebihnya telah dihantar",
   "actions.the_connection_to_the_device_broke": "Sambungan ke peranti terputus. Cuba lagi.",
   "actions.the_connection_was_lost_nothing_could": "Sambungan terputus: tiada apa-apa dapat dihantar selama 2 minit. Cuba lagi.",
   "actions.the_other_device_is_busy_with": "Peranti yang satu lagi sedang sibuk dengan pemindahan lain. Cuba lagi sebentar nanti.",
@@ -281,7 +280,6 @@
     "one": "{count} teks",
     "other": "{count} teks"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Tiada peranti lain berdekatan buat masa ini. Peranti akan dipaparkan di sini sebaik sahaja berada pada rangkaian yang sama dengan Penerimaan dihidupkan.",
   "forward_picked.text": "Teks",
   "join_error_text.couldnt_find_the_other_phones_network": "Tidak dapat menemui rangkaian telefon yang satu lagi. Dekatkan kedua-dua telefon, pastikan Mod Pantas dihidupkan pada telefon itu dan imbas semula.",
   "join_error_text.couldnt_join_the_network_error_code": "Tidak dapat menyertai rangkaian (ralat {code}). Cuba lagi.",

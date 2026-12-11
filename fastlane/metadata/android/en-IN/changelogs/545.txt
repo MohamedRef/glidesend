@@ -1,0 +1,1 @@
+• Forward: when a device goes offline, the devices below it slide up smoothly into its place; one that comes online opens its place first, then fades in.

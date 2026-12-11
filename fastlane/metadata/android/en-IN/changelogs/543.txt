@@ -1,0 +1,2 @@
+• Forward now offers every device on the network, the one the chat is with first, marked "This chat".
+• A request's notification now has Accept and Decline, to answer it right there: GlideSend stays behind. A tap on the notification itself opens that chat.

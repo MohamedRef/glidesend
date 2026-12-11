@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Ezin izan da gailura iritsi. Ziurtatu GlideSend irekita dagoela bertan eta Wi-Fi sare berean dagoela.",
   "actions.not_delivered_detail": "Entregatu gabe: {detail}",
-  "actions.some_files_no_longer_where_saved": "Gordetako lekuan jada ez dauden fitxategiak: {missing}; gainerakoak bidali dira",
   "actions.the_connection_to_the_device_broke": "Gailuarekiko konexioa eten egin da. Saiatu berriro.",
   "actions.the_connection_was_lost_nothing_could": "Konexioa galdu da: 2 minutuz ezin izan da ezer bidali. Saiatu berriro.",
   "actions.the_other_device_is_busy_with": "Beste gailua beste transferentzia batekin lanpetuta dago. Saiatu berriro pixka bat barru.",
@@ -281,7 +280,6 @@
     "one": "{count} testu",
     "other": "{count} testu"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Ez dago beste gailurik inguruan orain. Gailuak hemen agertzen dira sare berean daudenean eta Jaso aktibatuta dutenean.",
   "forward_picked.text": "Testua",
   "join_error_text.couldnt_find_the_other_phones_network": "Ez da aurkitu beste telefonoaren sarea. Eduki telefonoak gertu, Modu azkarra aktibatuta han, eta eskaneatu berriro.",
   "join_error_text.couldnt_join_the_network_error_code": "Ezin izan da sarera konektatu ({code} errorea). Saiatu berriro.",

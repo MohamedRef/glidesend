@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Não foi possível contactar o dispositivo. Certifique-se de que o GlideSend está aberto nele e de que está na mesma rede Wi-Fi.",
   "actions.not_delivered_detail": "Não entregue: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} ficheiro(s) já não estão onde foram guardados; o resto foi enviado",
   "actions.the_connection_to_the_device_broke": "A ligação ao dispositivo foi interrompida. Tente novamente.",
   "actions.the_connection_was_lost_nothing_could": "A ligação perdeu-se: não foi possível enviar nada durante 2 minutos. Tente novamente.",
   "actions.the_other_device_is_busy_with": "O outro dispositivo está ocupado com outra transferência. Tente novamente daqui a pouco.",
@@ -281,7 +280,6 @@
     "one": "{count} texto",
     "other": "{count} textos"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "De momento, não há outros dispositivos por perto. Os dispositivos aparecem aqui quando estão na mesma rede com a Receção ativada.",
   "forward_picked.text": "Texto",
   "join_error_text.couldnt_find_the_other_phones_network": "Não foi possível encontrar a rede do outro telemóvel. Mantenha os telemóveis próximos, com o Modo rápido ativado no outro, e leia o código novamente.",
   "join_error_text.couldnt_join_the_network_error_code": "Não foi possível entrar na rede (erro {code}). Tente novamente.",

@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -30,15 +31,23 @@ object Notifier {
     // forward and drop the intent, chat and all; another action always reaches onNewIntent.
     private const val ACTION_OPEN_CHAT = "dev.glidesend.app.action.OPEN_CHAT"
 
+    // Accept and Decline under a request's notification. They go to the transfer service, not to
+    // the app's screen, so answering does not open GlideSend.
+    const val ACTION_ACCEPT_REQUEST = "dev.glidesend.app.action.ACCEPT_REQUEST"
+    const val ACTION_DECLINE_REQUEST = "dev.glidesend.app.action.DECLINE_REQUEST"
+    private const val EXTRA_REQUEST = "dev.glidesend.app.REQUEST"
+    private const val EXTRA_NOTIFICATION = "dev.glidesend.app.NOTIFICATION"
+
     // Clear of the transfer service's own notification id.
     private val nextId = AtomicInteger(2000)
 
     /**
      * `how` lists words: "expand" lets a long body open up to several lines, "popup" sends it on
-     * the channel that pops up with a sound. An empty `body` shows the title alone.
+     * the channel that pops up with a sound. An empty `body` shows the title alone. `answer`,
+     * "<request>\n<accept>\n<decline>", puts the request's own buttons under it; empty for none.
      */
     @android.annotation.TargetApi(Build.VERSION_CODES.O)
-    fun post(activity: Activity, title: String, body: String, peer: String, how: String): String {
+    fun post(activity: Activity, title: String, body: String, peer: String, how: String, answer: String): String {
         if (activity.hasWindowFocus()) return "in-front"
         // Channels came with Android 8, as for the transfer notification.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return "old"
@@ -74,6 +83,7 @@ object Notifier {
             }
             val id = nextId.getAndIncrement()
             openChatIntent(activity, id, peer)?.let { builder.setContentIntent(it) }
+            answerButtons(activity, id, answer).forEach { builder.addAction(it) }
             manager.notify(id, builder.build())
             "ok"
         } catch (e: Exception) {
@@ -99,6 +109,65 @@ object Notifier {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }
+
+    /** Decline and Accept for the request in `answer` ("<request>\n<accept>\n<decline>"). */
+    @android.annotation.TargetApi(Build.VERSION_CODES.O)
+    private fun answerButtons(context: Context, notification: Int, answer: String): List<Notification.Action> {
+        val parts = answer.split('\n')
+        val request = parts.firstOrNull()?.toLongOrNull() ?: return emptyList()
+        if (parts.size < 3) return emptyList()
+        return listOf(
+            answerButton(context, notification, request, parts[2], ACTION_DECLINE_REQUEST, 0),
+            answerButton(context, notification, request, parts[1], ACTION_ACCEPT_REQUEST, 1),
+        )
+    }
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.O)
+    private fun answerButton(
+        context: Context,
+        notification: Int,
+        request: Long,
+        label: String,
+        action: String,
+        slot: Int,
+    ): Notification.Action {
+        val intent = Intent(context, TransferForegroundService::class.java)
+            .setAction(action)
+            .putExtra(EXTRA_REQUEST, request)
+            .putExtra(EXTRA_NOTIFICATION, notification)
+        val pending = PendingIntent.getService(
+            context,
+            notification * 2 + slot,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val button = Notification.Action.Builder(
+            Icon.createWithResource(context, R.drawable.ic_stat_glidesend),
+            label,
+            pending,
+        )
+        // Accepting from the lock screen asks to unlock the phone first (Android 12 and later).
+        if (action == ACTION_ACCEPT_REQUEST && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            button.setAuthenticationRequired(true)
+        }
+        return button.build()
+    }
+
+    /** Accept or Decline was tapped: the notification goes, and Rust answers the request. */
+    fun answerFrom(context: Context, intent: Intent) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(intent.getIntExtra(EXTRA_NOTIFICATION, 0))
+        val request = intent.getLongExtra(EXTRA_REQUEST, -1)
+        if (request < 0) return
+        try {
+            nativeAnswerRequest(request, intent.action == ACTION_ACCEPT_REQUEST)
+        } catch (e: UnsatisfiedLinkError) {
+            android.util.Log.w("GlideSend", "Could not answer a request from its notification", e)
+        }
+    }
+
+    @JvmStatic
+    external fun nativeAnswerRequest(request: Long, accept: Boolean)
 
     /** Hands Rust the chat that a tapped notification opens, once: the extra is taken off. */
     fun openChatFrom(intent: Intent?) {

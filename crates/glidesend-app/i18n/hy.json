@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Չհաջողվեց կապվել սարքի հետ։ Համոզվեք, որ GlideSend-ը բաց է դրանում, և այն նույն Wi-Fi ցանցում է։",
   "actions.not_delivered_detail": "Չի առաքվել: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} ֆայլ այլևս չկա պահված տեղում, մնացածն ուղարկվեց",
   "actions.the_connection_to_the_device_broke": "Սարքի հետ կապն ընդհատվեց։ Նորից փորձեք։",
   "actions.the_connection_was_lost_nothing_could": "Կապը կորավ: 2 րոպեի ընթացքում ոչինչ հնարավոր չեղավ ուղարկել։ Նորից փորձեք։",
   "actions.the_other_device_is_busy_with": "Մյուս սարքը զբաղված է այլ փոխանցմամբ։ Մի պահից նորից փորձեք։",
@@ -281,7 +280,6 @@
     "one": "{count} տեքստ",
     "other": "{count} տեքստ"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Այս պահին մոտակայքում այլ սարք չկա։ Սարքերը կհայտնվեն այստեղ, երբ լինեն նույն ցանցում, և Ստացումը միացված լինի։",
   "forward_picked.text": "Տեքստ",
   "join_error_text.couldnt_find_the_other_phones_network": "Մյուս հեռախոսի ցանցը չգտնվեց։ Պահեք հեռախոսները մոտ, միացրեք այնտեղ Արագ ռեժիմը և նորից սկանավորեք։",
   "join_error_text.couldnt_join_the_network_error_code": "Չհաջողվեց միանալ ցանցին (սխալ {code})։ Նորից փորձեք։",

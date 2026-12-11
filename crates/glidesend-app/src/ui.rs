@@ -488,6 +488,15 @@ impl ListFilter {
     }
 }
 
+/// The chip the list shows under: Online when the app opens, then the one picked, until it
+/// closes.
+static LIST_FILTER: GlobalSignal<ListFilter> = Signal::global(|| ListFilter::Online);
+
+/// The first seconds after the app opens, while devices are still being found: an empty Online
+/// list says it is looking, not that none is there.
+static FIRST_LOOK: GlobalSignal<bool> = Signal::global(|| true);
+const FIRST_LOOK_FOR: Duration = Duration::from_secs(4);
+
 /// How long a press lasts before it picks the device instead of opening it.
 const LONG_PRESS_MS: u64 = 450;
 
@@ -655,7 +664,8 @@ fn device_rows(st: &AppState, now: Instant, wall: u64) -> Vec<DeviceRow> {
             .cmp(&a.asking)
             .then(b.busy.cmp(&a.busy))
             .then(pin(a).cmp(&pin(b)))
-            .then(b.online.cmp(&a.online))
+            // Then the latest sent to or received from: a device on the network keeps its
+            // place (the Online chip lists those alone).
             .then(b.time.cmp(&a.time))
             .then(a.alias.to_lowercase().cmp(&b.alias.to_lowercase()))
     });
@@ -749,7 +759,16 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
     // Devices picked by a long press (None: not picking), the chip that filters the list, and
     // the question before picked chats are deleted.
     let mut picked = use_signal(|| None::<Vec<String>>);
-    let mut filter = use_signal(|| ListFilter::All);
+    let mut filter = LIST_FILTER.signal();
+    use_hook(|| {
+        // Not bound to this page: it ends the first look even when a chat opens meanwhile.
+        if *FIRST_LOOK.peek() {
+            crate::actions::spawn_detached(async {
+                tokio::time::sleep(FIRST_LOOK_FOR).await;
+                *FIRST_LOOK.write() = false;
+            });
+        }
+    });
     let mut show_info = use_signal(|| false);
     // Renaming this device from its card: the name being typed, while the field is open.
     let mut renaming = use_signal(|| None::<String>);
@@ -1194,7 +1213,7 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 }
             }
 
-            if rows.is_empty() && any_rows {
+            if rows.is_empty() && any_rows && !(shown == ListFilter::Online && (scanning || FIRST_LOOK())) {
                 div { class: "list-empty",
                     if shown == ListFilter::Favorites {
                         {if cfg!(any(target_os = "android", target_os = "ios")) {
@@ -2856,8 +2875,6 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
     // Those picked that are still here and over (one may go, or start again, meanwhile).
     let chosen: Option<Vec<u64>> =
         picked.read().as_ref().map(|ids| ids.iter().copied().filter(|id| pickable.contains(id)).collect());
-    let can_forward_chosen =
-        chosen.as_ref().is_some_and(|ids| ids.iter().any(|id| st.transfer(*id).is_some_and(Transfer::can_forward)));
     drop(st);
     let picking = chosen.is_some();
     let all_ids = pickable.clone();
@@ -3185,8 +3202,9 @@ fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
                     button {
                         class: "pick-action",
                         "data-pick-forward": "",
-                        disabled: !can_forward_chosen,
-                        title: if can_forward_chosen { "" } else { tr(lang, "chat_pick.nothing_to_forward") },
+                        // Open whenever something is picked: the sheet says what goes and why the
+                        // rest cannot.
+                        disabled: ids.is_empty(),
                         onclick: move |_| forward_picked.set(true),
                         Icon { name: Ic::Forward, size: 20 }
                         span { {lang.format("chat_pick.forward_count", &[("count", ids.len().to_string())])} }
@@ -6438,44 +6456,167 @@ fn ForwardDialog(app_state: Signal<AppState>, id: u64, lang: UiLang, mut open: S
         let files = lang.plural("common.n_files", t.files.len() as u64, &[]);
         format!("{files} · {}", format_size(t.total_bytes()))
     };
-    let targets = st.forward_targets(&t.peer);
+    let from = t.peer.clone();
     drop(st);
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog forward-dialog", role: "dialog", onclick: move |ev| ev.stop_propagation(),
                 div { class: "forward-head",
-                    span { class: "dialog-title", {tr(lang, "forward_dialog.forward_to")} }
+                    div { class: "forward-head-row",
+                        span { class: "dialog-title", {tr(lang, "forward_dialog.forward_to")} }
+                        ScanButton { app_state, lang }
+                    }
                     span { class: "file-size", "{what}" }
                 }
-                if targets.is_empty() {
-                    div { class: "body-small muted",
-                        {tr(lang, "forward_dialog.no_other_device_is_nearby_now")}
-                    }
-                } else {
-                    div { class: "forward-list",
-                        for (key, alias, kind) in targets {
-                            button {
-                                key: "{key}",
-                                class: "forward-target",
-                                "data-forward-to": "{key}",
-                                onclick: {
-                                    let key = key.clone();
-                                    move |_| {
-                                        open.set(false);
-                                        forward(app_state, id, key.clone());
-                                        open_chat(app_state, key.clone());
-                                    }
-                                },
-                                span { class: "forward-icon", Icon { name: device_icon(kind), size: 22 } }
-                                span { class: "forward-name", dir: "auto", "{alias}" }
-                            }
-                        }
-                    }
+                TargetList {
+                    app_state,
+                    from: from.clone(),
+                    lang,
+                    disabled: false,
+                    on_pick: move |key: String| {
+                        open.set(false);
+                        forward(app_state, id, key.clone());
+                        open_chat(app_state, key);
+                    },
                 }
                 div { class: "dialog-actions",
                     button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.cancel")} }
                 }
             }
+        }
+    }
+}
+
+/// A device a Forward sheet lists, and how it shows now.
+#[derive(Debug, Clone, PartialEq)]
+struct TargetRow {
+    key: String,
+    alias: String,
+    kind: Option<DeviceType>,
+    /// Came online while the sheet was open: it fades in.
+    joined: bool,
+    /// Went offline while the sheet was open: it fades out, then leaves the list.
+    leaving: bool,
+}
+
+/// How long a device that went offline takes to fade out of a Forward sheet (`target-out` in
+/// main.css) before it leaves the list.
+const TARGET_FADE_MS: u64 = 460;
+
+/// A Forward sheet's rows from the devices online `now`, after the rows `before`. One that
+/// came is marked joined (as is one that left and came back); one that left stays where it was,
+/// marked leaving, until its fade ends.
+fn next_target_rows(before: &[TargetRow], now: Vec<(String, String, Option<DeviceType>)>) -> Vec<TargetRow> {
+    let mut rows: Vec<TargetRow> = now
+        .into_iter()
+        .map(|(key, alias, kind)| {
+            let joined = before.iter().find(|r| r.key == key).is_none_or(|r| r.joined || r.leaving);
+            TargetRow { key, alias, kind, joined, leaving: false }
+        })
+        .collect();
+    for (at, row) in before.iter().enumerate() {
+        if !rows.iter().any(|r| r.key == row.key) {
+            rows.insert(at.min(rows.len()), TargetRow { leaving: true, ..row.clone() });
+        }
+    }
+    rows
+}
+
+/// The devices online now that a Forward sheet sends to, the chat's own (`from`) first. While
+/// the sheet is open, one that goes offline fades out and one that comes online fades in.
+#[component]
+fn TargetList(
+    app_state: Signal<AppState>,
+    from: String,
+    lang: UiLang,
+    disabled: bool,
+    on_pick: EventHandler<String>,
+) -> Element {
+    // Those online when the sheet opened are simply there.
+    let mut rows = use_signal({
+        let from = from.clone();
+        move || {
+            let now = app_state.peek().forward_targets(&from);
+            next_target_rows(&[], now).into_iter().map(|r| TargetRow { joined: false, ..r }).collect::<Vec<_>>()
+        }
+    });
+    use_effect({
+        let from = from.clone();
+        move || {
+            let now = app_state.read().forward_targets(&from);
+            let before = rows.peek().clone();
+            let next = next_target_rows(&before, now);
+            if next == before {
+                return;
+            }
+            for row in next.iter().filter(|r| r.leaving && !before.iter().any(|b| b.key == r.key && b.leaving)) {
+                let key = row.key.clone();
+                spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(TARGET_FADE_MS)).await;
+                    rows.with_mut(|list| list.retain(|r| !(r.key == key && r.leaving)));
+                });
+            }
+            rows.set(next);
+        }
+    });
+    let list = rows.read().clone();
+    rsx! {
+        if list.is_empty() {
+            div { class: "body-small muted targets-empty", {tr(lang, "forward_dialog.no_device_online_now")} }
+        } else {
+            div { class: "forward-list targets",
+                for row in list {
+                    button {
+                        key: "{row.key}",
+                        class: if row.leaving {
+                            "forward-target leaving"
+                        } else if row.joined {
+                            "forward-target joined"
+                        } else {
+                            "forward-target"
+                        },
+                        "data-forward-to": "{row.key}",
+                        disabled: disabled || row.leaving,
+                        onclick: {
+                            let key = row.key.clone();
+                            move |_| on_pick.call(key.clone())
+                        },
+                        span { class: "forward-icon",
+                            Icon { name: device_icon(row.kind), size: 22 }
+                            if !row.leaving {
+                                span { class: "online-dot" }
+                            }
+                        }
+                        span { class: "forward-text",
+                            span { class: "forward-name", dir: "auto", "{row.alias}" }
+                            if row.key == from {
+                                span { class: "forward-hint", {tr(lang, "forward_dialog.this_chat")} }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Looks for devices on the network again, beside a Forward sheet's devices: those it finds
+/// join the list as they answer. It turns while it looks.
+#[component]
+fn ScanButton(app_state: Signal<AppState>, lang: UiLang) -> Element {
+    let scanning = app_state.read().scanning;
+    rsx! {
+        button {
+            class: if scanning { "icon-btn scan-btn spinning" } else { "icon-btn scan-btn" },
+            title: tr(lang, "device_list.scan"),
+            "aria-label": tr(lang, "device_list.scan"),
+            "data-scan": "1",
+            onclick: move |_| {
+                if !app_state.peek().scanning {
+                    start_network_scan(app_state);
+                }
+            },
+            Icon { name: Ic::Sync, size: 20 }
         }
     }
 }
@@ -6521,6 +6662,21 @@ fn forward_line(part: &PickedPart, here: Option<&HashSet<PathBuf>>, home: Option
     }
     match &part.kind {
         PartKind::Text => ok(lang.t("forward_picked.text").to_owned()),
+        PartKind::Kept { origin, depth } => {
+            // A file's place is shown where it has a path; an Android item has none to show.
+            let mut state = lang.t("forward_picked.on_this_device").to_owned();
+            let path = Path::new(origin);
+            if path.is_absolute() {
+                if let Some(place) = saved_place(path, *depth, home) {
+                    state = format!("{state} · {place}");
+                }
+            }
+            match here.map(|here| here.contains(path)) {
+                Some(false) => left_out("forward_picked.gone_left_out"),
+                Some(true) => ok(state),
+                None => PartLine { mark: None, ..ok(state) },
+            }
+        }
         PartKind::Saved { path, depth, .. } => {
             let mut state = lang.t("forward_picked.on_this_device").to_owned();
             if let Some(place) = saved_place(path, *depth, home) {
@@ -6545,6 +6701,7 @@ fn use_still_here(app_state: Signal<AppState>, parts: &[PickedPart]) -> Signal<O
         .iter()
         .filter_map(|p| match &p.kind {
             PartKind::Saved { path, .. } => Some(path.clone()),
+            PartKind::Kept { origin, .. } => Some(PathBuf::from(origin)),
             _ => None,
         })
         .collect();
@@ -6574,7 +6731,6 @@ fn ForwardPickedDialog(
     // What the messages held when the sheet opened.
     let parts = use_hook(|| app_state.peek().picked_parts(&ids));
     let here = use_still_here(app_state, &parts);
-    let targets = app_state.read().forward_targets(&from);
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let lines: Vec<PartLine> =
         parts.iter().map(|p| forward_line(p, here.read().as_ref(), home.as_deref(), lang)).collect();
@@ -6601,34 +6757,21 @@ fn ForwardPickedDialog(
                         PartRow { key: "{n}", line }
                     }
                 }
-                div { class: "part-section", {tr(lang, "forward_picked.send_to")} }
-                if targets.is_empty() {
-                    div { class: "body-small muted",
-                        {tr(lang, "forward_dialog.no_other_device_is_nearby_now")}
-                    }
-                } else {
-                    div { class: "forward-list targets",
-                        for (key, alias, kind) in targets {
-                            button {
-                                key: "{key}",
-                                class: "forward-target",
-                                "data-forward-to": "{key}",
-                                disabled: goes == 0,
-                                onclick: {
-                                    let key = key.clone();
-                                    let ids = ids.clone();
-                                    move |_| {
-                                        open.set(false);
-                                        picked.set(None);
-                                        crate::actions::forward_many(app_state, &ids, key.clone());
-                                        open_chat(app_state, key.clone());
-                                    }
-                                },
-                                span { class: "forward-icon", Icon { name: device_icon(kind), size: 22 } }
-                                span { class: "forward-name", dir: "auto", "{alias}" }
-                            }
-                        }
-                    }
+                div { class: "part-section",
+                    span { {tr(lang, "forward_picked.send_to")} }
+                    ScanButton { app_state, lang }
+                }
+                TargetList {
+                    app_state,
+                    from: from.clone(),
+                    lang,
+                    disabled: goes == 0,
+                    on_pick: move |key: String| {
+                        open.set(false);
+                        picked.set(None);
+                        crate::actions::forward_many(app_state, &ids, key.clone());
+                        open_chat(app_state, key);
+                    },
                 }
                 div { class: "dialog-actions",
                     button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.cancel")} }
@@ -6681,7 +6824,7 @@ fn DeletePickedDialog(
     let here = use_still_here(app_state, &parts);
     let mut ticked = use_signal(HashSet::<PathBuf>::new);
     let home = std::env::var_os("HOME").map(PathBuf::from);
-    let sent_any = parts.iter().any(|p| matches!(p.kind, PartKind::Sent { .. }));
+    let sent_any = parts.iter().any(|p| matches!(p.kind, PartKind::Sent { .. } | PartKind::Kept { .. }));
     // The received files: where, how deep, their line, and whether they are still here.
     let saved: Vec<(PathBuf, usize, u64, PartLine, bool)> = parts
         .iter()
@@ -6868,6 +7011,35 @@ fn first_chars(text: &str, n: usize) -> String {
 mod tests {
     use super::*;
 
+    /// While a Forward sheet is open, a device that comes online is marked to fade in; one that
+    /// goes offline stays where it was, marked to fade out; one that comes back fades in again.
+    #[test]
+    fn forward_rows_fade_devices_in_and_out_where_they_are() {
+        let t = |key: &str| (key.to_string(), key.to_uppercase(), None);
+        let shown = |rows: &[TargetRow]| -> Vec<String> {
+            rows.iter()
+                .map(|r| format!("{}{}", r.key, if r.leaving { "-" } else if r.joined { "+" } else { "" }))
+                .collect()
+        };
+        let open: Vec<TargetRow> = next_target_rows(&[], vec![t("mac"), t("phone"), t("tab")])
+            .into_iter()
+            .map(|r| TargetRow { joined: false, ..r })
+            .collect();
+        assert_eq!(shown(&open), ["mac", "phone", "tab"]);
+        // The phone goes offline: it keeps its place while it fades out.
+        let left = next_target_rows(&open, vec![t("mac"), t("tab")]);
+        assert_eq!(shown(&left), ["mac", "phone-", "tab"]);
+        // A pc comes online meanwhile; the phone fading out keeps the place it had.
+        let came = next_target_rows(&left, vec![t("mac"), t("pc"), t("tab")]);
+        assert_eq!(shown(&came), ["mac", "phone-", "pc+", "tab"]);
+        // Its fade over, the phone is gone; then it comes back and fades in again.
+        let gone: Vec<TargetRow> = came.into_iter().filter(|r| !r.leaving).collect();
+        let back = next_target_rows(&gone, vec![t("mac"), t("pc"), t("phone"), t("tab")]);
+        assert_eq!(shown(&back), ["mac", "pc+", "phone+", "tab"]);
+        // Nothing changed: the same rows.
+        assert_eq!(next_target_rows(&back, vec![t("mac"), t("pc"), t("phone"), t("tab")]), back);
+    }
+
     /// Devices on the network come first, the latest chat first among them; then the rest.
     /// Reconnect leaves a row a few minutes after the link dropped, and stays in the chat.
     #[test]
@@ -6900,6 +7072,7 @@ mod tests {
         }
         st.favorites.insert("mac".into(), device("Mac"));
         let file = |moved: u64| TransferFile {
+            origin: None,
             id: "f".into(),
             name: "a.mp4".into(),
             size: 4 * 1024 * 1024,
@@ -6971,19 +7144,20 @@ mod tests {
             hosted: true,
             created: wall - ago,
         };
-        // The Mac, off the network, has the latest chat; the tablet's link dropped 4 min ago.
+        // The Mac, off the network, has the latest chat, and comes first: a device on the network
+        // keeps its place by its own latest; the tablet's link dropped 4 min ago.
         st.link_events =
             vec![event("tab", false, 4 * 60), event("phone", true, 100), event("old-mac", false, 10)];
 
         let rows = device_rows(&st, Instant::now(), wall);
         let order: Vec<&str> = rows.iter().map(|r| r.key.as_str()).collect();
-        assert_eq!(order, ["phone", "tab", "old-mac"]);
+        assert_eq!(order, ["old-mac", "phone", "tab"]);
         let reconnect = |key: &str| rows.iter().find(|r| r.key == key).unwrap().reconnect;
         assert_eq!(reconnect("old-mac"), Some(true), "a link that just dropped is offered again");
         assert_eq!(reconnect("tab"), None, "minutes later the list lets it go");
         assert!(st.reconnect_offer("tab").is_some(), "the chat still offers it");
 
-        // A pinned chat comes before the devices on the network, the latest pinned first.
+        // A pinned chat comes before the rest, the latest pinned first.
         st.pinned = vec!["old-mac".into(), "tab".into()];
         let order: Vec<String> = device_rows(&st, Instant::now(), wall).into_iter().map(|r| r.key).collect();
         assert_eq!(order, ["old-mac", "tab", "phone"]);
@@ -7255,6 +7429,7 @@ mod tests {
 
     fn tree_file(id: &str, name: &str, size: u64, saved: Option<&str>) -> TransferFile {
         TransferFile {
+            origin: None,
             id: id.into(),
             name: name.into(),
             size,
@@ -7397,6 +7572,7 @@ mod tests {
     fn a_received_file_says_where_it_was_saved() {
         let home = Path::new("/Users/me");
         let file = |name: &str, saved: Option<&str>| TransferFile {
+            origin: None,
             id: name.into(),
             name: name.into(),
             size: 1,
@@ -7435,6 +7611,7 @@ mod tests {
     fn a_request_bigger_than_the_free_space_offers_what_fits() {
         const GB: u64 = 1_000_000_000;
         let file = |id: &str, size: u64| TransferFile {
+            origin: None,
             id: id.into(),
             name: format!("{id}.mp4"),
             size,

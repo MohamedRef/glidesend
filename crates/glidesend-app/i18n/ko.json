@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "기기에 연결하지 못했습니다. 상대 기기에서 GlideSend가 열려 있고 같은 Wi-Fi에 연결되어 있는지 확인하세요.",
   "actions.not_delivered_detail": "전달되지 않음: {detail}",
-  "actions.some_files_no_longer_where_saved": "파일 {missing}개가 저장된 위치에 없어 나머지만 보냈습니다",
   "actions.the_connection_to_the_device_broke": "기기와의 연결이 끊어졌습니다. 다시 시도하세요.",
   "actions.the_connection_was_lost_nothing_could": "연결이 끊어졌습니다: 2분 동안 아무것도 보내지 못했습니다. 다시 시도하세요.",
   "actions.the_other_device_is_busy_with": "상대 기기가 다른 전송을 처리하고 있습니다. 잠시 후 다시 시도하세요.",
@@ -281,7 +280,6 @@
     "one": "{count} 개의 텍스트",
     "other": "{count} 개의 텍스트"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "지금 근처에 다른 기기가 없습니다. 같은 네트워크에서 수신을 켠 기기가 여기에 표시됩니다.",
   "forward_picked.text": "텍스트",
   "join_error_text.couldnt_find_the_other_phones_network": "다른 휴대전화의 네트워크를 찾지 못했습니다. 휴대전화를 가까이 두고 상대 휴대전화에서 고속 모드가 켜져 있는지 확인한 후 다시 스캔하세요.",
   "join_error_text.couldnt_join_the_network_error_code": "네트워크에 연결하지 못했습니다(오류 {code}). 다시 시도하세요.",

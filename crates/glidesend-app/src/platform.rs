@@ -192,30 +192,108 @@ pub fn prepare_notifications() {
     mac_alerts::ask();
 }
 
-/// Shows `note` about the device `peer`, whose chat a tap on it opens. With `popup` it comes on
-/// screen with a sound; without, it goes quietly to the notification list. False where it could
-/// not go out, or (Android) where the app was in front after all.
-pub fn notify(note: &crate::notice::Shown, peer: &str, popup: bool) -> bool {
+/// Whether the Android item `item` (`content://…`), where a sent file was picked, can still be
+/// opened. False elsewhere: only Android has such items. Blocks.
+pub fn kept_item_here(item: &str) -> bool {
     #[cfg(target_os = "android")]
     {
-        // What Notifier.kt reads: "expand" lets the body open up, "popup" picks the loud channel.
+        call_activity_strings("glideSendKeptHere", &[item]).as_deref() == Some("yes")
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = item;
+        false
+    }
+}
+
+/// Opens the Android item `item` again, where a sent file was picked: its descriptor, size and
+/// type. `None` where it is gone or no longer open to the app. Blocks.
+#[cfg(target_os = "android")]
+pub fn open_kept_item(item: &str) -> Option<(std::os::fd::OwnedFd, u64, String)> {
+    use std::os::fd::FromRawFd;
+    let answer = call_activity_strings("glideSendKeptOpen", &[item])?;
+    let mut parts = answer.splitn(3, '\t');
+    let fd: i32 = parts.next()?.parse().ok()?;
+    let size: u64 = parts.next()?.parse().ok()?;
+    let mime = parts.next().unwrap_or("application/octet-stream").to_owned();
+    if fd < 0 {
+        return None;
+    }
+    // SAFETY: KeptFiles.kt detached this descriptor for us (`detachFd`); nothing else owns it.
+    Some((unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) }, size, mime))
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn open_kept_item(item: &str) -> Option<(std::os::fd::OwnedFd, u64, String)> {
+    let _ = item;
+    None
+}
+
+/// Accept and Decline under a request's notification, in the app's language. They answer it
+/// where the notification is: the app is not opened or brought forward.
+pub struct AnswerButtons<'a> {
+    pub request: u64,
+    pub accept: &'a str,
+    pub decline: &'a str,
+}
+
+/// Shows `note` about the device `peer`, whose chat a tap on it opens. With `popup` it comes on
+/// screen with a sound; without, it goes quietly to the notification list. `buttons` answer a
+/// request from it. False where it could not go out, or (Android) where the app was in front
+/// after all.
+pub fn notify(
+    note: &crate::notice::Shown,
+    peer: &str,
+    popup: bool,
+    buttons: Option<AnswerButtons<'_>>,
+) -> bool {
+    #[cfg(target_os = "android")]
+    {
+        // What Notifier.kt reads: "expand" lets the body open up, "popup" picks the loud channel;
+        // the buttons go as "<request>\n<accept>\n<decline>", empty for none.
         let how = [(note.expand, "expand"), (popup, "popup")]
             .iter()
             .filter(|(on, _)| *on)
             .map(|(_, word)| *word)
             .collect::<Vec<_>>()
             .join(",");
-        call_activity_strings("glideSendNotify", &[&note.title, &note.body, peer, &how]).as_deref()
+        let answer = buttons
+            .map(|b| format!("{}\n{}\n{}", b.request, b.accept, b.decline))
+            .unwrap_or_default();
+        call_activity_strings("glideSendNotify", &[&note.title, &note.body, peer, &how, &answer])
+            .as_deref()
             == Some("ok")
     }
     #[cfg(target_os = "macos")]
     {
-        mac_alerts::post(&note.title, &note.body, peer, popup)
+        mac_alerts::post(&note.title, &note.body, peer, popup, buttons)
     }
     #[cfg(not(any(target_os = "android", target_os = "macos")))]
     {
-        let _ = (note, peer, popup);
+        let _ = (note, peer, popup, buttons);
         false
+    }
+}
+
+/// Requests answered with a notification's own Accept or Decline, not yet passed to the app.
+static NOTICE_ANSWERS: std::sync::Mutex<Vec<(u64, bool)>> = std::sync::Mutex::new(Vec::new());
+static NOTICE_ANSWER_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
+#[cfg_attr(not(any(target_os = "android", target_os = "macos")), allow(dead_code))]
+fn answer_from_notice(request: u64, accept: bool) {
+    NOTICE_ANSWERS.lock().unwrap_or_else(|e| e.into_inner()).push((request, accept));
+    NOTICE_ANSWER_WAKE.notify_one();
+}
+
+/// The next requests answered from their notification: (request, accepted).
+pub async fn notice_answers() -> Vec<(u64, bool)> {
+    loop {
+        let taken = std::mem::take(&mut *NOTICE_ANSWERS.lock().unwrap_or_else(|e| e.into_inner()));
+        if !taken.is_empty() {
+            return taken;
+        }
+        NOTICE_ANSWER_WAKE.notified().await;
     }
 }
 
@@ -319,13 +397,16 @@ mod mac_alerts {
     use objc2::rc::Retained;
     use objc2::runtime::{Bool, NSObject, NSObjectProtocol, ProtocolObject};
     use objc2::{define_class, msg_send, AllocAnyThread};
-    use objc2_foundation::{NSBundle, NSError, NSString};
+    use objc2_foundation::{NSArray, NSBundle, NSError, NSSet, NSString};
     use objc2_user_notifications::{
-        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationInterruptionLevel,
-        UNNotificationRequest, UNNotificationResponse, UNNotificationSound, UNUserNotificationCenter,
+        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationAction,
+        UNNotificationActionOptions, UNNotificationCategory, UNNotificationCategoryOptions,
+        UNNotificationDefaultActionIdentifier, UNNotificationInterruptionLevel, UNNotificationRequest,
+        UNNotificationResponse, UNNotificationSound, UNUserNotificationCenter,
         UNUserNotificationCenterDelegate,
     };
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::Mutex;
 
     static ASKED: AtomicBool = AtomicBool::new(false);
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
@@ -333,9 +414,28 @@ mod mac_alerts {
     /// What comes before the device key in a notification's identifier.
     const ID_PREFIX: &str = "glidesend-";
 
-    /// The device a notification is about, from its identifier ("glidesend-<n>#<key>").
-    pub(super) fn peer_of(id: &str) -> Option<&str> {
-        id.strip_prefix(ID_PREFIX)?.split_once('#').map(|(_, peer)| peer).filter(|p| !p.is_empty())
+    /// A request's notifications, with Accept and Decline under them, and those buttons' own
+    /// identifiers.
+    const REQUEST_CATEGORY: &str = "glidesend-request";
+    const ACCEPT: &str = "accept";
+    const DECLINE: &str = "decline";
+
+    /// The labels the request buttons were set up with ("accept\ndecline"), set again only
+    /// when the language changes.
+    static BUTTON_LABELS: Mutex<String> = Mutex::new(String::new());
+
+    /// What a notification's identifier says ("glidesend-<pid>-<n>[-r<request>]#<key>"): the
+    /// device it is about, and the request its buttons answer. That is kept only for this run
+    /// (`pid`): a request number of an earlier run names nothing now.
+    pub(super) fn parse_id(id: &str, pid: u32) -> Option<(&str, Option<u64>)> {
+        let (head, peer) = id.strip_prefix(ID_PREFIX)?.split_once('#')?;
+        if peer.is_empty() {
+            return None;
+        }
+        let mut parts = head.split('-');
+        let this_run = parts.next().and_then(|p| p.parse::<u32>().ok()) == Some(pid);
+        let request = parts.nth(1).and_then(|r| r.strip_prefix('r')?.parse().ok()).filter(|_| this_run);
+        Some((peer, request))
     }
 
     define_class!(
@@ -355,8 +455,19 @@ mod mac_alerts {
                 completion_handler: &block2::DynBlock<dyn Fn()>,
             ) {
                 let id = response.notification().request().identifier().to_string();
-                if let Some(peer) = peer_of(&id) {
-                    super::request_chat(peer.to_string());
+                let action = response.actionIdentifier().to_string();
+                // SAFETY: a constant string of the framework, there for as long as the app.
+                let tapped = action == unsafe { UNNotificationDefaultActionIdentifier }.to_string();
+                match parse_id(&id, std::process::id()) {
+                    // A tap on the notification itself: the app comes forward on that chat.
+                    Some((peer, _)) if tapped => super::request_chat(peer.to_string()),
+                    // Accept or Decline: answered here, and the app stays where it is (these
+                    // buttons are not set to open it).
+                    Some((_, Some(request))) if action == ACCEPT || action == DECLINE => {
+                        tracing::info!(accept = action == ACCEPT, "notification: a request answered there");
+                        super::answer_from_notice(request, action == ACCEPT);
+                    }
+                    _ => {}
                 }
                 completion_handler.call(());
             }
@@ -373,10 +484,13 @@ mod mac_alerts {
 
     #[cfg(test)]
     #[test]
-    fn a_notification_names_its_device_in_its_identifier() {
-        assert_eq!(peer_of("glidesend-12-3#ab:cd"), Some("ab:cd"));
-        assert_eq!(peer_of("glidesend-12-3#"), None);
-        assert_eq!(peer_of("other-12-3#ab"), None);
+    fn a_notification_names_its_device_and_request_in_its_identifier() {
+        assert_eq!(parse_id("glidesend-12-3#ab:cd", 12), Some(("ab:cd", None)));
+        assert_eq!(parse_id("glidesend-12-3-r40#ab#cd", 12), Some(("ab#cd", Some(40))));
+        // A request of an earlier run: its chat still opens, its number names nothing now.
+        assert_eq!(parse_id("glidesend-12-3-r40#ab", 13), Some(("ab", None)));
+        assert_eq!(parse_id("glidesend-12-3#", 12), None);
+        assert_eq!(parse_id("other-12-3#ab", 12), None);
     }
 
     pub fn listen_for_taps() {
@@ -406,7 +520,43 @@ mod mac_alerts {
         );
     }
 
-    pub fn post(title: &str, body: &str, peer: &str, popup: bool) -> bool {
+    /// Sets up Accept and Decline for a request's notifications, in the app's language. Accept
+    /// asks to unlock the Mac first; neither brings the app forward.
+    fn set_request_buttons(accept: &str, decline: &str) {
+        let labels = format!("{accept}\n{decline}");
+        let mut set = BUTTON_LABELS.lock().unwrap_or_else(|e| e.into_inner());
+        if *set == labels {
+            return;
+        }
+        let action = |id: &str, label: &str, options| {
+            UNNotificationAction::actionWithIdentifier_title_options(
+                &NSString::from_str(id),
+                &NSString::from_str(label),
+                options,
+            )
+        };
+        let actions = NSArray::from_retained_slice(&[
+            action(ACCEPT, accept, UNNotificationActionOptions::AuthenticationRequired),
+            action(DECLINE, decline, UNNotificationActionOptions::empty()),
+        ]);
+        let category = UNNotificationCategory::categoryWithIdentifier_actions_intentIdentifiers_options(
+            &NSString::from_str(REQUEST_CATEGORY),
+            &actions,
+            &NSArray::new(),
+            UNNotificationCategoryOptions::empty(),
+        );
+        UNUserNotificationCenter::currentNotificationCenter()
+            .setNotificationCategories(&NSSet::from_retained_slice(&[category]));
+        *set = labels;
+    }
+
+    pub fn post(
+        title: &str,
+        body: &str,
+        peer: &str,
+        popup: bool,
+        buttons: Option<super::AnswerButtons<'_>>,
+    ) -> bool {
         if !in_bundle() {
             return false;
         }
@@ -424,8 +574,19 @@ mod mac_alerts {
         }
         // Grouped by device in Notification Centre.
         content.setThreadIdentifier(&NSString::from_str(peer));
-        let id =
-            format!("{ID_PREFIX}{}-{}#{peer}", std::process::id(), NEXT_ID.fetch_add(1, Ordering::Relaxed));
+        let answers = match buttons {
+            Some(b) => {
+                set_request_buttons(b.accept, b.decline);
+                content.setCategoryIdentifier(&NSString::from_str(REQUEST_CATEGORY));
+                format!("-r{}", b.request)
+            }
+            None => String::new(),
+        };
+        let id = format!(
+            "{ID_PREFIX}{}-{}{answers}#{peer}",
+            std::process::id(),
+            NEXT_ID.fetch_add(1, Ordering::Relaxed)
+        );
         let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
             &NSString::from_str(&id),
             &content,
@@ -527,6 +688,12 @@ fn enqueue_from_jni(file: QueuedFile) {
 #[cfg(target_os = "android")]
 fn finish_batch(from_picker: bool) {
     if let Ok(mut guard) = hub().lock() {
+        let count = guard.pending.len();
+        if count > 0 {
+            let kept = guard.pending.iter().filter(|f| f.origin.is_some()).count();
+            let how = if from_picker { "picked" } else { "shared by another app" };
+            tracing::info!("{count} file(s) {how}, {kept} kept open to forward later");
+        }
         let batch = PickedBatch { from_picker, files: std::mem::take(&mut guard.pending), paths: Vec::new() };
         deliver(&mut guard, batch);
     }
@@ -1820,6 +1987,22 @@ pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeBeforeExit<'local>(
     save_pref(&resolve_private_config_dir(), "receive", "off");
 }
 
+/// Accept or Decline under a request's notification: the request is answered, the app stays
+/// where it is.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeAnswerRequest<'local>(
+    _env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    request: jni::sys::jlong,
+    accept: jni::sys::jboolean,
+) {
+    tracing::info!(accept = accept != 0, "notification: a request answered there");
+    if let Ok(request) = u64::try_from(request) {
+        answer_from_notice(request, accept != 0);
+    }
+}
+
 /// A tap on one of GlideSend's notifications opened the app: the chat with `peer` opens.
 #[cfg(target_os = "android")]
 #[no_mangle]
@@ -1887,6 +2070,7 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnMedia
     display_name: jni::objects::JString<'local>,
     size_bytes: jni::sys::jlong,
     mime_type: jni::objects::JString<'local>,
+    origin: jni::objects::JString<'local>,
 ) {
     use std::os::fd::{FromRawFd, OwnedFd};
     use std::sync::Arc;
@@ -1904,8 +2088,25 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnMedia
         env.get_string(&mime_type).map(Into::into).unwrap_or_else(|_| "application/octet-stream".to_string());
     let size = u64::try_from(size_bytes).unwrap_or(0);
 
+    // Where it was picked, when the app keeps that open: forwarded from there after a restart.
+    let origin: String = env.get_string(&origin).map(Into::into).unwrap_or_default();
+
     let source = FileSource::AndroidFd { fd: Arc::new(owned_fd), display_name: name, size, mime_type: mime };
-    enqueue_from_jni(QueuedFile::new(source));
+    let file = QueuedFile::new(source);
+    enqueue_from_jni(if origin.is_empty() { file } else { file.with_origin(origin) });
+}
+
+/// A line from the picker for the log (why a picked item was not kept open, say).
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeNote<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    text: jni::objects::JString<'local>,
+) {
+    if let Ok(text) = env.get_string(&text) {
+        tracing::info!("picker: {}", String::from(text));
+    }
 }
 
 #[cfg(target_os = "android")]

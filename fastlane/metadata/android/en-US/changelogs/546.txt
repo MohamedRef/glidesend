@@ -1,0 +1,2 @@
+• Files you send can be forwarded later, even after GlideSend restarts: it remembers where each one was picked (on Android, the latest 200). Files sent before this version, or shared into GlideSend from another app, still can't be.
+• Forward opens whenever messages are picked, and says why a file can't go.

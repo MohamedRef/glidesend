@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "சாதனத்தை அணுக முடியவில்லை. அதில் GlideSend திறந்திருப்பதையும் அது அதே Wi-Fi இல் இருப்பதையும் உறுதிசெய்யவும்.",
   "actions.not_delivered_detail": "சென்றடையவில்லை: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} கோப்பு(கள்) சேமித்த இடத்தில் இப்போது இல்லை; மீதமுள்ளவை அனுப்பப்பட்டன",
   "actions.the_connection_to_the_device_broke": "சாதனத்துடனான இணைப்பு துண்டிக்கப்பட்டது. மீண்டும் முயலவும்.",
   "actions.the_connection_was_lost_nothing_could": "இணைப்பு துண்டிக்கப்பட்டது: 2 நிமிடங்களாக எதையும் அனுப்ப முடியவில்லை. மீண்டும் முயலவும்.",
   "actions.the_other_device_is_busy_with": "மற்ற சாதனம் வேறொரு பரிமாற்றத்தில் உள்ளது. சிறிது நேரத்தில் மீண்டும் முயலவும்.",
@@ -281,7 +280,6 @@
     "one": "{count} உரை",
     "other": "{count} உரைகள்"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "இப்போது அருகில் வேறு சாதனம் எதுவும் இல்லை. சாதனங்கள் அதே நெட்வொர்க்கில் இருந்து, அவற்றில் பெறுதல் இயக்கத்தில் இருந்தால் இங்கே காட்டப்படும்.",
   "forward_picked.text": "உரை",
   "join_error_text.couldnt_find_the_other_phones_network": "மற்ற மொபைலின் நெட்வொர்க் கிடைக்கவில்லை. மொபைல்களை அருகருகே வைத்து, அதில் வேகப் பயன்முறையை இயக்கத்தில் வைத்து, மீண்டும் ஸ்கேன் செய்யவும்.",
   "join_error_text.couldnt_join_the_network_error_code": "நெட்வொர்க்கில் சேர முடியவில்லை (பிழை {code}). மீண்டும் முயலவும்.",

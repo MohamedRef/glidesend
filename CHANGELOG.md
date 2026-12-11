@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.5.49 (2026-12-10)
+
+### Changed
+
+- **The device list is ordered by the latest exchange** (a send, a receive, a Fast Mode link):
+  devices on the network no longer jump to the top; each keeps its place, marked by its green
+  dot. Requests and transfers under way, and pinned chats, still come first.
+- **GlideSend opens on the Online chip.** The chip picked stays until the app closes. In the
+  first seconds, while devices are still being found, an empty Online list says it is looking.
+
+## 0.5.48 (2026-12-10)
+
+### Fixed
+
+- **A finished send keeps its files open to forward** while the app runs, instead of letting go
+  of them as it ended: files shared in from another app, which Android opens to GlideSend only
+  until it stops, can be forwarded right after they were sent. The latest 300 sent files stay
+  open; older sends let go of theirs.
+
+## 0.5.47 (2026-12-10)
+
+### Fixed
+
+- **A sent file that this device had received goes on from its own copy.** When Android does
+  not keep a pick open (a file shared in from another app, or a refused grant), the send records
+  where this device saved the received file of the same name and size; older sends get it when
+  the history loads. Forward opens it there, through the picked save folder on Android.
+
+### Added
+
+- **The log notes each pick:** how many files came, how many were kept open to forward later,
+  and the reason Android gave for any it did not keep.
+
+## 0.5.46 (2026-12-10)
+
+### Added
+
+- **Sent files can be forwarded after a restart.** The history keeps where each sent file was
+  picked: its path on a computer; on Android, the picked item, which GlideSend asks Android to
+  keep open to it (the latest 200 files, so the save folder's own permission is never pushed
+  out of Android's limit). Forward opens it there again, or says it is no longer on this
+  device. Files shared into GlideSend from another app are open to it only until it stops, and
+  files sent before this version have no place kept: those still say they cannot be sent again.
+
+### Changed
+
+- **Forward opens whenever messages are picked**, also when none of them can go: its sheet says
+  why for each file.
+
+## 0.5.45 (2026-12-10)
+
+### Changed
+
+- **The devices below one that leaves Forward slide up into its place** with their own easing,
+  once it has faded out, the gap between rows included, so nothing jumps when it goes. One that
+  comes online opens its place first, pushing those below down, then fades in.
+
+## 0.5.44 (2026-12-10)
+
+### Changed
+
+- **Forward shows that its devices are online**: each has the device list's green dot, and a
+  refresh button beside "Send to" (beside the title for a single message) looks for devices
+  again. With none online it says so, instead of "No other device is nearby".
+- **Devices fade in and out of an open Forward sheet.** One that goes offline fades out where
+  it is, then its row closes up; one that comes online opens its row and fades in. With reduced
+  motion they simply appear and go.
+
+## 0.5.43 (2026-12-10)
+
+### Added
+
+- **Accept and Decline on a request's notification**, on a Mac and on Android. The request is
+  answered right there, and GlideSend is not opened or brought forward. Accept asks to unlock
+  the device first. A request too big for the free space has no buttons: a tap opens its card,
+  which offers what fits. A tap on the notification itself still opens that chat.
+
+### Fixed
+
+- **Forward lists the chat's own device.** It was left out, so forwarding in the chat with the
+  only device online said no device was nearby. It now comes first, marked "This chat".
+
 ## 0.5.42 (2026-12-10)
 
 ### Added

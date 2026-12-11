@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Das Gerät ist nicht erreichbar. Achte darauf, dass GlideSend dort geöffnet ist und das Gerät im selben Wi-Fi ist.",
   "actions.not_delivered_detail": "Nicht zugestellt: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} Datei(en) nicht mehr am Speicherort; der Rest wurde gesendet",
   "actions.the_connection_to_the_device_broke": "Die Verbindung zum Gerät ist abgebrochen. Versuche es noch einmal.",
   "actions.the_connection_was_lost_nothing_could": "Die Verbindung ist verloren gegangen: 2 Minuten lang konnte nichts gesendet werden. Versuche es noch einmal.",
   "actions.the_other_device_is_busy_with": "Das andere Gerät ist mit einer anderen Übertragung beschäftigt. Versuche es gleich noch einmal.",
@@ -281,7 +280,6 @@
     "one": "{count} Text",
     "other": "{count} Texte"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Gerade ist kein anderes Gerät in der Nähe. Geräte erscheinen hier, sobald sie im selben Netzwerk sind und Empfang an ist.",
   "forward_picked.text": "Text",
   "join_error_text.couldnt_find_the_other_phones_network": "Das Netzwerk des anderen Smartphones wurde nicht gefunden. Halte die Smartphones nah beieinander, lass dort den Schnellmodus an und scanne erneut.",
   "join_error_text.couldnt_join_the_network_error_code": "Beitritt zum Netzwerk fehlgeschlagen (Fehler {code}). Versuche es noch einmal.",

@@ -4357,3 +4357,138 @@ button.part-row:disabled {
   border-radius: 1px;
   background: currentColor;
 }
+
+/* Forward: the device the chat is with, first, says so under its name. */
+.forward-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.forward-text .forward-name {
+  max-width: 100%;
+}
+
+.forward-hint {
+  font-size: 12.5px;
+  color: var(--on-surface-variant);
+}
+
+/* Forward: the devices listed are those online now, each with the list's green dot, and a
+   button beside "Send to" looks for devices again. */
+.forward-icon {
+  position: relative;
+}
+
+.forward-icon .online-dot {
+  border-color: var(--surface-container-high);
+}
+
+.forward-head-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.forward-head-row .dialog-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.part-section .scan-btn {
+  margin-inline-start: auto;
+}
+
+.scan-btn {
+  flex: none;
+  color: var(--primary);
+}
+
+/* While a Forward sheet is open, a device that comes online fades in as its row opens, and one
+   that goes offline fades out, then its row closes up (TARGET_FADE_MS in ui.rs). */
+.forward-target.joined {
+  overflow: hidden;
+  animation: target-in 420ms linear backwards;
+}
+
+.forward-target.leaving {
+  overflow: hidden;
+  cursor: default;
+  animation: target-out 460ms linear forwards;
+}
+
+.targets-empty {
+  animation: target-note-in 300ms ease-out backwards;
+}
+
+@keyframes target-in {
+  /* The row opens first, pushing those below down smoothly, then the device fades in. */
+  0% {
+    opacity: 0;
+    max-height: 0;
+    padding-block: 0;
+    margin-block-end: -2px;
+    transform: translateY(-6px) scale(0.97);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  45% {
+    opacity: 0;
+    max-height: 72px;
+    padding-block: 8px;
+    margin-block-end: 0;
+    transform: translateY(-6px) scale(0.97);
+    animation-timing-function: cubic-bezier(0, 0, 0, 1);
+  }
+  100% {
+    opacity: 1;
+    max-height: 72px;
+    padding-block: 8px;
+    margin-block-end: 0;
+    transform: none;
+  }
+}
+
+@keyframes target-out {
+  /* The device fades out first; then its row closes, and those below slide up into its place,
+     the gap between rows (2px, .forward-list) included, so nothing jumps when it goes. */
+  0% {
+    opacity: 1;
+    max-height: 72px;
+    padding-block: 8px;
+    margin-block-end: 0;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+  }
+  50% {
+    opacity: 0;
+    max-height: 72px;
+    padding-block: 8px;
+    margin-block-end: 0;
+    transform: scale(0.97);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    opacity: 0;
+    max-height: 0;
+    padding-block: 0;
+    margin-block-end: -2px;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes target-note-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forward-target.joined,
+  .targets-empty {
+    animation: none;
+  }
+
+  .forward-target.leaving {
+    display: none;
+  }
+}

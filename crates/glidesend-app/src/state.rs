@@ -127,6 +127,10 @@ pub struct TransferFile {
     /// The words of a text message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// Where a sent file was picked, to open it there and send it again after the app started
+    /// again (added in 0.5.46): its path, or an Android item kept open to the app.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 
 impl TransferFile {
@@ -139,6 +143,7 @@ impl TransferFile {
             finished: false,
             saved_path: None,
             text: q.to_dto().preview,
+            origin: q.origin.clone(),
         }
     }
 
@@ -152,6 +157,7 @@ impl TransferFile {
             finished: false,
             saved_path: None,
             text: f.preview.clone().filter(|_| f.file_type.starts_with("text/")),
+            origin: None,
         }
     }
 }
@@ -230,6 +236,9 @@ pub enum ForwardItem {
     Text(String),
     /// A file this device sent, from where it was sent (while the app still holds it open).
     Sent(QueuedFile),
+    /// A file this device sent, opened again where it was picked (after the app started again),
+    /// by its name in the message (with its folders).
+    Kept { origin: String, name: String },
     /// A file saved here, by where it was saved and its name in the message (with its folders).
     Saved { path: PathBuf, name: String },
 }
@@ -254,6 +263,9 @@ pub enum PartKind {
     Text,
     /// A file this device sent; `held` while the app still has it open to send again.
     Sent { held: bool },
+    /// A file this device sent, to be opened again where it was picked (`origin`, see
+    /// [`TransferFile::origin`]), `depth` folders down in what was picked.
+    Kept { origin: String, depth: usize },
     /// A file saved here, with how many folders above it its transfer made; `whole` once all
     /// of it arrived (a part kept to go on with is deleted with its message, never sent on).
     Saved { path: PathBuf, depth: usize, whole: bool },
@@ -265,7 +277,10 @@ impl PickedPart {
     /// Whether forwarding sends it, as far as the message knows (a saved file may be gone since).
     pub fn can_go(&self) -> bool {
         self.done
-            && matches!(self.kind, PartKind::Text | PartKind::Sent { held: true } | PartKind::Saved { whole: true, .. })
+            && matches!(
+                self.kind,
+                PartKind::Text | PartKind::Sent { held: true } | PartKind::Kept { .. } | PartKind::Saved { whole: true, .. }
+            )
     }
 }
 
@@ -449,9 +464,15 @@ impl Transfer {
         }
         match self.direction {
             // Each forward is a file of its own to the server, with a new id.
-            TransferDirection::Sending => {
-                self.sources.iter().map(|q| ForwardItem::Sent(QueuedFile::new(q.source.clone()))).collect()
+            TransferDirection::Sending if !self.sources.is_empty() => {
+                self.sources.iter().map(|q| ForwardItem::Sent(q.again())).collect()
             }
+            // After the app started again: opened where each was picked, those that can be.
+            TransferDirection::Sending => self
+                .files
+                .iter()
+                .filter_map(|f| Some(ForwardItem::Kept { origin: f.origin.clone()?, name: f.name.clone() }))
+                .collect(),
             TransferDirection::Receiving => self
                 .files
                 .iter()
@@ -470,7 +491,7 @@ impl Transfer {
             && if self.is_text() {
                 true
             } else if self.direction == TransferDirection::Sending {
-                !self.sources.is_empty()
+                !self.sources.is_empty() || self.files.iter().any(|f| f.origin.is_some())
             } else {
                 self.files.iter().any(|f| f.finished && f.saved_path.is_some())
             }
@@ -680,6 +701,9 @@ pub struct AppState {
     pub leave_asked: bool,
     pub server_handle: Option<GlideSendServer>,
 }
+
+/// How many sent files finished sends keep open to forward (see [`AppState::hold_sent`]).
+const HELD_SENT_FILES: usize = 300;
 
 impl AppState {
     /// Shows the language that `lang_choice` and `system_lang` call for.
@@ -1334,7 +1358,13 @@ impl AppState {
                     parts.push(PickedPart { message: t.id, name: text.clone(), size: 0, done, kind: PartKind::Text });
                     continue;
                 } else if t.direction == TransferDirection::Sending {
-                    PartKind::Sent { held: !t.sources.is_empty() }
+                    match &f.origin {
+                        Some(origin) if t.sources.is_empty() => PartKind::Kept {
+                            origin: origin.clone(),
+                            depth: f.name.split(['/', '\\']).filter(|part| !part.is_empty()).count().saturating_sub(1),
+                        },
+                        _ => PartKind::Sent { held: !t.sources.is_empty() },
+                    }
                 } else if let Some(path) = &f.saved_path {
                     let depth = f.name.split(['/', '\\']).filter(|part| !part.is_empty()).count().saturating_sub(1);
                     PartKind::Saved { path: path.clone(), depth, whole: f.finished }
@@ -1347,15 +1377,17 @@ impl AppState {
         parts
     }
 
-    /// Devices a message can be forwarded to: those on the network now, but `from`, by name.
+    /// Devices a message can be forwarded to: every one on the network now, `from` (the chat it
+    /// is in) first, as it may want back what it sent, then the others by name.
     pub fn forward_targets(&self, from: &str) -> Vec<(String, String, Option<DeviceType>)> {
-        let mut list: Vec<(String, String, Option<DeviceType>)> = self
-            .peers
-            .iter()
-            .filter(|(key, _)| key.as_str() != from)
-            .map(|(key, p)| (key.clone(), p.alias.clone(), p.device_type))
-            .collect();
-        list.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then(a.0.cmp(&b.0)));
+        let mut list: Vec<(String, String, Option<DeviceType>)> =
+            self.peers.iter().map(|(key, p)| (key.clone(), p.alias.clone(), p.device_type)).collect();
+        list.sort_by(|a, b| {
+            (a.0 != from)
+                .cmp(&(b.0 != from))
+                .then(a.1.to_lowercase().cmp(&b.1.to_lowercase()))
+                .then(a.0.cmp(&b.0))
+        });
         list
     }
 
@@ -1521,6 +1553,58 @@ impl AppState {
                 t.unverified = s.unverified;
             }
         }
+        // Sent before their place was kept, or shared in by another app: those this device
+        // received itself go on from its own copy.
+        let found: Vec<(u64, usize, String)> = self
+            .transfers
+            .iter()
+            .filter(|t| t.direction == TransferDirection::Sending)
+            .flat_map(|t| t.files.iter().enumerate().map(move |(i, f)| (t.id, i, f)))
+            .filter(|(_, _, f)| f.origin.is_none() && f.text.is_none())
+            .filter_map(|(id, i, f)| Some((id, i, self.saved_copy(&f.name, f.size)?)))
+            .collect();
+        for (id, i, origin) in found {
+            if let Some(f) = self.transfer_mut(id).and_then(|t| t.files.get_mut(i)) {
+                f.origin = Some(origin);
+            }
+        }
+    }
+
+    /// Finished sends keep their files open, so that they can be forwarded while the app runs
+    /// (one shared in by another app is open to GlideSend only till then), the newest first, up
+    /// to [`HELD_SENT_FILES`] files; older ones let go of theirs.
+    pub fn hold_sent(&mut self) {
+        self.hold_sent_up_to(HELD_SENT_FILES);
+    }
+
+    fn hold_sent_up_to(&mut self, most: usize) {
+        let mut held = 0usize;
+        for t in self.transfers.iter_mut().rev() {
+            if t.direction != TransferDirection::Sending || t.status != TransferStatus::Done {
+                continue;
+            }
+            if held + t.sources.len() <= most {
+                held += t.sources.len();
+            } else {
+                t.sources.clear();
+            }
+        }
+    }
+
+    /// This device's own copy of a file named `name` (by its last part) of `size` bytes: where
+    /// the newest such file it received was saved. A sent file Android did not keep open to the
+    /// app goes on from there.
+    pub fn saved_copy(&self, name: &str, size: u64) -> Option<String> {
+        let last = |n: &str| n.rsplit(['/', '\\']).next().unwrap_or(n).to_owned();
+        let wanted = last(name);
+        self.transfers
+            .iter()
+            .rev()
+            .filter(|t| t.direction == TransferDirection::Receiving)
+            .flat_map(|t| t.files.iter())
+            .filter(|f| f.finished && f.text.is_none() && f.size == size && last(&f.name) == wanted)
+            .find_map(|f| f.saved_path.as_ref())
+            .map(|path| path.to_string_lossy().into_owned())
     }
 
     /// Forgets the finished transfers with one device (the files stay where they are). A device
@@ -1740,6 +1824,7 @@ mod tests {
         use super::{TransferDirection, TransferFile, TransferStatus};
         let mut st = fresh_state();
         let file = |id: &str, size: u64, transferred: u64| TransferFile {
+            origin: None,
             id: id.into(),
             name: format!("{id}.bin"),
             size,
@@ -2547,6 +2632,7 @@ mod tests {
         use std::path::PathBuf;
         use std::time::Instant;
         let file = |name: &str, size: u64, text: Option<&str>| TransferFile {
+            origin: None,
             id: name.into(),
             name: name.into(),
             size,
@@ -2622,9 +2708,10 @@ mod tests {
 
     #[test]
     fn a_finished_message_forwards_its_text_its_sent_files_or_its_saved_files() {
-        use super::{ForwardItem, TransferDirection, TransferFile, TransferStatus};
+        use super::{ForwardItem, PartKind, TransferDirection, TransferFile, TransferStatus};
         use glidesend_core::{FileSource, QueuedFile};
         let file = |name: &str, text: Option<&str>, saved: Option<&str>| TransferFile {
+            origin: None,
             id: name.into(),
             name: name.into(),
             size: 3,
@@ -2677,10 +2764,107 @@ mod tests {
         );
         assert!(st.transfer(sent).unwrap().can_forward());
 
+        // After a restart a sent file goes on from where it was picked, kept in the history: a
+        // path, or an Android item kept open to the app. One without is left out, and the sheet
+        // says so.
+        let mut picked = file("Clips/a.mp4", None, None);
+        picked.origin = Some("content://media/picker/0/a.mp4".into());
+        let restarted = st.add_transfer(
+            TransferDirection::Sending,
+            "laptop".into(),
+            vec![picked, file("shared.pdf", None, None)],
+            TransferStatus::Done,
+        );
+        assert_eq!(
+            st.forwardable(restarted),
+            [ForwardItem::Kept { origin: "content://media/picker/0/a.mp4".into(), name: "Clips/a.mp4".into() }]
+        );
+        assert!(st.transfer(restarted).unwrap().can_forward());
+        let kinds: Vec<(bool, PartKind)> =
+            st.picked_parts(&[restarted]).into_iter().map(|p| (p.can_go(), p.kind)).collect();
+        assert_eq!(
+            kinds,
+            [
+                (true, PartKind::Kept { origin: "content://media/picker/0/a.mp4".into(), depth: 1 }),
+                (false, PartKind::Sent { held: false }),
+            ]
+        );
+        // The origin is kept in the history.
+        let stored = serde_json::to_string(&st.transfer(restarted).unwrap().files[0]).unwrap();
+        assert!(stored.contains(r#""origin":"content://media/picker/0/a.mp4""#), "{stored}");
+
         // Nothing goes on before it is done.
         st.transfer_mut(received).unwrap().status = TransferStatus::Running;
         assert!(st.forwardable(received).is_empty());
         assert!(!st.transfer(received).unwrap().can_forward());
+    }
+
+    /// Finished sends keep their files open to forward, the newest first up to a number of
+    /// files; older ones let go of theirs, and those not yet done keep theirs for a retry.
+    #[test]
+    fn finished_sends_keep_their_newest_files_open_to_forward() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        use glidesend_core::{FileSource, QueuedFile};
+        let mut st = fresh_state();
+        let mut send = |count: usize, status: TransferStatus| {
+            let sources: Vec<QueuedFile> =
+                (0..count).map(|i| QueuedFile::new(FileSource::from_text_message(format!("{i}")))).collect();
+            let list = sources.iter().map(TransferFile::from_queued).collect();
+            let id = st.add_transfer(TransferDirection::Sending, "mac".into(), list, status);
+            st.transfer_mut(id).unwrap().sources = sources;
+            id
+        };
+        let old = send(2, TransferStatus::Done);
+        let failed = send(2, TransferStatus::Failed);
+        let middle = send(2, TransferStatus::Done);
+        let big = send(5, TransferStatus::Done);
+        let new = send(1, TransferStatus::Done);
+        st.hold_sent_up_to(3);
+        let held = |st: &AppState, id: u64| st.transfer(id).unwrap().sources.len();
+        assert_eq!(
+            [held(&st, new), held(&st, big), held(&st, middle), held(&st, failed), held(&st, old)],
+            [1, 0, 2, 2, 0]
+        );
+    }
+
+    /// A sent file whose place was not kept (shared in by another app, or sent before places
+    /// were kept) goes on from the copy this device received of it, found by name and size.
+    #[test]
+    fn a_sent_file_goes_on_from_the_copy_this_device_received() {
+        use super::{ForwardItem, TransferDirection, TransferFile, TransferStatus};
+        let file = |name: &str, size: u64, saved: Option<&str>| TransferFile {
+            id: name.into(),
+            name: name.into(),
+            size,
+            transferred: size,
+            finished: true,
+            saved_path: saved.map(PathBuf::from),
+            text: None,
+            origin: None,
+        };
+        let mut st = fresh_state();
+        st.add_transfer(
+            TransferDirection::Receiving,
+            "mac".into(),
+            vec![file("Builds/app.apk", 7, Some("/d/Builds/app.apk"))],
+            TransferStatus::Done,
+        );
+        let sent = |st: &mut AppState, name: &str, size: u64| {
+            st.add_transfer(TransferDirection::Sending, "mac".into(), vec![file(name, size, None)], TransferStatus::Done)
+        };
+        sent(&mut st, "app.apk", 7);
+        sent(&mut st, "app.apk", 8);
+        sent(&mut st, "notes.txt", 7);
+
+        let mut restarted = fresh_state();
+        restarted.load_history(&st.history_json());
+        let items: Vec<Vec<ForwardItem>> =
+            restarted.transfers.iter().skip(1).map(|t| t.forwardable()).collect();
+        assert_eq!(
+            items,
+            [vec![ForwardItem::Kept { origin: "/d/Builds/app.apk".into(), name: "app.apk".into() }], vec![], vec![]]
+        );
+        assert_eq!(restarted.saved_copy("x/app.apk", 7).as_deref(), Some("/d/Builds/app.apk"));
     }
 
     /// Messages picked together list every file and text with where it is: what forwarding sends
@@ -2689,6 +2873,7 @@ mod tests {
     fn picked_messages_list_each_part_with_where_it_is() {
         use super::{PartKind, TransferDirection, TransferFile, TransferStatus};
         let file = |name: &str, text: Option<&str>, saved: Option<&str>, finished: bool| TransferFile {
+            origin: None,
             id: name.into(),
             name: name.into(),
             size: 3,
@@ -2749,14 +2934,15 @@ mod tests {
     }
 
     #[test]
-    fn a_message_forwards_to_the_devices_nearby_but_its_own() {
+    fn a_message_forwards_to_the_devices_nearby_its_own_first() {
         let mut st = fresh_state();
         assert!(st.forward_targets("a").is_empty());
         st.found(device("zed", "z", 3));
         st.found(device("Alpha", "a", 1));
         st.found(device("beta", "b", 2));
-        let names: Vec<String> = st.forward_targets("a").into_iter().map(|(_, alias, _)| alias).collect();
-        assert_eq!(names, ["beta", "zed"]);
+        // Its own device on the network is offered too (found missing on the phone): first.
+        let names: Vec<String> = st.forward_targets("z").into_iter().map(|(_, alias, _)| alias).collect();
+        assert_eq!(names, ["zed", "Alpha", "beta"]);
         let keys: Vec<String> = st.forward_targets("nobody").into_iter().map(|(key, ..)| key).collect();
         assert_eq!(keys, ["a", "b", "z"]);
     }
@@ -2768,6 +2954,7 @@ mod tests {
     fn a_deleted_message_offers_only_the_files_it_received() {
         use super::{TransferDirection, TransferFile, TransferStatus};
         let file = |name: &str, size: u64, saved: Option<&str>| TransferFile {
+            origin: None,
             id: name.into(),
             name: name.into(),
             size,

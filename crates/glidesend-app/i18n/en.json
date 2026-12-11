@@ -14,7 +14,7 @@
   "actions.files_deleted_from_this_device": "{files} deleted from this device.",
   "actions.files_moved_to_the_recycle_bin": "{files} moved to the Recycle Bin.",
   "actions.files_moved_to_the_trash": "{files} moved to the Trash.",
-  "actions.files_no_longer_where_saved": "These files are no longer where they were saved",
+  "actions.files_no_longer_here": "These files are no longer on this device",
   "actions.message_deleted": "Message deleted.",
   "actions.message_deleted_then": "Message deleted.",
   "actions.messages_deleted": {
@@ -26,7 +26,10 @@
     "other": "{count} messages deleted."
   },
   "actions.not_delivered_detail": "Not delivered: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} file(s) no longer where they were saved; sent the rest",
+  "actions.some_files_no_longer_here": {
+    "one": "1 file is no longer on this device; sent the rest",
+    "other": "{count} files are no longer on this device; sent the rest"
+  },
   "actions.the_connection_to_the_device_broke": "The connection to the device broke off. Try again.",
   "actions.the_connection_was_lost_nothing_could": "The connection was lost: nothing could be sent for 2 minutes. Try again.",
   "actions.the_other_device_is_busy_with": "The other device is busy with another transfer. Try again in a moment.",
@@ -89,7 +92,6 @@
   "bubble_view.you_left_out_skipped_file_s": "You left out {skipped} file(s)",
   "chat_pick.delete_count": "Delete {count}",
   "chat_pick.forward_count": "Forward {count}",
-  "chat_pick.nothing_to_forward": "None of these can be forwarded",
   "chat_pick.select": "Select",
   "chat_pick.select_messages": "Select messages",
   "chat_placeholder.choose_a_device": "Choose a device",
@@ -350,7 +352,8 @@
     "one": "{count} text",
     "other": "{count} texts"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "No other device is nearby now. Devices show here once they are on the same network with Receive on.",
+  "forward_dialog.no_device_online_now": "No device is online now.",
+  "forward_dialog.this_chat": "This chat",
   "forward_picked.gone_left_out": "Not on this device anymore · left out",
   "forward_picked.none_can_go": "None of these can be sent from here.",
   "forward_picked.not_held_left_out": "Can't be sent again from here · left out",

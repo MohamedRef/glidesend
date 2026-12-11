@@ -20,7 +20,7 @@
   "actions.files_deleted_from_this_device": "واتمسح {files} من الجهاز.",
   "actions.files_moved_to_the_recycle_bin": "وراح {files} لسلة المهملات.",
   "actions.files_moved_to_the_trash": "وراح {files} لسلة المهملات.",
-  "actions.files_no_longer_where_saved": "الملفات دي مابقتش في المكان اللي اتحفظت فيه",
+  "actions.files_no_longer_here": "الملفات دي مابقتش على الجهاز",
   "actions.message_deleted": "اتمسحت الرسالة.",
   "actions.message_deleted_then": "اتمسحت الرسالة،",
   "actions.messages_deleted": {
@@ -38,7 +38,13 @@
     "other": "اتمسحت {count} رسالة،"
   },
   "actions.not_delivered_detail": "ماوصلش: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} ملف مابقاش في المكان اللي اتحفظ فيه، واتبعت الباقي",
+  "actions.some_files_no_longer_here": {
+    "one": "ملف مابقاش على الجهاز، واتبعت الباقي",
+    "two": "ملفين مابقوش على الجهاز، واتبعت الباقي",
+    "few": "{count} ملفات مابقتش على الجهاز، واتبعت الباقي",
+    "many": "{count} ملف مابقاش على الجهاز، واتبعت الباقي",
+    "other": "{count} ملف مابقاش على الجهاز، واتبعت الباقي"
+  },
   "actions.the_connection_to_the_device_broke": "انقطع الاتصال بالجهاز أثناء الإرسال. جرّب مرة تانية.",
   "actions.the_connection_was_lost_nothing_could": "الاتصال اتقطع: مفيش حاجة اتبعتت لمدة دقيقتين. جرّب تاني.",
   "actions.the_other_device_is_busy_with": "الجهاز التاني مشغول بنقل تاني. جرب كمان شوية.",
@@ -101,7 +107,6 @@
   "bubble_view.you_left_out_skipped_file_s": "سبت {skipped} ملف",
   "chat_pick.delete_count": "امسح {count}",
   "chat_pick.forward_count": "حوّل {count}",
-  "chat_pick.nothing_to_forward": "مفيش ولا رسالة منهم ينفع تتحوّل",
   "chat_pick.select": "تحديد",
   "chat_pick.select_messages": "تحديد رسايل",
   "chat_placeholder.choose_a_device": "اختار جهاز",
@@ -377,7 +382,8 @@
     "many": "{count} رسالة",
     "other": "{count} رسالة"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "مفيش جهاز تاني قريب دلوقتي. الأجهزة بتظهر هنا لما تبقى على نفس الشبكة والاستلام شغال عندها.",
+  "forward_dialog.no_device_online_now": "مفيش جهاز أونلاين دلوقتي.",
+  "forward_dialog.this_chat": "الشات ده",
   "forward_picked.gone_left_out": "مبقاش على الجهاز ده · هيتساب",
   "forward_picked.none_can_go": "مفيش ولا حاجة منهم ينفع تتبعت من هنا.",
   "forward_picked.not_held_left_out": "مينفعش يتبعت تاني من هنا · هيتساب",

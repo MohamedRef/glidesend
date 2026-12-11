@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "آلے تک رسائی نہیں ہو سکی۔ یقینی بنائیں کہ اس پر GlideSend کھلا ہے اور وہ اسی Wi-Fi پر ہے۔",
   "actions.not_delivered_detail": "نہیں پہنچا: {detail}",
-  "actions.some_files_no_longer_where_saved": "جو فائلیں اپنی محفوظ جگہ پر اب نہیں ہیں: {missing}؛ باقی بھیج دی گئیں",
   "actions.the_connection_to_the_device_broke": "آلے سے کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔",
   "actions.the_connection_was_lost_nothing_could": "کنکشن ٹوٹ گیا: 2 منٹ تک کچھ بھی نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں۔",
   "actions.the_other_device_is_busy_with": "دوسرا آلہ کسی اور منتقلی میں مصروف ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔",
@@ -281,7 +280,6 @@
     "one": "{count} متن",
     "other": "{count} متن"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "ابھی آس پاس کوئی دوسرا آلہ نہیں ہے۔ آلات اسی نیٹ ورک پر ہونے اور ان پر وصول کرنا آن ہونے کے بعد یہاں نظر آئیں گے۔",
   "forward_picked.text": "متن",
   "join_error_text.couldnt_find_the_other_phones_network": "دوسرے فون کا نیٹ ورک نہیں ملا۔ فونز قریب رکھیں، وہاں فاسٹ موڈ آن رکھیں اور دوبارہ اسکین کریں۔",
   "join_error_text.couldnt_join_the_network_error_code": "نیٹ ورک میں شامل نہیں ہو سکا (خرابی {code})۔ دوبارہ کوشش کریں۔",

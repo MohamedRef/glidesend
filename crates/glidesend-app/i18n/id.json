@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Perangkat tidak dapat dijangkau. Pastikan GlideSend terbuka di perangkat itu dan perangkat tersebut terhubung ke Wi-Fi yang sama.",
   "actions.not_delivered_detail": "Tidak terkirim: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} file sudah tidak ada di tempat penyimpanannya; sisanya telah dikirim",
   "actions.the_connection_to_the_device_broke": "Koneksi ke perangkat terputus. Coba lagi.",
   "actions.the_connection_was_lost_nothing_could": "Koneksi hilang: tidak ada yang dapat dikirim selama 2 menit. Coba lagi.",
   "actions.the_other_device_is_busy_with": "Perangkat itu sedang sibuk dengan transfer lain. Tunggu sebentar, lalu coba lagi.",
@@ -281,7 +280,6 @@
     "one": "{count} teks",
     "other": "{count} teks"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Saat ini tidak ada perangkat lain di sekitar. Perangkat akan muncul di sini setelah berada di jaringan yang sama dengan Penerimaan aktif.",
   "forward_picked.text": "Teks",
   "join_error_text.couldnt_find_the_other_phones_network": "Jaringan ponsel lain tidak ditemukan. Dekatkan kedua ponsel, pastikan Mode Cepat aktif di ponsel itu, lalu pindai lagi.",
   "join_error_text.couldnt_join_the_network_error_code": "Tidak dapat bergabung ke jaringan (error {code}). Coba lagi.",

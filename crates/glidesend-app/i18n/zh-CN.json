@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "无法连接到设备。请确保对方设备已打开 GlideSend，并连接到同一 Wi-Fi。",
   "actions.not_delivered_detail": "未送达：{detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} 个文件已不在原保存位置，已发送其余文件",
   "actions.the_connection_to_the_device_broke": "与设备的连接已中断。请重试。",
   "actions.the_connection_was_lost_nothing_could": "连接已断开：已有 2 分钟无法发送任何内容。请重试。",
   "actions.the_other_device_is_busy_with": "对方设备正忙于其他传输。请稍后重试。",
@@ -281,7 +280,6 @@
     "one": "{count} 条文本",
     "other": "{count} 条文本"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "附近暂无其他设备。设备连接到同一网络并开启接收后，就会显示在这里。",
   "forward_picked.text": "文本",
   "join_error_text.couldnt_find_the_other_phones_network": "找不到对方手机的网络。请让两部手机靠近，确认对方已开启极速模式，然后重新扫描。",
   "join_error_text.couldnt_join_the_network_error_code": "无法加入网络（错误 {code}）。请重试。",

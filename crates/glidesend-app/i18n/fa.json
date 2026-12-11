@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "دسترسی به دستگاه ممکن نشد. مطمئن شوید GlideSend روی آن باز است و به همان Wi-Fi وصل است.",
   "actions.not_delivered_detail": "تحویل نشد: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} فایل دیگر در جایی که ذخیره شده بود نیست؛ بقیه ارسال شد",
   "actions.the_connection_to_the_device_broke": "اتصال به دستگاه قطع شد. دوباره امتحان کنید.",
   "actions.the_connection_was_lost_nothing_could": "اتصال از دست رفت: 2 دقیقه هیچ چیزی ارسال نشد. دوباره امتحان کنید.",
   "actions.the_other_device_is_busy_with": "دستگاه دیگر مشغول انتقال دیگری است. چند لحظه دیگر دوباره امتحان کنید.",
@@ -281,7 +280,6 @@
     "one": "{count} متن",
     "other": "{count} متن"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "اکنون دستگاه دیگری در اطراف نیست. دستگاه\u200cها وقتی در همان شبکه باشند و «دریافت» در آن\u200cها روشن باشد، اینجا نشان داده می\u200cشوند.",
   "forward_picked.text": "متن",
   "join_error_text.couldnt_find_the_other_phones_network": "شبکهٔ تلفن دیگر پیدا نشد. تلفن\u200cها را نزدیک هم نگه دارید، حالت سریع را در آن روشن کنید و دوباره اسکن کنید.",
   "join_error_text.couldnt_join_the_network_error_code": "پیوستن به شبکه ممکن نشد (خطای {code}). دوباره امتحان کنید.",

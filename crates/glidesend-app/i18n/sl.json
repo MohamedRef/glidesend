@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Naprave ni mogoče doseči. Preverite, ali je na njej odprta aplikacija GlideSend in ali je v istem omrežju Wi-Fi.",
   "actions.not_delivered_detail": "Ni dostavljeno: {detail}",
-  "actions.some_files_no_longer_where_saved": "Datoteke, ki jih ni več tam, kamor so bile shranjene: {missing}; preostale so bile poslane",
   "actions.the_connection_to_the_device_broke": "Povezava z napravo se je prekinila. Poskusite znova.",
   "actions.the_connection_was_lost_nothing_could": "Povezava je bila izgubljena: 2 minuti ni bilo mogoče poslati ničesar. Poskusite znova.",
   "actions.the_other_device_is_busy_with": "Druga naprava je zasedena z drugim prenosom. Poskusite znova čez trenutek.",
@@ -281,7 +280,6 @@
     "one": "{count} besedilo",
     "other": "{count} besedila"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "V bližini trenutno ni nobene druge naprave. Naprave se prikažejo tukaj, ko so v istem omrežju in imajo vklopljeno prejemanje.",
   "forward_picked.text": "Besedilo",
   "join_error_text.couldnt_find_the_other_phones_network": "Omrežja drugega telefona ni bilo mogoče najti. Telefona naj bosta blizu skupaj, na drugem naj bo vklopljen hitri način, nato znova skenirajte.",
   "join_error_text.couldnt_join_the_network_error_code": "Pridružitev omrežju ni uspela (napaka {code}). Poskusite znova.",

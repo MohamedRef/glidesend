@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "無法連線到裝置。請確認對方裝置已開啟 GlideSend，並連上同一個 Wi-Fi。",
   "actions.not_delivered_detail": "未送達：{detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} 個檔案已不在原本的儲存位置，已傳送其餘檔案",
   "actions.the_connection_to_the_device_broke": "與裝置的連線已中斷。請再試一次。",
   "actions.the_connection_was_lost_nothing_could": "連線中斷：已有 2 分鐘無法傳送任何內容。請再試一次。",
   "actions.the_other_device_is_busy_with": "對方裝置正在進行其他傳輸。請稍後再試。",
@@ -281,7 +280,6 @@
     "one": "{count} 則文字",
     "other": "{count} 則文字"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "附近目前沒有其他裝置。裝置連上同一個網路並開啟接收後，就會顯示在這裡。",
   "forward_picked.text": "文字",
   "join_error_text.couldnt_find_the_other_phones_network": "找不到對方手機的網路。請讓兩支手機靠近，確認對方已開啟快速模式，然後重新掃描。",
   "join_error_text.couldnt_join_the_network_error_code": "無法加入網路（錯誤 {code}）。請再試一次。",

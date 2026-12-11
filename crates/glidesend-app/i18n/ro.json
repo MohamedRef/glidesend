@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Dispozitivul nu a putut fi contactat. Asigurați-vă că GlideSend este deschis pe el și că se află în aceeași rețea Wi-Fi.",
   "actions.not_delivered_detail": "Nelivrat: {detail}",
-  "actions.some_files_no_longer_where_saved": "Fișiere care nu mai sunt unde au fost salvate: {missing}; restul au fost trimise",
   "actions.the_connection_to_the_device_broke": "Conexiunea cu dispozitivul s-a întrerupt. Încercați din nou.",
   "actions.the_connection_was_lost_nothing_could": "Conexiunea s-a pierdut: nu s-a putut trimite nimic timp de 2 minute. Încercați din nou.",
   "actions.the_other_device_is_busy_with": "Celălalt dispozitiv este ocupat cu alt transfer. Încercați din nou peste puțin timp.",
@@ -281,7 +280,6 @@
     "one": "{count} text",
     "other": "{count} texte"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Momentan nu există alte dispozitive în apropiere. Dispozitivele apar aici când sunt în aceeași rețea și au primirea activată.",
   "forward_picked.text": "Text",
   "join_error_text.couldnt_find_the_other_phones_network": "Rețeaua celuilalt telefon nu a fost găsită. Țineți telefoanele aproape unul de altul, cu modul rapid pornit pe celălalt, și scanați din nou.",
   "join_error_text.couldnt_join_the_network_error_code": "Nu s-a putut conecta la rețea (eroarea {code}). Încercați din nou.",

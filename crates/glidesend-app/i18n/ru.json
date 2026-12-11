@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Не удалось связаться с устройством. Убедитесь, что на нём открыт GlideSend и оно подключено к той же сети Wi-Fi.",
   "actions.not_delivered_detail": "Не доставлено: {detail}",
-  "actions.some_files_no_longer_where_saved": "Файлов больше нет на прежнем месте: {missing}; остальные отправлены",
   "actions.the_connection_to_the_device_broke": "Соединение с устройством прервалось. Повторите попытку.",
   "actions.the_connection_was_lost_nothing_could": "Соединение потеряно: 2 минуты не удавалось ничего отправить. Повторите попытку.",
   "actions.the_other_device_is_busy_with": "Устройство занято другой передачей. Повторите попытку чуть позже.",
@@ -281,7 +280,6 @@
     "one": "{count} текст",
     "other": "{count} текстов"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Поблизости пока нет других устройств. Они появятся здесь, когда будут в той же сети с включённым приёмом.",
   "forward_picked.text": "Текст",
   "join_error_text.couldnt_find_the_other_phones_network": "Не удалось найти сеть другого телефона. Держите телефоны рядом, проверьте, что на другом включён быстрый режим, и отсканируйте код снова.",
   "join_error_text.couldnt_join_the_network_error_code": "Не удалось подключиться к сети (ошибка {code}). Повторите попытку.",

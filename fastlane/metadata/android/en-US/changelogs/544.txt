@@ -1,0 +1,2 @@
+• Forward lists only the devices online now, each with the green dot, and has a refresh button beside "Send to" to look again.
+• While Forward is open, a device that goes offline fades out, and one that comes online fades in.

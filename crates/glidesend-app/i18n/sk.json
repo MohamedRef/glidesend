@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Zariadenie je nedostupné. Skontrolujte, či je na ňom otvorená aplikácia GlideSend a či je v tej istej sieti Wi-Fi.",
   "actions.not_delivered_detail": "Nedoručené: {detail}",
-  "actions.some_files_no_longer_where_saved": "Súbory, ktoré už nie sú tam, kam boli uložené: {missing}; zvyšok bol odoslaný",
   "actions.the_connection_to_the_device_broke": "Spojenie so zariadením sa prerušilo. Skúste to znova.",
   "actions.the_connection_was_lost_nothing_could": "Spojenie sa stratilo: 2 minúty sa nepodarilo nič odoslať. Skúste to znova.",
   "actions.the_other_device_is_busy_with": "Druhé zariadenie je zaneprázdnené iným prenosom. Skúste to o chvíľu.",
@@ -281,7 +280,6 @@
     "one": "{count} text",
     "other": "{count} texty"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "V okolí teraz nie sú žiadne ďalšie zariadenia. Zobrazia sa tu, keď budú v tej istej sieti a budú mať zapnutý príjem.",
   "forward_picked.text": "Text",
   "join_error_text.couldnt_find_the_other_phones_network": "Sieť druhého telefónu sa nenašla. Držte telefóny blízko seba, skontrolujte, či je na druhom zapnutý rýchly režim, a naskenujte kód znova.",
   "join_error_text.couldnt_join_the_network_error_code": "K sieti sa nepodarilo pripojiť (chyba {code}). Skúste to znova.",

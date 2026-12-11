@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Cihaza çatmaq alınmadı. GlideSend tətbiqinin orada açıq olduğuna və cihazın eyni Wi-Fi şəbəkəsində olduğuna əmin olun.",
   "actions.not_delivered_detail": "Çatdırılmadı: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} fayl artıq saxlandığı yerdə deyil; qalanları göndərildi",
   "actions.the_connection_to_the_device_broke": "Cihazla bağlantı qırıldı. Yenidən cəhd edin.",
   "actions.the_connection_was_lost_nothing_could": "Bağlantı itdi: 2 dəqiqə ərzində heç nə göndərilə bilmədi. Yenidən cəhd edin.",
   "actions.the_other_device_is_busy_with": "Digər cihaz başqa ötürmə ilə məşğuldur. Bir az sonra yenidən cəhd edin.",
@@ -281,7 +280,6 @@
     "one": "{count} mətn",
     "other": "{count} mətn"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Hazırda yaxınlıqda başqa cihaz yoxdur. Cihazlar eyni şəbəkədə olanda və Qəbul aktiv olanda burada görünür.",
   "forward_picked.text": "Mətn",
   "join_error_text.couldnt_find_the_other_phones_network": "Digər telefonun şəbəkəsi tapılmadı. Telefonları yaxın saxlayın, orada Sürətli rejim aktiv olsun və yenidən skan edin.",
   "join_error_text.couldnt_join_the_network_error_code": "Şəbəkəyə qoşulmaq alınmadı (xəta {code}). Yenidən cəhd edin.",

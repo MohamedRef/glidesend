@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Seadmeni ei jõutud. Veendu, et GlideSend on selles avatud ja see on samas Wi-Fi-võrgus.",
   "actions.not_delivered_detail": "Ei jõudnud kohale: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} fail(i) pole enam seal, kuhu need salvestati; ülejäänud saadeti",
   "actions.the_connection_to_the_device_broke": "Ühendus seadmega katkes. Proovi uuesti.",
   "actions.the_connection_was_lost_nothing_could": "Ühendus katkes: 2 minuti jooksul ei õnnestunud midagi saata. Proovi uuesti.",
   "actions.the_other_device_is_busy_with": "Teine seade on hõivatud teise ülekandega. Proovi hetke pärast uuesti.",
@@ -281,7 +280,6 @@
     "one": "{count} tekst",
     "other": "{count} teksti"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Praegu pole läheduses ühtegi teist seadet. Seadmed ilmuvad siia, kui nad on samas võrgus ja neil on Vastuvõtt sees.",
   "forward_picked.text": "Tekst",
   "join_error_text.couldnt_find_the_other_phones_network": "Teise telefoni võrku ei leitud. Hoia telefone lähestikku, jäta Kiirrežiim seal sisse ja skanni uuesti.",
   "join_error_text.couldnt_join_the_network_error_code": "Võrguga liitumine ebaõnnestus (viga {code}). Proovi uuesti.",

@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "לא ניתן היה להגיע למכשיר. יש לוודא ש-GlideSend פתוחה בו ושהוא מחובר לאותה רשת Wi-Fi.",
   "actions.not_delivered_detail": "לא נמסר: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} קבצים כבר לא נמצאים במקום שבו נשמרו; שאר הקבצים נשלחו",
   "actions.the_connection_to_the_device_broke": "החיבור למכשיר נותק. יש לנסות שוב.",
   "actions.the_connection_was_lost_nothing_could": "החיבור אבד: במשך 2 דקות לא ניתן היה לשלוח דבר. יש לנסות שוב.",
   "actions.the_other_device_is_busy_with": "המכשיר השני עסוק בהעברה אחרת. יש לנסות שוב בעוד רגע.",
@@ -281,7 +280,6 @@
     "one": "{count} טקסט",
     "other": "{count} טקסטים"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "אין כרגע מכשירים אחרים בקרבת מקום. מכשירים יופיעו כאן כשהם באותה רשת והאפשרות \"קבלה\" מופעלת בהם.",
   "forward_picked.text": "טקסט",
   "join_error_text.couldnt_find_the_other_phones_network": "הרשת של הטלפון השני לא נמצאה. יש להחזיק את הטלפונים קרוב זה לזה, לוודא שהמצב המהיר מופעל בטלפון השני ולסרוק שוב.",
   "join_error_text.couldnt_join_the_network_error_code": "לא ניתן היה להצטרף לרשת (שגיאה {code}). יש לנסות שוב.",

@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "デバイスに接続できませんでした。相手のデバイスで GlideSend が開いていて、同じ Wi-Fi に接続していることを確認してください。",
   "actions.not_delivered_detail": "届きませんでした：{detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} 個のファイルが保存場所に見つからないため、残りを送信しました",
   "actions.the_connection_to_the_device_broke": "デバイスとの接続が切れました。もう一度お試しください。",
   "actions.the_connection_was_lost_nothing_could": "接続が切れました：2 分間何も送信できませんでした。もう一度お試しください。",
   "actions.the_other_device_is_busy_with": "相手のデバイスは別の転送を処理中です。しばらくしてからもう一度お試しください。",
@@ -281,7 +280,6 @@
     "one": "{count} 件のテキスト",
     "other": "{count} 件のテキスト"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "現在、近くに他のデバイスはありません。同じネットワーク上で受信をオンにしているデバイスがここに表示されます。",
   "forward_picked.text": "テキスト",
   "join_error_text.couldnt_find_the_other_phones_network": "相手のスマートフォンのネットワークが見つかりませんでした。スマートフォン同士を近づけ、相手側で高速モードがオンになっていることを確認して、もう一度スキャンしてください。",
   "join_error_text.couldnt_join_the_network_error_code": "ネットワークに接続できませんでした（エラー {code}）。もう一度お試しください。",

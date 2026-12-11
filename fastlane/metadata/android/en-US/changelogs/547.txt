@@ -1,0 +1,2 @@
+• A file you received and then sent on can be forwarded later from your own copy, even when Android didn't keep where you picked it, including files sent before this version.
+• The log now notes, for each pick, whether its files were kept to forward later, and why not.

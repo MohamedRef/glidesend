@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Hindi maabot ang device. Tiyaking bukas doon ang GlideSend at nasa parehong Wi-Fi ito.",
   "actions.not_delivered_detail": "Hindi naihatid: {detail}",
-  "actions.some_files_no_longer_where_saved": "Wala na sa pinag-save-an ang {missing} file; naipadala ang iba",
   "actions.the_connection_to_the_device_broke": "Naputol ang koneksyon sa device. Subukan ulit.",
   "actions.the_connection_was_lost_nothing_could": "Nawala ang koneksyon: walang naipadala sa loob ng 2 minuto. Subukan ulit.",
   "actions.the_other_device_is_busy_with": "Abala ang kabilang device sa ibang paglilipat. Subukan ulit mamaya-maya.",
@@ -281,7 +280,6 @@
     "one": "{count} text",
     "other": "{count} text"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Walang ibang device sa malapit ngayon. Lalabas dito ang mga device kapag nasa parehong network ang mga ito at naka-on ang Tumanggap.",
   "forward_picked.text": "Text",
   "join_error_text.couldnt_find_the_other_phones_network": "Hindi makita ang network ng kabilang phone. Panatilihing malapit ang mga phone, naka-on doon ang Mabilis na Mode, at mag-scan ulit.",
   "join_error_text.couldnt_join_the_network_error_code": "Hindi makasali sa network (error {code}). Subukan ulit.",

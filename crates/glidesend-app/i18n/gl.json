@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Non se puido contactar co dispositivo. Comproba que GlideSend estea aberto nel e que estea na mesma rede Wi-Fi.",
   "actions.not_delivered_detail": "Non entregado: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} ficheiro(s) xa non están onde se gardaron; enviouse o resto",
   "actions.the_connection_to_the_device_broke": "Interrompeuse a conexión co dispositivo. Téntao de novo.",
   "actions.the_connection_was_lost_nothing_could": "Perdeuse a conexión: non se puido enviar nada durante 2 minutos. Téntao de novo.",
   "actions.the_other_device_is_busy_with": "O outro dispositivo está ocupado con outra transferencia. Téntao de novo nun momento.",
@@ -281,7 +280,6 @@
     "one": "{count} texto",
     "other": "{count} textos"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Agora non hai ningún outro dispositivo preto. Os dispositivos aparecen aquí cando están na mesma rede coa Recepción activada.",
   "forward_picked.text": "Texto",
   "join_error_text.couldnt_find_the_other_phones_network": "Non se atopou a rede do outro teléfono. Mantén os teléfonos preto, co Modo rápido activado no outro, e volve escanear.",
   "join_error_text.couldnt_join_the_network_error_code": "Non se puido conectar á rede (erro {code}). Téntao de novo.",

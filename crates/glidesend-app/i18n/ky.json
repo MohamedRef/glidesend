@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Түзмөккө туташуу мүмкүн болгон жок. Анда GlideSend ачык экенин жана ал ошол эле Wi-Fi тармагында экенин текшериңиз.",
   "actions.not_delivered_detail": "Жеткирилген жок: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} файл сакталган жеринде жок; калгандары жөнөтүлдү",
   "actions.the_connection_to_the_device_broke": "Түзмөк менен байланыш үзүлдү. Кайра аракет кылыңыз.",
   "actions.the_connection_was_lost_nothing_could": "Байланыш үзүлдү: 2 мүнөт бою эч нерсе жөнөтүлгөн жок. Кайра аракет кылыңыз.",
   "actions.the_other_device_is_busy_with": "Түзмөк башка өткөрүү менен алек. Бир аздан кийин кайра аракет кылыңыз.",
@@ -281,7 +280,6 @@
     "one": "{count} текст",
     "other": "{count} текст"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Азыр жакын жерде башка түзмөк жок. Түзмөктөр ошол эле тармакка туташып, кабыл алууну күйгүзгөндө бул жерде көрүнөт.",
   "forward_picked.text": "Текст",
   "join_error_text.couldnt_find_the_other_phones_network": "Башка телефондун тармагы табылган жок. Телефондорду жакын кармап, тигинисинде ылдам режим күйүк экенин текшерип, кайра скандаңыз.",
   "join_error_text.couldnt_join_the_network_error_code": "Тармакка туташуу мүмкүн болгон жок (ката {code}). Кайра аракет кылыңыз.",

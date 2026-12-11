@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Qurilmaga ulanib boʻlmadi. Unda GlideSend ochiq ekanini va u shu Wi-Fi tarmogʻida ekanini tekshiring.",
   "actions.not_delivered_detail": "Yetkazilmadi: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} ta fayl saqlangan joyida yoʻq; qolganlari yuborildi",
   "actions.the_connection_to_the_device_broke": "Qurilma bilan aloqa uzildi. Qaytadan urining.",
   "actions.the_connection_was_lost_nothing_could": "Aloqa uzildi: 2 daqiqa davomida hech narsa yuborib boʻlmadi. Qaytadan urining.",
   "actions.the_other_device_is_busy_with": "Boshqa qurilma boshqa uzatish bilan band. Birozdan keyin qaytadan urining.",
@@ -281,7 +280,6 @@
     "one": "{count} matn",
     "other": "{count} matn"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Hozir yaqin atrofda boshqa qurilma yoʻq. Qurilmalar shu tarmoqda boʻlib, Qabul qilish yoniq boʻlganda shu yerda chiqadi.",
   "forward_picked.text": "Matn",
   "join_error_text.couldnt_find_the_other_phones_network": "Boshqa telefonning tarmogʻi topilmadi. Telefonlarni yaqin tuting, unda Tezkor rejim yoniq boʻlsin va qaytadan skanerlang.",
   "join_error_text.couldnt_join_the_network_error_code": "Tarmoqqa ulanib boʻlmadi (xato {code}). Qaytadan urining.",

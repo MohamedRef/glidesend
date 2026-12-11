@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Не ўдалося звязацца з прыладай. Пераканайцеся, што на ёй адкрыты GlideSend і яна падключана да той жа сеткі Wi-Fi.",
   "actions.not_delivered_detail": "Не дастаўлена: {detail}",
-  "actions.some_files_no_longer_where_saved": "Файлаў ужо няма на ранейшым месцы: {missing}; астатнія адпраўлены",
   "actions.the_connection_to_the_device_broke": "Злучэнне з прыладай перарвалася. Паспрабуйце зноў.",
   "actions.the_connection_was_lost_nothing_could": "Злучэнне страчана: 2 хвіліны не ўдавалася нічога адправіць. Паспрабуйце зноў.",
   "actions.the_other_device_is_busy_with": "Прылада занята іншай перадачай. Паспрабуйце крыху пазней.",
@@ -281,7 +280,6 @@
     "one": "{count} тэкст",
     "other": "{count} тэкстаў"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Паблізу пакуль няма іншых прылад. Яны з’явяцца тут, калі будуць у той жа сетцы з уключаным прыёмам.",
   "forward_picked.text": "Тэкст",
   "join_error_text.couldnt_find_the_other_phones_network": "Не ўдалося знайсці сетку іншага тэлефона. Трымайце тэлефоны побач, праверце, што на іншым уключаны хуткі рэжым, і адсканіруйце код зноў.",
   "join_error_text.couldnt_join_the_network_error_code": "Не ўдалося падключыцца да сеткі (памылка {code}). Паспрабуйце зноў.",

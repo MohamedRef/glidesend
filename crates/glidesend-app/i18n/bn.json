@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "ডিভাইসে পৌঁছানো যায়নি। দেখে নিন, ওই ডিভাইসে GlideSend খোলা আছে এবং সেটি একই Wi-Fi-তে আছে।",
   "actions.not_delivered_detail": "পৌঁছায়নি: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing}টি ফাইল আর সেভ করা জায়গায় নেই; বাকিগুলো পাঠানো হয়েছে",
   "actions.the_connection_to_the_device_broke": "ডিভাইসের সাথে সংযোগ বিচ্ছিন্ন হয়ে গেছে। আবার চেষ্টা করুন।",
   "actions.the_connection_was_lost_nothing_could": "সংযোগ বিচ্ছিন্ন হয়েছে: 2 মিনিট কিছুই পাঠানো যায়নি। আবার চেষ্টা করুন।",
   "actions.the_other_device_is_busy_with": "অন্য ডিভাইসটি আরেকটি ট্রান্সফারে ব্যস্ত। একটু পরে আবার চেষ্টা করুন।",
@@ -281,7 +280,6 @@
     "one": "{count} টেক্সট",
     "other": "{count} টেক্সট"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "এখন কাছাকাছি অন্য কোনো ডিভাইস নেই। ডিভাইসগুলো একই নেটওয়ার্কে এলে এবং সেগুলোতে গ্রহণ চালু থাকলে এখানে দেখা যাবে।",
   "forward_picked.text": "টেক্সট",
   "join_error_text.couldnt_find_the_other_phones_network": "অন্য ফোনের নেটওয়ার্ক পাওয়া যায়নি। ফোন দুটি কাছাকাছি রাখুন, ওই ফোনে ফাস্ট মোড চালু রাখুন এবং আবার স্ক্যান করুন।",
   "join_error_text.couldnt_join_the_network_error_code": "নেটওয়ার্কে যুক্ত হওয়া যায়নি (ত্রুটি {code})। আবার চেষ্টা করুন।",

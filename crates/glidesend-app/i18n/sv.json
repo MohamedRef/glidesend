@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Det gick inte att nå enheten. Se till att GlideSend är öppet på den och att den är på samma Wi-Fi.",
   "actions.not_delivered_detail": "Inte levererad: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} fil(er) finns inte längre där de sparades; resten skickades",
   "actions.the_connection_to_the_device_broke": "Anslutningen till enheten bröts. Försök igen.",
   "actions.the_connection_was_lost_nothing_could": "Anslutningen förlorades: inget kunde skickas på 2 minuter. Försök igen.",
   "actions.the_other_device_is_busy_with": "Den andra enheten är upptagen med en annan överföring. Försök igen om en stund.",
@@ -281,7 +280,6 @@
     "one": "{count} text",
     "other": "{count} texter"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Ingen annan enhet finns i närheten just nu. Enheter visas här när de är i samma nätverk och har Mottagning på.",
   "forward_picked.text": "Text",
   "join_error_text.couldnt_find_the_other_phones_network": "Den andra telefonens nätverk hittades inte. Håll telefonerna nära varandra, med Snabbläge på där, och skanna igen.",
   "join_error_text.couldnt_join_the_network_error_code": "Det gick inte att ansluta till nätverket (fel {code}). Försök igen.",

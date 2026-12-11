@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "උපාංගයට ළඟා විය නොහැකි විය. එහි GlideSend විවෘතව ඇති බවත් එය එම Wi-Fi ජාලයේම ඇති බවත් තහවුරු කර ගන්න.",
   "actions.not_delivered_detail": "බාර දී නැත: {detail}",
-  "actions.some_files_no_longer_where_saved": "ගොනු {missing}ක් සුරැකූ තැන තවදුරටත් නැත; ඉතිරි ඒවා යවන ලදී",
   "actions.the_connection_to_the_device_broke": "උපාංගය සමඟ සම්බන්ධතාවය බිඳ වැටුණි. නැවත උත්සාහ කරන්න.",
   "actions.the_connection_was_lost_nothing_could": "සම්බන්ධතාවය නැති විය: මිනිත්තු 2ක් කිසිවක් යැවිය නොහැකි විය. නැවත උත්සාහ කරන්න.",
   "actions.the_other_device_is_busy_with": "අනෙක් උපාංගය වෙනත් හුවමාරුවක කාර්යබහුලයි. මොහොතකින් නැවත උත්සාහ කරන්න.",
@@ -281,7 +280,6 @@
     "one": "{count} පෙළ",
     "other": "{count} පෙළ"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "දැන් අවට වෙනත් උපාංගයක් නැත. උපාංග එම ජාලයේම සිට “ලබා ගැනීම” ක්\u200dරියාත්මක කළ විට මෙහි පෙන්වයි.",
   "forward_picked.text": "පෙළ",
   "join_error_text.couldnt_find_the_other_phones_network": "අනෙක් දුරකථනයේ ජාලය සොයා ගත නොහැකි විය. එහි වේගවත් ප්\u200dරකාරය ක්\u200dරියාත්මකව තබා, දුරකථන ළඟින් තබාගෙන නැවත ස්කෑන් කරන්න.",
   "join_error_text.couldnt_join_the_network_error_code": "ජාලයට සම්බන්ධ විය නොහැකි විය (දෝෂය {code}). නැවත උත්සාහ කරන්න.",

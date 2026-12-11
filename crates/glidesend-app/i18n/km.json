@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "មិនអាចទាក់ទងឧបករណ៍បានទេ។ សូមប្រាកដថា GlideSend កំពុងបើកនៅលើឧបករណ៍នោះ ហើយវាស្ថិតនៅលើ Wi-Fi តែមួយ។",
   "actions.not_delivered_detail": "មិនបានបញ្ជូនដល់៖ {detail}",
-  "actions.some_files_no_longer_where_saved": "ឯកសារ {missing} លែងនៅកន្លែងដែលបានរក្សាទុកទៀតហើយ បានផ្ញើឯកសារដែលនៅសល់",
   "actions.the_connection_to_the_device_broke": "ការតភ្ជាប់ទៅឧបករណ៍បានដាច់។ សូមព្យាយាមម្ដងទៀត។",
   "actions.the_connection_was_lost_nothing_could": "ការតភ្ជាប់បានបាត់៖ មិនអាចផ្ញើអ្វីបានទេរយៈពេល 2 នាទី។ សូមព្យាយាមម្ដងទៀត។",
   "actions.the_other_device_is_busy_with": "ឧបករណ៍ម្ខាងទៀតកំពុងរវល់ជាមួយការផ្ទេរផ្សេង។ សូមព្យាយាមម្ដងទៀតបន្តិចទៀត។",
@@ -281,7 +280,6 @@
     "one": "{count} អត្ថបទ",
     "other": "{count} អត្ថបទ"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "ពេលនេះគ្មានឧបករណ៍ផ្សេងនៅជិតទេ។ ឧបករណ៍នឹងបង្ហាញនៅទីនេះ នៅពេលវាស្ថិតនៅលើបណ្ដាញតែមួយ ហើយបើក “ទទួល”។",
   "forward_picked.text": "អត្ថបទ",
   "join_error_text.couldnt_find_the_other_phones_network": "រកមិនឃើញបណ្ដាញរបស់ទូរសព្ទម្ខាងទៀតទេ។ សូមដាក់ទូរសព្ទឱ្យនៅជិតគ្នា ដោយបើករបៀបលឿននៅលើទូរសព្ទនោះ ហើយស្កេនម្ដងទៀត។",
   "join_error_text.couldnt_join_the_network_error_code": "មិនអាចភ្ជាប់បណ្ដាញបានទេ (កំហុស {code})។ សូមព្យាយាមម្ដងទៀត។",

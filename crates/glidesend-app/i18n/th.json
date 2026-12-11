@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "ติดต่ออุปกรณ์ไม่ได้ ตรวจสอบว่าเปิด GlideSend ไว้บนอุปกรณ์นั้น และอุปกรณ์อยู่ใน Wi-Fi เดียวกัน",
   "actions.not_delivered_detail": "ส่งไม่ถึง: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} ไฟล์ไม่อยู่ในที่ที่บันทึกไว้แล้ว จึงส่งเฉพาะไฟล์ที่เหลือ",
   "actions.the_connection_to_the_device_broke": "การเชื่อมต่อกับอุปกรณ์ขาดหาย โปรดลองอีกครั้ง",
   "actions.the_connection_was_lost_nothing_could": "การเชื่อมต่อขาดหาย: ส่งอะไรไม่ได้เลยเป็นเวลา 2 นาที โปรดลองอีกครั้ง",
   "actions.the_other_device_is_busy_with": "อุปกรณ์อีกเครื่องกำลังโอนรายการอื่นอยู่ โปรดลองอีกครั้งในอีกสักครู่",
@@ -281,7 +280,6 @@
     "one": "{count} ข้อความ",
     "other": "{count} ข้อความ"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "ไม่มีอุปกรณ์อื่นอยู่ใกล้ในขณะนี้ อุปกรณ์จะแสดงที่นี่เมื่ออยู่ในเครือข่ายเดียวกันและเปิดการรับไว้",
   "forward_picked.text": "ข้อความ",
   "join_error_text.couldnt_find_the_other_phones_network": "ไม่พบเครือข่ายของโทรศัพท์อีกเครื่อง วางโทรศัพท์ไว้ใกล้กัน ตรวจสอบว่าเครื่องนั้นเปิดโหมดรวดเร็วอยู่ แล้วสแกนอีกครั้ง",
   "join_error_text.couldnt_join_the_network_error_code": "เข้าร่วมเครือข่ายไม่ได้ (ข้อผิดพลาด {code}) โปรดลองอีกครั้ง",

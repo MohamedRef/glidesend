@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Δεν ήταν δυνατή η επικοινωνία με τη συσκευή. Βεβαιωθείτε ότι το GlideSend είναι ανοιχτό σε αυτήν και ότι βρίσκεται στο ίδιο δίκτυο Wi-Fi.",
   "actions.not_delivered_detail": "Δεν παραδόθηκε: {detail}",
-  "actions.some_files_no_longer_where_saved": "Αρχεία που δεν βρίσκονται πια εκεί όπου αποθηκεύτηκαν: {missing} – τα υπόλοιπα στάλθηκαν",
   "actions.the_connection_to_the_device_broke": "Η σύνδεση με τη συσκευή διακόπηκε. Δοκιμάστε ξανά.",
   "actions.the_connection_was_lost_nothing_could": "Η σύνδεση χάθηκε: δεν ήταν δυνατή η αποστολή για 2 λεπτά. Δοκιμάστε ξανά.",
   "actions.the_other_device_is_busy_with": "Η άλλη συσκευή είναι απασχολημένη με άλλη μεταφορά. Δοκιμάστε ξανά σε λίγο.",
@@ -281,7 +280,6 @@
     "one": "{count} κείμενο",
     "other": "{count} κείμενα"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Δεν υπάρχει άλλη συσκευή κοντά αυτή τη στιγμή. Οι συσκευές εμφανίζονται εδώ όταν βρίσκονται στο ίδιο δίκτυο και έχουν ενεργή τη λήψη.",
   "forward_picked.text": "Κείμενο",
   "join_error_text.couldnt_find_the_other_phones_network": "Δεν βρέθηκε το δίκτυο του άλλου τηλεφώνου. Κρατήστε τα τηλέφωνα κοντά, με τη γρήγορη λειτουργία ενεργή στο άλλο, και σαρώστε ξανά.",
   "join_error_text.couldnt_join_the_network_error_code": "Δεν ήταν δυνατή η σύνδεση στο δίκτυο (σφάλμα {code}). Δοκιμάστε ξανά.",

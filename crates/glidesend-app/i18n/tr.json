@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Cihaza ulaşılamadı. Cihazda GlideSend'in açık olduğundan ve cihazın aynı Wi-Fi ağında olduğundan emin olun.",
   "actions.not_delivered_detail": "Teslim edilmedi: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} dosya artık kaydedildiği yerde değil; geri kalanı gönderildi",
   "actions.the_connection_to_the_device_broke": "Cihazla bağlantı koptu. Tekrar deneyin.",
   "actions.the_connection_was_lost_nothing_could": "Bağlantı koptu: 2 dakika boyunca hiçbir şey gönderilemedi. Tekrar deneyin.",
   "actions.the_other_device_is_busy_with": "Diğer cihaz başka bir aktarımla meşgul. Biraz sonra tekrar deneyin.",
@@ -281,7 +280,6 @@
     "one": "{count} metin",
     "other": "{count} metin"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Şu anda yakında başka cihaz yok. Cihazlar aynı ağda olduğunda ve Alım açıkken burada görünür.",
   "forward_picked.text": "Metin",
   "join_error_text.couldnt_find_the_other_phones_network": "Diğer telefonun ağı bulunamadı. Telefonları yakın tutun, diğerinde Hızlı Mod açık olsun ve tekrar tarayın.",
   "join_error_text.couldnt_join_the_network_error_code": "Ağa katılınamadı (hata {code}). Tekrar deneyin.",

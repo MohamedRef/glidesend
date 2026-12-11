@@ -474,11 +474,31 @@ pub struct QueuedFile {
     pub id: String,
     pub source: FileSource,
     pub sha256: Option<String>,
+    /// Where it can be opened again to send it once more, after the source above is gone (an
+    /// app that started again): a file's path, or on Android a `content://` item kept open to
+    /// the app. `None` where it cannot.
+    pub origin: Option<String>,
 }
 
 impl QueuedFile {
+    /// A file to send from `source`; one on a path can be opened there again.
     pub fn new(source: FileSource) -> Self {
-        Self { id: uuid::Uuid::new_v4().to_string(), source, sha256: None }
+        let origin = match &source {
+            FileSource::Path { path, .. } => Some(path.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        Self { id: uuid::Uuid::new_v4().to_string(), source, sha256: None, origin }
+    }
+
+    /// The same, opened again from `origin` (an Android item kept open to the app).
+    pub fn with_origin(mut self, origin: String) -> Self {
+        self.origin = Some(origin);
+        self
+    }
+
+    /// The same file to send once more: a new id, the same source and origin.
+    pub fn again(&self) -> Self {
+        Self { id: uuid::Uuid::new_v4().to_string(), source: self.source.clone(), sha256: None, origin: self.origin.clone() }
     }
 
     pub fn to_dto(&self) -> FileDto {
@@ -509,6 +529,25 @@ pub fn shown_alias(alias: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A file on a path can be opened there again to send it once more; a picked Android item
+    /// only where the app kept it open. A file sent again keeps where it came from.
+    #[test]
+    fn a_queued_file_knows_where_to_open_it_again() {
+        let path = QueuedFile::new(FileSource::Path {
+            path: "/Users/me/Movies/a.mp4".into(),
+            display_name: "a.mp4".into(),
+            size: 3,
+            mime_type: "video/mp4".into(),
+        });
+        assert_eq!(path.origin.as_deref(), Some("/Users/me/Movies/a.mp4"));
+        let text = QueuedFile::new(FileSource::from_text_message("hi"));
+        assert_eq!(text.origin, None);
+        let kept = text.with_origin("content://media/1".into());
+        let again = kept.again();
+        assert_eq!(again.origin.as_deref(), Some("content://media/1"));
+        assert_ne!(again.id, kept.id);
+    }
 
     #[test]
     fn an_announcement_with_both_names_is_read() {

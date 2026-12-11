@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "डिभाइससम्म पुग्न सकिएन। त्यसमा GlideSend खुला छ र त्यो सोही Wi-Fi मा छ भन्ने निश्चित गर्नुहोस्।",
   "actions.not_delivered_detail": "पुगेन: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} वटा फाइल सेभ गरिएको ठाउँमा अब छैनन्; बाँकी पठाइयो",
   "actions.the_connection_to_the_device_broke": "डिभाइससँगको जडान टुट्यो। फेरि प्रयास गर्नुहोस्।",
   "actions.the_connection_was_lost_nothing_could": "जडान टुट्यो: 2 मिनेटसम्म केही पनि पठाउन सकिएन। फेरि प्रयास गर्नुहोस्।",
   "actions.the_other_device_is_busy_with": "अर्को डिभाइस अर्कै ट्रान्सफरमा व्यस्त छ। केही बेरमा फेरि प्रयास गर्नुहोस्।",
@@ -281,7 +280,6 @@
     "one": "{count} टेक्स्ट",
     "other": "{count} टेक्स्ट"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "अहिले नजिकै अर्को कुनै डिभाइस छैन। डिभाइसहरू सोही नेटवर्कमा भएपछि र तिनमा प्राप्त गर्ने सुविधा अन भएपछि यहाँ देखिन्छन्।",
   "forward_picked.text": "टेक्स्ट",
   "join_error_text.couldnt_find_the_other_phones_network": "अर्को फोनको नेटवर्क भेटिएन। फोनहरू नजिकै राख्नुहोस्, त्यहाँ फास्ट मोड अन राख्नुहोस् र फेरि स्क्यान गर्नुहोस्।",
   "join_error_text.couldnt_join_the_network_error_code": "नेटवर्कमा जोडिन सकिएन (त्रुटि {code})। फेरि प्रयास गर्नुहोस्।",

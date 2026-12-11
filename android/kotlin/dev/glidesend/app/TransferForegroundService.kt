@@ -53,6 +53,12 @@ class TransferForegroundService : Service() {
                 exitApp()
                 return START_NOT_STICKY
             }
+            Notifier.ACTION_ACCEPT_REQUEST, Notifier.ACTION_DECLINE_REQUEST -> {
+                // Answered without opening the app. A service started only for this tap ends.
+                if (intent != null) Notifier.answerFrom(applicationContext, intent)
+                if (!running) stopSelf(startId)
+                return START_NOT_STICKY
+            }
         }
         try {
             startAsForeground()

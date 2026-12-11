@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "डिवाइस तक नहीं पहुंच सका। पक्का करें कि उस पर GlideSend खुला है और वह उसी Wi-Fi पर है।",
   "actions.not_delivered_detail": "नहीं पहुंचा: {detail}",
-  "actions.some_files_no_longer_where_saved": "जो फ़ाइलें अपनी सेव की गई जगह पर अब नहीं हैं: {missing}; बाकी भेज दी गईं",
   "actions.the_connection_to_the_device_broke": "डिवाइस से कनेक्शन टूट गया। फिर से कोशिश करें।",
   "actions.the_connection_was_lost_nothing_could": "कनेक्शन टूट गया: 2 मिनट तक कुछ भी नहीं भेजा जा सका। फिर से कोशिश करें।",
   "actions.the_other_device_is_busy_with": "दूसरा डिवाइस किसी और ट्रांसफ़र में व्यस्त है। थोड़ी देर में फिर से कोशिश करें।",
@@ -281,7 +280,6 @@
     "one": "{count} टेक्स्ट",
     "other": "{count} टेक्स्ट"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "अभी आस-पास कोई दूसरा डिवाइस नहीं है। जब डिवाइस उसी नेटवर्क पर होंगे और उनमें प्राप्त करना चालू होगा, तब वे यहां दिखेंगे।",
   "forward_picked.text": "टेक्स्ट",
   "join_error_text.couldnt_find_the_other_phones_network": "दूसरे फ़ोन का नेटवर्क नहीं मिला। फ़ोन पास-पास रखें, उस पर फ़ास्ट मोड चालू रखें और फिर से स्कैन करें।",
   "join_error_text.couldnt_join_the_network_error_code": "नेटवर्क से नहीं जुड़ सका (गड़बड़ी {code})। फिर से कोशिश करें।",

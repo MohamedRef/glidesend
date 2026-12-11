@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "No s’ha pogut contactar amb el dispositiu. Comprova que GlideSend hi estigui obert i que sigui a la mateixa xarxa Wi-Fi.",
   "actions.not_delivered_detail": "No lliurat: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} fitxer(s) ja no són on es van desar; s’ha enviat la resta",
   "actions.the_connection_to_the_device_broke": "S’ha interromput la connexió amb el dispositiu. Torna-ho a provar.",
   "actions.the_connection_was_lost_nothing_could": "S’ha perdut la connexió: no s’ha pogut enviar res durant 2 minuts. Torna-ho a provar.",
   "actions.the_other_device_is_busy_with": "L’altre dispositiu està ocupat amb una altra transferència. Torna-ho a provar d’aquí a un moment.",
@@ -281,7 +280,6 @@
     "one": "{count} text",
     "other": "{count} textos"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Ara no hi ha cap altre dispositiu a prop. Els dispositius apareixen aquí quan són a la mateixa xarxa amb la Recepció activada.",
   "forward_picked.text": "Text",
   "join_error_text.couldnt_find_the_other_phones_network": "No s’ha trobat la xarxa de l’altre telèfon. Mantén els telèfons a prop, amb el Mode ràpid activat a l’altre, i torna a escanejar.",
   "join_error_text.couldnt_join_the_network_error_code": "No s’ha pogut connectar a la xarxa (error {code}). Torna-ho a provar.",

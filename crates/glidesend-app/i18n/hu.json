@@ -13,7 +13,6 @@
   },
   "actions.couldnt_reach_the_device_make_sure": "Az eszköz nem érhető el. Ellenőrizze, hogy meg van-e nyitva rajta a GlideSend, és ugyanazon a Wi-Fi-hálózaton van-e.",
   "actions.not_delivered_detail": "Nem kézbesítve: {detail}",
-  "actions.some_files_no_longer_where_saved": "{missing} fájl már nincs ott, ahová mentették; a többi elküldve",
   "actions.the_connection_to_the_device_broke": "Megszakadt a kapcsolat az eszközzel. Próbálja újra.",
   "actions.the_connection_was_lost_nothing_could": "Megszakadt a kapcsolat: 2 percig semmit sem sikerült elküldeni. Próbálja újra.",
   "actions.the_other_device_is_busy_with": "A másik eszköz egy másik átvitellel foglalt. Próbálja újra kicsit később.",
@@ -281,7 +280,6 @@
     "one": "{count} szöveg",
     "other": "{count} szöveg"
   },
-  "forward_dialog.no_other_device_is_nearby_now": "Jelenleg nincs más eszköz a közelben. Az eszközök akkor jelennek meg itt, ha ugyanazon a hálózaton vannak, és be van kapcsolva rajtuk a fogadás.",
   "forward_picked.text": "Szöveg",
   "join_error_text.couldnt_find_the_other_phones_network": "Nem található a másik telefon hálózata. Tartsa közel egymáshoz a telefonokat, ellenőrizze, hogy a másikon be van-e kapcsolva a gyors mód, majd olvassa be újra a kódot.",
   "join_error_text.couldnt_join_the_network_error_code": "Nem sikerült csatlakozni a hálózathoz (hibakód: {code}). Próbálja újra.",
