@@ -1348,6 +1348,11 @@ fn bootstrap_initial_state() -> AppState {
     state.whats_new = whats_new;
     state.developer = developer;
     state.crash_note = crash_note;
+    // The walkthrough, once: on the device list, with no chat over it on a phone.
+    if load_pref(&state.config_dir, "tour_seen").is_none() {
+        state.tour = Some(0);
+        state.open_chat = None;
+    }
     // Off until the user turns it on: a device nobody is sending to need not listen, announce or
     // keep the Wi-Fi passing multicast.
     state.receiving = load_pref(&state.config_dir, "receive").as_deref() == Some("on");

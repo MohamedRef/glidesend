@@ -659,6 +659,9 @@ pub struct AppState {
     pub battery_open: bool,
     /// The diagnostic log's window is open (see `diag.rs`).
     pub diag_open: bool,
+    /// The walkthrough of the main screen, at this stop (counted among those on screen); shown
+    /// once on the first start (pref `tour_seen`), and again from Settings › Other.
+    pub tour: Option<usize>,
     /// The updates window (Settings › Other › Updates), while it is open.
     pub update: Option<crate::update::View>,
     /// Settings › Advanced shows the developer options (the extra logs); off unless the user
@@ -793,6 +796,7 @@ impl AppState {
             whats_new: None,
             battery_open: false,
             diag_open: false,
+            tour: None,
             update: None,
             developer: false,
             crash_note: None,
