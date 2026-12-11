@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Signed builds come only from a version tag or a run started by hand (a dry run of a release).
+# Pull requests and pushes to main build the same packages unsigned, with no secret in reach.
+env:
+  SIGN: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
+
 jobs:
   linux:
     strategy:
@@ -145,9 +150,140 @@ jobs:
           rustup target add ${{ matrix.rust }}
           cargo install cargo-ndk --version 4.1.2 --locked
       - name: Build the unsigned Android APK
+        if: env.SIGN != 'true'
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865" GLIDESEND_ANDROID_ABI=${{ matrix.abi }} scripts/android-bundle.sh
       - uses: actions/upload-artifact@v4
+        if: env.SIGN != 'true'
         with:
           name: glidesend-android-${{ matrix.abi }}-unsigned
           path: target/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+      - name: Build the signed Android APK
+        if: env.SIGN == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865" GLIDESEND_ANDROID_ABI=${{ matrix.abi }} scripts/android-bundle.sh
+          rm -f "$ANDROID_KEYSTORE_PATH"
+      - uses: actions/upload-artifact@v4
+        if: env.SIGN == 'true'
+        with:
+          name: glidesend-android-${{ matrix.abi }}
+          path: dist/android/*.apk
+          if-no-files-found: error
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+          - target: x86_64-apple-darwin
+    # Apple silicon; the Intel app is cross-built on it.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned Dioxus CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.7.10 --repo DioxusLabs/dioxus --dir "$RUNNER_TEMP" \
+            --pattern "dx-aarch64-apple-darwin.tar.gz" --pattern "dx-aarch64-apple-darwin.sha256"
+          cd "$RUNNER_TEMP"
+          awk '$2 ~ /\.tar\.gz$/ {print}' dx-aarch64-apple-darwin.sha256 | shasum -a 256 --check
+          mkdir -p dioxus-bin
+          tar -xzf dx-aarch64-apple-darwin.tar.gz -C dioxus-bin
+          echo "$RUNNER_TEMP/dioxus-bin" >> "$GITHUB_PATH"
+      - name: Put the signing certificate in a keychain of its own
+        if: env.SIGN == 'true'
+        env:
+          MACOS_P12_BASE64: ${{ secrets.MACOS_P12_BASE64 }}
+          MACOS_P12_PASS: ${{ secrets.MACOS_P12_PASS }}
+        run: |
+          keychain="$RUNNER_TEMP/glidesend-signing.keychain-db"
+          keychain_pass="$(openssl rand -hex 24)"
+          security create-keychain -p "$keychain_pass" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_pass" "$keychain"
+          printf '%s' "$MACOS_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$MACOS_P12_PASS" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_pass" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          echo "GLIDESEND_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "GLIDESEND_SIGN_IDENTITY=GlideSend Code Signing" >> "$GITHUB_ENV"
+      - name: Build the Mac app and disk image
+        env:
+          GLIDESEND_MACOS_TARGET: ${{ matrix.target }}
+        run: |
+          rustup target add "$GLIDESEND_MACOS_TARGET"
+          scripts/macos-bundle.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glidesend-macos-${{ matrix.target }}${{ env.SIGN != 'true' && '-adhoc' || '' }}
+          path: dist/macos/*.dmg
+          if-no-files-found: error
+
+  # A version tag publishes the release; a run started by hand stops short of that and keeps the
+  # signed files as an artifact to look at.
+  release:
+    needs: [linux, windows, android, macos]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: glidesend-*
+          merge-multiple: true
+      - name: Gather the release's files
+        run: |
+          version="$(sed -n '/^\[workspace.package\]/,/^\[/ s/^version = "\(.*\)"$/\1/p' Cargo.toml)"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::the tag $GITHUB_REF_NAME does not match the version $version in Cargo.toml"
+            exit 1
+          fi
+          mkdir release
+          find artifacts -type f -name "*$version*" \( -name '*.apk' -o -name '*.dmg' -o -name '*.zip' \
+            -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' \) -exec mv {} release/ \;
+          ls -l release
+          # 2 APKs, 2 disk images, 3 Windows ZIPs, 4 packages for each of the 2 Linux processors.
+          count="$(find release -type f | wc -l)"
+          [[ "$count" -eq 15 ]] || { echo "::error::expected 15 files, found $count"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Sign the release (OpenPGP)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GLIDESEND_GPG_PASS: ${{ secrets.GPG_PASSPHRASE }}
+          GLIDESEND_GPG_KEY: A049559F248579B3302608ED86FC09CF19FA44C3
+        run: |
+          export GLIDESEND_GPG_HOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GLIDESEND_GPG_HOME"
+          printf '%s\n' "$GPG_PRIVATE_KEY" | GNUPGHOME="$GLIDESEND_GPG_HOME" gpg --batch --quiet --import
+          scripts/sign-release.sh release
+          rm -rf "$GLIDESEND_GPG_HOME"
+      - name: Write the release notes
+        run: python3 scripts/release-notes.py "$VERSION" > "$RUNNER_TEMP/notes.md"
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag \
+            --title "GlideSend $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+      - name: Keep the signed files (dry run)
+        if: github.event_name == 'workflow_dispatch'
+        run: cp "$RUNNER_TEMP/notes.md" release/RELEASE_NOTES.md
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: release-dry-run
+          path: release
           if-no-files-found: error

@@ -62,21 +62,41 @@ each other in place.
 
 ## Publishing a release
 
-1. Merge the release's pull requests. Then, on main, run `scripts/release.sh` with the Android
-   key's environment loaded. It moves the version, writes What's new, and builds the signed
-   APKs (64- and 32-bit ARM) and the Mac apps (Apple silicon and Intel). Merge the version
-   change through its own pull request.
-2. Tag the merged commit (`vX.Y.Z`, annotated). The tag's CI run builds the Windows and Linux
-   packages.
-3. Put every file of the release in one folder: the APKs, the `.dmg` files, and the CI
-   artifacts. Then run `scripts/sign-release.sh <folder>`. It writes `SHA256SUMS`, signs it and
-   each Linux package with the GlideSend release key (`~/.glidesend/gpg-release.env`), and
-   checks the signatures against `docs/glidesend-release-key.asc`.
-4. `gh release create vX.Y.Z <folder>/*` with the changelog's entry as the notes.
+GitHub builds, signs and publishes every release from its version tag (`.github/workflows/release.yml`).
+Nothing is built on a maintainer's computer.
 
-The release key (Ed25519, fingerprint `A049 559F 2485 79B3 3026  08ED 86FC 09CF 19FA 44C3`)
-and its revocation certificate are in `~/.glidesend/gnupg`. Keep a copy of `~/.glidesend`
-somewhere safe: it also holds the Android key, and a lost key cannot sign the next release.
+1. Write the version's entry in `CHANGELOG.md`, and its What's new in
+   `fastlane/metadata/android/{en-US,en-IN,ar}/changelogs/<versionCode>.txt`.
+2. Run `scripts/release.sh patch|minor|major`. It moves the version in `Cargo.toml` and
+   `Cargo.lock`. Merge that through a pull request.
+3. Tag the merged commit and push the tag: `git tag -a vX.Y.Z -m "Version X.Y.Z"`, then
+   `git push origin vX.Y.Z`. The run builds 15 packages:
+   - signed APKs for 64- and 32-bit ARM;
+   - Mac apps for Apple silicon and Intel, signed with the GlideSend certificate;
+   - Windows ZIPs for x64, ARM64 and x86;
+   - Linux `.deb`, `.rpm`, AppImage and tarball for x86-64 and ARM64.
+
+   It then signs `SHA256SUMS` and each Linux package with the GlideSend release key (OpenPGP),
+   and publishes the release with notes from `scripts/release-notes.py`. The tag must match
+   the version in `Cargo.toml`, or the run stops.
+
+**Dry run.** Starting the workflow by hand (Actions › GlideSend CI › Run workflow) does all of
+the above except publishing. It keeps the signed files and the notes as the `release-dry-run`
+artifact.
+
+**Keys.** The signing keys live in the repository's Actions secrets. Only runs from a version
+tag or started by hand can reach them; pull requests build unsigned.
+
+| Secret | What it holds |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS` | the Android key |
+| `MACOS_P12_BASE64`, `MACOS_P12_PASS` | the Mac certificate |
+| `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | the release key, Ed25519, fingerprint `A049 559F 2485 79B3 3026  08ED 86FC 09CF 19FA 44C3` |
+
+The originals are in `~/.glidesend` on the maintainer's Mac, with the GPG key's revocation
+certificate. `scripts/set-release-secrets.sh` copies them into the secrets again after a
+change. Keep a copy of `~/.glidesend` somewhere safe: a lost Android key cannot sign the next
+update.
 
 ## Desktop distribution
 
