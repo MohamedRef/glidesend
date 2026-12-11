@@ -659,6 +659,12 @@ pub struct AppState {
     pub battery_open: bool,
     /// The diagnostic log's window is open (see `diag.rs`).
     pub diag_open: bool,
+    /// Settings › Advanced shows the developer options (the extra logs); off unless the user
+    /// turned it on (pref `developer`).
+    pub developer: bool,
+    /// The last run ended in a crash: the line that tells of it, until the user has seen the offer
+    /// to look at the log.
+    pub crash_note: Option<String>,
     /// Devices marked with the heart, with their last known address, by fingerprint.
     pub favorites: HashMap<String, PeerDevice>,
     /// Chats pinned to the top of the list, the latest pinned first (saved as pref `pinned`).
@@ -785,6 +791,8 @@ impl AppState {
             whats_new: None,
             battery_open: false,
             diag_open: false,
+            developer: false,
+            crash_note: None,
             favorites: HashMap::new(),
             pinned: Vec::new(),
             trusted: HashSet::new(),

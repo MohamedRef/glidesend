@@ -40,10 +40,11 @@ Each question to a quiet device wakes the Wi-Fi radio. That is why the app asks 
 while it is off screen. The "joined" and "left" lines in chats still appear, at most a couple of
 minutes late.
 
-## Measuring it (temporary)
+## Measuring it
 
-The 0.5.30 test builds include a battery log to measure this over a few days. Open
-**Settings › Diagnostics › Battery log** to see, for each of the last seven days:
+A battery log measures this over a few days. It is off until you turn it on: **Settings ›
+Advanced › Developer options**, then **Battery use**. **Battery log › Show** then shows, for each
+of the last seven days:
 
 - how long the app was on screen and off screen;
 - how long it was ready to receive while off screen;
@@ -53,4 +54,4 @@ The 0.5.30 test builds include a battery log to measure this over a few days. Op
 
 **Copy log** copies an hourly table to paste into a spreadsheet. The log is a file in the
 app's own folder. It never leaves the device unless you copy it, and it keeps about 800 KB at
-most. It will be removed before the first public release.
+most. Turned off, it adds nothing more.

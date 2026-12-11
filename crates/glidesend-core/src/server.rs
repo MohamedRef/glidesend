@@ -1455,7 +1455,7 @@ fn query_value<'a>(query: Option<&'a str>, key: &str) -> Option<&'a str> {
 }
 
 /// The first 8 characters of an id: enough to follow one transfer through the log.
-fn short_id(id: &str) -> &str {
+pub(crate) fn short_id(id: &str) -> &str {
     id.char_indices().nth(8).map_or(id, |(at, _)| &id[..at])
 }
 
@@ -2002,6 +2002,13 @@ async fn handle_upload(
     };
 
     let failure = failure.or((received_bytes != file_dto.size).then_some(StatusCode::BAD_REQUEST));
+    tracing::debug!(
+        "session {}: file {:?} came in with {received_bytes} of {} bytes{}",
+        short_id(&session_id),
+        file_dto.file_name,
+        file_dto.size,
+        failure.map(|s| format!(", refused with {}", s.as_u16())).unwrap_or_default()
+    );
     if let Some(status) = failure {
         writer.abort().await;
         cleanup_failed_upload_part(&shared, &session_id, &file_id, &folder, &temp_path).await;

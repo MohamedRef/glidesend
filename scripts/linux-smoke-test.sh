@@ -23,7 +23,16 @@ check_window() {
       "$@" &
       app_pid=$!
       trap "kill $app_pid 2>/dev/null || true; wait $app_pid 2>/dev/null || true" EXIT
-      timeout 30s xdotool search --sync --onlyvisible --name "^GlideSend$"
+      # A window that goes away while xdotool looks at it (BadWindow) ends that search: look again.
+      found=0
+      for _ in $(seq 1 60); do
+        if xdotool search --onlyvisible --name "^GlideSend$" > /dev/null 2>&1; then
+          found=1
+          break
+        fi
+        sleep 0.5
+      done
+      [ "$found" = 1 ] || { echo "No GlideSend window appeared" >&2; exit 1; }
       kill -0 "$app_pid"
     ' bash "$@"
 }

@@ -1,8 +1,9 @@
 //! The battery log: what GlideSend did while it ran, kept so that its battery use can be measured
 //! over days and brought down where it counts.
 //!
-//! TEMPORARY: a measurement aid for the 0.5.30 builds. It comes out before the release, with its
-//! Settings entry, its strings and its counters; the battery savings it measured stay.
+//! It is off until the user turns it on (Settings › Advanced › Developer options › Battery use,
+//! see `diag::Extra`); off, nothing is sampled or written. The job counters below are only
+//! atomic additions, kept always.
 //!
 //! Every five minutes one line goes to `battery-log.jsonl` in the config folder. A line holds:
 //! - how long the app was on screen and off it;
