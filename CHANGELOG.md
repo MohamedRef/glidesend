@@ -23,6 +23,9 @@ The first stable release, for Android, macOS, Windows and Linux.
     › Developer options, off by default.
   - A crash is always logged, and its log is offered at the next start. Holding About opens the
     log.
+- **Signed Linux packages.** Each Linux package comes with an OpenPGP signature (`.asc`), and
+  a signed `SHA256SUMS` covers every file of the release. The key and how to check a download
+  are in [docs/LINUX.md](docs/LINUX.md#checking-a-download).
 - **More packages:**
   - Android for 32-bit phones (`armeabi-v7a`).
   - Windows for 32-bit PCs (`x86`).

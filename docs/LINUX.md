@@ -26,3 +26,29 @@ distributions. The portable archive requires the host’s GTK 3, WebKitGTK 4.1 a
 
 If FUSE is unavailable, use `APPIMAGE_EXTRACT_AND_RUN=1` when launching the AppImage. Android can
 host a Fast Mode connection. On Linux, join that network from your system’s Wi-Fi settings.
+
+## Checking a download
+
+Every release from 1.0.0 on is signed with the GlideSend release key:
+
+```text
+GlideSend Releases (Mohamed Refaat)
+Ed25519, fingerprint A049 559F 2485 79B3 3026  08ED 86FC 09CF 19FA 44C3
+```
+
+The key is in this repository, [docs/glidesend-release-key.asc](glidesend-release-key.asc),
+and in every release as `glidesend-release-key.asc`. Each Linux package has a signature beside
+it (`<package>.asc`). `SHA256SUMS`, signed as `SHA256SUMS.asc`, lists the SHA-256 of every file
+in the release, Android, macOS and Windows included.
+
+```sh
+gpg --import glidesend-release-key.asc
+gpg --fingerprint "GlideSend Releases"   # compare with the fingerprint above
+gpg --verify glidesend-1.0.0-linux-x86_64.deb.asc glidesend-1.0.0-linux-x86_64.deb
+gpg --verify SHA256SUMS.asc SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS
+```
+
+`Good signature from "GlideSend Releases (Mohamed Refaat)"` means the file is the one that was
+signed. GnuPG adds that the key is not certified with a trusted signature; that only says you
+have not signed the key yourself.
+

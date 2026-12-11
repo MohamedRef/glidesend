@@ -60,6 +60,24 @@ each other in place.
 [Submission guide](https://f-droid.org/docs/Submitting_to_F-Droid_Quick_Start_Guide/) ·
 [Reproducible builds](https://f-droid.org/docs/Reproducible_Builds/)
 
+## Publishing a release
+
+1. Merge the release's pull requests. Then, on main, run `scripts/release.sh` with the Android
+   key's environment loaded. It moves the version, writes What's new, and builds the signed
+   APKs (64- and 32-bit ARM) and the Mac apps (Apple silicon and Intel). Merge the version
+   change through its own pull request.
+2. Tag the merged commit (`vX.Y.Z`, annotated). The tag's CI run builds the Windows and Linux
+   packages.
+3. Put every file of the release in one folder: the APKs, the `.dmg` files, and the CI
+   artifacts. Then run `scripts/sign-release.sh <folder>`. It writes `SHA256SUMS`, signs it and
+   each Linux package with the GlideSend release key (`~/.glidesend/gpg-release.env`), and
+   checks the signatures against `docs/glidesend-release-key.asc`.
+4. `gh release create vX.Y.Z <folder>/*` with the changelog's entry as the notes.
+
+The release key (Ed25519, fingerprint `A049 559F 2485 79B3 3026  08ED 86FC 09CF 19FA 44C3`)
+and its revocation certificate are in `~/.glidesend/gnupg`. Keep a copy of `~/.glidesend`
+somewhere safe: it also holds the Android key, and a lost key cannot sign the next release.
+
 ## Desktop distribution
 
 The [Linux build guide](LINUX.md) covers Debian, RPM, AppImage and portable tar packages. Before
