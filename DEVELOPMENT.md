@@ -145,8 +145,13 @@ android/AndroidManifest.patch.xml, scripts/patch_android_project.py  Android man
 macos/share/                  the Share menu extension (Swift) bundled into the Mac app
 fastlane/metadata/android/{en-US,ar}/changelogs/<versionCode>.txt  each release's short notes
                               (500 characters at most), shown in What's new and by F-Droid
-scripts/release.sh            [patch|minor|major]: a new version, then APK + Mac app; stops when
-                              the new version's two notes are missing
+scripts/release.sh            [patch|minor|major] [--build]: moves the version (stops when its notes
+                              are missing); --build also builds the signed APKs and Mac apps here
+scripts/release-notes.py      a GitHub release's notes: the CHANGELOG entry and which file to take
+scripts/sign-release.sh       SHA256SUMS of a release folder, signed with the GPG release key,
+                              and a .asc beside each Linux package
+scripts/set-release-secrets.sh  copies the signing keys from ~/.glidesend into the GitHub
+                              Actions secrets
 scripts/android-bundle.sh     unsigned or locally signed Android APK
 scripts/macos-bundle.sh       dx bundle macos, Info.plist, share extension, codesign, DMG
 scripts/dev/page.py           runs JS in a debug build / saves the page as standalone HTML
@@ -186,5 +191,8 @@ works).
 - The short notes exist for the new versionCode in both languages
   (`fastlane/metadata/android/{en-US,ar}/changelogs/<code>.txt`) and CHANGELOG.md has the entry;
   `release.sh` refuses to build otherwise.
-- `scripts/release.sh patch` (or minor/major) builds both and restarts the Mac app; the APK goes
-  to the phone and the tablet. Say what was verified on a device and what was not.
+- `scripts/release.sh patch` (or minor/major) moves the version; `--build` also builds the signed
+  APKs and Mac apps here, to try on the phone, the tablet and this Mac before the tag. Say what
+  was verified on a device and what was not.
+- Tagging the merged version (`vX.Y.Z`) makes GitHub build, sign and publish the release
+  (docs/RELEASE_PLAN.md, "Publishing a release").

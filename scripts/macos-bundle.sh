@@ -104,6 +104,9 @@ if [[ -z "${GLIDESEND_SIGN_IDENTITY:-}" && -f "$SIGN_ENV" ]]; then
   security unlock-keychain -p "$(sed -n 's/^GLIDESEND_KEYCHAIN_PASSWORD=//p' "$SIGN_ENV")" "$GLIDESEND_KEYCHAIN"
   GLIDESEND_SIGN_IDENTITY="GlideSend Code Signing"
   KEYCHAIN_ARGS=(--keychain "$GLIDESEND_KEYCHAIN")
+elif [[ -n "${GLIDESEND_SIGN_IDENTITY:-}" && -n "${GLIDESEND_KEYCHAIN:-}" ]]; then
+  # CI: the identity in a keychain made for the run, already unlocked.
+  KEYCHAIN_ARGS=(--keychain "$GLIDESEND_KEYCHAIN")
 fi
 
 echo "[4/5] codesign (${GLIDESEND_SIGN_IDENTITY:-ad hoc})..."

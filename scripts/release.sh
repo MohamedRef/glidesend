@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# One release: a new version, then the Android APK and the macOS app built from the same code.
-# The Mac app that runs from dist/macos is then replaced and reopened.
+# Moves GlideSend to its next version. GitHub builds and signs the release itself, from the
+# version tag (.github/workflows/release.yml); see docs/RELEASE_PLAN.md.
 #
-#   scripts/release.sh [patch|minor|major]      (patch when left out)
+#   scripts/release.sh [patch|minor|major] [--build]      (patch when left out)
+#
+# --build also builds the signed APKs and Mac apps here, from the same code, and replaces and
+# reopens the Mac app that runs from dist/macos: for trying a version before it is tagged.
 #
 # Every release gets its own Semantic Version (MAJOR.MINOR.PATCH, in Cargo.toml's
 # [workspace.package]); no two builds share one. `patch` for fixes (0.5.1 -> 0.5.2), `minor` for
@@ -16,13 +19,20 @@
 # Android's versionCode and macOS's CFBundleVersion are worked out from it by the bundle scripts,
 # MAJOR * 10000 + MINOR * 100 + PATCH (0.5.1 -> 501): they only go up, and are not shown.
 #
-# Signing the APK needs ANDROID_KEYSTORE_PATH and ANDROID_KEYSTORE_PASS (see android-bundle.sh).
+# --build signs the APK with ANDROID_KEYSTORE_PATH and ANDROID_KEYSTORE_PASS (see android-bundle.sh).
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-kind="${1:-patch}"
+kind=patch
+build=0
+for arg in "$@"; do
+  case "$arg" in
+    --build) build=1 ;;
+    *) kind="$arg" ;;
+  esac
+done
 current="$(sed -n '/^\[workspace.package\]/,/^\[/ s/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
 if [[ ! "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
   echo "ERROR: no MAJOR.MINOR.PATCH version in Cargo.toml's [workspace.package] (found '$current')" >&2
@@ -36,7 +46,7 @@ case "$kind" in
   minor) minor=$((minor + 1)); patch=0 ;;
   patch) patch=$((patch + 1)) ;;
   *)
-    echo "Usage: scripts/release.sh [patch|minor|major]" >&2
+    echo "Usage: scripts/release.sh [patch|minor|major] [--build]" >&2
     exit 1
     ;;
 esac
@@ -56,8 +66,8 @@ for locale in en-US ar; do
   fi
 done
 
-# A release without its APK is no release: stop before anything changes.
-if [[ -z "${ANDROID_KEYSTORE_PATH:-}" || -z "${ANDROID_KEYSTORE_PASS:-}" ]]; then
+# A local build without its APK is no build: stop before anything changes.
+if [[ "$build" == 1 && ( -z "${ANDROID_KEYSTORE_PATH:-}" || -z "${ANDROID_KEYSTORE_PASS:-}" ) ]]; then
   echo "ERROR: set ANDROID_KEYSTORE_PATH and ANDROID_KEYSTORE_PASS to sign the APK" >&2
   exit 1
 fi
@@ -75,6 +85,12 @@ restore_version() {
 }
 trap restore_version ERR
 echo "=== GlideSend $current -> $version ==="
+if [[ "$build" == 0 ]]; then
+  trap - ERR
+  echo "Cargo.toml and Cargo.lock are at $version. Commit them through a pull request; once it is"
+  echo "merged, tag the commit v$version and push the tag: GitHub builds, signs and publishes it."
+  exit 0
+fi
 
 # Every package of a release: Android for 64- and 32-bit phones, the Mac for Apple silicon and
 # Intel. The other Mac's app comes first, so the app left in dist/macos is this Mac's own.
