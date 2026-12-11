@@ -659,6 +659,8 @@ pub struct AppState {
     pub battery_open: bool,
     /// The diagnostic log's window is open (see `diag.rs`).
     pub diag_open: bool,
+    /// The updates window (Settings › Other › Updates), while it is open.
+    pub update: Option<crate::update::View>,
     /// Settings › Advanced shows the developer options (the extra logs); off unless the user
     /// turned it on (pref `developer`).
     pub developer: bool,
@@ -791,6 +793,7 @@ impl AppState {
             whats_new: None,
             battery_open: false,
             diag_open: false,
+            update: None,
             developer: false,
             crash_note: None,
             favorites: HashMap::new(),

@@ -61,6 +61,7 @@ PROGUARD_RULES = """
     public java.lang.String glideSendInFront();
     public java.lang.String glideSendWakeLockMillis();
     public java.lang.String glideSendEarlierExits(java.lang.String);
+    public java.lang.String glideSendInstallUpdate(java.lang.String);
     public void updateGlideSendTransferNotice(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
     public void startGlideSendFastMode(java.lang.String, java.lang.String, java.lang.String);
     public void queryGlideSendFastMode();
@@ -113,6 +114,8 @@ PERMISSIONS = [
     "android.permission.CHANGE_WIFI_STATE",
     # Fast Mode: scanning another phone's code in the app.
     "android.permission.CAMERA",
+    # Settings › Other › Updates: handing a downloaded update to the system installer.
+    "android.permission.REQUEST_INSTALL_PACKAGES",
 ]
 
 # The Camera permission implies a required camera (and autofocus); the app installs without one.
@@ -419,6 +422,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
         "import dev.glidesend.app.RestartActivity",
         "import dev.glidesend.app.SaveFolder",
         "import dev.glidesend.app.TransferForegroundService",
+        "import dev.glidesend.app.Updater",
         "import dev.glidesend.app.ZeroCopyPickerBridge",
     ]
     lines = src.splitlines()
@@ -716,6 +720,10 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     // How the app's earlier runs ended, as Android kept it, for the diagnostic log.
     fun glideSendEarlierExits(since: String): String = CrashNote.earlierExits(this, since.toLongOrNull() ?: 0L)
+
+    // Settings › Other › Updates: the downloaded APK to the system installer, if it is GlideSend
+    // signed with this app's key.
+    fun glideSendInstallUpdate(path: String): String = Updater.install(this, path)
 
     fun updateGlideSendTransferNotice(direction: String, title: String, text: String, details: String, permille: String, turnOff: String, exit: String, chat: String) {
         // "send" / "receive" while bytes move; "send-wait" / "receive-wait" otherwise.

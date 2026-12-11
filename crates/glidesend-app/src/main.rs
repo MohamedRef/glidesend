@@ -14,6 +14,7 @@ mod scanner;
 mod state;
 mod trash;
 mod ui;
+mod update;
 mod whatsnew;
 
 use dioxus::prelude::*;
@@ -93,6 +94,8 @@ fn load_accent(cfg_dir: &std::path::Path) -> UiAccent {
 }
 
 fn main() {
+    // Started by an update: the GlideSend it replaces ends first.
+    crate::update::wait_for_earlier();
     crate::diag::init();
 
     #[cfg(feature = "desktop")]
@@ -1268,6 +1271,7 @@ fn bootstrap_initial_state() -> AppState {
         crate::diag::note_earlier_exits(&cfg_dir);
     }
     let crash_note = crate::diag::take_crash(&cfg_dir);
+    crate::update::remove_old_files();
     if let Some(line) = &crash_note {
         tracing::info!("the last run ended in a crash ({line}); the log is offered");
     }

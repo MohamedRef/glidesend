@@ -4669,3 +4669,20 @@ button.part-row:disabled {
     display: none;
   }
 }
+
+/* Updates (Settings › Other › Updates): the release notes scroll inside the window. */
+.update-dialog .progress-bar {
+  margin-top: 14px;
+}
+
+.update-notes {
+  margin-top: 12px;
+  max-height: 40vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-container-high, var(--secondary-container));
+}

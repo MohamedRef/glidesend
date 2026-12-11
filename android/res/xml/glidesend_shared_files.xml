@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What the FileProvider may hand to another app: the copy of GlideSend's own APK that
      AppSharer.kt puts in the cache, a received text too long for the clipboard as text, which
-     ClipText.kt puts there as a link, and the copy of the diagnostic log that Settings shares. -->
+     ClipText.kt puts there as a link, the copy of the diagnostic log that Settings shares, and a
+     downloaded update that Updater.kt hands to the system installer. -->
 <paths>
     <cache-path name="app" path="app/" />
     <cache-path name="clip" path="clip/" />
     <files-path name="diag" path="glidesend/diag/" />
+    <files-path name="updates" path="glidesend/updates/" />
 </paths>
