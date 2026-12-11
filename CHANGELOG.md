@@ -68,15 +68,11 @@
 
 ### Changed
 
-- **GlideSend is now GlideSend.** The old name was already used by other file-sharing projects.
-  The app, its package and bundle ids (`dev.glidesend.app`), its crates (`glidesend-core`,
-  `glidesend-app`, `glidesend-cli`), its folders (Download/GlideSend on Android) and its Fast
-  Mode networks (`DIRECT-GS-GlideSend-…`) all take the new name.
-- **On a computer, the chats, favorites and settings come along**: the first start copies the old
-  private folder (`glidesend`) to the new one (`glidesend`), TLS key included, so the computer
-  stays the same device to the others. The old folder is left as it was.
-- **On Android, GlideSend installs as a new app** beside GlideSend: Android keeps each app's data
-  to itself, so its chats start empty. GlideSend can be uninstalled once GlideSend works.
+- **Ready for a public release**: the package and bundle ids (`dev.glidesend.app`), the crates
+  (`glidesend-core`, `glidesend-app`, `glidesend-cli`), the folders (Download/GlideSend on
+  Android) and the Fast Mode networks (`DIRECT-GS-GlideSend-…`) took their final names.
+- **On Android, this version installs as a new app** beside the earlier test builds: Android keeps
+  each app's data to itself, so its chats start empty. The test build can be uninstalled.
 
 ## 0.5.49 (2026-12-10)
 

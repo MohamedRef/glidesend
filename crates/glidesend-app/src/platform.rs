@@ -50,45 +50,7 @@ pub fn resolve_private_config_dir() -> PathBuf {
     }
 
     let base = dirs::config_dir().or_else(dirs::data_local_dir).unwrap_or_else(std::env::temp_dir);
-    private_dir_in(&base)
-}
-
-/// The private folder's name before the app was called GlideSend.
-const FORMER_DIR_NAME: &str = "glidesend";
-
-/// GlideSend's private folder in `base`. On the first start after the app took its new name,
-/// the chats, favorites, settings and TLS key are copied over from the folder it had before, so
-/// this computer keeps its history and stays the same device to the others. The copy goes to a
-/// side folder first and takes the real name only when it is whole.
-fn private_dir_in(base: &Path) -> PathBuf {
-    let dir = base.join("glidesend");
-    let former = base.join(FORMER_DIR_NAME);
-    if !dir.exists() && former.is_dir() {
-        let side = base.join("glidesend.copying");
-        let _ = std::fs::remove_dir_all(&side);
-        if copy_folder(&former, &side).is_ok() {
-            let _ = std::fs::rename(&side, &dir);
-        } else {
-            let _ = std::fs::remove_dir_all(&side);
-        }
-    }
-    dir
-}
-
-/// Copies `from` into a new folder `to`, files and folders inside it (links are left out).
-fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let kind = entry.file_type()?;
-        let target = to.join(entry.file_name());
-        if kind.is_dir() {
-            copy_folder(&entry.path(), &target)?;
-        } else if kind.is_file() {
-            std::fs::copy(entry.path(), &target)?;
-        }
-    }
-    Ok(())
+    base.join("glidesend")
 }
 
 /// Makes GlideSend's private folder this user's alone. On Linux `~/.config` is often readable
@@ -104,8 +66,8 @@ pub fn keep_private(dir: &Path) {
     }
 }
 
-/// The alias the user typed, if any. "GlideSend-android" and the like were the app's own
-/// default before it used the device's name (and before it was called GlideSend), not a choice.
+/// The alias the user typed, if any. "GlideSend-android" and the like were the app's own default
+/// before it used the device's name, not a choice.
 pub fn load_persisted_alias(config_dir: &Path) -> Option<String> {
     let raw = std::fs::read_to_string(config_dir.join("alias.txt")).ok()?;
     let trimmed = raw.trim();
@@ -125,7 +87,7 @@ pub fn save_persisted_alias(config_dir: &Path, alias: &str) {
 }
 
 fn is_old_default_alias(alias: &str) -> bool {
-    ["GlideSend", "GlideSend"].iter().any(|app| alias == format!("{app}-{}", std::env::consts::OS))
+    alias == format!("GlideSend-{}", std::env::consts::OS)
 }
 
 /// What this device is called when the user has not named it: the name it goes by on its own
@@ -2439,10 +2401,10 @@ mod tests {
 
 #[cfg(test)]
 mod alias_tests {
-    use super::{load_persisted_alias, private_dir_in, save_persisted_alias};
+    use super::{load_persisted_alias, save_persisted_alias};
 
     /// A typed name is kept; clearing it goes back to the device's own name, and the app's old
-    /// defaults ("GlideSend-android", "GlideSend-android") never count as typed.
+    /// old default ("GlideSend-android" and the like) never counts as typed.
     #[test]
     fn a_typed_alias_is_kept_and_cleared() {
         let dir = std::env::temp_dir().join(format!("ss_alias_{}", std::process::id()));
@@ -2452,35 +2414,9 @@ mod alias_tests {
         assert_eq!(load_persisted_alias(&dir).as_deref(), Some("Living room"));
         save_persisted_alias(&dir, "");
         assert_eq!(load_persisted_alias(&dir), None);
-        for app in ["GlideSend", "GlideSend"] {
-            save_persisted_alias(&dir, &format!("{app}-{}", std::env::consts::OS));
-            assert_eq!(load_persisted_alias(&dir), None);
-        }
+        save_persisted_alias(&dir, &format!("GlideSend-{}", std::env::consts::OS));
+        assert_eq!(load_persisted_alias(&dir), None);
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// The first start under the new name copies the old private folder, nested folders
-    /// included, and leaves the old one as it was; later starts copy nothing again.
-    #[test]
-    fn the_folder_from_before_the_new_name_is_carried_over() {
-        let base = std::env::temp_dir().join(format!("gs_carry_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        let former = base.join("glidesend");
-        std::fs::create_dir_all(former.join("chats")).unwrap();
-        std::fs::write(former.join("alias.txt"), "Office Mac").unwrap();
-        std::fs::write(former.join("chats").join("a.json"), "[1]").unwrap();
-
-        let dir = private_dir_in(&base);
-        assert_eq!(dir, base.join("glidesend"));
-        assert_eq!(load_persisted_alias(&dir).as_deref(), Some("Office Mac"));
-        assert_eq!(std::fs::read_to_string(dir.join("chats").join("a.json")).unwrap(), "[1]");
-        assert!(former.join("alias.txt").exists());
-        assert!(!base.join("glidesend.copying").exists());
-
-        save_persisted_alias(&dir, "Studio");
-        std::fs::write(former.join("alias.txt"), "Old name").unwrap();
-        assert_eq!(load_persisted_alias(&private_dir_in(&base)).as_deref(), Some("Studio"));
-        let _ = std::fs::remove_dir_all(&base);
     }
 }
 

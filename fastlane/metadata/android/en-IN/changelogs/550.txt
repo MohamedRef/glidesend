@@ -1,3 +1,2 @@
-• GlideSend is now GlideSend: the old name was already used by other file-sharing projects.
-• On a computer, your chats, favorites and settings come along, and the computer stays the same device to the others.
-• On Android, GlideSend installs as a new app beside GlideSend, with empty chats (Android keeps each app's data to itself). Uninstall GlideSend once GlideSend works.
+• Ready for a public release: the app's ids, folders and Fast Mode network names took their final form.
+• On Android, this version installs as a new app beside the earlier test builds, with empty chats (Android keeps each app's data to itself). Uninstall the test build once this one works.
