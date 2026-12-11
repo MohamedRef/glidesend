@@ -4,7 +4,8 @@
 > but nobody has run them on a real Windows PC yet. Expect rough edges, and please report what
 > you find.
 
-Choose the `x64` ZIP for a 64-bit Intel or AMD PC, or the `arm64` ZIP for a Windows on Arm PC.
+Choose the `x64` ZIP for a 64-bit Intel or AMD PC, the `arm64` ZIP for a Windows on Arm PC, or
+the `x86` ZIP for 32-bit Windows.
 Extract the complete ZIP and open `glidesend-app.exe`. Keep the packaged files together.
 GlideSend uses the [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution).
 Install the Evergreen Runtime if Windows does not already have it. To discover and
@@ -21,7 +22,8 @@ chosen target, Dioxus CLI 0.7.10 and Python 3.11 or later. From the repository r
 ```powershell
 $target = 'x86_64-pc-windows-msvc'
 $architecture = 'x64'
-# On Windows on Arm, use aarch64-pc-windows-msvc and arm64.
+# On Windows on Arm, use aarch64-pc-windows-msvc and arm64; for 32-bit Windows,
+# i686-pc-windows-msvc and x86.
 rustup target add $target
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) 'target'
 Push-Location crates/glidesend-app

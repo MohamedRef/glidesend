@@ -62,10 +62,17 @@ jobs:
         include:
           - runner: windows-2025
             target: x86_64-pc-windows-msvc
+            host: x86_64-pc-windows-msvc
             architecture: x64
           - runner: windows-11-arm
             target: aarch64-pc-windows-msvc
+            host: aarch64-pc-windows-msvc
             architecture: arm64
+          # 32-bit Windows, built on a 64-bit runner.
+          - runner: windows-2025
+            target: i686-pc-windows-msvc
+            host: x86_64-pc-windows-msvc
+            architecture: x86
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +81,7 @@ jobs:
           python-version: '3.12'
       - name: Install the pinned Dioxus CLI
         env:
-          DX_TARGET: ${{ matrix.target }}
+          DX_TARGET: ${{ matrix.host }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $zip = "dx-$env:DX_TARGET.zip"
@@ -110,6 +117,14 @@ jobs:
           if-no-files-found: error
 
   android:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            rust: aarch64-linux-android
+          - abi: armeabi-v7a
+            rust: armv7-linux-androideabi
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -127,12 +142,12 @@ jobs:
       - name: Install the Android target and SDK
         run: |
           sdkmanager --install "ndk;29.0.14206865" "platforms;android-35" "build-tools;35.0.0"
-          rustup target add aarch64-linux-android
+          rustup target add ${{ matrix.rust }}
           cargo install cargo-ndk --version 4.1.2 --locked
       - name: Build the unsigned Android APK
-        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865" scripts/android-bundle.sh
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865" GLIDESEND_ANDROID_ABI=${{ matrix.abi }} scripts/android-bundle.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: glidesend-android-arm64-unsigned
+          name: glidesend-android-${{ matrix.abi }}-unsigned
           path: target/android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error

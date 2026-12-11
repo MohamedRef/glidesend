@@ -1,0 +1,5 @@
+• GlideSend 1.0, the first stable release: Android (64- and 32-bit), macOS, Windows and Linux.
+• Settings › Updates › Check now downloads the new version, checks it and installs it.
+• A walkthrough of the main screen on the first start; Settings › Walkthrough shows it again.
+• Windows and Linux: notifications with Accept and Decline.
+• Extra logs under Settings › Advanced › Developer options, off by default. After a crash, the log is offered at the next start.

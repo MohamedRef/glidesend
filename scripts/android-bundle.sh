@@ -6,6 +6,8 @@ set -euo pipefail
 # To install on a device, either pass signing env vars (`ANDROID_KEYSTORE_PATH`, `ANDROID_KEY_ALIAS`,
 # `ANDROID_KEYSTORE_PASS`) to sign automatically via `apksigner`, or build debug (`assembleDebug`).
 # A signed release APK is copied to dist/android/GlideSend-<version>-android-<abi>.apk.
+# GLIDESEND_ANDROID_ABI picks the processor: arm64-v8a (the default), armeabi-v7a for 32-bit
+# phones, or x86_64.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
@@ -28,15 +30,24 @@ cp -R android/gradle/. "$GRADLE_ROOT/"
 VERSION="$(sed -n '/^\[workspace.package\]/,/^\[/ s/^version = "\(.*\)"$/\1/p' Cargo.toml)"
 sed "s/@version@/$VERSION/" android/gradle/app/build.gradle.kts > "$GRADLE_ROOT/app/build.gradle.kts"
 
-echo "[1/3] Compiling the arm64 Android library and generating Wry's Kotlin bindings"
+ABI="${GLIDESEND_ANDROID_ABI:-arm64-v8a}"
+case "$ABI" in
+  arm64-v8a) RUST_TARGET=aarch64-linux-android ;;
+  armeabi-v7a) RUST_TARGET=armv7-linux-androideabi ;;
+  x86_64) RUST_TARGET=x86_64-linux-android ;;
+  *) echo "ERROR: GLIDESEND_ANDROID_ABI must be arm64-v8a, armeabi-v7a or x86_64" >&2; exit 1 ;;
+esac
+echo "[1/3] Compiling the $ABI Android library and generating Wry's Kotlin bindings"
 export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384"
 # Use a stable target directory so source and generated bindings share a consistent location.
 export CARGO_TARGET_DIR="$ROOT_DIR/target"
-cargo ndk --target arm64-v8a --platform 24 build --locked --release -p glidesend-app \
+cargo ndk --target "$ABI" --platform 24 build --locked --release -p glidesend-app \
   --no-default-features --features mobile --lib
-NATIVE_DIR="$SRC_MAIN_DIR/jniLibs/arm64-v8a"
+# One processor per APK: a library left from an earlier build for another one goes.
+rm -rf "$SRC_MAIN_DIR/jniLibs"
+NATIVE_DIR="$SRC_MAIN_DIR/jniLibs/$ABI"
 mkdir -p "$NATIVE_DIR"
-cp "$CARGO_TARGET_DIR/aarch64-linux-android/release/libglidesend_app.so" "$NATIVE_DIR/libmain.so"
+cp "$CARGO_TARGET_DIR/$RUST_TARGET/release/libglidesend_app.so" "$NATIVE_DIR/libmain.so"
 
 echo "[2/3] Adding GlideSend's Android resources and Kotlin bridge"
 python3 "$ROOT_DIR/scripts/patch_android_project.py" "$ROOT_DIR" "$SRC_MAIN_DIR"

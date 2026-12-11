@@ -1,6 +1,6 @@
 # Release plan
 
-GlideSend 0.5.29 is a development build. The planned first public release is 1.0.0.
+GlideSend 1.0.0 is the first public release. Later releases follow the same steps.
 Use the platform build guides to reproduce packages from the commit selected for release.
 Record the source commit, target architecture, package checksum, and test environment for each
 candidate. [Android](ANDROID.md) · [Linux](LINUX.md) · [Windows](WINDOWS.md)
@@ -18,7 +18,7 @@ Record the outcome of each build and runtime check against the selected release 
 | Android | ARM64, ARMv7, and x86-64 APKs, plus F-Droid and Google Play candidates | ABI and version checks, installation, file picker, background transfers, and channel signing |
 | macOS | Apple silicon and Intel disk images | Application and Share extension launches, signature verification, and notarization for public distribution |
 | Linux | x86-64 and ARM64 Debian, RPM, AppImage, portable, Flatpak, and Arch packages. RISC-V Debian, RPM, and portable packages. | Architecture, install or extraction, launch, and transfers on representative distributions |
-| Windows | x64 and ARM64 portable ZIPs and installers | Installation, launch, transfers with WebView2, and uninstall on matching Windows systems |
+| Windows | x64, ARM64 and x86 portable ZIPs, and installers | Installation, launch, transfers with WebView2, and uninstall on matching Windows systems |
 | iOS | App Store candidate after the iOS port | Simulator and device tests for local-network discovery, file access, and app lifecycle |
 
 ## Before publishing

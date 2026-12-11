@@ -76,7 +76,13 @@ restore_version() {
 trap restore_version ERR
 echo "=== GlideSend $current -> $version ==="
 
-./scripts/android-bundle.sh
+# Every package of a release: Android for 64- and 32-bit phones, the Mac for Apple silicon and
+# Intel. The other Mac's app comes first, so the app left in dist/macos is this Mac's own.
+GLIDESEND_ANDROID_ABI=arm64-v8a ./scripts/android-bundle.sh
+GLIDESEND_ANDROID_ABI=armeabi-v7a ./scripts/android-bundle.sh
+other_mac=x86_64-apple-darwin
+[[ "$(uname -m)" == x86_64 ]] && other_mac=aarch64-apple-darwin
+GLIDESEND_MACOS_TARGET="$other_mac" ./scripts/macos-bundle.sh
 ./scripts/macos-bundle.sh
 trap - ERR
 

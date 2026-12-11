@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.0.0 (2026-12-11)
+
+The first stable release, for Android, macOS, Windows and Linux.
+
+### Added
+
+- **Updates on request.** Settings › Other › Updates › Check now asks GitHub for the latest
+  release. The file for this device is used only when its SHA-256 matches the digest GitHub
+  publishes:
+  - **Android:** the APK goes to Android's installer, after a check that it is GlideSend signed
+    with the same key.
+  - **Mac:** the app is replaced after a check that it has the same signature.
+  - **Windows ZIP, Linux tarball and AppImage:** they replace their own files and start again.
+  - **`.deb` and `.rpm`:** the system installer opens.
+- **A walkthrough of the main screen** on the first start, one part at a time, the rest of the
+  screen dimmed. Settings › Other › Walkthrough shows it again.
+- **Notifications with Accept and Decline on Windows and Linux**, as on Android and the Mac:
+  toasts on Windows, the desktop's notification service on Linux.
+- **Logs:**
+  - Extra logs (battery use, sending and receiving, finding devices) under Settings › Advanced
+    › Developer options, off by default.
+  - A crash is always logged, and its log is offered at the next start. Holding About opens the
+    log.
+- **More packages:**
+  - Android for 32-bit phones (`armeabi-v7a`).
+  - Windows for 32-bit PCs (`x86`).
+  - The Mac app for Intel as well as Apple silicon.
+
+### Changed
+
+- **A new Android signing key.** Builds from before 1.0.0 must be uninstalled once before this
+  one installs. Every later release uses the same key, so updates install over it.
+
 ## 0.5.55 (2026-12-11)
 
 ### Fixed
