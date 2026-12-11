@@ -1,13 +1,53 @@
 /*
  * GlideSend: devices listed like chats, each with a conversation of everything sent and
- * received. Colors are a Material 3 scheme from a teal seed (light and dark); the navigation
+ * received. Colors are Material 3 schemes in three colors, light and dark; the navigation
  * rail, settings cards with 150px controls and buttons keep Material 3 sizes.
  */
 
 /* ---------- Color schemes ---------- */
 
+/* Three colors (Settings › General › Color), each a Material 3 scheme in light and dark:
+ * indigo (the default, the logo's), teal and coral. `data-accent` picks the color and
+ * `data-theme` light or dark; --logo-top and --logo-bottom are the logo's gradient in that
+ * color (scripts/icon/brand.py). */
+
 .app {
   color-scheme: light;
+  --logo-top: #6f9bff;
+  --logo-bottom: #3a2fd6;
+  --primary: #4458ad;
+  --on-primary: #ffffff;
+  --primary-container: #e0e0ff;
+  --inverse-primary: #bfc1ff;
+  --secondary: #5c5c74;
+  --secondary-container: #e0e0fc;
+  --on-secondary-container: #17192f;
+  --surface: #f9f9ff;
+  --on-surface: #1b1b21;
+  --on-surface-variant: #464650;
+  --outline: #767680;
+  --outline-variant: #c6c6d1;
+  --surface-container-low: #f3f3fa;
+  --surface-container: #ededf4;
+  --surface-container-high: #e8e8ef;
+  --surface-container-highest: #e2e2e9;
+  --error: #ba1a1a;
+  --warn: #8a5a00;
+  --on-error: #ffffff;
+  --inverse-surface: #303037;
+  --on-inverse-surface: #f0f0f7;
+  --rail: #f1f0fd;
+  --badge: #eae9fc;
+  --grey: #91919b;
+  --tile-bg: var(--surface-container-low);
+  --tile-fg: var(--primary);
+  --tile-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 3px 1px rgba(0, 0, 0, 0.08);
+  --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2317192f' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
+}
+
+.app[data-accent="teal"] {
+  --logo-top: #3cc4b1;
+  --logo-bottom: #006a60;
   --primary: #006a60;
   --on-primary: #ffffff;
   --primary-container: #9ef2e4;
@@ -32,15 +72,72 @@
   --rail: #e8f4f0;
   --badge: #dbefeb;
   --grey: #8a9491;
-  /* Light: raised tiles are pale cards with a soft shadow and teal text. */
-  --tile-bg: var(--surface-container-low);
-  --tile-fg: var(--primary);
-  --tile-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 3px 1px rgba(0, 0, 0, 0.08);
   --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23051f1c' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
+}
+
+.app[data-accent="coral"] {
+  --logo-top: #ff9a6b;
+  --logo-bottom: #d9364f;
+  --primary: #a03e34;
+  --on-primary: #ffffff;
+  --primary-container: #ffdad4;
+  --inverse-primary: #ffb3a7;
+  --secondary: #765752;
+  --secondary-container: #ffdad3;
+  --on-secondary-container: #2e140f;
+  --surface: #fff8f6;
+  --on-surface: #211a19;
+  --on-surface-variant: #504442;
+  --outline: #807472;
+  --outline-variant: #d1c4c1;
+  --surface-container-low: #faf2f0;
+  --surface-container: #f4ecea;
+  --surface-container-high: #f0e6e5;
+  --surface-container-highest: #eae0df;
+  --error: #ba1a1a;
+  --warn: #8a5a00;
+  --on-error: #ffffff;
+  --inverse-surface: #372f2d;
+  --on-inverse-surface: #f7efed;
+  --rail: #fdeeeb;
+  --badge: #fde6e2;
+  --grey: #9c8f8d;
+  --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232e140f' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
 }
 
 .app[data-theme="dark"] {
   color-scheme: dark;
+  --primary: #bfc1ff;
+  --on-primary: #212c5e;
+  --primary-container: #324285;
+  --inverse-primary: #4458ad;
+  --secondary: #c4c4e0;
+  --secondary-container: #44455c;
+  --on-secondary-container: #e0e0fc;
+  --surface: #131319;
+  --on-surface: #e2e2e9;
+  --on-surface-variant: #c6c6d1;
+  --outline: #90909a;
+  --outline-variant: #464650;
+  --surface-container-low: #1b1b21;
+  --surface-container: #1f1f25;
+  --surface-container-high: #29292f;
+  --surface-container-highest: #34343a;
+  --error: #ffb4ab;
+  --warn: #f2c46d;
+  --on-error: #690005;
+  --inverse-surface: #e2e2e9;
+  --on-inverse-surface: #303037;
+  --rail: #1c1c27;
+  --badge: #7c7c8c;
+  --grey: #95959f;
+  --tile-bg: var(--secondary-container);
+  --tile-fg: var(--on-secondary-container);
+  --tile-shadow: none;
+  --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23e0e0fc' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
+}
+
+.app[data-accent="teal"][data-theme="dark"] {
   --primary: #82d5c8;
   --on-primary: #003731;
   --primary-container: #005048;
@@ -65,16 +162,71 @@
   --rail: #141f1c;
   --badge: #70817e;
   --grey: #8e9895;
-  /* Dark: raised tiles are filled with the secondary container, no shadow. */
-  --tile-bg: var(--secondary-container);
-  --tile-fg: var(--on-secondary-container);
-  --tile-shadow: none;
   --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23cce8e2' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
+}
+
+.app[data-accent="coral"][data-theme="dark"] {
+  --primary: #ffb3a7;
+  --on-primary: #561e18;
+  --primary-container: #7a2e26;
+  --inverse-primary: #a03e34;
+  --secondary: #e2beb8;
+  --secondary-container: #5c3f3a;
+  --on-secondary-container: #ffdad3;
+  --surface: #191210;
+  --on-surface: #e9e1df;
+  --on-surface-variant: #d1c4c1;
+  --outline: #9b8e8c;
+  --outline-variant: #504442;
+  --surface-container-low: #211a19;
+  --surface-container: #251e1d;
+  --surface-container-high: #2f2827;
+  --surface-container-highest: #3a3332;
+  --error: #ffb4ab;
+  --warn: #f2c46d;
+  --on-error: #690005;
+  --inverse-surface: #e9e1df;
+  --on-inverse-surface: #372f2d;
+  --rail: #261a18;
+  --badge: #8c7976;
+  --grey: #a09391;
+  --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffdad3' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
 }
 
 @media (prefers-color-scheme: dark) {
   .app[data-theme="system"] {
     color-scheme: dark;
+    --primary: #bfc1ff;
+    --on-primary: #212c5e;
+    --primary-container: #324285;
+    --inverse-primary: #4458ad;
+    --secondary: #c4c4e0;
+    --secondary-container: #44455c;
+    --on-secondary-container: #e0e0fc;
+    --surface: #131319;
+    --on-surface: #e2e2e9;
+    --on-surface-variant: #c6c6d1;
+    --outline: #90909a;
+    --outline-variant: #464650;
+    --surface-container-low: #1b1b21;
+    --surface-container: #1f1f25;
+    --surface-container-high: #29292f;
+    --surface-container-highest: #34343a;
+    --error: #ffb4ab;
+    --warn: #f2c46d;
+    --on-error: #690005;
+    --inverse-surface: #e2e2e9;
+    --on-inverse-surface: #303037;
+    --rail: #1c1c27;
+    --badge: #7c7c8c;
+    --grey: #95959f;
+    --tile-bg: var(--secondary-container);
+    --tile-fg: var(--on-secondary-container);
+    --tile-shadow: none;
+    --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23e0e0fc' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
+  }
+
+  .app[data-accent="teal"][data-theme="system"] {
     --primary: #82d5c8;
     --on-primary: #003731;
     --primary-container: #005048;
@@ -99,10 +251,35 @@
     --rail: #141f1c;
     --badge: #70817e;
     --grey: #8e9895;
-    --tile-bg: var(--secondary-container);
-    --tile-fg: var(--on-secondary-container);
-    --tile-shadow: none;
     --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23cce8e2' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
+  }
+
+  .app[data-accent="coral"][data-theme="system"] {
+    --primary: #ffb3a7;
+    --on-primary: #561e18;
+    --primary-container: #7a2e26;
+    --inverse-primary: #a03e34;
+    --secondary: #e2beb8;
+    --secondary-container: #5c3f3a;
+    --on-secondary-container: #ffdad3;
+    --surface: #191210;
+    --on-surface: #e9e1df;
+    --on-surface-variant: #d1c4c1;
+    --outline: #9b8e8c;
+    --outline-variant: #504442;
+    --surface-container-low: #211a19;
+    --surface-container: #251e1d;
+    --surface-container-high: #2f2827;
+    --surface-container-highest: #3a3332;
+    --error: #ffb4ab;
+    --warn: #f2c46d;
+    --on-error: #690005;
+    --inverse-surface: #e9e1df;
+    --on-inverse-surface: #372f2d;
+    --rail: #261a18;
+    --badge: #8c7976;
+    --grey: #a09391;
+    --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffdad3' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
   }
 }
 

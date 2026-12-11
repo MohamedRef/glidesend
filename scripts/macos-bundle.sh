@@ -4,7 +4,8 @@
 # dx writes the .app; this script then adds the local-network usage text and the Open With
 # entry to Info.plist (dx's `info_plist_path` replaces the whole generated plist instead of
 # merging it), builds the Share menu extension (macos/share) into Contents/PlugIns, signs the
-# bundle ad hoc (or with GLIDESEND_SIGN_IDENTITY) and builds the DMG with an /Applications link.
+# bundle (with the maintainer's certificate when there is one, see step 4; else ad hoc, or with
+# GLIDESEND_SIGN_IDENTITY) and builds the DMG with an /Applications link.
 # The Mac app carries no APK: sending GlideSend itself is the Android app's button.
 set -euo pipefail
 
@@ -91,10 +92,25 @@ lipo -create "${SLICES[@]}" -output "$APPEX/Contents/MacOS/GlideSendShare"
 /usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $APP_MIN_VERSION" "$APPEX/Contents/Info.plist"
 rm -rf "$WORK"
 
+# macOS keeps what the user allowed (the Downloads folder, notifications, the Share extension)
+# for the app's signature. An ad hoc signature changes with every build, so each update would
+# ask again; a certificate keeps it the same. The maintainer's own certificate lives in its own
+# keychain, named with its password in ~/.glidesend/macos-sign.env (made once, kept private);
+# without that file, or with GLIDESEND_SIGN_IDENTITY set, the build signs as before.
+SIGN_ENV="$HOME/.glidesend/macos-sign.env"
+KEYCHAIN_ARGS=()
+if [[ -z "${GLIDESEND_SIGN_IDENTITY:-}" && -f "$SIGN_ENV" ]]; then
+  GLIDESEND_KEYCHAIN="$(sed -n 's/^GLIDESEND_KEYCHAIN=//p' "$SIGN_ENV")"
+  security unlock-keychain -p "$(sed -n 's/^GLIDESEND_KEYCHAIN_PASSWORD=//p' "$SIGN_ENV")" "$GLIDESEND_KEYCHAIN"
+  GLIDESEND_SIGN_IDENTITY="GlideSend Code Signing"
+  KEYCHAIN_ARGS=(--keychain "$GLIDESEND_KEYCHAIN")
+fi
+
 echo "[4/5] codesign (${GLIDESEND_SIGN_IDENTITY:-ad hoc})..."
 # Inside out: the extension (sandboxed, as macOS requires of one), then the app around it.
-codesign --force --sign "${GLIDESEND_SIGN_IDENTITY:--}" --entitlements "$SHARE_SRC/share.entitlements" "$APPEX"
-codesign --force --sign "${GLIDESEND_SIGN_IDENTITY:--}" "$APP"
+codesign --force ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} --sign "${GLIDESEND_SIGN_IDENTITY:--}" \
+  --entitlements "$SHARE_SRC/share.entitlements" "$APPEX"
+codesign --force ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} --sign "${GLIDESEND_SIGN_IDENTITY:--}" "$APP"
 codesign --verify --strict --deep --verbose=1 "$APP"
 
 ARCH="$(lipo -archs "$APP/Contents/MacOS/"* | tr ' ' '-')"

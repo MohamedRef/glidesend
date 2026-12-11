@@ -80,6 +80,40 @@ impl UiTheme {
     }
 }
 
+/// The app's color (Settings › General › Color): its Material 3 scheme in main.css and the
+/// color of the app icon. Indigo is the logo's own and the default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiAccent {
+    Indigo,
+    Teal,
+    Coral,
+}
+
+impl UiAccent {
+    pub const ALL: [UiAccent; 3] = [UiAccent::Indigo, UiAccent::Teal, UiAccent::Coral];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UiAccent::Indigo => "indigo",
+            UiAccent::Teal => "teal",
+            UiAccent::Coral => "coral",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        UiAccent::ALL.into_iter().find(|accent| accent.as_str() == s)
+    }
+
+    /// The page background (`--surface` in main.css) in light and in dark.
+    pub fn grounds(self) -> ((u8, u8, u8), (u8, u8, u8)) {
+        match self {
+            UiAccent::Indigo => ((0xf9, 0xf9, 0xff), (0x13, 0x13, 0x19)),
+            UiAccent::Teal => ((0xf4, 0xfb, 0xf8), (0x0e, 0x15, 0x13)),
+            UiAccent::Coral => ((0xff, 0xf8, 0xf6), (0x19, 0x12, 0x10)),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TransferDirection {
@@ -579,6 +613,7 @@ pub struct AppState {
     /// The device's language tag, where the platform reports it.
     pub system_lang: Option<String>,
     pub theme: UiTheme,
+    pub accent: UiAccent,
     /// The system dark mode where the platform reports it (Android); `None` leaves the
     /// "System" theme to the WebView's `prefers-color-scheme`.
     pub system_dark: Option<bool>,
@@ -723,6 +758,7 @@ impl AppState {
             lang_choice: LangChoice::System,
             system_lang: None,
             theme: UiTheme::System,
+            accent: UiAccent::Indigo,
             system_dark: None,
             opening: true,
             config_dir,
@@ -3001,5 +3037,41 @@ mod tests {
         assert!(st.transfer(got).is_none());
         assert!(st.delete_transfer(sent).is_some());
         assert!(st.delete_transfer(sent).is_none(), "gone already");
+    }
+
+    #[test]
+    fn each_color_is_saved_and_read_back() {
+        use super::UiAccent;
+        for accent in UiAccent::ALL {
+            assert_eq!(UiAccent::parse(accent.as_str()), Some(accent));
+        }
+        assert_eq!(UiAccent::parse("purple"), None);
+        assert_eq!(UiAccent::ALL[0], UiAccent::Indigo, "the default comes first (Android's icon too)");
+    }
+
+    /// main.css has each color in light, dark and the system's dark, and the page background the
+    /// window opens with is that color's `--surface`.
+    #[test]
+    fn each_color_has_its_schemes_in_main_css() {
+        use super::UiAccent;
+        let css = include_str!("../assets/main.css");
+        let surface = |selector: &str| {
+            let at = css.find(&format!("{selector} {{\n")).unwrap_or_else(|| panic!("no {selector}"));
+            let value = css[at..].split("--surface: #").nth(1).expect("--surface");
+            u32::from_str_radix(&value[..6], 16).expect("hex")
+        };
+        let hex = |(r, g, b): (u8, u8, u8)| u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b);
+        for accent in UiAccent::ALL {
+            let (light, dark) = accent.grounds();
+            let (l, d, s) = if accent == UiAccent::Indigo {
+                (".app".to_string(), ".app[data-theme=\"dark\"]".to_string(), "  .app[data-theme=\"system\"]".to_string())
+            } else {
+                let a = format!(".app[data-accent=\"{}\"]", accent.as_str());
+                (a.clone(), format!("{a}[data-theme=\"dark\"]"), format!("  {a}[data-theme=\"system\"]"))
+            };
+            assert_eq!(surface(&l), hex(light), "{l}");
+            assert_eq!(surface(&d), hex(dark), "{d}");
+            assert_eq!(surface(&s), hex(dark), "{s}");
+        }
     }
 }

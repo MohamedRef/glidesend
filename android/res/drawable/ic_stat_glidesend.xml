@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The status bar icon while nothing moves (ready, or waiting for an answer): the "S" of the
+<!-- The status bar icon while nothing moves (ready, or waiting for an answer): the "G" of the
      app icon, still. The moving arrows are only for bytes on their way. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
@@ -14,11 +14,17 @@
         <group
             android:pivotX="512"
             android:pivotY="512"
-            android:rotation="-8">
+            android:rotation="-12">
             <path
                 android:fillColor="#00000000"
-                android:pathData="M632.3,377.8A128,100,0,1,0,512,512A128,100,0,1,1,391.7,646.2"
-                android:strokeWidth="104"
+                android:pathData="M676.2,365.5A210.8,210.8,0,1,0,719.6,550.6"
+                android:strokeWidth="112.7"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round" />
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M719.6,534.5H550.6"
+                android:strokeWidth="112.7"
                 android:strokeColor="#FFFFFFFF"
                 android:strokeLineCap="round" />
         </group>

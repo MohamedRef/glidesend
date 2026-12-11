@@ -80,16 +80,20 @@ echo "=== GlideSend $current -> $version ==="
 ./scripts/macos-bundle.sh
 trap - ERR
 
-# Replace the Mac app that runs from dist/macos with the new one.
+# Replace the Mac app that runs from dist/macos with the new one. The app was called GlideSend
+# before 0.5.50; a copy still running under that name stops too, so the two never hold the same
+# port. (The new app copies that copy's chats and settings on its first start.)
 app="$ROOT_DIR/dist/macos/GlideSend.app"
-running="$(pgrep -f "^$app/Contents/MacOS/" || true)"
-if [[ -n "$running" ]]; then
-  kill $running
-  for _ in $(seq 1 20); do
-    pgrep -f "^$app/Contents/MacOS/" > /dev/null || break
-    sleep 0.25
-  done
-fi
+for old in "$ROOT_DIR/dist/macos/GlideSend.app" "$app"; do
+  running="$(pgrep -f "^$old/Contents/MacOS/" || true)"
+  if [[ -n "$running" ]]; then
+    kill $running
+    for _ in $(seq 1 20); do
+      pgrep -f "^$old/Contents/MacOS/" > /dev/null || break
+      sleep 0.25
+    done
+  fi
+done
 # Right after the old app quits, LaunchServices can still refuse to open it (error -600).
 open "$app" || { sleep 2; open "$app"; }
 

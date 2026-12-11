@@ -11,7 +11,7 @@ below for the home-router baseline and channel details.
 ## What is built
 
 - **The phone opens the network** (Android): Devices › the Fast Mode button (a dot with two
-  arcs) › Turn on, with a random network name (`DIRECT-SS-GlideSend-XXXX`) and password (12
+  arcs) › Turn on, with a random network name (`DIRECT-GS-GlideSend-XXXX`) and password (12
   characters, 60 bits, in groups of four). **Channel:** when the phone is on 5 GHz Wi-Fi it asks
   for that same channel first, then any 5 GHz channel, then any band. Left to choose, Android
   put the network on channel 161 once, which the Mac could not find ("Could not find network"),
@@ -25,7 +25,7 @@ below for the home-router baseline and channel details.
   when the app closes, so the phone's Wi-Fi goes back to normal. An app update or a force stop
   ends the app without closing the network (seen on the tablet: it stayed open after the
   update), so at each launch the app asks Android for its network and closes one named
-  `DIRECT-SS-GlideSend-…` (seen closed 4 s after the next launch). Other apps' networks are
+  `DIRECT-GS-GlideSend-…` (seen closed 4 s after the next launch). Other apps' networks are
   left alone.
 - **Finding each other.** A device that joins gets a new address, which GlideSend notices
   (every 3 s) and scans that network at once. Every scan hit is now also told about the scanner
@@ -119,7 +119,7 @@ standard `WIFI:` code so that any phone camera can join too).
 1. Turn on: Android asked for "Nearby devices"; the dialog showed the QR code (photographed
    from the tablet's screen, it decodes to exactly the network name and password), 5 GHz and
    "Nobody yet".
-2. The Mac joined `DIRECT-SS-GlideSend-…` with the password at the first try (802.11ax,
+2. The Mac joined `DIRECT-GS-GlideSend-…` with the password at the first try (802.11ax,
    channel 36, 80 MHz, WPA2) and got 192.168.49.110. The card on the tablet said "1 device".
    The Mac has no internet there, so the test ran as a background job that brings it back.
 3. Within 11 s of joining, the Mac app listed the tablet (`192.168.49.1`) and the tablet listed

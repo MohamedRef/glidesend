@@ -1,0 +1,1 @@
+• Mac: GlideSend now has its own fixed signature, so macOS keeps your permissions (Downloads folder, notifications, the Share menu) after updates. It asks one last time with this version.

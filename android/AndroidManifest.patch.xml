@@ -46,6 +46,20 @@
             </intent-filter>
         </activity>
 
+        <!-- The launcher entries: one per color of the app (Settings › General › Color), the
+             chosen one alone enabled, so the icon takes that color. Also teal and coral. -->
+        <activity-alias
+            android:name="dev.glidesend.app.IconIndigo"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name="dev.glidesend.app.TransferForegroundService"
             android:exported="false"

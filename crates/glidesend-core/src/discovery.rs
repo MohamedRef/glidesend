@@ -295,6 +295,26 @@ pub fn local_ipv4_addresses() -> Vec<Ipv4Addr> {
     out
 }
 
+/// This device's IPv4 networks, as address and mask, on the interfaces
+/// [`local_ipv4_addresses`] lists. None means no local network at all (Wi-Fi off or lost): no
+/// device can be reached then.
+pub fn local_ipv4_networks() -> Vec<(Ipv4Addr, Ipv4Addr)> {
+    let mut out = Vec::new();
+    if let Ok(ifaces) = if_addrs::get_if_addrs() {
+        for iface in ifaces {
+            if iface.is_loopback() || is_mobile_data_interface(&iface.name) {
+                continue;
+            }
+            if let if_addrs::IfAddr::V4(v4) = &iface.addr {
+                if !out.contains(&(v4.ip, v4.netmask)) {
+                    out.push((v4.ip, v4.netmask));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Hosts probed at the same time during a subnet scan.
 const SCAN_PARALLELISM: usize = 64;
 /// Per-host timeout during a subnet scan.
@@ -434,7 +454,18 @@ mod tests {
 
 #[cfg(test)]
 mod interface_tests {
-    use super::is_mobile_data_interface;
+    use super::{is_mobile_data_interface, local_ipv4_addresses, local_ipv4_networks};
+
+    /// The networks checked when the Wi-Fi changes are those of the addresses offered to others.
+    #[test]
+    fn the_networks_are_the_addresses_with_their_masks() {
+        let mut addresses = local_ipv4_addresses();
+        let mut networks: Vec<_> = local_ipv4_networks().into_iter().map(|(ip, _)| ip).collect();
+        addresses.sort();
+        networks.sort();
+        networks.dedup();
+        assert_eq!(addresses, networks);
+    }
 
     /// Names seen on phones: the S24 Ultra's mobile data was `rmnet_data1`, its Wi-Fi `wlan0`.
     #[test]

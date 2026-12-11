@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dark Material 3 teal colors, the same as main.css. -->
+<!-- Dark Material 3 indigo colors (the default color), the same as main.css. -->
 <resources>
-    <color name="colorPrimary">#82D5C8</color>
-    <color name="colorPrimaryDark">#0E1513</color>
-    <color name="colorAccent">#82D5C8</color>
-    <color name="glidesend_surface">#0E1513</color>
-    <color name="glidesend_navigation">#1B2120</color>
+    <color name="colorPrimary">#BFC1FF</color>
+    <color name="colorPrimaryDark">#131319</color>
+    <color name="colorAccent">#BFC1FF</color>
+    <color name="glidesend_surface">#131319</color>
+    <color name="glidesend_navigation">#1F1F25</color>
 </resources>

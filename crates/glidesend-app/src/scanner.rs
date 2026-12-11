@@ -1142,7 +1142,7 @@ mod tests {
             seed ^= seed << 5;
             seed
         };
-        let text = wifi_qr_text("DIRECT-SS-GlideSend-ABCD", "abcd-efgh-ijkm");
+        let text = wifi_qr_text("DIRECT-GS-GlideSend-ABCD", "abcd-efgh-ijkm");
         for round in 0..400u32 {
             let (w, h) = [(160, 160), (200, 96), (96, 200)][(round % 3) as usize];
             let pixels: Vec<u8> = match round % 4 {

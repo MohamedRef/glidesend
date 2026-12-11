@@ -32,7 +32,7 @@ use crate::platform::{
 };
 use crate::state::{
     AppState, LangChoice, QuickSave, SendMode, TransferDirection, TransferFile, TransferStatus,
-    UiTheme,
+    UiAccent, UiTheme,
 };
 use crate::ui::AppShell;
 use glidesend_core::discovery::local_ipv4_addresses;
@@ -53,20 +53,16 @@ use dioxus::desktop::Config as ShellConfig;
 #[cfg(not(feature = "desktop"))]
 use dioxus::mobile::Config as ShellConfig;
 
-/// The light and dark page backgrounds of main.css (`--surface`).
-const LIGHT_GROUND: (u8, u8, u8) = (0xf4, 0xfb, 0xf8);
-const DARK_GROUND: (u8, u8, u8) = (0x0e, 0x15, 0x13);
-
 /// The page's head: the theme's background, then the look. The background is in place from the
-/// very first paint, in the theme the app opens in, instead of a white page until the app draws.
-fn page_head(theme: UiTheme) -> String {
+/// very first paint, in the theme and color the app opens in, instead of a white page until the
+/// app draws.
+fn page_head(theme: UiTheme, accent: UiAccent) -> String {
     let css = |(r, g, b): (u8, u8, u8)| format!("html{{background:#{r:02x}{g:02x}{b:02x}}}");
+    let (light, dark) = accent.grounds();
     let ground = match theme {
-        UiTheme::Light => css(LIGHT_GROUND),
-        UiTheme::Dark => css(DARK_GROUND),
-        UiTheme::System => {
-            format!("{}@media (prefers-color-scheme:dark){{{}}}", css(LIGHT_GROUND), css(DARK_GROUND))
-        }
+        UiTheme::Light => css(light),
+        UiTheme::Dark => css(dark),
+        UiTheme::System => format!("{}@media (prefers-color-scheme:dark){{{}}}", css(light), css(dark)),
     };
     format!("<style>{ground}</style><style>{MAIN_CSS}</style>")
 }
@@ -75,19 +71,25 @@ fn page_head(theme: UiTheme) -> String {
 /// on Android, a web view that shows the window's own background (light or dark with the
 /// system) or the chosen theme's until the page draws, instead of white.
 fn shell_config() -> ShellConfig {
-    let theme = load_pref(&resolve_private_config_dir(), "theme")
-        .and_then(|t| UiTheme::parse(&t))
-        .unwrap_or(UiTheme::System);
-    let config = ShellConfig::new().with_custom_head(page_head(theme));
+    let cfg_dir = resolve_private_config_dir();
+    let theme = load_pref(&cfg_dir, "theme").and_then(|t| UiTheme::parse(&t)).unwrap_or(UiTheme::System);
+    let accent = load_accent(&cfg_dir);
+    let config = ShellConfig::new().with_custom_head(page_head(theme, accent));
     if !cfg!(target_os = "android") {
         return config;
     }
+    let (light, dark) = accent.grounds();
     let ((r, g, b), alpha) = match theme {
-        UiTheme::Light => (LIGHT_GROUND, 255),
-        UiTheme::Dark => (DARK_GROUND, 255),
+        UiTheme::Light => (light, 255),
+        UiTheme::Dark => (dark, 255),
         UiTheme::System => ((0, 0, 0), 0),
     };
     config.with_background_color((r, g, b, alpha))
+}
+
+/// The color picked in Settings, indigo until one is.
+fn load_accent(cfg_dir: &std::path::Path) -> UiAccent {
+    load_pref(cfg_dir, "accent").and_then(|a| UiAccent::parse(&a)).unwrap_or(UiAccent::Indigo)
 }
 
 fn main() {
@@ -126,7 +128,7 @@ fn main() {
             }
         });
         #[cfg(any(windows, target_os = "linux"))]
-        if let Some(icon) = window_icon() {
+        if let Some(icon) = window_icon(load_accent(&resolve_private_config_dir())) {
             config = config.with_icon(icon);
         }
         dioxus::LaunchBuilder::new().with_cfg(config).launch(App);
@@ -136,12 +138,17 @@ fn main() {
     dioxus::LaunchBuilder::new().with_cfg(shell_config()).launch(App);
 }
 
-/// GlideSend's icon for the title bar, and for the taskbar on Windows and the window list on Linux.
-/// Without one, Dioxus shows its own logo there. A Mac takes the icon from the app bundle.
+/// GlideSend's icon in the app's color, for the title bar, and for the taskbar on Windows and the
+/// window list on Linux. Without one, Dioxus shows its own logo there. A Mac takes the icon from
+/// the app bundle and the Dock (see `platform::show_app_color`).
 #[cfg(all(feature = "desktop", any(windows, target_os = "linux")))]
-fn window_icon() -> Option<dioxus::desktop::tao::window::Icon> {
-    let png = include_bytes!("../icons/128x128@2x.png");
-    let mut reader = png::Decoder::new(std::io::Cursor::new(&png[..])).read_info().ok()?;
+pub(crate) fn window_icon(accent: UiAccent) -> Option<dioxus::desktop::tao::window::Icon> {
+    let png: &[u8] = match accent {
+        UiAccent::Indigo => include_bytes!("../icons/128x128@2x.png"),
+        UiAccent::Teal => include_bytes!("../icons/dock-teal.png"),
+        UiAccent::Coral => include_bytes!("../icons/dock-coral.png"),
+    };
+    let mut reader = png::Decoder::new(std::io::Cursor::new(png)).read_info().ok()?;
     let mut rgba = vec![0; reader.output_buffer_size()?];
     let frame = reader.next_frame(&mut rgba).ok()?;
     // The file is 8-bit RGBA, which is what the window takes.
@@ -183,6 +190,10 @@ fn App() -> Element {
             }
         }
     });
+
+    // The app icon in the color picked in Settings, from the start (Android keeps it between
+    // runs; the Dock and the window icons are set anew each time).
+    use_hook(move || crate::platform::show_app_color(app_state.peek().accent));
 
     // Android reports the system dark mode at start and whenever it changes.
     use_future(move || async move {
@@ -336,7 +347,8 @@ fn App() -> Element {
         }
     });
 
-    // This device's addresses, every 3 s on screen and every 15 s off it. A new one means it
+    // This device's addresses, every 3 s on screen and every 15 s off it. Any change has the
+    // devices on the network checked at once (see check_devices_now). A new one means it
     // joined another network (a phone's Fast Mode network, a hotspot), where multicast often does
     // not get through, so that network is scanned at once.
     use_future(move || async move {
@@ -357,6 +369,9 @@ fn App() -> Element {
             }
             let joined = gained_address(&before, &now);
             app_state.write().local_ips = now;
+            // Wi-Fi lost or changed: the devices listed are asked now, and with no local
+            // network left they all leave at once, instead of at the next presence round.
+            crate::actions::check_devices_now(app_state);
             // A scan already running covers the old network only: start_network_scan then
             // runs another one after it.
             if joined && app_state.peek().tls_identity.is_some() {
@@ -1276,6 +1291,7 @@ fn bootstrap_initial_state() -> AppState {
     state.system_dark = *system_dark_mode().borrow();
     state.refresh_lang();
     state.theme = theme;
+    state.accent = load_accent(&state.config_dir);
     state.quick_save = load_pref(&state.config_dir, "quick_save")
         .and_then(|q| QuickSave::parse(&q))
         .unwrap_or(QuickSave::Off);

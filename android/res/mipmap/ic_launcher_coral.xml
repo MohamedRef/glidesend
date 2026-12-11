@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The whole coral logo (scripts/icon/brand.py, same 1024 grid) as a vector, for Android 7,
+     which has no adaptive icons. Android 8+ takes mipmap-anydpi-v26 instead. Vectors only, no
+     bitmaps: the icon stays sharp at every size a launcher, installer or file manager draws it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path android:pathData="M286,100H738A186,186,0,0,1,924,286V738A186,186,0,0,1,738,924H286A186,186,0,0,1,100,738V286A186,186,0,0,1,286,100Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="100"
+                android:startY="100"
+                android:endX="924"
+                android:endY="924">
+                <item android:offset="0" android:color="#FFFF9A6B" />
+                <item android:offset="1" android:color="#FFD9364F" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:rotation="-12">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M676.2,365.5A210.8,210.8,0,1,0,719.6,550.6"
+            android:strokeWidth="112.7"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M719.6,534.5H550.6"
+            android:strokeWidth="112.7"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

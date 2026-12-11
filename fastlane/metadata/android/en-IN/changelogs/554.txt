@@ -1,0 +1,3 @@
+• Android: the app icon now really takes the color picked in Settings › General › Color (it stayed indigo before).
+• Some home screens drop the icon's shortcut when the color changes; add it again from the app list.
+• With themed icons on (Android 13+, One UI), the icon follows the system's colors instead, like every app's.

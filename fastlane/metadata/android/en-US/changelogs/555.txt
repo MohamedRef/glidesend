@@ -1,0 +1,1 @@
+• Android: changing the color no longer closes GlideSend. The app's colors change at once; the icon changes after you leave the app (Home or another app).

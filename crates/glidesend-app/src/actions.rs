@@ -785,6 +785,70 @@ fn unreachable(err: &GlideSendError) -> bool {
     matches!(err, GlideSendError::Http(err) if err.is_connect() || err.is_timeout())
 }
 
+/// How long a device asked on the spot (the refresh button, a change of network) has to answer.
+const CHECK_NOW_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Asks every device on the network at once whether it is still there, for the refresh button
+/// and when this device's addresses change. One that does not answer within [`CHECK_NOW_WAIT`]
+/// leaves at once: no second ask and no waiting for the regular rounds (`watch_presence`). With
+/// no address on a local network (Wi-Fi off or lost) none can be reached, so all leave at once.
+pub fn check_devices_now(mut app_state: Signal<AppState>) {
+    spawn_detached(async move {
+        let networks = tokio::task::spawn_blocking(glidesend_core::discovery::local_ipv4_networks)
+            .await
+            .unwrap_or_default();
+        let (peers, tuning, identity) = {
+            let st = app_state.peek();
+            // A device in a transfer with this one is plainly there, while there is a network.
+            let busy = |key: &str| st.transfers.iter().any(|t| t.peer == key && t.status.is_active());
+            let peers: Vec<glidesend_core::PeerDevice> =
+                st.peers.values().filter(|p| networks.is_empty() || !busy(&p.fingerprint)).cloned().collect();
+            (peers, st.tuning.clone(), st.tls_identity.clone())
+        };
+        if peers.is_empty() {
+            return;
+        }
+        if networks.is_empty() {
+            tracing::info!("no local network: the {} device(s) on it left", peers.len());
+            let mut st = app_state.write();
+            let mut left = false;
+            for peer in &peers {
+                left |= st.went_away(&peer.fingerprint);
+            }
+            if left {
+                save_history(&st);
+            }
+            return;
+        }
+        let Ok(client) = GlideSendClient::new(tuning, identity) else {
+            return;
+        };
+        let asked = Instant::now();
+        let asks = peers.iter().map(|p| client.probe(p.ip, p.port, CHECK_NOW_WAIT));
+        let answers = futures_util::future::join_all(asks).await;
+        let mut st = app_state.write();
+        let mut left = false;
+        for (peer, answer) in peers.iter().zip(answers) {
+            let key = &peer.fingerprint;
+            match answer {
+                Some(found) if found.fingerprint == *key => st.probed(found),
+                other => {
+                    // Another device answers at that address now: it is listed in its own right.
+                    if let Some(found) = other {
+                        st.probed(found);
+                    }
+                    if !st.heard_since(key, asked) {
+                        left |= st.went_away(key);
+                    }
+                }
+            }
+        }
+        if left {
+            save_history(&st);
+        }
+    });
+}
+
 /// A send could not reach `key`: it is asked once more, and if it does not answer it leaves the
 /// devices on the network at once and its chat says it left (the failed send was the first
 /// miss), instead of showing it online until the next check.

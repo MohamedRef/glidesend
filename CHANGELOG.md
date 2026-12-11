@@ -1,5 +1,83 @@
 # Changelog
 
+## 0.5.55 (2026-12-11)
+
+### Fixed
+
+- **Changing the color no longer closes GlideSend on Android.** Switching the launcher alias
+  closes the app's window on One UI, so `glideSendShowColor` only notes the color and the switch
+  happens in `onStop` when the person left the app: the screen still on, and GlideSend's own
+  activity on top of its task (not a picker, the share sheet or a permission question over it).
+  The app's colors still change at once.
+
+## 0.5.54 (2026-12-11)
+
+### Fixed
+
+- **The Android icon takes the color picked in Settings.** R8 dropped `glideSendShowColor` from
+  release builds (Rust reaches it by name over JNI and it was missing from the keep rules), so
+  the launcher icon stayed indigo in 0.5.51–0.5.53. It is kept now, and a test checks that every
+  activity method Rust calls by name is in the keep rules.
+
+## 0.5.53 (2026-12-11)
+
+### Fixed
+
+- **The All, Online and Favorites chips always show**, also with no device on the network; they
+  were hidden whenever the list had no row at all.
+- **Refresh checks the devices listed on the spot** (`check_devices_now`): each is asked for its
+  `/info` at once, and one that does not answer within 2 s leaves right away, instead of after
+  two unanswered rounds of the presence check (20–30 s). The scan for new devices runs as before.
+- **Wi-Fi lost or changed**: the address check (every 3 s on screen) has the devices checked at
+  once, and with no local network left (`local_ipv4_networks` empty) all of them leave at once.
+- The port notice says "this device" instead of "this computer" (it shows on phones too).
+
+## 0.5.52 (2026-12-11)
+
+### Changed
+
+- **The Mac app keeps its permissions across updates.** macOS ties what the user allowed (the
+  Downloads folder, notifications, the Share extension) to the app's signature, and the ad hoc
+  one changed with every build, so each update asked again. `scripts/macos-bundle.sh` now signs
+  with the maintainer's own certificate ("GlideSend Code Signing", in its own keychain named in
+  `~/.glidesend/macos-sign.env`) when it is there, else ad hoc as before. The designated
+  requirement is now the bundle id and that certificate. This version asks once more.
+
+## 0.5.51 (2026-12-11)
+
+### Changed
+
+- **A new logo**: a bold, round-ended "G" turned 12° to the left, white on a squircle
+  (`scripts/icon/brand.py` draws it; `scripts/icon/make_icons.sh` writes every icon from it, the
+  Windows `.ico` included). The notification icon and the receive emblem take the "G" too.
+
+### Added
+
+- **Colors** (Settings › General › Color): indigo, the logo's and the new default, teal (the
+  colors until now) and coral. Each is a Material 3 scheme in light and dark (`data-accent` in
+  main.css), and the page opens on its background from the first paint.
+- **The app icon follows the color**: on Android the launcher icon (one activity-alias per color,
+  only the chosen one enabled; some home screens drop the shortcut on a change), on a Mac the
+  Dock icon while GlideSend runs (the bundle keeps indigo), on Windows and Linux the window and
+  taskbar icon.
+- **Themed icons** (Android 13+, One UI): the monochrome layer is the new "G", so the launcher
+  paints it in the system's colors.
+- The receive page in a browser and Android's own colors (status bar, splash) are indigo.
+
+## 0.5.50 (2026-12-11)
+
+### Changed
+
+- **GlideSend is now GlideSend.** The old name was already used by other file-sharing projects.
+  The app, its package and bundle ids (`dev.glidesend.app`), its crates (`glidesend-core`,
+  `glidesend-app`, `glidesend-cli`), its folders (Download/GlideSend on Android) and its Fast
+  Mode networks (`DIRECT-GS-GlideSend-…`) all take the new name.
+- **On a computer, the chats, favorites and settings come along**: the first start copies the old
+  private folder (`glidesend`) to the new one (`glidesend`), TLS key included, so the computer
+  stays the same device to the others. The old folder is left as it was.
+- **On Android, GlideSend installs as a new app** beside GlideSend: Android keeps each app's data
+  to itself, so its chats start empty. GlideSend can be uninstalled once GlideSend works.
+
 ## 0.5.49 (2026-12-10)
 
 ### Changed

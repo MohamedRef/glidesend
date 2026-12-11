@@ -1,0 +1,4 @@
+• A new logo: a bold "G", turned a little to the left.
+• Pick the app's color in Settings › General › Color: indigo (the new default), teal or coral. The whole app and its icon take it.
+• Android 13 and newer: with themed icons on, the icon takes your wallpaper's colors like the system apps.
+• If the icon leaves your home screen after a color change, add it again from the app list.

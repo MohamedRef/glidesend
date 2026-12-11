@@ -251,7 +251,7 @@ const ALPHABET: &[u8; 32] = b"abcdefghijkmnpqrstuvwxyz23456789";
 /// A network name Android accepts ("DIRECT-" and two letters or digits first) and a password of
 /// 12 random characters (60 bits) in groups of four, easy to type on a computer.
 /// The start of every network name GlideSend picks.
-const SSID_PREFIX: &str = "DIRECT-SS-GlideSend-";
+const SSID_PREFIX: &str = "DIRECT-GS-GlideSend-";
 
 /// How long after launch to look for a network left open by an earlier run.
 const LAUNCH_CHECK: Duration = Duration::from_secs(2);
@@ -738,7 +738,7 @@ mod tests {
 
     fn network(clients: u32) -> FastNetwork {
         FastNetwork {
-            ssid: "DIRECT-SS-GlideSend-HHHH".into(),
+            ssid: "DIRECT-GS-GlideSend-HHHH".into(),
             passphrase: "hhhh-hhhh-hhhh".into(),
             mhz: Some(5180),
             clients,
@@ -755,7 +755,7 @@ mod tests {
     #[test]
     fn credentials_suit_android_and_typing() {
         let c = credentials_from([0, 1, 30, 31, 32, 33, 255, 254, 4, 5, 6, 7, 8, 9, 10, 11]);
-        assert_eq!(c.ssid, "DIRECT-SS-GlideSend-AB89");
+        assert_eq!(c.ssid, "DIRECT-GS-GlideSend-AB89");
         assert_eq!(c.passphrase, "ab98-efgh-ijkm");
         // Android: "DIRECT-" and two letters or digits first, at most 32 bytes in all; WPA:
         // 8 to 63 characters.
@@ -775,7 +775,7 @@ mod tests {
         let mut host = FastModeHost::default();
         assert_eq!(host.on_launch(), vec![Action::QueryGroup { after: LAUNCH_CHECK }]);
         let ours = FastNetwork {
-            ssid: "DIRECT-SS-GlideSend-3HFF".into(),
+            ssid: "DIRECT-GS-GlideSend-3HFF".into(),
             passphrase: "6egn-nqc3-673y".into(),
             mhz: Some(5805),
             clients: 0,
@@ -939,7 +939,7 @@ mod tests {
         assert_eq!(parse_event(r#"{"event":"failed"}"#), Some(HostEvent::Failed(-1)));
         assert_eq!(
             parse_event(
-                r#"{"event":"group","ssid":"DIRECT-SS-GlideSend-HHHH","pass":"hhhh-hhhh-hhhh","mhz":5180,"clients":0}"#
+                r#"{"event":"group","ssid":"DIRECT-GS-GlideSend-HHHH","pass":"hhhh-hhhh-hhhh","mhz":5180,"clients":0}"#
             ),
             Some(HostEvent::Group(Some(network(0))))
         );
@@ -974,7 +974,7 @@ mod tests {
     #[test]
     fn a_scanned_code_reads_back_what_the_code_screen_wrote() {
         for (ssid, pass) in
-            [("DIRECT-SS-GlideSend-HHHH", "hhhh-hhhh-hhhh"), (r#"DIRECT-ab;c,d:e"f\g"#, r#"p;a,s:s"w\rd"#)]
+            [("DIRECT-GS-GlideSend-HHHH", "hhhh-hhhh-hhhh"), (r#"DIRECT-ab;c,d:e"f\g"#, r#"p;a,s:s"w\rd"#)]
         {
             let code = parse_wifi_code(&wifi_qr_text(ssid, pass)).unwrap();
             assert_eq!((code.ssid.as_str(), code.passphrase.as_str()), (ssid, pass));

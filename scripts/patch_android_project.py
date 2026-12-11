@@ -32,6 +32,8 @@ Automatically patches Dioxus's generated Android Gradle project (`MainActivity.k
 - `RestartActivity` (its own `:restart` process) for the second MainActivity Android still makes
   when a launch clears the task (Samsung does after an update): that activity opens GlideSend
   again in a fresh process instead of aborting on the assert above.
+- The launcher icon in the app's color: an activity-alias per color (`glideSendShowColor`
+  enables the chosen one), so MainActivity has no launcher entry of its own.
 - Resources from `android/res` (DayNight theme so the WebView follows the system dark mode,
   app name, the launcher icon as vectors only, the shared-files paths), copied over the ones dx
   generates.
@@ -67,6 +69,7 @@ PROGUARD_RULES = """
     public void queryGlideSendFastLink();
     public void leaveGlideSendFastMode();
     public void setGlideSendReceiving(java.lang.String);
+    public void glideSendShowColor(java.lang.String);
     public void askGlideSendCamera();
     public java.lang.String glideSendCameraAnswer();
     public void shareGlideSendApp(java.lang.String, java.lang.String);
@@ -200,6 +203,50 @@ FOLDER_QUERIES = """    <queries>
 """
 
 
+# The launcher icon follows the app's color (Settings › General › Color). Each color has an
+# activity-alias that opens MainActivity with that color's icon (android/res/mipmap*/
+# ic_launcher*.xml, from scripts/icon/brand.py); MainActivity itself loses its launcher entry, and
+# `glideSendShowColor` enables the chosen alias only. The first color is the default.
+ICON_COLORS = ["indigo", "teal", "coral"]
+LAUNCHER_FILTER = re.compile(
+    r"\s*<intent-filter>\s*<action android:name=\"android.intent.action.MAIN\" />\s*"
+    r"<category android:name=\"android.intent.category.LAUNCHER\" />\s*</intent-filter>"
+)
+
+
+def icon_aliases(target: str) -> str:
+    aliases = []
+    for i, color in enumerate(ICON_COLORS):
+        icon = "@mipmap/ic_launcher" + ("" if i == 0 else f"_{color}")
+        aliases.append(f"""
+        <activity-alias
+            android:name="dev.glidesend.app.Icon{color.capitalize()}"
+            android:targetActivity="{target}"
+            android:icon="{icon}"
+            android:label="@string/app_name"
+            android:enabled="{'true' if i == 0 else 'false'}"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>""")
+    return "".join(aliases)
+
+
+def patch_launcher_icons(xml: str) -> str:
+    if "<activity-alias" in xml:
+        return xml
+    main = re.search(r'<activity\b[^>]*android:name="([^"]*MainActivity)"[^>]*>.*?</activity>', xml, re.S)
+    if not main:
+        raise RuntimeError("MainActivity <activity> not found in the manifest")
+    block, count = LAUNCHER_FILTER.subn("", main.group(0))
+    if count != 1:
+        raise RuntimeError(f"expected one launcher intent-filter on MainActivity, found {count}")
+    xml = xml.replace(main.group(0), block, 1)
+    return xml.replace("</application>", f"{icon_aliases(main.group(1))}\n    </application>", 1)
+
+
 def patch_manifest(manifest_path: Path) -> None:
     xml = manifest_path.read_text(encoding="utf-8")
     for perm in PERMISSIONS:
@@ -246,6 +293,7 @@ def patch_manifest(manifest_path: Path) -> None:
         xml = xml.replace("</application>", f"{PROVIDER_DECL}\n    </application>", 1)
 
     xml = patch_main_activity_tag(xml)
+    xml = patch_launcher_icons(xml)
     manifest_path.write_text(xml, encoding="utf-8")
 
 
@@ -349,10 +397,13 @@ def patch_main_activity(main_kt_path: Path) -> None:
         "import android.content.Context",
         "import android.content.Intent",
         "import android.content.pm.PackageManager",
+        "import android.app.ActivityManager",
+        "import android.content.ComponentName",
         "import android.content.res.Configuration",
         "import android.net.wifi.WifiManager",
         "import android.os.Build",
         "import android.os.Bundle",
+        "import android.os.PowerManager",
         "import android.view.View",
         "import android.view.ViewGroup",
         "import android.webkit.WebView",
@@ -383,6 +434,53 @@ def patch_main_activity(main_kt_path: Path) -> None:
     // The Receive switch (Rust): off, discovery stops and the lock is not needed.
     private var glideSendReceiving = true
     @Volatile private var glideSendResumed = false
+
+    // The launcher icon in the app's color (Settings › General › Color, from Rust): one
+    // activity-alias per color opens this activity, and only the chosen one is enabled. Switching
+    // them closes GlideSend's window on some phones (One UI), so Rust only notes the color here
+    // and the switch waits until the person leaves GlideSend (see glideSendLeftByUser).
+    @Volatile private var glideSendIconColor: String? = null
+
+    fun glideSendShowColor(color: String) {
+        glideSendIconColor = color
+    }
+
+    // GlideSend went to the background because the person left it (Home, another app, Back on
+    // the Devices page), not because a picker, the share sheet or a permission question opened
+    // over it in its own task, nor because the screen turned off.
+    private fun glideSendLeftByUser(): Boolean {
+        if (isChangingConfigurations) return false
+        val power = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        if (power != null && !power.isInteractive) return false
+        val tasks = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return true
+        val top = runCatching { tasks.appTasks.firstOrNull()?.taskInfo?.topActivity }.getOrNull()
+        return top == null || top.packageName == packageName
+    }
+
+    // The new icon goes on before the old one goes off, so the app always has one.
+    private fun glideSendApplyIconColor() {
+        val color = glideSendIconColor ?: return
+        val colors = listOf("indigo", "teal", "coral") // ICON_COLORS in patch_android_project.py
+        val chosen = if (color in colors) color else colors.first()
+        for (name in listOf(chosen) + colors.filter { it != chosen }) {
+            val alias = ComponentName(packageName, "dev.glidesend.app.Icon" + name.replaceFirstChar { it.uppercase() })
+            val setting = packageManager.getComponentEnabledSetting(alias)
+            val enabled = if (setting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
+                name == colors.first() // the manifest enables only the first
+            } else {
+                setting == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }
+            if (enabled == (name == chosen)) continue
+            val wanted = if (name == chosen) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            runCatching { packageManager.setComponentEnabledSetting(alias, wanted, PackageManager.DONT_KILL_APP) }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (glideSendLeftByUser()) glideSendApplyIconColor()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The Rust UI belongs to the first MainActivity of this process. Android makes a second

@@ -29,7 +29,7 @@ use crate::platform::{
 };
 use crate::state::{
     ActiveTab, AppState, Clip, LangChoice, LinkEvent, PartKind, PickedPart, PresenceEvent, QuickSave, SendMode,
-    Transfer, TransferDirection, TransferFile, TransferStatus, UiLang, UiTheme,
+    Transfer, TransferDirection, TransferFile, TransferStatus, UiAccent, UiLang, UiTheme,
 };
 use futures_util::StreamExt;
 use glidesend_core::{
@@ -47,8 +47,9 @@ fn own_apk_name() -> String {
     format!("GlideSend-{APP_VERSION}-android-arm64v8.apk")
 }
 
-/// GlideSend's logo (scripts/icon/logo.svg) as an inline vector, sharp at any size.
-const APP_LOGO_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824" aria-hidden="true"><defs><linearGradient id="ss-logo-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee0cc"/><stop offset="0.5" stop-color="#17a597"/><stop offset="1" stop-color="#0b6b63"/></linearGradient><linearGradient id="ss-logo-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.2"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect x="100" y="100" width="824" height="824" rx="186" fill="url(#ss-logo-body)"/><rect x="100" y="100" width="824" height="824" rx="186" fill="url(#ss-logo-sheen)"/><circle cx="512" cy="512" r="318" fill="#fff" fill-opacity="0.09"/><circle cx="512" cy="512" r="250" fill="#fff" fill-opacity="0.09"/><g transform="rotate(-8 512 512)" fill="none" stroke-width="104" stroke-linecap="round"><path stroke="#05453f" stroke-opacity="0.2" transform="translate(0 12)" d="M632.3 377.8A128 100 0 1 0 512 512A128 100 0 1 1 391.7 646.2"/><path stroke="#fff" d="M632.3 377.8A128 100 0 1 0 512 512A128 100 0 1 1 391.7 646.2"/></g></svg>"##;
+/// GlideSend's logo (scripts/icon/logo.svg) as an inline vector, sharp at any size, in the
+/// app's color: the squircle takes --logo-top and --logo-bottom (main.css).
+const APP_LOGO_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824" aria-hidden="true"><defs><linearGradient id="gs-logo-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color: var(--logo-top)"/><stop offset="1" style="stop-color: var(--logo-bottom)"/></linearGradient></defs><rect x="100" y="100" width="824" height="824" rx="186" fill="url(#gs-logo-body)"/><g transform="rotate(-12 512 512)" fill="none" stroke="#fff" stroke-width="112.7" stroke-linecap="round"><path d="M676.2 365.5A210.8 210.8 0 1 0 719.6 550.6"/><path d="M719.6 534.5H550.6"/></g></svg>"##;
 
 /// The text named `key` in the chosen language, from `i18n/<tag>.json`.
 pub(crate) fn tr(lang: UiLang, key: &'static str) -> &'static str {
@@ -102,6 +103,7 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
         (UiTheme::System, Some(false)) => "light",
         (theme, _) => theme.as_str(),
     };
+    let accent = st.accent.as_str();
     let current_tab = st.tab;
     let banner = st.status_banner.clone();
     let app_class = if st.opening { "app opening" } else { "app" };
@@ -113,7 +115,7 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
     ];
 
     rsx! {
-        div { class: "{app_class}", "data-theme": "{theme}", dir: "{dir}", lang: lang.tag(),
+        div { class: "{app_class}", "data-theme": "{theme}", "data-accent": "{accent}", dir: "{dir}", lang: lang.tag(),
             nav { class: "rail",
                 div { class: "rail-title", "GlideSend" }
                 for (tab , icon , label) in destinations {
@@ -1091,6 +1093,9 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                     class: if scanning { "icon-btn spinning" } else { "icon-btn" },
                     title: tr(lang, "device_list.scan"),
                     onclick: move |_| {
+                        // Done now, not at the next round: the devices listed are asked at once
+                        // and the network is scanned for new ones.
+                        crate::actions::check_devices_now(app_state);
                         if !scanning {
                             start_network_scan(app_state);
                         }
@@ -1159,31 +1164,30 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
             }
             }
 
-            if any_rows {
-                div { class: "list-filters", role: "tablist",
-                    for (choice, key, count) in [
-                        (ListFilter::All, "device_list.all", None),
-                        (ListFilter::Online, "device_list.online", Some(online_count)),
-                        (ListFilter::Favorites, "common.favorites", Some(favorite_count)),
-                    ] {
-                        button {
-                            key: "{key}",
-                            class: if shown == choice { "filter-chip on" } else { "filter-chip" },
-                            role: "tab",
-                            "aria-selected": if shown == choice { "true" } else { "false" },
-                            "data-filter": "{key}",
-                            onclick: move |_| {
-                                // What is picked stays what is shown.
-                                filter.set(choice);
-                                picked.set(None);
-                            },
-                            if shown == choice {
-                                Icon { name: Ic::Check, size: 18 }
-                            }
-                            span { {tr(lang, key)} }
-                            if let Some(n) = count {
-                                span { class: "filter-count", "{n}" }
-                            }
+            // Always there, also with no device on the network: All still holds every chat.
+            div { class: "list-filters", role: "tablist",
+                for (choice, key, count) in [
+                    (ListFilter::All, "device_list.all", None),
+                    (ListFilter::Online, "device_list.online", Some(online_count)),
+                    (ListFilter::Favorites, "common.favorites", Some(favorite_count)),
+                ] {
+                    button {
+                        key: "{key}",
+                        class: if shown == choice { "filter-chip on" } else { "filter-chip" },
+                        role: "tab",
+                        "aria-selected": if shown == choice { "true" } else { "false" },
+                        "data-filter": "{key}",
+                        onclick: move |_| {
+                            // What is picked stays what is shown.
+                            filter.set(choice);
+                            picked.set(None);
+                        },
+                        if shown == choice {
+                            Icon { name: Ic::Check, size: 18 }
+                        }
+                        span { {tr(lang, key)} }
+                        if let Some(n) = count {
+                            span { class: "filter-count", "{n}" }
                         }
                     }
                 }
@@ -1213,7 +1217,10 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 }
             }
 
-            if rows.is_empty() && any_rows && !(shown == ListFilter::Online && (scanning || FIRST_LOOK())) {
+            if rows.is_empty()
+                && (shown == ListFilter::Favorites
+                    || (any_rows && !(shown == ListFilter::Online && (scanning || FIRST_LOOK()))))
+            {
                 div { class: "list-empty",
                     if shown == ListFilter::Favorites {
                         {if cfg!(any(target_os = "android", target_os = "ios")) {
@@ -5250,6 +5257,7 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
     let lang = st.lang;
     let lang_choice = st.lang_choice;
     let theme = st.theme;
+    let accent = st.accent;
     let checksum_on = st.is_checksum_enabled();
     let parallel = st.tuning.parallel_files;
     let quick_save = st.quick_save;
@@ -5296,6 +5304,34 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         option { value: "system", selected: theme == UiTheme::System, {tr(lang, "settings_tab.system")} }
                         option { value: "light", selected: theme == UiTheme::Light, {tr(lang, "settings_tab.light")} }
                         option { value: "dark", selected: theme == UiTheme::Dark, {tr(lang, "settings_tab.dark")} }
+                    }
+                }
+                // The app's color, and the app icon's with it.
+                SettingsEntry {
+                    label: tr(lang, "settings_tab.color"),
+                    description: if cfg!(target_os = "android") {
+                        Some(tr(lang, "settings_tab.color_icon_note"))
+                    } else if cfg!(target_os = "macos") {
+                        Some(tr(lang, "settings_tab.color_dock_note"))
+                    } else {
+                        None
+                    },
+                    select {
+                        class: "dropdown",
+                        value: accent.as_str(),
+                        onchange: move |ev| {
+                            if let Some(next) = UiAccent::parse(&ev.value()) {
+                                let mut s = app_state.write();
+                                if s.accent != next {
+                                    s.accent = next;
+                                    save_pref(&s.config_dir, "accent", next.as_str());
+                                    crate::platform::show_app_color(next);
+                                }
+                            }
+                        },
+                        for choice in UiAccent::ALL {
+                            option { value: choice.as_str(), selected: accent == choice, {accent_label(lang, choice)} }
+                        }
                     }
                 }
                 SettingsEntry { label: tr(lang, "settings_tab.language"),
@@ -5586,6 +5622,15 @@ fn SettingsSection(title: &'static str, children: Element) -> Element {
             div { style: "height: 10px;" }
             {children}
         }
+    }
+}
+
+/// A color's name in Settings › General › Color.
+fn accent_label(lang: UiLang, accent: UiAccent) -> &'static str {
+    match accent {
+        UiAccent::Indigo => tr(lang, "settings_tab.indigo"),
+        UiAccent::Teal => tr(lang, "settings_tab.teal"),
+        UiAccent::Coral => tr(lang, "settings_tab.coral"),
     }
 }
 

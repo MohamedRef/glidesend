@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Light Material 3 teal colors, the same as main.css. -->
+<!-- Light Material 3 indigo colors (the default color), the same as main.css. -->
 <resources>
-    <color name="colorPrimary">#006A60</color>
-    <color name="colorPrimaryDark">#F4FBF8</color>
-    <color name="colorAccent">#006A60</color>
+    <color name="colorPrimary">#4458AD</color>
+    <color name="colorPrimaryDark">#F9F9FF</color>
+    <color name="colorAccent">#4458AD</color>
     <!-- Page background (surface) and bottom bar (surface-container) of main.css. -->
-    <color name="glidesend_surface">#F4FBF8</color>
-    <color name="glidesend_navigation">#E9EFEC</color>
+    <color name="glidesend_surface">#F9F9FF</color>
+    <color name="glidesend_navigation">#EDEDF4</color>
 </resources>

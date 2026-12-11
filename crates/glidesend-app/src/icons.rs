@@ -1,7 +1,7 @@
 //! Icons for GlideSend. The glyphs are Google's Material Icons ("Round" style), the same
 //! family the LocalSend app uses, licensed under the Apache License 2.0
 //! (https://github.com/google/material-design-icons). They paint with `currentColor`.
-//! The receive emblem at the bottom is GlideSend's own mark (scripts/icon/logo.svg), and the
+//! The receive emblem at the bottom is GlideSend's own mark (scripts/icon/brand.py), and the
 //! Fast Mode glyph (a dot and two rounded arcs) is GlideSend's own too.
 
 use dioxus::prelude::*;
@@ -220,9 +220,9 @@ pub fn Icon(name: Ic, #[props(default = 24)] size: u32) -> Element {
     }
 }
 
-/// GlideSend's mark in one color: the rounded "S" of the app icon inside a disc and two soft
-/// rings. The rings breathe while the receiver runs (CSS), the way LocalSend's logo turns.
-const EMBLEM_SVG: &str = r##"<svg viewBox="0 0 240 240" aria-hidden="true"><circle class="emblem-halo outer" cx="120" cy="120" r="118" fill="currentColor"/><circle class="emblem-halo inner" cx="120" cy="120" r="90" fill="currentColor"/><circle cx="120" cy="120" r="62" fill="currentColor"/><g transform="translate(120 120) scale(0.145) translate(-512 -512) rotate(-8 512 512)"><path style="stroke: var(--on-primary)" fill="none" stroke-width="104" stroke-linecap="round" d="M632.3 377.8A128 100 0 1 0 512 512A128 100 0 1 1 391.7 646.2"/></g></svg>"##;
+/// GlideSend's mark in one color: the "G" of the app icon inside a disc and two soft rings.
+/// The rings breathe while the receiver runs (CSS).
+const EMBLEM_SVG: &str = r##"<svg viewBox="0 0 240 240" aria-hidden="true"><circle class="emblem-halo outer" cx="120" cy="120" r="118" fill="currentColor"/><circle class="emblem-halo inner" cx="120" cy="120" r="90" fill="currentColor"/><circle cx="120" cy="120" r="62" fill="currentColor"/><g transform="translate(120 120) scale(0.14) translate(-512 -512) rotate(-12 512 512)" style="stroke: var(--on-primary)" fill="none" stroke-width="112.7" stroke-linecap="round"><path d="M676.2 365.5A210.8 210.8 0 1 0 719.6 550.6"/><path d="M719.6 534.5H550.6"/></g></svg>"##;
 
 #[component]
 pub fn Emblem(size: u32, live: bool) -> Element {

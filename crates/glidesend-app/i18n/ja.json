@@ -248,7 +248,7 @@
   "fast_mode_dialog.band": "周波数帯：",
   "fast_mode_dialog.copy_password": "パスワードをコピー",
   "fast_mode_dialog.done": "完了",
-  "fast_mode_dialog.here_open_the_wi_fi_menu": "このコンピュータで：Wi-Fi メニューを開き、名前が DIRECT-SS- で始まるネットワークを選んでください。",
+  "fast_mode_dialog.here_open_the_wi_fi_menu": "このコンピュータで：Wi-Fi メニューを開き、名前が DIRECT-GS- で始まるネットワークを選んでください。",
   "fast_mode_dialog.joined": "参加：",
   "fast_mode_dialog.network": "ネットワーク：",
   "fast_mode_dialog.on_the_phone_or_tablet_open": "スマートフォンまたはタブレットで GlideSend を開き、「デバイス」の横にある「高速モード」ボタンをタップします。",
