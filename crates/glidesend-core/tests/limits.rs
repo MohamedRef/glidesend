@@ -1,15 +1,15 @@
 //! A send never waits forever: not for an answer that does not come, and not for a receiver
 //! that stopped taking bytes. On Android a waiting send keeps the transfer service (and its
 //! notification) running, so these limits are what lets the phone rest.
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::server::{ANSWER_WAIT, NO_ANSWER_HEADER};
 use glidesend_core::{
-    DeviceType, FileSource, PeerDevice, ProtocolType, QueuedFile, RegisterDto, GlideSendClient,
-    GlideSendError, TransferTuningConfig,
+    DeviceType, FileSource, GlideSendClient, GlideSendError, PeerDevice, ProtocolType, QueuedFile,
+    RegisterDto, TransferTuningConfig,
 };
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 

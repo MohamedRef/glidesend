@@ -62,11 +62,7 @@ pub fn notice_actions(st: &AppState) -> NoticeActions {
     };
     NoticeActions {
         chat,
-        turn_off: if st.receiving {
-            lang.t("notice.turn_off_receive").to_owned()
-        } else {
-            String::new()
-        },
+        turn_off: if st.receiving { lang.t("notice.turn_off_receive").to_owned() } else { String::new() },
         exit: lang.t("notice.exit").to_owned(),
     }
 }
@@ -385,9 +381,7 @@ pub fn text_preview(text: &str) -> String {
 fn text_line(t: &Transfer, lang: UiLang) -> String {
     match t.message_text() {
         Some(text) => text_preview(text),
-        None => {
-            lang.format("notice.a_long_text_size", &[("size", format_size(t.total_bytes()))])
-        }
+        None => lang.format("notice.a_long_text_size", &[("size", format_size(t.total_bytes()))]),
     }
 }
 
@@ -464,11 +458,11 @@ fn files_in_lang(count: usize, lang: UiLang) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glidesend_core::model::PROTOCOL_VERSION;
+    use glidesend_core::{PeerDevice, ProtocolType, RegisterDto};
     use std::net::{IpAddr, Ipv4Addr};
     use std::path::PathBuf;
     use std::time::Duration;
-    use glidesend_core::model::PROTOCOL_VERSION;
-    use glidesend_core::{PeerDevice, ProtocolType, RegisterDto};
 
     const MIB: u64 = 1024 * 1024;
 

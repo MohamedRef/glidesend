@@ -23,8 +23,8 @@ pub mod sanitize;
 pub mod server;
 
 pub use client::{
-    missing_ranges, split_into_parts, GlideSendClient, UploadProgressEvent, MAX_PARALLEL_UPLOADS,
-    MAX_GLIDESEND_CONNECTIONS,
+    missing_ranges, split_into_parts, GlideSendClient, UploadProgressEvent, MAX_GLIDESEND_CONNECTIONS,
+    MAX_PARALLEL_UPLOADS,
 };
 pub use crypto::{generate_tls_identity, load_or_create_tls_identity, TlsIdentity};
 pub use discovery::{
@@ -36,4 +36,4 @@ pub use model::{
     ChecksumMode, DeviceType, FileDto, FileSource, InfoResponseDto, PeerDevice, PrepareUploadRequestDto,
     PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
 };
-pub use server::{IncomingSessionDecision, ServerConfig, ServerEvent, GlideSendServer};
+pub use server::{GlideSendServer, IncomingSessionDecision, ServerConfig, ServerEvent};

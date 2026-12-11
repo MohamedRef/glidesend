@@ -13,7 +13,7 @@ use crate::platform::{set_transfer_service_active, transfer_service_active};
 use crate::state::{AppState, ClipJob, ForwardItem, TransferDirection, TransferFile, TransferStatus, UiLang};
 use crate::ui::format_size;
 use glidesend_core::{
-    FileSource, IncomingSessionDecision, QueuedFile, GlideSendClient, GlideSendError, UploadProgressEvent,
+    FileSource, GlideSendClient, GlideSendError, IncomingSessionDecision, QueuedFile, UploadProgressEvent,
 };
 
 /// Starts the Android service when a transfer needs it, or as Receive goes on (see
@@ -272,7 +272,9 @@ pub fn forward_many(mut app_state: Signal<AppState>, ids: &[u64], to: String) {
             }
             for item in items {
                 match item {
-                    ForwardItem::Text(text) => files.push(QueuedFile::new(FileSource::from_text_message(text))),
+                    ForwardItem::Text(text) => {
+                        files.push(QueuedFile::new(FileSource::from_text_message(text)))
+                    }
                     ForwardItem::Sent(file) => files.push(file),
                     ForwardItem::Kept { origin, name } => match kept_source(&origin, name, &folders).await {
                         Ok(source) => files.push(QueuedFile::new(source).with_origin(origin)),
@@ -307,12 +309,18 @@ pub fn forward_many(mut app_state: Signal<AppState>, ids: &[u64], to: String) {
 /// were saved in (an Android document tree is read only through it), or an Android item the
 /// app kept open (`content://…`, where a sent file was picked). Blocks: run it off the screen's
 /// thread.
-pub fn still_here(paths: Vec<std::path::PathBuf>, folders: &[crate::savefolder::Picked]) -> HashSet<std::path::PathBuf> {
+pub fn still_here(
+    paths: Vec<std::path::PathBuf>,
+    folders: &[crate::savefolder::Picked],
+) -> HashSet<std::path::PathBuf> {
     paths
         .into_iter()
         .filter(|path| match path.to_str().filter(|p| p.starts_with(KEPT_SCHEME)) {
             Some(item) => crate::platform::kept_item_here(item),
-            None => std::fs::symlink_metadata(path).is_ok() || crate::savefolder::open_saved(path, folders).is_ok(),
+            None => {
+                std::fs::symlink_metadata(path).is_ok()
+                    || crate::savefolder::open_saved(path, folders).is_ok()
+            }
         })
         .collect()
 }
@@ -333,8 +341,14 @@ async fn kept_source(
         let opened = tokio::task::spawn_blocking(move || crate::platform::open_kept_item(&item))
             .await
             .map_err(|e| std::io::Error::other(e.to_string()))?;
-        let (fd, size, mime_type) = opened.ok_or_else(|| std::io::Error::other("the item is no longer there"))?;
-        return Ok(FileSource::AndroidFd { fd: std::sync::Arc::new(fd), display_name: name, size, mime_type });
+        let (fd, size, mime_type) =
+            opened.ok_or_else(|| std::io::Error::other("the item is no longer there"))?;
+        return Ok(FileSource::AndroidFd {
+            fd: std::sync::Arc::new(fd),
+            display_name: name,
+            size,
+            mime_type,
+        });
     }
     saved_source(std::path::PathBuf::from(origin), name, folders).await
 }
@@ -553,8 +567,10 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                     Err(GlideSendError::Cancelled) => t.status = TransferStatus::Cancelled,
                     Err(GlideSendError::Rejected) => t.status = TransferStatus::Declined,
                     Err(GlideSendError::NoAnswer) => {
-                        let text =
-                            lang.format("actions.alias_didnt_answer_within_2_minutes", &[("alias", alias.to_string())]);
+                        let text = lang.format(
+                            "actions.alias_didnt_answer_within_2_minutes",
+                            &[("alias", alias.to_string())],
+                        );
                         t.status = TransferStatus::Failed;
                         t.error = Some(text.clone());
                         unanswered = Some(text);
@@ -885,9 +901,7 @@ fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
         // The device did not answer at all: closed app, other network, or an old address.
         err if unreachable(err) => text(lang, "actions.couldnt_reach_the_device_make_sure"),
         GlideSendError::Http(_) => text(lang, "actions.the_connection_to_the_device_broke"),
-        other => {
-            lang.format("actions.not_delivered_detail", &[("detail", other.to_string())])
-        }
+        other => lang.format("actions.not_delivered_detail", &[("detail", other.to_string())]),
     }
 }
 
@@ -975,7 +989,11 @@ pub fn delete_message(mut app_state: Signal<AppState>, id: u64, files: bool) {
 
 /// Deletes the messages `ids` from their chat, and `files` (received files the user ticked)
 /// from this device (see [`crate::trash`]). A line says what went.
-pub fn delete_messages(mut app_state: Signal<AppState>, ids: &[u64], files: Vec<(std::path::PathBuf, usize)>) {
+pub fn delete_messages(
+    mut app_state: Signal<AppState>,
+    ids: &[u64],
+    files: Vec<(std::path::PathBuf, usize)>,
+) {
     let (count, folders, lang) = {
         let mut st = app_state.write();
         // Before the messages go: a folder picked for one alone is kept on it.

@@ -94,11 +94,9 @@ impl Entry {
     fn form(&self, category: &str) -> &str {
         match self {
             Self::Text(text) => text,
-            Self::Forms(forms) => forms
-                .get(category)
-                .or_else(|| forms.get("other"))
-                .map(String::as_str)
-                .unwrap_or_default(),
+            Self::Forms(forms) => {
+                forms.get(category).or_else(|| forms.get("other")).map(String::as_str).unwrap_or_default()
+            }
         }
     }
 }
@@ -109,7 +107,8 @@ type Catalog = BTreeMap<String, Entry>;
 
 impl Locale {
     fn texts(&self) -> &Catalog {
-        self.translations.get_or_init(|| serde_json::from_str(self.catalog).expect("embedded translations are valid JSON"))
+        self.translations
+            .get_or_init(|| serde_json::from_str(self.catalog).expect("embedded translations are valid JSON"))
     }
 }
 
@@ -343,7 +342,8 @@ mod tests {
         for language in &LANGUAGES {
             let catalog: Catalog = serde_json::from_str(language.catalog).unwrap();
             for (key, entry) in &catalog {
-                let base = english.get(key).unwrap_or_else(|| panic!("{}: {key} is not in en.json", language.tag));
+                let base =
+                    english.get(key).unwrap_or_else(|| panic!("{}: {key} is not in en.json", language.tag));
                 let base_fields: Vec<&str> =
                     forms(base).into_iter().flat_map(|(_, text)| named_fields(text)).collect();
                 for (category, text) in forms(entry) {

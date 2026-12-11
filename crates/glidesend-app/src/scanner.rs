@@ -680,11 +680,8 @@ fn camera_problem(lang: UiLang, name: &str, allowed: Option<bool>) -> (String, b
         "NotFoundError" | "OverconstrainedError" | "NoCamera" => {
             tr(lang, "scanner.this_device_has_no_camera").to_string()
         }
-        "NotReadableError" | "AbortError" => tr(lang, "scanner.another_app_is_using_the_camera")
-        .to_string(),
-        other => {
-            lang.format("scanner.the_camera_didnt_start_other", &[("other", other.to_string())])
-        }
+        "NotReadableError" | "AbortError" => tr(lang, "scanner.another_app_is_using_the_camera").to_string(),
+        other => lang.format("scanner.the_camera_didnt_start_other", &[("other", other.to_string())]),
     };
     (text, false)
 }
@@ -695,8 +692,7 @@ fn wrong_code_note(lang: UiLang, code: &ScannedCode) -> String {
         ScannedCode::OtherWifi { ssid } => {
             lang.format("scanner.thats_the_code_of_the_wi", &[("ssid", ssid.to_string())])
         }
-        _ => tr(lang, "scanner.that_isnt_a_fast_mode_code")
-        .to_string(),
+        _ => tr(lang, "scanner.that_isnt_a_fast_mode_code").to_string(),
     }
 }
 

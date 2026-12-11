@@ -134,7 +134,9 @@ pub fn own_name() -> String {
     if let Some((name, _)) = played_phone() {
         return name;
     }
-    system_device_name().or_else(plain_device_model).unwrap_or_else(|| format!("GlideSend-{}", std::env::consts::OS))
+    system_device_name()
+        .or_else(plain_device_model)
+        .unwrap_or_else(|| format!("GlideSend-{}", std::env::consts::OS))
 }
 
 /// The name the device has in its own settings: on Android, Settings › About › Device name (the
@@ -296,11 +298,9 @@ pub fn notify(
             .map(|(_, word)| *word)
             .collect::<Vec<_>>()
             .join(",");
-        let answer = buttons
-            .map(|b| format!("{}\n{}\n{}", b.request, b.accept, b.decline))
-            .unwrap_or_default();
-        call_activity_strings("glideSendNotify", &[&note.title, &note.body, peer, &how, &answer])
-            .as_deref()
+        let answer =
+            buttons.map(|b| format!("{}\n{}\n{}", b.request, b.accept, b.decline)).unwrap_or_default();
+        call_activity_strings("glideSendNotify", &[&note.title, &note.body, peer, &how, &answer]).as_deref()
             == Some("ok")
     }
     #[cfg(target_os = "macos")]
@@ -364,10 +364,10 @@ pub fn show_app_color(accent: crate::state::UiAccent) {
 /// The Dock icon with a progress bar over its lower part while something moves.
 #[cfg(target_os = "macos")]
 mod mac_dock {
-    use objc2::rc::Retained;
-    use objc2::{MainThreadMarker, MainThreadOnly};
     use crate::state::UiAccent;
+    use objc2::rc::Retained;
     use objc2::AnyThread;
+    use objc2::{MainThreadMarker, MainThreadOnly};
     use objc2_app_kit::{NSApplication, NSImage, NSImageView, NSProgressIndicator, NSProgressIndicatorStyle};
     use objc2_foundation::{NSData, NSPoint, NSRect, NSSize};
     use std::cell::RefCell;
@@ -1231,7 +1231,7 @@ pub fn system_language() -> watch::Receiver<Option<String>> {
 
 /// What other devices show under this device's name (LocalSend's `deviceModel`). On Android, the
 /// name the phone goes by (Settings › About › Device name, the one Bluetooth and Quick Share
-/// show) without its owner's name, with the maker in front: "Samsung S24 Ultra" for "Muhammed's
+/// show) without its owner's name, with the maker in front: "Samsung S24 Ultra" for "Sam's
 /// S24 Ultra". A phone with no name gives its maker and model, "Samsung SM-S928B".
 pub fn device_model() -> String {
     if let Some((_, model)) = played_phone() {
@@ -1262,7 +1262,7 @@ pub fn plain_device_model() -> Option<String> {
 }
 
 /// The label for a device from its name (`device_name`), maker and model; see [`device_model`].
-/// Possessives are dropped from the name ("Muhammed's Tab S11" → "Tab S11"): the model part is
+/// Possessives are dropped from the name ("Sam's Tab S11" → "Tab S11"): the model part is
 /// what tells devices apart, and the owner's name stays on the phone.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub fn model_label(name: Option<&str>, maker: Option<&str>, model: Option<&str>) -> Option<String> {
@@ -2350,7 +2350,8 @@ mod tests {
     #[test]
     fn every_activity_method_called_by_name_is_kept() {
         let script = include_str!("../../../scripts/patch_android_project.py");
-        let start = script.find("PROGUARD_RULES = \"\"\"").expect("the rules") + "PROGUARD_RULES = ".len() + 3;
+        let start =
+            script.find("PROGUARD_RULES = \"\"\"").expect("the rules") + "PROGUARD_RULES = ".len() + 3;
         let rules = &script[start..start + script[start..].find("\"\"\"").expect("their end")];
         let mut checked = 0;
         for source in [include_str!("platform.rs"), include_str!("savefolder.rs")] {
@@ -2358,11 +2359,15 @@ mod tests {
                 let rest = &source[at..];
                 let Some(open) = rest.find('(') else { continue };
                 // The method's name is the first argument, a string literal.
-                let Some(name) = rest[open + 1..].trim_start().strip_prefix('"').and_then(|a| a.split('"').next())
+                let Some(name) =
+                    rest[open + 1..].trim_start().strip_prefix('"').and_then(|a| a.split('"').next())
                 else {
                     continue;
                 };
-                assert!(rules.contains(&format!(" {name}(")), "{name} is called over JNI: keep it in PROGUARD_RULES");
+                assert!(
+                    rules.contains(&format!(" {name}(")),
+                    "{name} is called over JNI: keep it in PROGUARD_RULES"
+                );
                 checked += 1;
             }
         }
@@ -2485,8 +2490,8 @@ mod model_label_tests {
     #[test]
     fn the_device_shows_by_its_name_without_its_owner() {
         let samsung = |name: Option<&str>, model: &str| model_label(name, Some("samsung"), Some(model));
-        assert_eq!(samsung(Some("Muhammed's S24 Ultra"), "SM-S928B").as_deref(), Some("Samsung S24 Ultra"));
-        assert_eq!(samsung(Some("Muhammed\u{2019}s Tab S11"), "SM-X730").as_deref(), Some("Samsung Tab S11"));
+        assert_eq!(samsung(Some("Sam's S24 Ultra"), "SM-S928B").as_deref(), Some("Samsung S24 Ultra"));
+        assert_eq!(samsung(Some("Sam\u{2019}s Tab S11"), "SM-X730").as_deref(), Some("Samsung Tab S11"));
         assert_eq!(
             samsung(Some("Galaxy S24 Ultra"), "SM-S928B").as_deref(),
             Some("Samsung Galaxy S24 Ultra")
@@ -2499,7 +2504,7 @@ mod model_label_tests {
         assert_eq!(samsung(None, "SM-X730").as_deref(), Some("Samsung SM-X730"));
         assert_eq!(samsung(Some("  "), "SM-X730").as_deref(), Some("Samsung SM-X730"));
         // A name that is only an owner's keeps it whole.
-        assert_eq!(samsung(Some("Muhammed's "), "SM-X730").as_deref(), Some("Samsung Muhammed's"));
+        assert_eq!(samsung(Some("Sam's "), "SM-X730").as_deref(), Some("Samsung Sam's"));
         assert_eq!(
             model_label(Some("Pixel 9"), Some("Google"), Some("Pixel 9")).as_deref(),
             Some("Google Pixel 9")

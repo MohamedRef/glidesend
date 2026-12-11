@@ -1440,7 +1440,11 @@ impl Drop for RequestLog {
     fn drop(&mut self) {
         if !self.answered {
             let ms = self.started.elapsed().as_millis();
-            tracing::info!("{}: {} ended without an answer after {ms} ms (connection closed)", self.ip, self.what);
+            tracing::info!(
+                "{}: {} ended without an answer after {ms} ms (connection closed)",
+                self.ip,
+                self.what
+            );
         }
     }
 }
@@ -1657,7 +1661,12 @@ async fn handle_prepare_upload(
             return StatusCode::FORBIDDEN.into_response();
         }
     };
-    tracing::info!("request {}: {} of {} file(s) taken", short_id(&session_id), accepted_ids.len(), req.files.len());
+    tracing::info!(
+        "request {}: {} of {} file(s) taken",
+        short_id(&session_id),
+        accepted_ids.len(),
+        req.files.len()
+    );
 
     // Nothing taken, or a message: its text came with the request.
     if accepted_ids.is_empty() || message.is_some() {

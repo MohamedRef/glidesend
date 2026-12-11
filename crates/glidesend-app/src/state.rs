@@ -11,8 +11,8 @@ use tokio::sync::oneshot;
 use crate::fastmode::{FastJoin, FastMode};
 
 use glidesend_core::{
-    ChecksumMode, DeviceType, FileDto, IncomingSessionDecision, PeerDevice, ProtocolType, QueuedFile,
-    RegisterDto, GlideSendServer, TlsIdentity, TransferTuningConfig, UploadProgressEvent,
+    ChecksumMode, DeviceType, FileDto, GlideSendServer, IncomingSessionDecision, PeerDevice, ProtocolType,
+    QueuedFile, RegisterDto, TlsIdentity, TransferTuningConfig, UploadProgressEvent,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -313,7 +313,10 @@ impl PickedPart {
         self.done
             && matches!(
                 self.kind,
-                PartKind::Text | PartKind::Sent { held: true } | PartKind::Kept { .. } | PartKind::Saved { whole: true, .. }
+                PartKind::Text
+                    | PartKind::Sent { held: true }
+                    | PartKind::Kept { .. }
+                    | PartKind::Saved { whole: true, .. }
             )
     }
 }
@@ -1391,18 +1394,30 @@ impl AppState {
             let done = t.status == TransferStatus::Done;
             for f in &t.files {
                 let kind = if let Some(text) = &f.text {
-                    parts.push(PickedPart { message: t.id, name: text.clone(), size: 0, done, kind: PartKind::Text });
+                    parts.push(PickedPart {
+                        message: t.id,
+                        name: text.clone(),
+                        size: 0,
+                        done,
+                        kind: PartKind::Text,
+                    });
                     continue;
                 } else if t.direction == TransferDirection::Sending {
                     match &f.origin {
                         Some(origin) if t.sources.is_empty() => PartKind::Kept {
                             origin: origin.clone(),
-                            depth: f.name.split(['/', '\\']).filter(|part| !part.is_empty()).count().saturating_sub(1),
+                            depth: f
+                                .name
+                                .split(['/', '\\'])
+                                .filter(|part| !part.is_empty())
+                                .count()
+                                .saturating_sub(1),
                         },
                         _ => PartKind::Sent { held: !t.sources.is_empty() },
                     }
                 } else if let Some(path) = &f.saved_path {
-                    let depth = f.name.split(['/', '\\']).filter(|part| !part.is_empty()).count().saturating_sub(1);
+                    let depth =
+                        f.name.split(['/', '\\']).filter(|part| !part.is_empty()).count().saturating_sub(1);
                     PartKind::Saved { path: path.clone(), depth, whole: f.finished }
                 } else {
                     PartKind::NotHere
@@ -1886,9 +1901,9 @@ mod tests {
         older.load_history(&old);
         assert_eq!(older.transfers.first().map(|t| t.moved_bytes()), Some(100));
     }
+    use glidesend_core::{PeerDevice, ProtocolType, RegisterDto};
     use std::net::{IpAddr, Ipv4Addr};
     use std::path::PathBuf;
-    use glidesend_core::{PeerDevice, ProtocolType, RegisterDto};
 
     /// A send of three files breaks after the first arrived and 30 of the second's 100 bytes
     /// went out. Retry sends the second and third only; the receiver kept 25 bytes of the
@@ -1896,8 +1911,8 @@ mod tests {
     #[test]
     fn a_retry_sends_only_what_did_not_arrive_and_goes_on_from_what_was_kept() {
         use super::{TransferDirection, TransferFile, TransferStatus};
-        use std::time::{Duration, Instant};
         use glidesend_core::{FileSource, QueuedFile, UploadProgressEvent};
+        use std::time::{Duration, Instant};
 
         let file = |name: &str, size: usize| {
             QueuedFile::new(FileSource::Bytes {
@@ -2813,7 +2828,10 @@ mod tests {
         );
         assert_eq!(
             st.forwardable(restarted),
-            [ForwardItem::Kept { origin: "content://media/picker/0/a.mp4".into(), name: "Clips/a.mp4".into() }]
+            [ForwardItem::Kept {
+                origin: "content://media/picker/0/a.mp4".into(),
+                name: "Clips/a.mp4".into()
+            }]
         );
         assert!(st.transfer(restarted).unwrap().can_forward());
         let kinds: Vec<(bool, PartKind)> =
@@ -2886,7 +2904,12 @@ mod tests {
             TransferStatus::Done,
         );
         let sent = |st: &mut AppState, name: &str, size: u64| {
-            st.add_transfer(TransferDirection::Sending, "mac".into(), vec![file(name, size, None)], TransferStatus::Done)
+            st.add_transfer(
+                TransferDirection::Sending,
+                "mac".into(),
+                vec![file(name, size, None)],
+                TransferStatus::Done,
+            )
         };
         sent(&mut st, "app.apk", 7);
         sent(&mut st, "app.apk", 8);
@@ -2898,7 +2921,11 @@ mod tests {
             restarted.transfers.iter().skip(1).map(|t| t.forwardable()).collect();
         assert_eq!(
             items,
-            [vec![ForwardItem::Kept { origin: "/d/Builds/app.apk".into(), name: "app.apk".into() }], vec![], vec![]]
+            [
+                vec![ForwardItem::Kept { origin: "/d/Builds/app.apk".into(), name: "app.apk".into() }],
+                vec![],
+                vec![]
+            ]
         );
         assert_eq!(restarted.saved_copy("x/app.apk", 7).as_deref(), Some("/d/Builds/app.apk"));
     }
@@ -2950,13 +2977,22 @@ mod tests {
 
         // In chat order, whatever order they were picked in; one under way is not among them.
         let parts = st.picked_parts(&[running, sent, received, text]);
-        let kinds: Vec<(&str, &PartKind, bool)> = parts.iter().map(|p| (p.name.as_str(), &p.kind, p.can_go())).collect();
+        let kinds: Vec<(&str, &PartKind, bool)> =
+            parts.iter().map(|p| (p.name.as_str(), &p.kind, p.can_go())).collect();
         assert_eq!(
             kinds,
             [
                 ("see you", &PartKind::Text, true),
-                ("Trip/a.jpg", &PartKind::Saved { path: "/d/Trip/a.jpg".into(), depth: 1, whole: true }, false),
-                ("Trip/b.mp4", &PartKind::Saved { path: "/d/Trip/b.mp4".into(), depth: 1, whole: false }, false),
+                (
+                    "Trip/a.jpg",
+                    &PartKind::Saved { path: "/d/Trip/a.jpg".into(), depth: 1, whole: true },
+                    false
+                ),
+                (
+                    "Trip/b.mp4",
+                    &PartKind::Saved { path: "/d/Trip/b.mp4".into(), depth: 1, whole: false },
+                    false
+                ),
                 ("c.pdf", &PartKind::NotHere, false),
                 // Sent, but no longer held open after a restart: it cannot go again from here.
                 ("x.zip", &PartKind::Sent { held: false }, false),
@@ -3064,7 +3100,11 @@ mod tests {
         for accent in UiAccent::ALL {
             let (light, dark) = accent.grounds();
             let (l, d, s) = if accent == UiAccent::Indigo {
-                (".app".to_string(), ".app[data-theme=\"dark\"]".to_string(), "  .app[data-theme=\"system\"]".to_string())
+                (
+                    ".app".to_string(),
+                    ".app[data-theme=\"dark\"]".to_string(),
+                    "  .app[data-theme=\"system\"]".to_string(),
+                )
             } else {
                 let a = format!(".app[data-accent=\"{}\"]", accent.as_str());
                 (a.clone(), format!("{a}[data-theme=\"dark\"]"), format!("  {a}[data-theme=\"system\"]"))

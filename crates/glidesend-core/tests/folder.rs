@@ -11,8 +11,8 @@ use std::time::{Duration, SystemTime};
 
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    DeviceType, DocumentFolder, FileSource, Folder, PeerDevice, ProtocolType, QueuedFile, RegisterDto,
-    ServerConfig, GlideSendClient, GlideSendError, GlideSendServer, TransferTuningConfig,
+    DeviceType, DocumentFolder, FileSource, Folder, GlideSendClient, GlideSendError, GlideSendServer,
+    PeerDevice, ProtocolType, QueuedFile, RegisterDto, ServerConfig, TransferTuningConfig,
 };
 
 const MIB: usize = 1024 * 1024;

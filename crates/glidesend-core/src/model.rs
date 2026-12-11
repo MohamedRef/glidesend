@@ -498,7 +498,12 @@ impl QueuedFile {
 
     /// The same file to send once more: a new id, the same source and origin.
     pub fn again(&self) -> Self {
-        Self { id: uuid::Uuid::new_v4().to_string(), source: self.source.clone(), sha256: None, origin: self.origin.clone() }
+        Self {
+            id: uuid::Uuid::new_v4().to_string(),
+            source: self.source.clone(),
+            sha256: None,
+            origin: self.origin.clone(),
+        }
     }
 
     pub fn to_dto(&self) -> FileDto {

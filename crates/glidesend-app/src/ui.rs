@@ -28,13 +28,13 @@ use crate::platform::{
     share_own_app, InstalledApp, CAN_PICK_FOLDER, CAN_SAVE_TO_GALLERY, CAN_SHARE_APP_SHEET,
 };
 use crate::state::{
-    ActiveTab, AppState, Clip, LangChoice, LinkEvent, PartKind, PickedPart, PresenceEvent, QuickSave, SendMode,
-    Transfer, TransferDirection, TransferFile, TransferStatus, UiAccent, UiLang, UiTheme,
+    ActiveTab, AppState, Clip, LangChoice, LinkEvent, PartKind, PickedPart, PresenceEvent, QuickSave,
+    SendMode, Transfer, TransferDirection, TransferFile, TransferStatus, UiAccent, UiLang, UiTheme,
 };
 use futures_util::StreamExt;
 use glidesend_core::{
-    scan_local_subnets, ChecksumMode, DeviceType, FileSource, PeerDevice, ProtocolType, QueuedFile,
-    GlideSendClient, DEFAULT_PORT,
+    scan_local_subnets, ChecksumMode, DeviceType, FileSource, GlideSendClient, PeerDevice, ProtocolType,
+    QueuedFile, DEFAULT_PORT,
 };
 
 /// The version people see (MAJOR.MINOR.PATCH, Cargo.toml's [workspace.package]); every release
@@ -815,11 +815,8 @@ fn DeviceList(mut app_state: Signal<AppState>) -> Element {
     let mut suffixes: Vec<String> =
         ips.iter().filter_map(|ip| ip.rsplit('.').next()).map(|o| format!("#{o}")).collect();
     suffixes.dedup();
-    let id_line = if server_error.is_none() {
-        suffixes.join(" ")
-    } else {
-        tr(lang, "device_list.offline").to_string()
-    };
+    let id_line =
+        if server_error.is_none() { suffixes.join(" ") } else { tr(lang, "device_list.offline").to_string() };
 
     rsx! {
         div { class: "tab list-view device-list",
@@ -1446,9 +1443,13 @@ fn send_to_picked(
             return;
         }
         let left_out = keys.len() - online.len();
-        let mut note = lang.format("send_to_picked.sending_to_value_devices", &[("value", online.len().to_string())]);
+        let mut note =
+            lang.format("send_to_picked.sending_to_value_devices", &[("value", online.len().to_string())]);
         if left_out > 0 {
-            note.push_str(&lang.format("send_to_picked.left_out_off_the_network_were", &[("left_out", left_out.to_string())]));
+            note.push_str(&lang.format(
+                "send_to_picked.left_out_off_the_network_were",
+                &[("left_out", left_out.to_string())],
+            ));
         }
         app_state.write().status_banner = Some(note);
     });
@@ -1486,12 +1487,8 @@ fn pin_picked(mut app_state: Signal<AppState>, mut picked: Signal<Option<Vec<Str
         let on = st.toggle_pins(keys);
         save_pref(&st.config_dir, "pinned", &st.pinned.join(" "));
         st.status_banner = Some(
-            if on {
-                tr(lang, "pin_picked.pinned_to_the_top")
-            } else {
-                tr(lang, "pin_picked.unpinned")
-            }
-            .to_string(),
+            if on { tr(lang, "pin_picked.pinned_to_the_top") } else { tr(lang, "pin_picked.unpinned") }
+                .to_string(),
         );
     }
     picked.set(None);
@@ -1806,11 +1803,7 @@ fn DeviceInfoDialog(
         ProtocolType::Https => tr(lang, "device_info_dialog.https_encrypted"),
         ProtocolType::Http => tr(lang, "device_info_dialog.http_not_encrypted"),
     };
-    let state = if online {
-        tr(lang, "common.online")
-    } else {
-        tr(lang, "device_info_dialog.not_seen_now")
-    };
+    let state = if online { tr(lang, "common.online") } else { tr(lang, "device_info_dialog.not_seen_now") };
     let chat_key = key.clone();
     let fav_key = key.clone();
     rsx! {
@@ -1875,13 +1868,12 @@ fn fast_stop_text(lang: UiLang, reason: StopReason) -> String {
     let key = match reason {
         StopReason::Permission => "fast_stop_text.fast_mode_needs_the_nearby_devices",
         StopReason::WifiOff => "fast_stop_text.turn_wi_fi_on_first_it",
-        StopReason::Unsupported => {
-            "fast_stop_text.this_device_doesnt_support_wi_fi"
-        }
+        StopReason::Unsupported => "fast_stop_text.this_device_doesnt_support_wi_fi",
         StopReason::Busy => "fast_stop_text.wi_fi_direct_is_busy_another",
         StopReason::NoGroup => "fast_stop_text.the_network_didnt_open_try_again",
         StopReason::Error(code) => {
-            return lang.format("fast_stop_text.fast_mode_couldnt_start_error_code", &[("code", code.to_string())]);
+            return lang
+                .format("fast_stop_text.fast_mode_couldnt_start_error_code", &[("code", code.to_string())]);
         }
         StopReason::Lost => "fast_stop_text.the_network_closed_wi_fi_or",
         StopReason::Idle => "fast_stop_text.fast_mode_turned_off_after_10",
@@ -1897,9 +1889,7 @@ fn FastModeCard(app_state: Signal<AppState>, mut open: Signal<bool>) -> Element 
     let fast = st.fast_mode.clone();
     drop(st);
     let (title, line, on) = match &fast {
-        FastMode::Starting => {
-            (tr(lang, "fast_mode_card.fast_mode_is_starting"), String::new(), false)
-        }
+        FastMode::Starting => (tr(lang, "fast_mode_card.fast_mode_is_starting"), String::new(), false),
         FastMode::On(net) => {
             // The name and the password are in the dialog; the line keeps what changes.
             let mut parts: Vec<String> = net.band_label().map(str::to_string).into_iter().collect();
@@ -1939,7 +1929,10 @@ fn join_error_text(lang: UiLang, error: JoinError) -> String {
         JoinError::NotFound => "join_error_text.couldnt_find_the_other_phones_network",
         JoinError::Lost => "join_error_text.the_other_phones_network_closed",
         JoinError::Error(code) => {
-            return lang.format("join_error_text.couldnt_join_the_network_error_code", &[("code", code.to_string())]);
+            return lang.format(
+                "join_error_text.couldnt_join_the_network_error_code",
+                &[("code", code.to_string())],
+            );
         }
     };
     tr(lang, key).to_string()
@@ -1956,11 +1949,9 @@ fn FastJoinCard(app_state: Signal<AppState>, mut scan_open: Signal<bool>) -> Ele
         FastJoin::Joining { ssid } => {
             (tr(lang, "fast_join_card.joining_the_other_phone"), ssid.clone(), false)
         }
-        FastJoin::Joined { ssid, .. } => (
-            tr(lang, "fast_join_card.connected_to_the_other_phones_fast"),
-            ssid.clone(),
-            false,
-        ),
+        FastJoin::Joined { ssid, .. } => {
+            (tr(lang, "fast_join_card.connected_to_the_other_phones_fast"), ssid.clone(), false)
+        }
         FastJoin::Failed(error) => {
             (tr(lang, "fast_join_card.couldnt_connect"), join_error_text(lang, *error), true)
         }
@@ -2044,10 +2035,8 @@ pub fn find_fast_mode_host(mut app_state: Signal<AppState>, address: Ipv4Addr) {
             }
             tokio::time::sleep(Duration::from_millis(300)).await;
         }
-        app_state.write().status_banner = Some(
-            tr(lang, "find_fast_mode_host.joined_the_other_phones_network_but")
-            .to_string(),
-        );
+        app_state.write().status_banner =
+            Some(tr(lang, "find_fast_mode_host.joined_the_other_phones_network_but").to_string());
     });
 }
 
@@ -2395,8 +2384,7 @@ fn paste_into_selection(mut app_state: Signal<AppState>) {
         None => {
             let mut st = app_state.write();
             let lang = st.lang;
-            st.status_banner =
-                Some(tr(lang, "paste_into_selection.there_is_no_text_on_the").to_string());
+            st.status_banner = Some(tr(lang, "paste_into_selection.there_is_no_text_on_the").to_string());
         }
     }
 }
@@ -2409,8 +2397,7 @@ fn copy_message(mut app_state: Signal<AppState>, text: &str) {
     st.status_banner = Some(if copied {
         tr(lang, "common.copied").to_string()
     } else {
-        tr(lang, "common.copying_is_not_available_here_select")
-        .to_string()
+        tr(lang, "common.copying_is_not_available_here_select").to_string()
     });
 }
 
@@ -2823,8 +2810,7 @@ impl SpaceView {
                 let out: HashSet<String> =
                     sizes.iter().map(|f| &f.0).filter(|id| !pick.ids.contains(id)).cloned().collect();
                 let on = out == *left_out;
-                let label =
-                    format!("{} ({} · {})", tr(lang, key), pick.ids.len(), format_size(pick.bytes));
+                let label = format!("{} ({} · {})", tr(lang, key), pick.ids.len(), format_size(pick.bytes));
                 picks.push((label, out, on));
             };
             if many == big {
@@ -2836,7 +2822,11 @@ impl SpaceView {
         }
         let note = if over {
             let extra = format_size(selected - room);
-            let key = if picks.is_empty() { "of.doesnt_fit_free_up_extra_on" } else { "of.doesnt_fit_extra_more_than_the" };
+            let key = if picks.is_empty() {
+                "of.doesnt_fit_free_up_extra_on"
+            } else {
+                "of.doesnt_fit_extra_more_than_the"
+            };
             Some(lang.format(key, &[("extra", extra)]))
         } else if b.total > room {
             let spare = format_size(room - selected);
@@ -3566,10 +3556,9 @@ fn BubbleView(
         (TransferStatus::Running, false) => (Some(Ic::Down), tr(lang, "common.receiving").into()),
         (TransferStatus::Done, true) => (Some(Ic::CheckCircle), tr(lang, "bubble_view.sent").into()),
         (TransferStatus::Done, false) => (Some(Ic::CheckCircle), tr(lang, "bubble_view.received").into()),
-        (TransferStatus::Declined, true) => (
-            Some(Ic::Close),
-            lang.format("bubble_view.alias_declined", &[("alias", alias.to_string())]),
-        ),
+        (TransferStatus::Declined, true) => {
+            (Some(Ic::Close), lang.format("bubble_view.alias_declined", &[("alias", alias.to_string())]))
+        }
         (TransferStatus::Declined, false) => (Some(Ic::Close), tr(lang, "bubble_view.you_declined").into()),
         (TransferStatus::Cancelled, _) => (Some(Ic::Close), tr(lang, "bubble_view.cancelled").into()),
         (TransferStatus::Failed, _) if b.pin_required => (
@@ -3577,10 +3566,9 @@ fn BubbleView(
             lang.format("bubble_view.alias_asks_for_a_pin", &[("alias", alias.to_string())]),
         ),
         // The sender broke it off: what arrived waits for it to go on (in this message).
-        (TransferStatus::Failed, false) if b.error.is_none() => (
-            Some(Ic::Error),
-            lang.format("bubble_view.stopped_at_pct", &[("pct", format!("{:.0}", pct))]),
-        ),
+        (TransferStatus::Failed, false) if b.error.is_none() => {
+            (Some(Ic::Error), lang.format("bubble_view.stopped_at_pct", &[("pct", format!("{:.0}", pct))]))
+        }
         (TransferStatus::Failed, _) => (
             Some(Ic::Error),
             b.error.clone().unwrap_or_else(|| tr(lang, "bubble_view.not_delivered").to_string()),
@@ -4866,13 +4854,15 @@ fn set_quick_save(mut app_state: Signal<AppState>, mode: QuickSave) {
 /// in its chat's menu), which no mode changes.
 fn quick_save_hint(mode: QuickSave, any_trusted: bool, lang: UiLang) -> &'static str {
     match mode {
-        QuickSave::Off if any_trusted => tr(lang, "quick_save_hint.asks_before_receiving_except_from_devices"),
-        QuickSave::Favorites if any_trusted => tr(lang, "quick_save_hint.accepts_from_your_favorites_and_the"),
+        QuickSave::Off if any_trusted => {
+            tr(lang, "quick_save_hint.asks_before_receiving_except_from_devices")
+        }
+        QuickSave::Favorites if any_trusted => {
+            tr(lang, "quick_save_hint.accepts_from_your_favorites_and_the")
+        }
         QuickSave::Off => tr(lang, "quick_save_hint.asks_before_receiving_anything"),
         QuickSave::Favorites => tr(lang, "quick_save_hint.accepts_from_your_favorite_devices_without"),
-        QuickSave::On => {
-            tr(lang, "quick_save_hint.accepts_from_any_device_without_asking")
-        }
+        QuickSave::On => tr(lang, "quick_save_hint.accepts_from_any_device_without_asking"),
     }
 }
 
@@ -5281,8 +5271,7 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| dest.display().to_string());
     let dest_full = dest.display().to_string();
-    let dest_label =
-        if picked_folder { dest_name } else { tr(lang, "common.downloads").to_string() };
+    let dest_label = if picked_folder { dest_name } else { tr(lang, "common.downloads").to_string() };
 
     rsx! {
         div { class: "tab list-view settings",
@@ -5689,12 +5678,8 @@ fn note_style_hint(style: NoteStyle, lang: UiLang) -> &'static str {
     match style {
         NoteStyle::Detailed => tr(lang, "note_style_hint.who_sent_it_file_names_and"),
         NoteStyle::Compact => tr(lang, "note_style_hint.who_sent_it_and_one_short"),
-        NoteStyle::Minimal => {
-            tr(lang, "note_style_hint.who_sent_what_without_names_or")
-        }
-        NoteStyle::Private => {
-            tr(lang, "note_style_hint.only_that_something_came_not_who")
-        }
+        NoteStyle::Minimal => tr(lang, "note_style_hint.who_sent_what_without_names_or"),
+        NoteStyle::Private => tr(lang, "note_style_hint.only_that_something_came_not_who"),
     }
 }
 
@@ -5746,10 +5731,8 @@ fn set_request_folder(
 
 fn unsupported_folder(mut app_state: Signal<AppState>) {
     let lang = app_state.read().lang;
-    app_state.write().status_banner = Some(
-        tr(lang, "unsupported_folder.pick_a_folder_on_this_devices")
-        .to_string(),
-    );
+    app_state.write().status_banner =
+        Some(tr(lang, "unsupported_folder.pick_a_folder_on_this_devices").to_string());
 }
 
 /// Settings → Save to: the system folder picker, then received files go to the folder picked.
@@ -5845,10 +5828,7 @@ fn runs_as_program(name: &str) -> bool {
 
 fn program_text(name: &str, lang: UiLang) -> String {
     let name = first_chars(name, 60);
-    lang.format(
-            "program_text.has_a_program_name_open_it",
-            &[("name", name.to_string())],
-        )
+    lang.format("program_text.has_a_program_name_open_it", &[("name", name.to_string())])
 }
 
 fn unverified_text(alias: &str, lang: UiLang) -> String {
@@ -6192,8 +6172,7 @@ fn BatteryDialog(mut app_state: Signal<AppState>) -> Element {
         st.status_banner = Some(if copied {
             tr(lang, "common.copied").to_string()
         } else {
-            tr(lang, "common.copying_is_not_available_here_select")
-            .to_string()
+            tr(lang, "common.copying_is_not_available_here_select").to_string()
         });
     };
     rsx! {
@@ -6328,8 +6307,7 @@ fn DiagDialog(mut app_state: Signal<AppState>) -> Element {
         say(if copied {
             tr(lang, "common.copied").to_string()
         } else {
-            tr(lang, "diag_dialog.copying_is_not_available_here_save")
-            .to_string()
+            tr(lang, "diag_dialog.copying_is_not_available_here_save").to_string()
         });
     };
     let clear = move |_| {
@@ -6582,7 +6560,10 @@ fn TargetList(
         let from = from.clone();
         move || {
             let now = app_state.peek().forward_targets(&from);
-            next_target_rows(&[], now).into_iter().map(|r| TargetRow { joined: false, ..r }).collect::<Vec<_>>()
+            next_target_rows(&[], now)
+                .into_iter()
+                .map(|r| TargetRow { joined: false, ..r })
+                .collect::<Vec<_>>()
         }
     });
     use_effect({
@@ -6594,7 +6575,9 @@ fn TargetList(
             if next == before {
                 return;
             }
-            for row in next.iter().filter(|r| r.leaving && !before.iter().any(|b| b.key == r.key && b.leaving)) {
+            for row in
+                next.iter().filter(|r| r.leaving && !before.iter().any(|b| b.key == r.key && b.leaving))
+            {
                 let key = row.key.clone();
                 spawn(async move {
                     tokio::time::sleep(Duration::from_millis(TARGET_FADE_MS)).await;
@@ -6685,13 +6668,21 @@ fn saved_place(path: &Path, depth: usize, home: Option<&Path>) -> Option<String>
 
 /// What forwarding does with `part`: `here` holds the saved files still on this device (`None`
 /// while that is being looked at).
-fn forward_line(part: &PickedPart, here: Option<&HashSet<PathBuf>>, home: Option<&Path>, lang: UiLang) -> PartLine {
+fn forward_line(
+    part: &PickedPart,
+    here: Option<&HashSet<PathBuf>>,
+    home: Option<&Path>,
+    lang: UiLang,
+) -> PartLine {
     let named = |icon: Ic| (icon, format!("{} · {}", part.name, format_size(part.size)));
     let (icon, name) = match &part.kind {
-        PartKind::Text => (Ic::Text, format!("\u{201c}{}\u{201d}", part.name.lines().next().unwrap_or_default())),
+        PartKind::Text => {
+            (Ic::Text, format!("\u{201c}{}\u{201d}", part.name.lines().next().unwrap_or_default()))
+        }
         _ => named(icon_for_name(&part.name)),
     };
-    let ok = |state: String| PartLine { icon, name: name.clone(), ok: true, mark: Some(Ic::CheckCircle), state };
+    let ok =
+        |state: String| PartLine { icon, name: name.clone(), ok: true, mark: Some(Ic::CheckCircle), state };
     let left_out = |key: &'static str| PartLine {
         icon,
         name: name.clone(),
@@ -6786,7 +6777,10 @@ fn ForwardPickedDialog(
     } else if goes == 0 {
         Some(tr(lang, "forward_picked.none_can_go").to_owned())
     } else {
-        Some(lang.format("forward_picked.some_left_out", &[("goes", goes.to_string()), ("total", total.to_string())]))
+        Some(lang.format(
+            "forward_picked.some_left_out",
+            &[("goes", goes.to_string()), ("total", total.to_string())],
+        ))
     };
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
@@ -7010,21 +7004,27 @@ fn days_from_civil(year: i32, month: i32, day: i32) -> i64 {
 /// A day divider's words: "Today", "Yesterday", a weekday within the last week, "Fri 5 Dec"
 /// this year, else "5 Dec 2025".
 fn day_label(day: LocalDay, today: LocalDay, lang: UiLang) -> String {
-    const DAYS: [&str; 7] = ["date.sunday", "date.monday", "date.tuesday", "date.wednesday", "date.thursday", "date.friday", "date.saturday"];
-    const SHORT_DAYS: [&str; 7] = ["date.sunday_short", "date.monday_short", "date.tuesday_short", "date.wednesday_short", "date.thursday_short", "date.friday_short", "date.saturday_short"];
+    const DAYS: [&str; 7] = [
+        "date.sunday",
+        "date.monday",
+        "date.tuesday",
+        "date.wednesday",
+        "date.thursday",
+        "date.friday",
+        "date.saturday",
+    ];
+    const SHORT_DAYS: [&str; 7] = [
+        "date.sunday_short",
+        "date.monday_short",
+        "date.tuesday_short",
+        "date.wednesday_short",
+        "date.thursday_short",
+        "date.friday_short",
+        "date.saturday_short",
+    ];
     const MONTHS: [&str; 12] = [
-        "date.jan",
-        "date.feb",
-        "date.mar",
-        "date.apr",
-        "date.may",
-        "date.jun",
-        "date.jul",
-        "date.aug",
-        "date.sep",
-        "date.oct",
-        "date.nov",
-        "date.dec",
+        "date.jan", "date.feb", "date.mar", "date.apr", "date.may", "date.jun", "date.jul", "date.aug",
+        "date.sep", "date.oct", "date.nov", "date.dec",
     ];
     let weekday = usize::try_from(day.wday).unwrap_or(0) % 7;
     let month = usize::try_from(day.month - 1).unwrap_or(0) % 12;
@@ -7035,7 +7035,11 @@ fn day_label(day: LocalDay, today: LocalDay, lang: UiLang) -> String {
         2..=6 => tr(lang, DAYS[weekday]).to_string(),
         _ if day.year == today.year => lang.format(
             "date.this_year",
-            &[("weekday", tr(lang, SHORT_DAYS[weekday]).to_string()), ("day", day.mday.to_string()), ("month", month)],
+            &[
+                ("weekday", tr(lang, SHORT_DAYS[weekday]).to_string()),
+                ("day", day.mday.to_string()),
+                ("month", month),
+            ],
         ),
         _ => lang.format(
             "date.other_year",
@@ -7063,7 +7067,19 @@ mod tests {
         let t = |key: &str| (key.to_string(), key.to_uppercase(), None);
         let shown = |rows: &[TargetRow]| -> Vec<String> {
             rows.iter()
-                .map(|r| format!("{}{}", r.key, if r.leaving { "-" } else if r.joined { "+" } else { "" }))
+                .map(|r| {
+                    format!(
+                        "{}{}",
+                        r.key,
+                        if r.leaving {
+                            "-"
+                        } else if r.joined {
+                            "+"
+                        } else {
+                            ""
+                        }
+                    )
+                })
                 .collect()
         };
         let open: Vec<TargetRow> = next_target_rows(&[], vec![t("mac"), t("phone"), t("tab")])

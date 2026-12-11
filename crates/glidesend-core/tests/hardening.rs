@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    generate_tls_identity, DeviceType, FileDto, FileSource, PeerDevice, PrepareUploadRequestDto,
-    ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent, GlideSendClient, GlideSendError,
-    GlideSendServer, TransferTuningConfig,
+    generate_tls_identity, DeviceType, FileDto, FileSource, GlideSendClient, GlideSendError, GlideSendServer,
+    PeerDevice, PrepareUploadRequestDto, ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent,
+    TransferTuningConfig,
 };
 
 fn free_port() -> u16 {

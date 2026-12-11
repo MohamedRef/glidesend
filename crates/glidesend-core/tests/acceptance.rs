@@ -12,9 +12,9 @@ use std::time::Duration;
 
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    generate_tls_identity, load_or_create_tls_identity, DeviceType, FileDto, FileSource, PeerDevice,
-    PrepareUploadRequestDto, ProtocolType, QueuedFile, RegisterDto, ServerConfig, GlideSendClient,
-    GlideSendServer, TransferTuningConfig,
+    generate_tls_identity, load_or_create_tls_identity, DeviceType, FileDto, FileSource, GlideSendClient,
+    GlideSendServer, PeerDevice, PrepareUploadRequestDto, ProtocolType, QueuedFile, RegisterDto,
+    ServerConfig, TransferTuningConfig,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 

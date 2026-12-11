@@ -31,15 +31,15 @@ use crate::platform::{
     system_dark_mode, system_language, transfer_service_active, wifi_frequency, CAN_SAVE_TO_GALLERY,
 };
 use crate::state::{
-    AppState, LangChoice, QuickSave, SendMode, TransferDirection, TransferFile, TransferStatus,
-    UiAccent, UiTheme,
+    AppState, LangChoice, QuickSave, SendMode, TransferDirection, TransferFile, TransferStatus, UiAccent,
+    UiTheme,
 };
 use crate::ui::AppShell;
 use glidesend_core::discovery::local_ipv4_addresses;
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, ProtocolType, RegisterDto,
-    ServerConfig, ServerEvent, GlideSendClient, GlideSendServer, TlsIdentity, TransferTuningConfig,
+    load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, GlideSendClient,
+    GlideSendServer, ProtocolType, RegisterDto, ServerConfig, ServerEvent, TlsIdentity, TransferTuningConfig,
     DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
 };
 
@@ -1220,7 +1220,6 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
     }
 }
 
-
 /// A device type as Settings saves it ("mobile", "desktop", ...).
 pub fn parse_device_type(s: &str) -> Option<DeviceType> {
     serde_json::from_value(serde_json::Value::String(s.to_string())).ok()
@@ -1343,9 +1342,10 @@ fn restore_save_folder(state: &mut AppState) {
         return;
     }
     let (gone, here) = (picked.dir.display(), state.default_destination.display());
-    state.status_banner = Some(
-        state.lang.format("main.cant_save_to_gone_right_now", &[("gone", gone.to_string()), ("here", here.to_string())]),
-    );
+    state.status_banner = Some(state.lang.format(
+        "main.cant_save_to_gone_right_now",
+        &[("gone", gone.to_string()), ("here", here.to_string())],
+    ));
 }
 
 #[cfg(test)]
