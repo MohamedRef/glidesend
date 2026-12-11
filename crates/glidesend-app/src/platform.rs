@@ -264,9 +264,7 @@ pub fn open_kept_item(item: &str) -> Option<(std::os::fd::OwnedFd, u64, String)>
 }
 
 /// Accept and Decline under a request's notification, in the app's language. They answer it
-/// where the notification is: the app is not opened or brought forward. Windows and Linux show
-/// no buttons, so only Android and macOS read them.
-#[cfg_attr(not(any(target_os = "android", target_os = "macos")), allow(dead_code))]
+/// where the notification is: the app is not opened or brought forward.
 pub struct AnswerButtons<'a> {
     pub request: u64,
     pub accept: &'a str,
@@ -302,10 +300,159 @@ pub fn notify(
     {
         mac_alerts::post(&note.title, &note.body, peer, popup, buttons)
     }
-    #[cfg(not(any(target_os = "android", target_os = "macos")))]
+    #[cfg(any(windows, target_os = "linux"))]
+    {
+        desktop_alerts::post(&note.title, &note.body, peer, popup, buttons)
+    }
+    #[cfg(not(any(target_os = "android", target_os = "macos", windows, target_os = "linux")))]
     {
         let _ = (note, peer, popup, buttons);
         false
+    }
+}
+
+/// Notifications on Windows (toasts) and Linux (the desktop's notification service), with Accept
+/// and Decline under a request. A click on the notification itself brings GlideSend forward with
+/// the chat it is about. They are answered while GlideSend runs, as it does while Receive is on.
+#[cfg(any(windows, target_os = "linux"))]
+mod desktop_alerts {
+    use std::path::PathBuf;
+    use std::sync::OnceLock;
+
+    /// The app icon as a file the notification service can show, written once per start.
+    fn icon_file() -> Option<PathBuf> {
+        static ICON: OnceLock<Option<PathBuf>> = OnceLock::new();
+        ICON.get_or_init(|| {
+            let dir = super::resolve_private_config_dir();
+            let _ = std::fs::create_dir_all(&dir);
+            let path = dir.join("notification-icon.png");
+            std::fs::write(&path, include_bytes!("../icons/128x128.png")).ok().map(|_| path)
+        })
+        .clone()
+    }
+
+    /// What a click on the notification did: a request answered, or its chat brought forward.
+    fn acted(action: Option<&str>, request: Option<u64>, peer: &str) {
+        match (action, request) {
+            (Some("accept"), Some(request)) => super::answer_from_notice(request, true),
+            (Some("decline"), Some(request)) => super::answer_from_notice(request, false),
+            // Closed or timed out (Linux): nothing was asked.
+            (Some("__closed"), _) => {}
+            _ => {
+                tracing::info!("notification tapped: opening a chat");
+                super::request_chat(peer.to_string());
+                super::SHOW_WINDOW.notify_one();
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn post(
+        title: &str,
+        body: &str,
+        peer: &str,
+        popup: bool,
+        buttons: Option<super::AnswerButtons<'_>>,
+    ) -> bool {
+        use notify_rust::{Hint, Notification, Urgency};
+        let mut note = Notification::new();
+        note.appname("GlideSend").summary(title).body(body);
+        if let Some(icon) = icon_file() {
+            note.icon(&icon.to_string_lossy());
+        }
+        // "default" is a click on the notification itself.
+        note.action("default", title);
+        let request = buttons.as_ref().map(|b| b.request);
+        if let Some(b) = &buttons {
+            note.action("accept", b.accept).action("decline", b.decline);
+        }
+        if popup {
+            note.urgency(Urgency::Normal).hint(Hint::SoundName("message-new-instant".into()));
+        } else {
+            note.urgency(Urgency::Low).hint(Hint::SuppressSound(true));
+        }
+        let handle = match note.show() {
+            Ok(handle) => handle,
+            Err(err) => {
+                tracing::warn!("notification not shown: {err}");
+                return false;
+            }
+        };
+        let peer = peer.to_string();
+        let _ = std::thread::Builder::new().name("notification".into()).spawn(move || {
+            handle.wait_for_action(|action| acted(Some(action), request, &peer));
+        });
+        true
+    }
+
+    #[cfg(windows)]
+    pub fn post(
+        title: &str,
+        body: &str,
+        peer: &str,
+        popup: bool,
+        buttons: Option<super::AnswerButtons<'_>>,
+    ) -> bool {
+        use tauri_winrt_notification::{IconCrop, Sound, Toast};
+        let request = buttons.as_ref().map(|b| b.request);
+        // Without a pop-up wanted, it comes without a sound.
+        let mut toast = Toast::new(app_id()).title(title).text1(body).sound(popup.then_some(Sound::Default));
+        if let Some(icon) = icon_file() {
+            toast = toast.icon(&icon, IconCrop::Square, "GlideSend");
+        }
+        if let Some(b) = &buttons {
+            toast = toast.add_button(b.accept, "accept").add_button(b.decline, "decline");
+        }
+        let peer = peer.to_string();
+        let shown = toast
+            .on_activated(move |action| {
+                acted(action.as_deref(), request, &peer);
+                Ok(())
+            })
+            .show();
+        if let Err(err) = &shown {
+            tracing::warn!("notification not shown: {err}");
+        }
+        shown.is_ok()
+    }
+
+    /// The name toasts come under. An app not installed from the Store has its own name there only
+    /// once it is registered for this user (HKCU\Software\Classes\AppUserModelId); if that
+    /// fails, toasts come under PowerShell's name rather than not at all.
+    #[cfg(windows)]
+    fn app_id() -> &'static str {
+        static ID: OnceLock<&'static str> = OnceLock::new();
+        ID.get_or_init(|| {
+            if register_app_id() {
+                "dev.glidesend.app"
+            } else {
+                tauri_winrt_notification::Toast::POWERSHELL_APP_ID
+            }
+        })
+    }
+
+    #[cfg(windows)]
+    fn register_app_id() -> bool {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        const KEY: &str = r"HKCU\Software\Classes\AppUserModelId\dev.glidesend.app";
+        let reg = std::env::var_os("SystemRoot")
+            .map(|root| PathBuf::from(root).join("System32").join("reg.exe"))
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows\System32\reg.exe"));
+        let mut values = vec![("DisplayName", "GlideSend".to_string())];
+        if let Some(icon) = icon_file() {
+            values.push(("IconUri", icon.display().to_string()));
+        }
+        values.iter().all(|(name, value)| {
+            std::process::Command::new(&reg)
+                .args(["add", KEY, "/v", name, "/t", "REG_SZ", "/d", value, "/f"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success())
+        })
     }
 }
 
@@ -314,7 +461,10 @@ static NOTICE_ANSWERS: std::sync::Mutex<Vec<(u64, bool)>> = std::sync::Mutex::ne
 static NOTICE_ANSWER_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
     std::sync::LazyLock::new(tokio::sync::Notify::new);
 
-#[cfg_attr(not(any(target_os = "android", target_os = "macos")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "macos", windows, target_os = "linux")),
+    allow(dead_code)
+)]
 fn answer_from_notice(request: u64, accept: bool) {
     NOTICE_ANSWERS.lock().unwrap_or_else(|e| e.into_inner()).push((request, accept));
     NOTICE_ANSWER_WAKE.notify_one();
@@ -453,7 +603,10 @@ pub fn chat_requests() -> watch::Receiver<Option<String>> {
     chat_request_sender().subscribe()
 }
 
-#[cfg_attr(not(any(target_os = "android", target_os = "macos")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "macos", windows, target_os = "linux")),
+    allow(dead_code)
+)]
 fn request_chat(peer: String) {
     if !peer.is_empty() {
         chat_request_sender().send_replace(Some(peer));
