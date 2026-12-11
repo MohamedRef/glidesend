@@ -179,6 +179,21 @@ pub fn earlier_exits(since: u64) -> String {
     }
 }
 
+/// Hands a downloaded APK to Android's installer (`Updater.kt`): "ok", "permission",
+/// "package", "signature", "unreadable" or "error:<what>".
+pub fn install_update(apk: &Path) -> String {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_strings("glideSendInstallUpdate", &[&apk.to_string_lossy()])
+            .unwrap_or_else(|| "error:no answer".to_string())
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = apk;
+        "error:not Android".to_string()
+    }
+}
+
 /// Wakes the transfer notification's loop at once when the service is asked for, so that the
 /// loop can sleep for seconds while nothing moves.
 /// A tap on "Turn off Receive" under the service's notification (Android): main.rs turns Receive

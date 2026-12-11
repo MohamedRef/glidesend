@@ -30,6 +30,9 @@ tracing-subscriber.workspace = true
 uuid.workspace = true
 rqrr = { version = "0.11", default-features = false }
 base64 = "0.22"
+# Updates (update.rs): GitHub's release description and the file, checked by its SHA-256.
+reqwest.workspace = true
+sha2.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -91,4 +94,3 @@ jni = "0.21"
 ndk-context = "0.1"
 
 [dev-dependencies]
-reqwest.workspace = true

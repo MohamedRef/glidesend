@@ -1,0 +1,783 @@
+//! Updates, from Settings › Other › Updates. Only when the user presses Check does GlideSend ask
+//! GitHub for the latest release of MohamedRef/glidesend; nothing is checked on its own.
+//!
+//! The release file for this device is chosen by the end of its name, downloaded into the private
+//! folder (`updates/`) and checked against the SHA-256 that GitHub publishes for it; a file that
+//! does not match, or has no SHA-256, is never used. Then:
+//! - Android hands the APK to the system installer (`Updater.kt`), which first checks that it is
+//!   GlideSend signed with the same key.
+//! - macOS opens the disk image, checks that the app in it is signed with the same certificate as
+//!   the running one (its designated requirement), puts it in place of the running app once that
+//!   has quit, and opens it.
+//! - Windows (portable ZIP) and Linux (portable tarball) put the new files in place of their own.
+//!   A running program's files can be renamed but not overwritten on Windows, so each file that is
+//!   replaced first becomes `<name>.old`, deleted at the next start ([`remove_old_files`]). An
+//!   AppImage replaces itself. The new GlideSend starts, waits for this one to end
+//!   ([`wait_for_earlier`]), and this one quits.
+//! - Linux installed from a .deb or .rpm downloads that package and opens it in the system's
+//!   installer, which asks for the password.
+//!
+//! Anywhere else, or when a step fails, the release page opens in the browser instead.
+
+use std::path::{Path, PathBuf};
+
+use futures_util::StreamExt;
+use sha2::{Digest, Sha256};
+use tokio::io::AsyncWriteExt;
+
+/// The page of the latest release, for the browser.
+pub const RELEASE_PAGE: &str = "https://github.com/MohamedRef/glidesend/releases/latest";
+
+/// GitHub's description of the latest release (drafts and pre-releases are never "latest").
+const LATEST_RELEASE: &str = "https://api.github.com/repos/MohamedRef/glidesend/releases/latest";
+
+/// The folder in the private config folder that downloads go to (Android's FileProvider serves
+/// `files/glidesend/updates/` to the installer).
+pub const UPDATES_DIR: &str = "updates";
+
+/// The variable a new GlideSend finds the process id of the one it replaces in.
+const WAIT_FOR: &str = "GLIDESEND_WAIT_FOR";
+
+/// A release newer than this build.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Release {
+    /// "1.0.0".
+    pub version: String,
+    /// The release notes, as written on GitHub.
+    pub notes: String,
+    /// The release's page.
+    pub page: String,
+    /// The file for this device, when there is one and this build can put it in place.
+    pub file: Option<ReleaseFile>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReleaseFile {
+    pub name: String,
+    pub url: String,
+    pub size: u64,
+    /// Lowercase hex, from GitHub's `digest` ("sha256:…").
+    pub sha256: Option<String>,
+}
+
+/// What Settings › Other › Updates shows, while its window is open.
+#[derive(Clone, Debug, PartialEq)]
+pub enum View {
+    Checking,
+    UpToDate,
+    Available(Release),
+    Downloading {
+        release: Release,
+        got: u64,
+    },
+    /// Downloaded; Android waits for the user to allow GlideSend to install apps.
+    Ready {
+        release: Release,
+        file: PathBuf,
+    },
+    Installing(Release),
+    /// The system installer has it.
+    Handed(Release),
+    Failed(Failure),
+}
+
+/// Why an update could not be checked or put in place.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Failure {
+    /// GitHub could not be reached, or did not answer as expected.
+    NoAnswer,
+    /// The download did not match the SHA-256 GitHub gave for it (or GitHub gave none).
+    Damaged,
+    /// The new version is not signed like this one.
+    Signature,
+    /// The app's folder cannot be written to, or a file could not be put in place.
+    CannotReplace,
+    /// Anything else, with a word for the log.
+    Other(String),
+}
+
+/// What became of an update that was put in place.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Done {
+    /// The new version starts and this one quits now.
+    Restarting,
+    /// The system installer took it over (Android, a Linux package).
+    Handed,
+    /// Android first needs the user to allow GlideSend to install apps; then Install again.
+    NeedsPermission,
+}
+
+/// How this copy of GlideSend was installed, which decides the file it updates from. Each system
+/// meets only its own kinds.
+#[derive(Clone, Debug, PartialEq)]
+#[allow(dead_code)]
+pub enum Install {
+    Apk,
+    /// The app bundle that runs.
+    MacApp(PathBuf),
+    /// The folder of the portable ZIP.
+    WindowsPortable(PathBuf),
+    /// The AppImage file that runs.
+    AppImage(PathBuf),
+    /// The folder of the portable tarball (holding `bin/` and `share/`).
+    LinuxPortable(PathBuf),
+    /// Installed by the system's package manager: "deb" or "rpm".
+    LinuxPackage(&'static str),
+    /// A build run from the source tree, or anything else: the release page only.
+    Unknown,
+}
+
+impl Install {
+    /// The end of the name of the release file that fits a device of `arch` and this kind of
+    /// install.
+    fn file_suffix(&self, arch: &str) -> Option<String> {
+        match self {
+            Install::Apk => Some(
+                match arch {
+                    "aarch64" => "-android-arm64v8.apk",
+                    "arm" => "-android-arm32v7.apk",
+                    "x86_64" => "-android-x86_64.apk",
+                    _ => return None,
+                }
+                .to_string(),
+            ),
+            Install::MacApp(_) => Some(format!("-macos-{arch}.dmg").replace("aarch64", "arm64")),
+            Install::WindowsPortable(_) => Some(
+                match arch {
+                    "x86_64" => "-windows-x64-portable.zip",
+                    "aarch64" => "-windows-arm64-portable.zip",
+                    "x86" => "-windows-x86-portable.zip",
+                    _ => return None,
+                }
+                .to_string(),
+            ),
+            Install::AppImage(_) => Some(format!("-linux-{arch}.AppImage")),
+            Install::LinuxPortable(_) => Some(format!("-linux-{arch}.tar.gz")),
+            Install::LinuxPackage(kind) => Some(format!("-linux-{arch}.{kind}")),
+            Install::Unknown => None,
+        }
+    }
+}
+
+/// How this copy was installed (see [`Install`]).
+pub fn this_install() -> Install {
+    if cfg!(target_os = "android") {
+        return Install::Apk;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return Install::Unknown;
+    };
+    let exe = exe.canonicalize().unwrap_or(exe);
+    install_of(&exe, std::env::var_os("APPIMAGE").map(PathBuf::from))
+}
+
+#[cfg(target_os = "macos")]
+fn install_of(exe: &Path, _appimage: Option<PathBuf>) -> Install {
+    exe.ancestors()
+        .find(|p| p.extension().is_some_and(|e| e == "app"))
+        .map_or(Install::Unknown, |bundle| Install::MacApp(bundle.to_path_buf()))
+}
+
+#[cfg(windows)]
+fn install_of(exe: &Path, _appimage: Option<PathBuf>) -> Install {
+    // A build of the source tree runs from target\: no release folder to update.
+    match exe.parent() {
+        Some(dir) if !dir.components().any(|c| c.as_os_str() == "target") => {
+            Install::WindowsPortable(dir.to_path_buf())
+        }
+        _ => Install::Unknown,
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn install_of(exe: &Path, appimage: Option<PathBuf>) -> Install {
+    if let Some(image) = appimage {
+        return Install::AppImage(image);
+    }
+    if exe.starts_with("/usr") {
+        return if Path::new("/usr/bin/dpkg").exists() {
+            Install::LinuxPackage("deb")
+        } else if Path::new("/usr/bin/rpm").exists() {
+            Install::LinuxPackage("rpm")
+        } else {
+            Install::Unknown
+        };
+    }
+    match exe.parent() {
+        Some(bin) if bin.ends_with("bin") => {
+            bin.parent().map_or(Install::Unknown, |root| Install::LinuxPortable(root.to_path_buf()))
+        }
+        _ => Install::Unknown,
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+fn install_of(_exe: &Path, _appimage: Option<PathBuf>) -> Install {
+    Install::Unknown
+}
+
+/// "v1.2.3" or "1.2.3" (a "-beta" or "+build" after it is left out) as numbers.
+pub fn parse_version(text: &str) -> Option<[u64; 3]> {
+    let core = text.trim().trim_start_matches('v').split(['-', '+']).next()?;
+    let mut parts = core.split('.').map(|part| part.parse::<u64>().ok());
+    let version = [parts.next()??, parts.next()??, parts.next()??];
+    parts.next().is_none().then_some(version)
+}
+
+/// The release GitHub describes in `json`, with the file for `install` here when there is one.
+pub fn release_from(json: &serde_json::Value, install: &Install) -> Option<Release> {
+    release_for(json, install, std::env::consts::ARCH)
+}
+
+fn release_for(json: &serde_json::Value, install: &Install, arch: &str) -> Option<Release> {
+    let tag = json.get("tag_name")?.as_str()?;
+    parse_version(tag)?;
+    let suffix = install.file_suffix(arch);
+    let file = suffix.and_then(|suffix| {
+        json.get("assets")?.as_array()?.iter().find_map(|asset| {
+            let name = asset.get("name")?.as_str()?;
+            let fits = name.to_ascii_lowercase().starts_with("glidesend-") && name.ends_with(&suffix);
+            // The name becomes a file name here: nothing that reaches out of the folder.
+            if !fits || name.contains(['/', '\\']) || name.starts_with('.') {
+                return None;
+            }
+            let sha256 = asset
+                .get("digest")
+                .and_then(|d| d.as_str())
+                .and_then(|d| d.strip_prefix("sha256:"))
+                .filter(|hex| hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit()))
+                .map(str::to_ascii_lowercase);
+            Some(ReleaseFile {
+                name: name.to_string(),
+                url: asset.get("browser_download_url")?.as_str()?.to_string(),
+                size: asset.get("size")?.as_u64()?,
+                sha256,
+            })
+        })
+    });
+    Some(Release {
+        version: tag.trim_start_matches('v').to_string(),
+        notes: json.get("body").and_then(|b| b.as_str()).unwrap_or_default().trim().to_string(),
+        page: json.get("html_url").and_then(|u| u.as_str()).unwrap_or(RELEASE_PAGE).to_string(),
+        file,
+    })
+}
+
+fn http() -> Result<reqwest::Client, Failure> {
+    reqwest::Client::builder()
+        .user_agent(concat!("GlideSend/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|err| Failure::Other(err.to_string()))
+}
+
+/// Asks GitHub for the latest release: `None` when this build is that version or newer.
+pub async fn check() -> Result<Option<Release>, Failure> {
+    let answer = http()?
+        .get(LATEST_RELEASE)
+        .header("Accept", "application/vnd.github+json")
+        .timeout(std::time::Duration::from_secs(30))
+        .send()
+        .await
+        .map_err(|_| Failure::NoAnswer)?;
+    if !answer.status().is_success() {
+        tracing::info!("update check: GitHub answered {}", answer.status().as_u16());
+        return Err(Failure::NoAnswer);
+    }
+    let json: serde_json::Value = answer.json().await.map_err(|_| Failure::NoAnswer)?;
+    let release = release_from(&json, &this_install()).ok_or(Failure::NoAnswer)?;
+    let newer = parse_version(&release.version) > parse_version(env!("CARGO_PKG_VERSION"));
+    tracing::info!(
+        "update check: the latest is {}{}",
+        release.version,
+        if newer { ", newer than this build" } else { ", this build is up to date" }
+    );
+    Ok(newer.then_some(release))
+}
+
+/// Downloads `file` into `dir` (emptied first), reporting the bytes so far to `progress` (which
+/// stops it by answering false), and keeps it only when its SHA-256 is the one GitHub gave.
+pub async fn download(
+    file: &ReleaseFile,
+    dir: &Path,
+    mut progress: impl FnMut(u64) -> bool,
+) -> Result<PathBuf, Failure> {
+    let Some(wanted) = file.sha256.clone() else {
+        tracing::warn!("update: GitHub gave no SHA-256 for {}; not downloaded", file.name);
+        return Err(Failure::Damaged);
+    };
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir).map_err(|err| Failure::Other(err.to_string()))?;
+    let path = dir.join(&file.name);
+    let part = dir.join(format!("{}.part", file.name));
+    let answer = http()?.get(&file.url).send().await.map_err(|_| Failure::NoAnswer)?;
+    if !answer.status().is_success() {
+        return Err(Failure::NoAnswer);
+    }
+    let mut out = tokio::fs::File::create(&part).await.map_err(|err| Failure::Other(err.to_string()))?;
+    let mut hasher = Sha256::new();
+    let mut got = 0u64;
+    let mut body = answer.bytes_stream();
+    while let Some(chunk) = body.next().await {
+        let chunk = chunk.map_err(|_| Failure::NoAnswer)?;
+        got += chunk.len() as u64;
+        if got > file.size {
+            break;
+        }
+        hasher.update(&chunk);
+        out.write_all(&chunk).await.map_err(|err| Failure::Other(err.to_string()))?;
+        if !progress(got) {
+            drop(out);
+            let _ = std::fs::remove_file(&part);
+            return Err(Failure::Other("stopped".into()));
+        }
+    }
+    out.flush().await.map_err(|err| Failure::Other(err.to_string()))?;
+    drop(out);
+    let digest: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if got != file.size || digest != wanted {
+        let _ = std::fs::remove_file(&part);
+        tracing::warn!(
+            "update: {} came with {got} of {} bytes or another SHA-256; deleted",
+            file.name,
+            file.size
+        );
+        return Err(Failure::Damaged);
+    }
+    std::fs::rename(&part, &path).map_err(|err| Failure::Other(err.to_string()))?;
+    tracing::info!("update: {} downloaded and checked", file.name);
+    Ok(path)
+}
+
+/// Puts the downloaded `file` in place for `install`.
+pub fn install(install: &Install, file: &Path) -> Result<Done, Failure> {
+    let done = match install {
+        Install::Apk => match crate::platform::install_update(file).as_str() {
+            "ok" => Ok(Done::Handed),
+            "permission" => Ok(Done::NeedsPermission),
+            "package" | "signature" => Err(Failure::Signature),
+            "unreadable" => Err(Failure::Damaged),
+            other => Err(Failure::Other(other.to_string())),
+        },
+        Install::MacApp(bundle) => install_mac(bundle, file),
+        Install::WindowsPortable(dir) => {
+            let unpacked = unpack(file)?;
+            put_in_place(&unpacked, dir)?;
+            restart(&dir.join("glidesend-app.exe"))
+        }
+        Install::LinuxPortable(root) => {
+            let unpacked = unpack(file)?;
+            put_in_place(&unpacked, root)?;
+            restart(&root.join("bin").join("glidesend-app"))
+        }
+        Install::AppImage(image) => {
+            replace_appimage(file, image)?;
+            restart(image)
+        }
+        Install::LinuxPackage(_) => {
+            if open_package(file) {
+                Ok(Done::Handed)
+            } else {
+                Err(Failure::Other("the system installer did not open".into()))
+            }
+        }
+        Install::Unknown => Err(Failure::Other("not an installed copy".into())),
+    };
+    match &done {
+        Ok(done) => tracing::info!("update: {done:?}"),
+        Err(failure) => tracing::warn!("update not put in place: {failure:?}"),
+    }
+    done
+}
+
+/// Opens a downloaded .deb or .rpm in the program the desktop opens such files with: the
+/// system's software installer.
+fn open_package(file: &Path) -> bool {
+    cfg!(target_os = "linux")
+        && std::process::Command::new("xdg-open").arg(file).stdin(std::process::Stdio::null()).spawn().is_ok()
+}
+
+/// Runs `program`, true when it ended well.
+fn run(program: &str, args: &[&std::ffi::OsStr]) -> bool {
+    std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+/// The running app's designated requirement ("identifier … and certificate leaf = H\"…\""), when
+/// it is signed with a certificate: an ad hoc signature names only its own hash, which no new
+/// build can meet.
+fn designated_requirement(bundle: &Path) -> Option<String> {
+    let out =
+        std::process::Command::new("/usr/bin/codesign").arg("-d").arg("-r-").arg(bundle).output().ok()?;
+    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let requirement =
+        text.lines().find_map(|line| line.trim().strip_prefix("designated => "))?.trim().to_string();
+    (!requirement.contains("cdhash")).then_some(requirement)
+}
+
+fn install_mac(bundle: &Path, dmg: &Path) -> Result<Done, Failure> {
+    let parent = bundle.parent().ok_or(Failure::CannotReplace)?;
+    writable(parent)?;
+    let requirement = designated_requirement(bundle).ok_or(Failure::Signature)?;
+    let mount = dmg.with_extension("mount");
+    let _ = std::fs::create_dir_all(&mount);
+    if !run(
+        "/usr/bin/hdiutil",
+        &[
+            "attach".as_ref(),
+            "-nobrowse".as_ref(),
+            "-readonly".as_ref(),
+            "-noautoopen".as_ref(),
+            "-mountpoint".as_ref(),
+            mount.as_os_str(),
+            dmg.as_os_str(),
+        ],
+    ) {
+        return Err(Failure::Damaged);
+    }
+    let staged = parent.join(".GlideSend-update.app");
+    let copied = (|| {
+        let new_app = std::fs::read_dir(&mount)
+            .ok()?
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|e| e == "app"))?;
+        let test = format!("--test-requirement=={requirement}");
+        if !run(
+            "/usr/bin/codesign",
+            &[
+                "--verify".as_ref(),
+                "--deep".as_ref(),
+                "--strict".as_ref(),
+                test.as_ref(),
+                new_app.as_os_str(),
+            ],
+        ) {
+            return Some(Err(Failure::Signature));
+        }
+        let _ = std::fs::remove_dir_all(&staged);
+        Some(if run("/usr/bin/ditto", &[new_app.as_os_str(), staged.as_os_str()]) {
+            Ok(())
+        } else {
+            Err(Failure::CannotReplace)
+        })
+    })();
+    run("/usr/bin/hdiutil", &["detach".as_ref(), mount.as_os_str(), "-force".as_ref()]);
+    let _ = std::fs::remove_dir(&mount);
+    copied.unwrap_or(Err(Failure::Damaged))?;
+    // Once this app has quit: the old bundle aside, the new one in its place (the old one back
+    // if that fails), then it opens.
+    const SWAP: &str = r#"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
+rm -rf "$2.replaced"
+if mv "$2" "$2.replaced"; then
+  if mv "$3" "$2"; then rm -rf "$2.replaced"; else mv "$2.replaced" "$2"; fi
+fi
+open "$2""#;
+    std::process::Command::new("/bin/sh")
+        .arg("-c")
+        .arg(SWAP)
+        .arg("sh")
+        .arg(std::process::id().to_string())
+        .arg(bundle)
+        .arg(&staged)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|err| Failure::Other(err.to_string()))?;
+    Ok(Done::Restarting)
+}
+
+/// Fails when nothing can be written in `dir` (an app in a folder only an administrator may change).
+fn writable(dir: &Path) -> Result<(), Failure> {
+    let probe = dir.join(".glidesend-write-test");
+    std::fs::write(&probe, b"").map_err(|_| Failure::CannotReplace)?;
+    let _ = std::fs::remove_file(probe);
+    Ok(())
+}
+
+/// Unpacks a portable ZIP (Windows 10 and later have `tar`, which reads ZIP too) or tarball
+/// next to it, and returns the one folder it holds.
+fn unpack(archive: &Path) -> Result<PathBuf, Failure> {
+    let into = archive.with_extension("unpacked");
+    let _ = std::fs::remove_dir_all(&into);
+    std::fs::create_dir_all(&into).map_err(|err| Failure::Other(err.to_string()))?;
+    let tar = if cfg!(windows) {
+        std::env::var_os("SystemRoot")
+            .map(|root| PathBuf::from(root).join("System32").join("tar.exe"))
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows\System32\tar.exe"))
+    } else {
+        PathBuf::from("tar")
+    };
+    let ok = std::process::Command::new(tar)
+        .arg("-xf")
+        .arg(archive)
+        .arg("-C")
+        .arg(&into)
+        .stdin(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success());
+    if !ok {
+        return Err(Failure::Damaged);
+    }
+    let mut inside =
+        std::fs::read_dir(&into).map_err(|_| Failure::Damaged)?.flatten().filter(|e| e.path().is_dir());
+    match (inside.next(), inside.next()) {
+        (Some(only), None) => Ok(only.path()),
+        _ => Err(Failure::Damaged),
+    }
+}
+
+/// `<name>.old`, where a replaced file waits to be deleted.
+fn old_name(path: &Path) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".old");
+    path.with_file_name(name)
+}
+
+/// Every file under `from` goes to the same place under `to`; a file already there is renamed
+/// to `<name>.old` first, since a running program's files cannot be overwritten on Windows.
+pub fn put_in_place(from: &Path, to: &Path) -> Result<(), Failure> {
+    writable(to)?;
+    let mut files = Vec::new();
+    collect_files(from, &mut files).map_err(|_| Failure::Damaged)?;
+    for source in files {
+        let Ok(relative) = source.strip_prefix(from) else {
+            continue;
+        };
+        let target = to.join(relative);
+        if let Some(folder) = target.parent() {
+            std::fs::create_dir_all(folder).map_err(|_| Failure::CannotReplace)?;
+        }
+        if target.exists() {
+            let old = old_name(&target);
+            let _ = std::fs::remove_file(&old);
+            std::fs::rename(&target, &old).map_err(|_| Failure::CannotReplace)?;
+        }
+        if std::fs::rename(&source, &target).is_err() {
+            std::fs::copy(&source, &target).map_err(|_| Failure::CannotReplace)?;
+        }
+    }
+    Ok(())
+}
+
+fn collect_files(dir: &Path, into: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            collect_files(&entry.path(), into)?;
+        } else if kind.is_file() {
+            into.push(entry.path());
+        }
+    }
+    Ok(())
+}
+
+/// Deletes the `<name>.old` files an update left in the app's folder, whose new file is in place.
+/// Called at every start; a file still in use stays for the next one.
+pub fn remove_old_files() {
+    let root = match this_install() {
+        Install::WindowsPortable(dir) | Install::LinuxPortable(dir) => dir,
+        _ => return,
+    };
+    let mut files = Vec::new();
+    if collect_files(&root, &mut files).is_err() {
+        return;
+    }
+    for file in files {
+        let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        if let Some(base) = name.strip_suffix(".old") {
+            if file.with_file_name(base).exists() {
+                let _ = std::fs::remove_file(&file);
+            }
+        }
+    }
+}
+
+/// The new AppImage in place of the running one: written beside it, then renamed over it.
+fn replace_appimage(new: &Path, image: &Path) -> Result<(), Failure> {
+    let side = image.with_extension("AppImage.new");
+    std::fs::copy(new, &side).map_err(|_| Failure::CannotReplace)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&side, std::fs::Permissions::from_mode(0o755))
+            .map_err(|_| Failure::CannotReplace)?;
+    }
+    std::fs::rename(&side, image).map_err(|_| {
+        let _ = std::fs::remove_file(&side);
+        Failure::CannotReplace
+    })
+}
+
+/// Starts the new GlideSend, which waits for this one to end; the caller then quits.
+fn restart(program: &Path) -> Result<Done, Failure> {
+    let mut command = std::process::Command::new(program);
+    command
+        .env(WAIT_FOR, std::process::id().to_string())
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        command.creation_flags(DETACHED_PROCESS);
+    }
+    command.spawn().map_err(|err| Failure::Other(err.to_string()))?;
+    Ok(Done::Restarting)
+}
+
+/// A GlideSend started by an update waits here (up to 20 s) for the one it replaces to end, so
+/// that one does not take it for a second copy. Called first thing in `main`.
+pub fn wait_for_earlier() {
+    let Some(pid) = std::env::var(WAIT_FOR).ok().and_then(|p| p.parse::<u32>().ok()) else {
+        return;
+    };
+    // Called first thing in main, before any other thread reads the environment.
+    std::env::remove_var(WAIT_FOR);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while std::time::Instant::now() < until && still_running(pid) {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+#[cfg(unix)]
+fn still_running(pid: u32) -> bool {
+    // SAFETY: signal 0 only asks whether the process exists.
+    unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
+}
+
+#[cfg(windows)]
+fn still_running(pid: u32) -> bool {
+    use std::ffi::c_void;
+    const SYNCHRONIZE: u32 = 0x0010_0000;
+    const WAIT_TIMEOUT: u32 = 0x102;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
+        fn WaitForSingleObject(handle: *mut c_void, millis: u32) -> u32;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+    // SAFETY: plain calls on a handle this function opens and closes.
+    unsafe {
+        let process = OpenProcess(SYNCHRONIZE, 0, pid);
+        if process.is_null() {
+            return false;
+        }
+        let running = WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+        CloseHandle(process);
+        running
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn still_running(_pid: u32) -> bool {
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versions_compare_by_number() {
+        assert_eq!(parse_version("v1.0.0"), Some([1, 0, 0]));
+        assert_eq!(parse_version("0.5.55"), Some([0, 5, 55]));
+        assert_eq!(parse_version("1.2.3-beta.1"), Some([1, 2, 3]));
+        assert_eq!(parse_version("1.2"), None);
+        assert_eq!(parse_version("1.2.3.4"), None);
+        assert!(parse_version("1.0.10") > parse_version("1.0.9"));
+        assert!(parse_version("1.0.0") > parse_version("0.99.99"));
+    }
+
+    fn sample() -> serde_json::Value {
+        let digest = format!("sha256:{}", "AB".repeat(32));
+        serde_json::json!({
+            "tag_name": "v1.2.0",
+            "html_url": "https://github.com/MohamedRef/glidesend/releases/tag/v1.2.0",
+            "body": "  - Faster\n",
+            "assets": [
+                { "name": "GlideSend-1.2.0-android-arm64v8.apk", "size": 10, "digest": digest,
+                  "browser_download_url": "https://example.invalid/a.apk" },
+                { "name": "glidesend-1.2.0-windows-x64-portable.zip", "size": 20, "digest": null,
+                  "browser_download_url": "https://example.invalid/w.zip" },
+                { "name": "glidesend-1.2.0-linux-x86_64.AppImage", "size": 30, "digest": "sha1:00",
+                  "browser_download_url": "https://example.invalid/l.AppImage" },
+                { "name": "glidesend-1.2.0-linux-x86_64.tar.gz.sha256", "size": 1,
+                  "browser_download_url": "https://example.invalid/l.sha256" }
+            ]
+        })
+    }
+
+    /// The file is picked by the end of its name; a SHA-256 is kept only in GitHub's form.
+    #[test]
+    fn the_release_file_fits_the_install() {
+        let json = sample();
+        let windows = release_for(&json, &Install::WindowsPortable(PathBuf::new()), "x86_64").unwrap();
+        assert_eq!(windows.version, "1.2.0");
+        assert_eq!(windows.notes, "- Faster");
+        let zip = windows.file.unwrap();
+        assert_eq!(zip.name, "glidesend-1.2.0-windows-x64-portable.zip");
+        assert_eq!(zip.sha256, None);
+        // No file for another architecture, nor for a copy that cannot update itself.
+        assert_eq!(
+            release_for(&json, &Install::WindowsPortable(PathBuf::new()), "aarch64").unwrap().file,
+            None
+        );
+        assert_eq!(release_for(&json, &Install::Unknown, "x86_64").unwrap().file, None);
+        // A .sha256 beside the tarball is not the tarball.
+        assert_eq!(release_for(&json, &Install::LinuxPortable(PathBuf::new()), "x86_64").unwrap().file, None);
+        let image = release_for(&json, &Install::AppImage(PathBuf::new()), "x86_64").unwrap().file.unwrap();
+        assert_eq!(image.sha256, None);
+        let apk = release_for(&json, &Install::Apk, "aarch64").unwrap().file.unwrap();
+        assert_eq!(apk.sha256.as_deref(), Some("ab".repeat(32).as_str()));
+        assert_eq!(
+            Install::MacApp(PathBuf::new()).file_suffix("aarch64").as_deref(),
+            Some("-macos-arm64.dmg")
+        );
+        assert_eq!(
+            Install::MacApp(PathBuf::new()).file_suffix("x86_64").as_deref(),
+            Some("-macos-x86_64.dmg")
+        );
+    }
+
+    /// Files already there are kept aside as `.old` and removed once the new one is in place.
+    #[test]
+    fn new_files_take_the_place_of_the_old() {
+        let base = std::env::temp_dir().join(format!("gs_update_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let from = base.join("new");
+        let to = base.join("app");
+        std::fs::create_dir_all(from.join("share")).unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        std::fs::write(from.join("glidesend-app.exe"), "new").unwrap();
+        std::fs::write(from.join("share").join("icon.png"), "icon").unwrap();
+        std::fs::write(to.join("glidesend-app.exe"), "old").unwrap();
+        std::fs::write(to.join("notes.txt"), "mine").unwrap();
+        put_in_place(&from, &to).unwrap();
+        assert_eq!(std::fs::read_to_string(to.join("glidesend-app.exe")).unwrap(), "new");
+        assert_eq!(std::fs::read_to_string(to.join("glidesend-app.exe.old")).unwrap(), "old");
+        assert_eq!(std::fs::read_to_string(to.join("share").join("icon.png")).unwrap(), "icon");
+        assert_eq!(std::fs::read_to_string(to.join("notes.txt")).unwrap(), "mine");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn a_file_without_a_sha256_is_never_downloaded() {
+        let file = ReleaseFile {
+            name: "x.apk".into(),
+            url: "https://example.invalid/x".into(),
+            size: 1,
+            sha256: None,
+        };
+        let dir = std::env::temp_dir().join(format!("gs_update_dl_{}", std::process::id()));
+        assert_eq!(download(&file, &dir, |_| true).await, Err(Failure::Damaged));
+    }
+}
