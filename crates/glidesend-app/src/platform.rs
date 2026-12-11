@@ -264,14 +264,17 @@ pub fn open_kept_item(item: &str) -> Option<(std::os::fd::OwnedFd, u64, String)>
     Some((unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) }, size, mime))
 }
 
-#[cfg(not(target_os = "android"))]
+/// Only Android keeps items open to the app; on Windows there are no descriptors to hand out.
+#[cfg(all(unix, not(target_os = "android")))]
 pub fn open_kept_item(item: &str) -> Option<(std::os::fd::OwnedFd, u64, String)> {
     let _ = item;
     None
 }
 
 /// Accept and Decline under a request's notification, in the app's language. They answer it
-/// where the notification is: the app is not opened or brought forward.
+/// where the notification is: the app is not opened or brought forward. Windows and Linux show
+/// no buttons, so only Android and macOS read them.
+#[cfg_attr(not(any(target_os = "android", target_os = "macos")), allow(dead_code))]
 pub struct AnswerButtons<'a> {
     pub request: u64,
     pub accept: &'a str,

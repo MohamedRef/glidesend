@@ -336,6 +336,9 @@ async fn kept_source(
     name: String,
     folders: &[crate::savefolder::Picked],
 ) -> Result<FileSource, glidesend_core::GlideSendError> {
+    // Kept items come only from Android (Unix); elsewhere such an origin is tried as a path and
+    // reported missing.
+    #[cfg(unix)]
     if origin.starts_with(KEPT_SCHEME) {
         let item = origin.to_owned();
         let opened = tokio::task::spawn_blocking(move || crate::platform::open_kept_item(&item))
