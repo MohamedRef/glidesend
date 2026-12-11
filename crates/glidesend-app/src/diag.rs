@@ -11,16 +11,23 @@
 //!
 //! The log stays on this device: it holds device names, addresses and file names, never file
 //! contents, PINs or tokens. It leaves only when the user shares, saves or copies it.
+//!
+//! It opens from Settings › Advanced › Log, and from a long press on Settings › About. A crash is
+//! written down too ([`keep_panics`]; on Android also Java's crashes and the reasons Android
+//! kept for the app's earlier ends), and the next start offers the log ([`take_crash`]).
+//!
+//! The extra logs of Settings › Advanced › Developer options are off until the user turns them
+//! on ([`Extra`]): each adds the detail of one part of the app, or the battery log (`battery.rs`).
 
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tracing::field::{Field, Visit};
-use tracing::{Event, Level, Subscriber};
+use tracing::{Event, Level, Metadata, Subscriber};
 use tracing_subscriber::layer::Context;
 use tracing_subscriber::Layer;
 
@@ -37,8 +44,97 @@ const EARLY_MAX: usize = 500;
 /// this folder only: `files/glidesend/diag/`).
 const SHARE_DIR: &str = "diag";
 
-/// What GlideSend's own code and the libraries below it put in the log.
-const KEPT: &str = "warn,glidesend_app=info,glidesend_core=info";
+/// Left in the config folder by a crash, taken away by the next start once it has offered the log.
+const CRASH_MARK: &str = "crashed.txt";
+
+/// An extra log of Settings › Advanced › Developer options. None is on unless the user turned it
+/// on there; the choice is kept as the `extra_logs` preference.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Extra {
+    /// The battery log (`battery.rs`): time on and off screen, CPU time, background jobs.
+    Battery,
+    /// Every step of sending and receiving: requests, answers, each file, the transfer service.
+    Transfers,
+    /// Every step of finding devices: announcements, scans, presence checks, Fast Mode.
+    Devices,
+}
+
+impl Extra {
+    pub const ALL: [Extra; 3] = [Extra::Battery, Extra::Transfers, Extra::Devices];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Extra::Battery => "battery",
+            Extra::Transfers => "transfers",
+            Extra::Devices => "devices",
+        }
+    }
+
+    fn bit(self) -> u8 {
+        1 << self as u8
+    }
+
+    /// Whether a detail (debug) event of `target` belongs to this log. The last part of a
+    /// target is the module that sent it (`glidesend_core::client` → `client`); events of other
+    /// modules can name one of these as their target.
+    fn covers(self, target: &str) -> bool {
+        let module = target.rsplit("::").next().unwrap_or(target);
+        match self {
+            Extra::Battery => false,
+            Extra::Transfers => {
+                matches!(
+                    module,
+                    "client" | "server" | "io" | "folder" | "actions" | "notice" | "savefolder" | "transfers"
+                )
+            }
+            Extra::Devices => matches!(module, "discovery" | "scanner" | "fastmode" | "presence"),
+        }
+    }
+}
+
+/// The extra logs that are on, one bit each.
+static EXTRAS: AtomicU8 = AtomicU8::new(0);
+
+/// Whether the user turned `extra` on.
+pub fn extra_on(extra: Extra) -> bool {
+    EXTRAS.load(Ordering::Relaxed) & extra.bit() != 0
+}
+
+/// Turns the extra logs in `on` on and every other one off.
+pub fn set_extras(on: &[Extra]) {
+    let bits = on.iter().fold(0, |bits, extra| bits | extra.bit());
+    if EXTRAS.swap(bits, Ordering::Relaxed) != bits {
+        // Which events reach the log is decided once per place in the code, and kept: decided again.
+        tracing::callsite::rebuild_interest_cache();
+    }
+}
+
+/// The extra logs that are on, as the preference keeps them: "battery transfers".
+pub fn extras_text() -> String {
+    Extra::ALL.into_iter().filter(|e| extra_on(*e)).map(Extra::as_str).collect::<Vec<_>>().join(" ")
+}
+
+/// The extra logs named in `text` (as [`extras_text`] writes it).
+pub fn parse_extras(text: &str) -> Vec<Extra> {
+    text.split_whitespace().filter_map(|word| Extra::ALL.into_iter().find(|e| e.as_str() == word)).collect()
+}
+
+/// What goes into the log: warnings and errors from everywhere, GlideSend's own events from info
+/// up, and the detail of the parts whose extra log is on.
+fn kept(meta: &Metadata<'_>) -> bool {
+    let level = *meta.level();
+    if level <= Level::WARN {
+        return true;
+    }
+    let target = meta.target();
+    let ours = target.starts_with("glidesend_app") || target.starts_with("glidesend_core");
+    if !ours {
+        return false;
+    }
+    level <= Level::INFO
+        || (level == Level::DEBUG
+            && Extra::ALL.into_iter().any(|extra| extra_on(extra) && extra.covers(target)))
+}
 
 struct Sink {
     dir: Option<PathBuf>,
@@ -97,7 +193,7 @@ pub fn init() {
     use tracing_subscriber::prelude::*;
     use tracing_subscriber::EnvFilter;
     let console = tracing_subscriber::fmt::layer().with_filter(EnvFilter::new("info"));
-    let kept = DiagLayer.with_filter(EnvFilter::new(KEPT));
+    let kept = DiagLayer.with_filter(tracing_subscriber::filter::filter_fn(kept));
     let _ = tracing_subscriber::registry().with(console).with(kept).try_init();
     keep_panics();
 }
@@ -134,7 +230,12 @@ fn keep_panics() {
         to_system_log(Level::ERROR, &text);
         // A panic while the log was being written leaves it locked: nothing more is tried.
         if let Ok(mut sink) = SINK.try_lock() {
-            sink.append(&format!("{} E {text}", stamp()));
+            let line = format!("{} E {text}", stamp());
+            sink.append(&line);
+            // A panic ends the app (release builds abort): the next start offers the log.
+            if let Some(dir) = &sink.dir {
+                let _ = std::fs::write(dir.join(CRASH_MARK), &line);
+            }
         }
         earlier(info);
     }));
@@ -213,8 +314,11 @@ fn one_line(text: &str) -> String {
 /// Now, on the local clock: "2026-12-09 23:01:31.123".
 fn stamp() -> String {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-    let secs = now.as_secs();
-    let millis = now.subsec_millis();
+    stamp_at(now.as_secs(), now.subsec_millis())
+}
+
+/// `secs` (since 1970) and `millis` on the local clock, as [`stamp`] writes them.
+fn stamp_at(secs: u64, millis: u32) -> String {
     match crate::ui::local_time(secs) {
         // Time zones are whole minutes ahead or behind, so the seconds are UTC's.
         Some((year, _, mday, month, hour, min)) => {
@@ -331,6 +435,56 @@ pub fn copy_for_sharing(dir: &Path) -> std::io::Result<PathBuf> {
     Ok(path)
 }
 
+/// Notes that the app ended in a crash that `line` tells of (on Android, one Android reported):
+/// the next start offers the log.
+pub fn mark_crash(dir: &Path, line: &str) {
+    let _ = std::fs::write(dir.join(CRASH_MARK), line);
+}
+
+/// Writes the reasons Android kept for the app's earlier ends into the log, each once. A crash,
+/// a native crash or "not responding" among them is offered at this start, as a panic is. The
+/// very first time, what Android kept from before is only noted, never offered.
+pub fn note_earlier_exits(dir: &Path) {
+    const SEEN: &str = "exits_seen";
+    let seen = crate::platform::load_pref(dir, SEEN).and_then(|s| s.parse::<u64>().ok());
+    let text = crate::platform::earlier_exits(seen.unwrap_or(0));
+    let mut newest = seen.unwrap_or(0);
+    for line in text.lines() {
+        let mut parts = line.splitn(4, '|');
+        let (Some(time), Some(reason), Some(process), what) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        let Ok(time) = time.parse::<u64>() else {
+            continue;
+        };
+        newest = newest.max(time);
+        let when = stamp_at(time / 1000, (time % 1000) as u32);
+        let what = what.unwrap_or("");
+        if matches!(reason, "crash" | "native-crash" | "not-responding" | "start-failed") {
+            tracing::error!("an earlier run ended: {reason} of {process} at {when}: {what}");
+            if seen.is_some() {
+                mark_crash(dir, &format!("{when} {reason}: {what}"));
+            }
+        } else {
+            tracing::info!("an earlier run ended: {reason} of {process} at {when}: {what}");
+        }
+    }
+    if Some(newest) != seen {
+        crate::platform::save_pref(dir, SEEN, &newest.to_string());
+    }
+}
+
+/// The crash the last run ended in, if it ended in one: the line that tells of it. Taken away, so
+/// that each crash is offered once.
+pub fn take_crash(dir: &Path) -> Option<String> {
+    let path = dir.join(CRASH_MARK);
+    let text = std::fs::read_to_string(&path).ok()?;
+    let _ = std::fs::remove_file(&path);
+    Some(text.trim().to_string())
+}
+
 /// Empties the log (both files and any shared copy).
 pub fn clear(dir: &Path) {
     let mut sink = lock();
@@ -339,6 +493,78 @@ pub fn clear(dir: &Path) {
     let _ = std::fs::remove_file(dir.join(LOG_FILE));
     let _ = std::fs::remove_file(dir.join(OLD_FILE));
     let _ = std::fs::remove_dir_all(dir.join(SHARE_DIR));
+}
+
+#[cfg(test)]
+mod extra_tests {
+    use super::{kept, parse_extras, set_extras, Extra};
+    use tracing::callsite::Identifier;
+    use tracing::field::FieldSet;
+    use tracing::metadata::Kind;
+    use tracing::{Level, Metadata};
+
+    struct Site;
+    impl tracing::Callsite for Site {
+        fn set_interest(&self, _: tracing::subscriber::Interest) {}
+        fn metadata(&self) -> &Metadata<'_> {
+            unreachable!()
+        }
+    }
+    static SITE: Site = Site;
+
+    fn meta(target: &'static str, level: Level) -> Metadata<'static> {
+        Metadata::new(
+            "e",
+            target,
+            level,
+            None,
+            None,
+            None,
+            FieldSet::new(&[], Identifier(&SITE)),
+            Kind::EVENT,
+        )
+    }
+
+    /// Detail goes into the log only for the parts whose extra log is on; the rest is as before:
+    /// GlideSend's own events from info up, and only warnings from the libraries.
+    #[test]
+    fn detail_follows_the_extra_logs() {
+        set_extras(&[]);
+        assert!(kept(&meta("glidesend_core::server", Level::INFO)));
+        assert!(!kept(&meta("glidesend_core::server", Level::DEBUG)));
+        assert!(kept(&meta("hyper::proto", Level::WARN)));
+        assert!(!kept(&meta("hyper::proto", Level::INFO)));
+
+        set_extras(&parse_extras("transfers nonsense"));
+        assert!(kept(&meta("glidesend_core::client", Level::DEBUG)));
+        assert!(kept(&meta("glidesend_app::transfers", Level::DEBUG)));
+        assert!(!kept(&meta("glidesend_core::discovery", Level::DEBUG)));
+        assert!(!kept(&meta("glidesend_core::client", Level::TRACE)));
+        assert!(!kept(&meta("hyper::proto", Level::DEBUG)));
+
+        set_extras(&[Extra::Devices, Extra::Battery]);
+        assert_eq!(super::extras_text(), "battery devices");
+        assert!(kept(&meta("glidesend_app::presence", Level::DEBUG)));
+        assert!(kept(&meta("glidesend_core::discovery", Level::DEBUG)));
+        assert!(!kept(&meta("glidesend_core::client", Level::DEBUG)));
+        set_extras(&[]);
+    }
+
+    /// A crash mark is offered once.
+    #[test]
+    fn a_crash_is_offered_once() {
+        let dir = std::env::temp_dir().join(format!("gs_crash_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(super::take_crash(&dir), None);
+        super::mark_crash(&dir, "2026-12-11 10:00:00.000 native-crash: signal 11\n");
+        assert_eq!(
+            super::take_crash(&dir).as_deref(),
+            Some("2026-12-11 10:00:00.000 native-crash: signal 11")
+        );
+        assert_eq!(super::take_crash(&dir), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 #[cfg(test)]

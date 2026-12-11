@@ -834,8 +834,8 @@ async fn watch_presence(
     let mut saved = app_state.peek().presence_events.last().cloned();
     let mut tick = tokio::time::interval(PRESENCE_TICK);
     let mut stamped = Instant::now();
-    // The battery log takes its samples here, on a tick that runs anyway.
-    let mut battery = crate::battery::Sampler::start(&app_state.peek().config_dir, crate::state::unix_now());
+    // The battery log, while it is on, takes its samples here, on a tick that runs anyway.
+    let mut battery: Option<crate::battery::Sampler> = None;
     // The diagnostic log notes the app going on and off screen, and the state every 5 minutes.
     let mut was_on_screen = None;
     let mut next_status = Instant::now();
@@ -845,8 +845,18 @@ async fn watch_presence(
         let on_screen = crate::platform::app_on_screen();
         {
             let st = app_state.peek();
-            let ready = crate::notice::wants_service(&st);
-            battery.sample(&st.config_dir, crate::state::unix_now(), on_screen, ready);
+            if crate::diag::extra_on(crate::diag::Extra::Battery) {
+                let now = crate::state::unix_now();
+                let ready = crate::notice::wants_service(&st);
+                battery.get_or_insert_with(|| crate::battery::Sampler::start(&st.config_dir, now)).sample(
+                    &st.config_dir,
+                    now,
+                    on_screen,
+                    ready,
+                );
+            } else {
+                battery = None;
+            }
             if was_on_screen.replace(on_screen) != Some(on_screen) {
                 tracing::info!("app {}", if on_screen { "on screen" } else { "off screen" });
             }
@@ -887,6 +897,15 @@ async fn watch_presence(
         }
         let asks = quiet.iter().map(|p| client.probe(p.ip, p.port, PRESENCE_WAIT));
         let answers = futures_util::future::join_all(asks).await;
+        for (peer, answer) in quiet.iter().zip(&answers) {
+            tracing::debug!(
+                target: "glidesend_app::presence",
+                "still there? {:?} at {}: {}",
+                peer.alias,
+                peer.ip,
+                if answer.as_ref().is_some_and(|a| a.fingerprint == peer.fingerprint) { "yes" } else { "no answer" }
+            );
+        }
         for (peer, answer) in quiet.iter().zip(answers) {
             let key = &peer.fingerprint;
             match answer {
@@ -1238,6 +1257,20 @@ fn bootstrap_initial_state() -> AppState {
         std::env::consts::OS,
         std::env::consts::ARCH
     );
+    // The extra logs count only while the developer options are on.
+    let developer = load_pref(&cfg_dir, "developer").as_deref() == Some("on");
+    if developer {
+        crate::diag::set_extras(&crate::diag::parse_extras(
+            &load_pref(&cfg_dir, "extra_logs").unwrap_or_default(),
+        ));
+    }
+    if cfg!(target_os = "android") {
+        crate::diag::note_earlier_exits(&cfg_dir);
+    }
+    let crash_note = crate::diag::take_crash(&cfg_dir);
+    if let Some(line) = &crash_note {
+        tracing::info!("the last run ended in a crash ({line}); the log is offered");
+    }
     let lang_choice =
         load_pref(&cfg_dir, "lang").and_then(|l| LangChoice::parse(&l)).unwrap_or(LangChoice::System);
     let theme = load_pref(&cfg_dir, "theme").and_then(|t| UiTheme::parse(&t)).unwrap_or(UiTheme::System);
@@ -1309,6 +1342,8 @@ fn bootstrap_initial_state() -> AppState {
         .map(|keys| keys.split_whitespace().map(String::from).collect())
         .unwrap_or_default();
     state.whats_new = whats_new;
+    state.developer = developer;
+    state.crash_note = crash_note;
     // Off until the user turns it on: a device nobody is sending to need not listen, announce or
     // keep the Wi-Fi passing multicast.
     state.receiving = load_pref(&state.config_dir, "receive").as_deref() == Some("on");

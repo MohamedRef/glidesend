@@ -128,7 +128,9 @@ impl DiscoveryService {
     pub async fn send_announcement(&self, announce: bool) -> Result<(), GlideSendError> {
         let dto = MulticastAnnouncementDto::from_register(&self.info(), announce);
         let payload = serde_json::to_vec(&dto)?;
-        self.sender.send_to(&payload, self.multicast_target).await?;
+        let sent = self.sender.send_to(&payload, self.multicast_target).await;
+        tracing::debug!(announce, ok = sent.is_ok(), "announcement sent to {}", self.multicast_target);
+        sent?;
         Ok(())
     }
 
@@ -148,6 +150,7 @@ impl DiscoveryService {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 let mut found = std::pin::pin!(scan_local_subnets(scan_client, port, own_fp));
                 while let Some(peer) = found.next().await {
+                    tracing::debug!("network scan found {:?} at {}", peer.alias, peer.ip);
                     if scan_tx.send(DiscoveryEvent::PeerDiscovered(peer)).is_err() {
                         break;
                     }
@@ -198,6 +201,7 @@ impl DiscoveryService {
                         && self.announcing
                         && answer_due(&mut answered, &answering, src_addr.ip(), std::time::Instant::now());
                     let peer = pkt.into_peer(src_addr.ip());
+                    tracing::debug!(answer = should_reply, "announcement from {:?} at {}", peer.alias, src_addr.ip());
                     let _ = event_tx.send(DiscoveryEvent::PeerDiscovered(peer.clone()));
 
                     if should_reply {

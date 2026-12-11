@@ -322,10 +322,12 @@ impl GlideSendClient {
         let Ok(http) = self.http_for(peer) else {
             return false;
         };
-        match http.post(&url).timeout(timeout).json(me).send().await {
+        let answered = match http.post(&url).timeout(timeout).json(me).send().await {
             Ok(resp) => resp.status().is_success(),
             Err(_) => false,
-        }
+        };
+        tracing::debug!(target: "glidesend_core::discovery", answered, "registered with {:?} at {}", peer.alias, peer.ip);
+        answered
     }
 
     fn probe_https_client(&self) -> Option<Client> {
@@ -873,6 +875,11 @@ async fn upload_single_file_with_retry(
         if cancel_flag.load(Ordering::Relaxed) {
             return Err(GlideSendError::Cancelled);
         }
+        tracing::debug!(
+            "session {}: file {:?} ({total_bytes} bytes), try {attempt}",
+            crate::server::short_id(session_id),
+            qf.source.display_name()
+        );
 
         let raw_stream = qf.source.open_stream(io_chunk, READ_AHEAD_CHUNKS).await?;
         let fid_for_stream = qf.id.clone();
@@ -909,8 +916,21 @@ async fn upload_single_file_with_retry(
         let resp = match sent {
             Ok(resp) => resp,
             Err(_) if cancel_flag.load(Ordering::Relaxed) => return Err(GlideSendError::Cancelled),
-            Err(err) => return Err(err.into()),
+            Err(err) => {
+                tracing::debug!(
+                    "session {}: file {:?} broke off: {err}",
+                    crate::server::short_id(session_id),
+                    qf.source.display_name()
+                );
+                return Err(err.into());
+            }
         };
+        tracing::debug!(
+            "session {}: file {:?} answered {}",
+            crate::server::short_id(session_id),
+            qf.source.display_name(),
+            resp.status().as_u16()
+        );
 
         match resp.status() {
             s if s.is_success() => {

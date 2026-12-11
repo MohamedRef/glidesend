@@ -164,6 +164,21 @@ pub fn wake_lock_millis() -> u64 {
     }
 }
 
+/// How the app's earlier runs ended, as Android kept it (Android 11 and later), for those newer
+/// than `since` (milliseconds since 1970): "time|reason|process|description" lines, oldest
+/// first. Empty elsewhere.
+pub fn earlier_exits(since: u64) -> String {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_strings("glideSendEarlierExits", &[&since.to_string()]).unwrap_or_default()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = since;
+        String::new()
+    }
+}
+
 /// Wakes the transfer notification's loop at once when the service is asked for, so that the
 /// loop can sleep for seconds while nothing moves.
 /// A tap on "Turn off Receive" under the service's notification (Android): main.rs turns Receive
@@ -700,7 +715,10 @@ pub fn transfer_service_running() -> bool {
 }
 
 pub fn set_transfer_service_active(active: bool) {
-    TRANSFER_SERVICE_ON.store(active, std::sync::atomic::Ordering::Release);
+    let was = TRANSFER_SERVICE_ON.swap(active, std::sync::atomic::Ordering::AcqRel);
+    if was != active {
+        tracing::debug!(target: "glidesend_app::transfers", "transfer service {}", if active { "asked for" } else { "let go" });
+    }
     if active {
         wake_transfer_followers();
     }

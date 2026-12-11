@@ -120,8 +120,9 @@ crates/glidesend-app/src/     Dioxus 0.7 GUI (desktop + `mobile` feature)
   main.rs        launch (the stylesheet is inlined in the page head, so the first frame is
                  styled), loading prefs and history, background loops (list clock, Dock bar,
                  notification, addresses, presence), each slower off screen (docs/BATTERY.md)
-  battery.rs     TEMPORARY battery log behind Settings › Other › Battery log (0.5.30 test
-                 builds); remove it, its dialog and its counters before the first public release
+  battery.rs     battery log, off by default (Settings › Advanced › Developer options)
+  diag.rs        diagnostic log (Settings › Advanced › Log, or hold Settings › About), crash
+                 marks offered at the next start, and the extra logs of the developer options
   ui.rs          every screen: device list (picking, pins, filter chips), chat, dialogs, Settings
   state.rs       AppState and its rules (peers, chats, favorites, pins, deleting chats)
   actions.rs     sending, answering requests, cancel/retry, clipboard, Forward
@@ -185,7 +186,5 @@ works).
 - The short notes exist for the new versionCode in both languages
   (`fastlane/metadata/android/{en-US,ar}/changelogs/<code>.txt`) and CHANGELOG.md has the entry;
   `release.sh` refuses to build otherwise.
-- Before the first public release: the temporary battery log is gone (battery.rs, its dialog in
-  ui.rs, its counters in main.rs, its lines in docs/BATTERY.md, PRIVACY.md and README.md).
 - `scripts/release.sh patch` (or minor/major) builds both and restarts the Mac app; the APK goes
   to the phone and the tablet. Say what was verified on a device and what was not.

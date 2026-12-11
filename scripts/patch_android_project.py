@@ -60,6 +60,7 @@ PROGUARD_RULES = """
     public java.lang.String glideSendTransferServiceRunning();
     public java.lang.String glideSendInFront();
     public java.lang.String glideSendWakeLockMillis();
+    public java.lang.String glideSendEarlierExits(java.lang.String);
     public void updateGlideSendTransferNotice(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
     public void startGlideSendFastMode(java.lang.String, java.lang.String, java.lang.String);
     public void queryGlideSendFastMode();
@@ -483,6 +484,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashNote.install(this)
         // The Rust UI belongs to the first MainActivity of this process. Android makes a second
         // one before destroying the first when a launch clears the task (Samsung does after an
         // update); super.onCreate would abort the process there, so open the app afresh instead.
@@ -710,6 +712,9 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     // How long the transfer wake lock was held since the app started, for the battery log.
     fun glideSendWakeLockMillis(): String = TransferForegroundService.wakeLockMillis().toString()
+
+    // How the app's earlier runs ended, as Android kept it, for the diagnostic log.
+    fun glideSendEarlierExits(since: String): String = CrashNote.earlierExits(this, since.toLongOrNull() ?: 0L)
 
     fun updateGlideSendTransferNotice(direction: String, title: String, text: String, details: String, permille: String, turnOff: String, exit: String, chat: String) {
         // "send" / "receive" while bytes move; "send-wait" / "receive-wait" otherwise.

@@ -141,6 +141,7 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
             WhatsNewDialog { app_state }
             BatteryDialog { app_state }
             DiagDialog { app_state }
+            CrashDialog { app_state }
 
             if let Some(msg) = banner {
                 Snackbar { key: "{msg}", app_state, msg, lang }
@@ -5258,6 +5259,7 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
     let note_style = st.note_style;
     let note_popup = st.note_popup;
     let receive_link = st.receive_link;
+    let developer = st.developer;
     let device_type = st.self_info.device_type;
     let device_model_now = st.self_info.device_model.clone().unwrap_or_default();
     let https = st.is_https();
@@ -5565,7 +5567,7 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                 BooleanEntry { label: tr(lang, "settings_tab.encryption"), value: https, disabled: true, on_change: move |_| {} }
             }
 
-            SettingsSection { title: tr(lang, "settings_tab.diagnostics"),
+            SettingsSection { title: tr(lang, "settings_tab.advanced"),
                 SettingsEntry {
                     label: tr(lang, "common.log"),
                     description: tr(lang, "settings_tab.everything_glidesend_did_to_find_what"),
@@ -5576,12 +5578,55 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         {tr(lang, "settings_tab.show")}
                     }
                 }
-                SettingsEntry { label: tr(lang, "common.battery_log"),
-                    button {
-                        class: "text-btn",
-                        "data-battery": "1",
-                        onclick: move |_| app_state.write().battery_open = true,
-                        {tr(lang, "settings_tab.show")}
+                BooleanEntry {
+                    label: tr(lang, "settings_tab.developer_options"),
+                    description: tr(lang, "settings_tab.extra_logs_for_tracking_down_a"),
+                    value: developer,
+                    on_change: move |on: bool| {
+                        let mut st = app_state.write();
+                        st.developer = on;
+                        save_pref(&st.config_dir, "developer", if on { "on" } else { "off" });
+                        // Off, every extra log stops; on again, the ones chosen before come back.
+                        let chosen = crate::platform::load_pref(&st.config_dir, "extra_logs").unwrap_or_default();
+                        crate::diag::set_extras(&if on { crate::diag::parse_extras(&chosen) } else { Vec::new() });
+                        tracing::info!("developer options {}", if on { "on" } else { "off" });
+                    },
+                }
+                if developer {
+                    for (extra, label, note) in [
+                        (crate::diag::Extra::Battery, "settings_tab.battery_use", "settings_tab.time_on_and_off_screen_cpu"),
+                        (crate::diag::Extra::Transfers, "settings_tab.sending_and_receiving", "settings_tab.every_request_answer_and_file_with"),
+                        (crate::diag::Extra::Devices, "settings_tab.finding_devices", "settings_tab.every_announcement_scan_and_check_with"),
+                    ] {
+                        BooleanEntry {
+                            key: "{extra.as_str()}",
+                            label: tr(lang, label),
+                            description: tr(lang, note),
+                            value: crate::diag::extra_on(extra),
+                            on_change: move |on: bool| {
+                                let st = app_state.write();
+                                let mut chosen: Vec<_> = crate::diag::Extra::ALL
+                                    .into_iter()
+                                    .filter(|e| *e != extra && crate::diag::extra_on(*e))
+                                    .collect();
+                                if on {
+                                    chosen.push(extra);
+                                }
+                                crate::diag::set_extras(&chosen);
+                                save_pref(&st.config_dir, "extra_logs", &crate::diag::extras_text());
+                                tracing::info!("extra log {}: {}", extra.as_str(), if on { "on" } else { "off" });
+                            },
+                        }
+                    }
+                    if crate::diag::extra_on(crate::diag::Extra::Battery) {
+                        SettingsEntry { label: tr(lang, "common.battery_log"),
+                            button {
+                                class: "text-btn",
+                                "data-battery": "1",
+                                onclick: move |_| app_state.write().battery_open = true,
+                                {tr(lang, "settings_tab.show")}
+                            }
+                        }
                     }
                 }
             }
@@ -5595,9 +5640,7 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         {tr(lang, "settings_tab.show")}
                     }
                 }
-                SettingsEntry { label: tr(lang, "settings_tab.about"),
-                    div { class: "value-box", "GlideSend {APP_VERSION}" }
-                }
+                AboutEntry { app_state }
             }
         }
     }
@@ -5620,6 +5663,49 @@ fn accent_label(lang: UiLang, accent: UiAccent) -> &'static str {
         UiAccent::Indigo => tr(lang, "settings_tab.indigo"),
         UiAccent::Teal => tr(lang, "settings_tab.teal"),
         UiAccent::Coral => tr(lang, "settings_tab.coral"),
+    }
+}
+
+/// Settings › About, the app's version. Held down (or right-clicked), it opens the log, so that
+/// it can be found quickly when something went wrong.
+#[component]
+fn AboutEntry(mut app_state: Signal<AppState>) -> Element {
+    let lang = app_state.read().lang;
+    let mut press = use_signal(|| 0u64);
+    rsx! {
+        div {
+            class: "settings-entry about-entry",
+            "data-about": "1",
+            onpointerdown: move |ev| {
+                if ev.trigger_button().is_some_and(|b| b != dioxus::html::input_data::MouseButton::Primary) {
+                    return;
+                }
+                static PRESSES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                let n = PRESSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                press.set(n);
+                spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(LONG_PRESS_MS)).await;
+                    if *press.peek() == n {
+                        press.set(0);
+                        app_state.write().diag_open = true;
+                    }
+                });
+            },
+            onpointerup: move |_| press.set(0),
+            onpointercancel: move |_| press.set(0),
+            onpointerleave: move |_| press.set(0),
+            oncontextmenu: move |ev| {
+                ev.prevent_default();
+                press.set(0);
+                app_state.write().diag_open = true;
+            },
+            div { class: "settings-entry-text",
+                div { {tr(lang, "settings_tab.about")} }
+            }
+            div { class: "settings-entry-control",
+                div { class: "value-box", "GlideSend {APP_VERSION}" }
+            }
+        }
     }
 }
 
@@ -6222,6 +6308,37 @@ fn BatteryDialog(mut app_state: Signal<AppState>) -> Element {
                 div { class: "dialog-actions",
                     button { class: "text-btn", "data-battery-copy": "1", onclick: copy, {tr(lang, "battery_dialog.copy_log")} }
                     button { class: "text-btn", "data-battery-close": "1", onclick: close, {tr(lang, "common.close")} }
+                }
+            }
+        }
+    }
+}
+
+/// Offered once after a run that ended in a crash: what happened is in the log, which can be
+/// opened (and shared from there) or left for later.
+#[component]
+fn CrashDialog(mut app_state: Signal<AppState>) -> Element {
+    let st = app_state.read();
+    if st.crash_note.is_none() || st.diag_open {
+        return rsx! {};
+    }
+    let lang = st.lang;
+    drop(st);
+    let close = move |_| app_state.write().crash_note = None;
+    let show = move |_| {
+        let mut st = app_state.write();
+        st.crash_note = None;
+        st.diag_open = true;
+    };
+    rsx! {
+        div { class: "scrim", "data-back": "2", onclick: close,
+            div { class: "dialog", role: "dialog", "data-crash": "1", onclick: move |ev| ev.stop_propagation(),
+                div { class: "dialog-title", {tr(lang, "crash_dialog.glidesend_closed_unexpectedly")} }
+                div { class: "muted", {tr(lang, "crash_dialog.the_last_time_it_ran")} }
+                div { class: "dialog-actions",
+                    span { class: "grow" }
+                    button { class: "text-btn", onclick: close, {tr(lang, "common.close")} }
+                    button { class: "text-btn", onclick: show, {tr(lang, "crash_dialog.show_the_log")} }
                 }
             }
         }
