@@ -23,7 +23,7 @@ def machine_type(executable):
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    architectures = {'x64': 0x8664, 'arm64': 0xAA64}
+    architectures = {'x64': 0x8664, 'arm64': 0xAA64, 'x86': 0x014C}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('architecture', choices=architectures)
     parser.add_argument('bundle', type=Path)

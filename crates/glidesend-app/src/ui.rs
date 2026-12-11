@@ -6144,8 +6144,11 @@ fn local_day(secs: u64) -> Option<LocalDay> {
     if filled.is_null() {
         return None;
     }
-    // Seconds since 1970 on the local clock, so a day starts at local midnight.
-    let local = i64::try_from(secs).ok()? + tm.tm_gmtoff;
+    // Seconds since 1970 on the local clock, so a day starts at local midnight. The offset is a
+    // C `long`: 32 bits on 32-bit Android, 64 elsewhere.
+    #[allow(clippy::useless_conversion)]
+    let offset = i64::from(tm.tm_gmtoff);
+    let local = i64::try_from(secs).ok()? + offset;
     Some(LocalDay {
         number: local.div_euclid(86_400),
         year: tm.tm_year + 1900,

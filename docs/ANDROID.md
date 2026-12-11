@@ -1,6 +1,8 @@
 # Building GlideSend for Android
 
-GlideSend currently builds an ARM64 APK for Android 7.0 or later. The app ID is
+GlideSend builds an APK for Android 7.0 or later, for one processor at a time: 64-bit ARM
+(`arm64-v8a`, the default) or, with `GLIDESEND_ANDROID_ABI=armeabi-v7a`, 32-bit ARM phones
+(add the Rust target `armv7-linux-androideabi`). The app ID is
 `dev.glidesend.app`. The build uses the workspace version for Android’s version name and
 computes its version code as `major × 10000 + minor × 100 + patch`.
 
@@ -30,7 +32,7 @@ is copied to `dist/android/`.
 ## F-Droid packaging
 
 The [candidate recipe](../packaging/fdroid/dev.glidesend.app.yml) uses the unsigned build and
-localized Fastlane metadata. It targets version 0.5.29 as a build candidate. Before
+localized Fastlane metadata. It targets version 1.0.0, the 64-bit ARM APK. Before
 submission, replace its version, version code and tag with the approved public release and run
 `fdroid lint`, `fdroid scanner` and `fdroid build --test` from an fdroiddata checkout with the
 recipe in `metadata/`. F-Droid needs access to the tagged source on GitHub.

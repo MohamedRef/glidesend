@@ -17,7 +17,21 @@ mobile = ["dioxus/mobile"]
 [dependencies]
 mime_guess.workspace = true
 futures-util.workspace = true
-dioxus = { version = "0.7" }
+# Dioxus's default features without `asset`: its asset library (manganis) refuses 32-bit Android,
+# and the app embeds its stylesheet and icons itself, so it never needs it.
+dioxus = { version = "0.7", default-features = false, features = [
+    "launch",
+    "devtools",
+    "logger",
+    "macro",
+    "html",
+    "signals",
+    "hooks",
+    "mounted",
+    "document",
+    "warnings",
+    "cli-config",
+] }
 dirs.workspace = true
 # Fast Mode's join code (the standard Wi-Fi QR code).
 qrcodegen = "1.8"

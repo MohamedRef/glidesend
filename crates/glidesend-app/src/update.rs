@@ -136,7 +136,7 @@ impl Install {
                 match arch {
                     "aarch64" => "-android-arm64v8.apk",
                     "arm" => "-android-arm32v7.apk",
-                    "x86_64" => "-android-x86_64.apk",
+                    "x86_64" => "-android-x64.apk",
                     _ => return None,
                 }
                 .to_string(),
