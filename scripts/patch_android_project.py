@@ -411,6 +411,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
         "import androidx.activity.OnBackPressedCallback",
         "import dev.glidesend.app.AppSharer",
         "import dev.glidesend.app.ClipText",
+        "import dev.glidesend.app.CrashNote",
         "import dev.glidesend.app.Notifier",
         "import dev.glidesend.app.FastModeHost",
         "import dev.glidesend.app.FolderOpener",
