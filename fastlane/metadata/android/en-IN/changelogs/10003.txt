@@ -1,2 +1,2 @@
-GlideSend no longer retries over HTTP when a secure connection fails. If a LocalSend device disappears, turn on encryption on that device.
-Updates require HTTPS. Android allows HTTP only for the local address used by the app’s WebView.
+• GlideSend no longer retries over HTTP when a secure connection fails. If a device disappears, turn on encryption on that device.
+• Updates require HTTPS. Android allows HTTP only for the local address used by the app’s WebView.

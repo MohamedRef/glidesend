@@ -5,7 +5,7 @@
 ### Fixed
 
 - **Encrypted transfers.** GlideSend no longer retries over HTTP when a secure connection fails.
-  If a LocalSend device no longer appears, turn on encryption on that device.
+  If a device no longer appears, turn on encryption on that device.
 - **Android network settings.** Only the app's own local WebView address can use HTTP.
   Update checks and downloads require HTTPS on all platforms.
 
