@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.0.2 (2026-12-12)
+
+### Added
+
+- **F-Droid.** The Android build is now reproducible: F-Droid builds the same APK from the tag and
+  ships it signed with our key, so a copy from GitHub and a copy from F-Droid update each other.
+  A copy that an F-Droid client installed has no Settings › Other › Updates; the store updates it.
 
 ### Changed
 
