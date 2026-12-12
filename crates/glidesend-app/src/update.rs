@@ -107,6 +107,37 @@ pub enum Done {
     NeedsPermission,
 }
 
+/// App stores that keep GlideSend up to date themselves: F-Droid's clients. A copy one of them
+/// installed has no Settings › Other › Updates, so that it never updates from GitHub behind the
+/// store's back (the APK is the same one, signed with the same key, so it could).
+const STORES: &[&str] = &[
+    "org.fdroid.fdroid",
+    "org.fdroid.basic",
+    "org.fdroid.fdroid.privileged",
+    "com.looker.droidify",
+    "com.machiav3lli.fdroid",
+    "eu.bubu1.fdroidclassic",
+];
+
+/// Whether `installer`, the package that installed this app, is a store that updates it.
+fn store_installs(installer: &str) -> bool {
+    STORES.contains(&installer.trim())
+}
+
+/// Whether Settings › Other › Updates is offered: not when a store installed GlideSend. Asked of
+/// Android once per run.
+pub fn offered() -> bool {
+    static OFFERED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OFFERED.get_or_init(|| {
+        let installer = crate::platform::installer();
+        let offered = !store_installs(&installer);
+        if !offered {
+            tracing::info!("installed by {installer}: updates come from there, not from GitHub");
+        }
+        offered
+    })
+}
+
 /// How this copy of GlideSend was installed, which decides the file it updates from. Each system
 /// meets only its own kinds.
 #[derive(Clone, Debug, PartialEq)]
@@ -699,6 +730,17 @@ fn whats_new(body: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_store_that_updates_the_app_hides_the_updater() {
+        assert!(store_installs("org.fdroid.fdroid"));
+        assert!(store_installs("org.fdroid.basic"));
+        assert!(store_installs("com.looker.droidify"));
+        // Installed by hand, by Obtainium (which follows GitHub), or Android did not say.
+        assert!(!store_installs("com.google.android.packageinstaller"));
+        assert!(!store_installs("dev.imranr.obtainium"));
+        assert!(!store_installs(""));
+    }
 
     #[test]
     fn versions_compare_by_number() {

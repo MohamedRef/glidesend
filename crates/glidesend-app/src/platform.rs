@@ -194,6 +194,19 @@ pub fn install_update(apk: &Path) -> String {
     }
 }
 
+/// The app that installed GlideSend on Android (`Updater.kt`), "" when Android does not say or
+/// on any other system.
+pub fn installer() -> String {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_strings("glideSendInstaller", &[]).unwrap_or_default()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        String::new()
+    }
+}
+
 /// Wakes the transfer notification's loop at once when the service is asked for, so that the
 /// loop can sleep for seconds while nothing moves.
 /// A tap on "Turn off Receive" under the service's notification (Android): main.rs turns Receive

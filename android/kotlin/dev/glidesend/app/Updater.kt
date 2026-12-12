@@ -43,6 +43,25 @@ object Updater {
         }
     }
 
+    /**
+     * The app that installed GlideSend ("org.fdroid.fdroid", "com.android.packageinstaller", …),
+     * or "" when Android does not say. update.rs hides its own updater when a store installed it.
+     */
+    @Suppress("DEPRECATION")
+    fun installer(activity: Activity): String {
+        return try {
+            val pm = activity.packageManager
+            val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                pm.getInstallSourceInfo(activity.packageName).installingPackageName
+            } else {
+                pm.getInstallerPackageName(activity.packageName)
+            }
+            name ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun archiveInfo(pm: PackageManager, apk: File): PackageInfo? {
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

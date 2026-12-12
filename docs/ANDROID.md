@@ -31,12 +31,27 @@ is copied to `dist/android/`.
 
 ## F-Droid packaging
 
-The [candidate recipe](../packaging/fdroid/dev.glidesend.app.yml) uses the unsigned build and
-localized Fastlane metadata. It targets version 1.0.1, the 64-bit ARM APK. Before
-submission, replace its version, version code and tag with the approved public release and run
-`fdroid lint`, `fdroid scanner` and `fdroid build --test` from an fdroiddata checkout with the
-recipe in `metadata/`. F-Droid needs access to the tagged source on GitHub.
+F-Droid builds GlideSend from the tagged source with the [recipe](../packaging/fdroid/dev.glidesend.app.yml)
+and compares its APK with the signed arm64 APK of the GitHub release. When the two match byte
+for byte (a [reproducible build](https://f-droid.org/docs/Reproducible_Builds/)), F-Droid ships
+the APK signed with our key, so a copy from GitHub and a copy from F-Droid update each other.
 
-For a review request, describe the direct Wi-Fi QR workflow, per-device chat history and
-resumable GlideSend transfers. Check the [inclusion policy](https://f-droid.org/docs/Inclusion_Policy/)
-and follow the [submission guide](https://f-droid.org/docs/Submitting_to_F-Droid_Quick_Start_Guide/).
+What keeps the builds the same:
+- `scripts/android-bundle.sh` renames the checkout and `$CARGO_HOME` in Rust's source paths
+  (`--remap-path-prefix`), which are the only differences between two machines.
+- The Rust toolchain (`rust-toolchain.toml`), NDK 29.0.14206865, cargo-ndk (the version in
+  `release.yml`), Gradle 9.1.0 (`android/gradle/gradle/wrapper/gradle-wrapper.properties`) and
+  JDK 21 are the same in both places.
+- The release APK is signed with `apksigner --alignment-preserved --v1-signing-enabled false`,
+  so it is the unsigned APK plus the signing block only. F-Droid moves that block onto its own
+  build (apksigcopier); a v1 signature or re-padded entries would make that fail.
+- `android/gradle/app/build.gradle.kts` holds the release's versionCode, which
+  `scripts/release.sh` moves; F-Droid's update check reads it there and the version from
+  `Cargo.toml`, then builds each new `vMAJOR.MINOR.PATCH` tag on its own.
+
+A copy installed by an F-Droid client has no Settings › Other › Updates (`update::offered`): the
+store updates it. Fastlane supplies the listing text, pictures and What's new.
+
+To check a release before F-Droid does: build the tag in another folder with another
+`CARGO_HOME`, then run `apksigcopier compare <release.apk> --unsigned <app-release-unsigned.apk>`
+(`pip install apksigcopier`, with build-tools' `apksigner` on the `PATH`).

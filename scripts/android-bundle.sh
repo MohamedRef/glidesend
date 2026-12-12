@@ -38,7 +38,12 @@ case "$ABI" in
   *) echo "ERROR: GLIDESEND_ANDROID_ABI must be arm64-v8a, armeabi-v7a or x86_64" >&2; exit 1 ;;
 esac
 echo "[1/3] Compiling the $ABI Android library and generating Wry's Kotlin bindings"
-export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384"
+# The folders a build ran in stay out of the library: Rust writes source paths into panic messages,
+# and the cargo folder ($CARGO_HOME) or the checkout differ between machines. With both renamed
+# to fixed names, F-Droid's build matches the APK built here byte for byte (a reproducible build),
+# so F-Droid can ship the APK signed with our key. Neither path may hold a space.
+CARGO_HOME_DIR="$(cd "${CARGO_HOME:-$HOME/.cargo}" && pwd)"
+export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384 --remap-path-prefix=$CARGO_HOME_DIR=/cargo --remap-path-prefix=$ROOT_DIR=/glidesend"
 # Use a stable target directory so source and generated bindings share a consistent location.
 export CARGO_TARGET_DIR="$ROOT_DIR/target"
 cargo ndk --target "$ABI" --platform 24 build --locked --release -p glidesend-app \
@@ -85,7 +90,13 @@ if [[ "$GRADLE_TASK" == assembleRelease && -n "${ANDROID_KEYSTORE_PATH:-}" ]]; t
   # align them to 4 KB. The trailing 4 aligns every other uncompressed entry.
   "$BUILD_TOOLS/zipalign" -f -P 16 4 "$UNSIGNED_APK" "$SIGNED_APK.aligned"
   # `env:` reads the password from the environment, so it never shows up in the process list.
+  # For F-Droid's reproducible build, the signed APK must be the unsigned one plus the signing
+  # block only, or F-Droid cannot move our signature onto its own build (apksigcopier):
+  # --alignment-preserved keeps apksigner from re-padding the entries, and no v1 (JAR) signature,
+  # which Android 7.0 (minSdk 24) does not need, adds files to META-INF.
   "$BUILD_TOOLS/apksigner" sign \
+    --alignment-preserved \
+    --v1-signing-enabled false \
     --ks "$ANDROID_KEYSTORE_PATH" \
     --ks-key-alias "${ANDROID_KEY_ALIAS:-glidesend}" \
     --ks-pass env:ANDROID_KEYSTORE_PASS \
