@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/MohamedRef/glidesend/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MohamedRef/glidesend"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
-  <br><sub>Version 1.0.0 for Android, macOS, Windows and Linux. Settings › Other › Updates fetches the next one.</sub>
+  <br><sub>Version 1.0.1 for Android, macOS, Windows and Linux. Settings › Other › Updates fetches the next one.</sub>
 </p>
 
 <p align="center">

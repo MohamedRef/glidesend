@@ -10,9 +10,9 @@ RepoType: git
 Repo: https://github.com/MohamedRef/glidesend.git
 
 Builds:
-  - versionName: 1.0.0
-    versionCode: 10000
-    commit: v1.0.0
+  - versionName: 1.0.1
+    versionCode: 10001
+    commit: v1.0.1
     output: target/android/app/build/outputs/apk/release/app-release-unsigned.apk
     sudo:
       - apt-get update
@@ -36,5 +36,5 @@ Builds:
 
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 1.0.0
-CurrentVersionCode: 10000
+CurrentVersion: 1.0.1
+CurrentVersionCode: 10001
