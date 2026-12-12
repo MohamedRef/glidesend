@@ -333,6 +333,26 @@ async fn per_ip_connection_limit_is_enforced() {
     assert!(ok.unwrap().status().is_success());
 }
 
+/// Keep query encoding intact alongside the resume flag, session ID, file ID and token.
+#[tokio::test]
+async fn encrypted_transfer_preserves_pin_and_upload_queries() {
+    let dest = tmpdir("encrypted_query");
+    let pin = "1+2 &3=%4";
+    let (_server, port, _) = start(dest.clone(), Some(pin), ProtocolType::Https).await;
+    let identity = generate_tls_identity("sender").unwrap();
+    let sender = reg("sender", 1, ProtocolType::Https, &identity.fingerprint);
+    let client = GlideSendClient::new(TransferTuningConfig::default(), Some(identity)).unwrap();
+    let peer = client.probe(Ipv4Addr::LOCALHOST.into(), port, Duration::from_secs(2)).await.unwrap();
+    let file = tmpdir("query_src").join("sample.txt");
+    std::fs::write(&file, b"encrypted query round trip").unwrap();
+    let files = vec![QueuedFile::new(FileSource::from_path(file).await.unwrap())];
+    client
+        .send_files(&sender, &peer, files, Some(pin), Arc::new(AtomicBool::new(false)), None)
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(dest.join("sample.txt")).unwrap(), b"encrypted query round trip");
+}
+
 /// HTTPS discovery still works. Only explicitly opted-in clients find HTTP devices.
 #[tokio::test]
 async fn probe_finds_https_and_http_devices() {

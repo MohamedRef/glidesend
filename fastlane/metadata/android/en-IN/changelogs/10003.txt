@@ -1,2 +1,3 @@
 • GlideSend no longer retries over HTTP when a secure connection fails. If a device disappears, turn on encryption on that device.
 • Updates require HTTPS. Android allows HTTP only for the local address used by the app’s WebView.
+• Device discovery now reads up to 64 KiB per device description. This limit does not apply to transferred files.

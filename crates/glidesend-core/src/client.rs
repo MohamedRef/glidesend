@@ -89,30 +89,37 @@ async fn cancelled(flag: &AtomicBool) {
 /// Devices whose pinned HTTPS client is kept for reuse.
 const MAX_PINNED_CLIENTS: usize = 64;
 
+/// A device description is normally a few hundred bytes. Bound each concurrent probe
+/// independently of the much larger per-file response to prepare-upload.
+const MAX_INFO_BYTES: usize = 64 * 1024;
 /// Longest answer to prepare-upload read; a real one is a few KiB per hundred files.
 const MAX_ANSWER_BYTES: usize = 4 * 1024 * 1024;
 /// How long the body of an answer may take once its head has come.
 const ANSWER_BODY_WAIT: Duration = Duration::from_secs(30);
 
-/// Reads the JSON body of `resp`: at most [`MAX_ANSWER_BYTES`], within [`ANSWER_BODY_WAIT`],
-/// and no longer than until the user cancels.
-async fn read_answer<T: serde::de::DeserializeOwned>(
+/// Check the actual chunks before growing the buffer, even without a Content-Length.
+async fn read_json<T: serde::de::DeserializeOwned>(
     mut resp: reqwest::Response,
+    limit: usize,
+) -> Result<T, GlideSendError> {
+    let mut body = Vec::new();
+    while let Some(chunk) = resp.chunk().await? {
+        if chunk.len() > limit - body.len() {
+            return Err(GlideSendError::Protocol("the receiver's answer is too long".into()));
+        }
+        body.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&body)
+        .map_err(|err| GlideSendError::Protocol(format!("the receiver's answer cannot be read: {err}")))
+}
+
+/// Limit the prepare-upload response and stop immediately if cancelled.
+async fn read_answer<T: serde::de::DeserializeOwned>(
+    resp: reqwest::Response,
     cancel_flag: &AtomicBool,
 ) -> Result<T, GlideSendError> {
-    let read = async {
-        let mut body = Vec::new();
-        while let Some(chunk) = resp.chunk().await? {
-            body.extend_from_slice(&chunk);
-            if body.len() > MAX_ANSWER_BYTES {
-                return Err(GlideSendError::Protocol("the receiver's answer is too long".into()));
-            }
-        }
-        serde_json::from_slice(&body)
-            .map_err(|err| GlideSendError::Protocol(format!("the receiver's answer cannot be read: {err}")))
-    };
     tokio::select! {
-        answer = read => answer,
+        answer = read_json(resp, MAX_ANSWER_BYTES) => answer,
         () = cancelled(cancel_flag) => Err(GlideSendError::Cancelled),
         () = tokio::time::sleep(ANSWER_BODY_WAIT) => Err(GlideSendError::Stalled(ANSWER_BODY_WAIT)),
     }
@@ -386,7 +393,7 @@ impl GlideSendClient {
         if !resp.status().is_success() {
             return None;
         }
-        let info: InfoResponseDto = resp.json().await.ok()?;
+        let info: InfoResponseDto = read_json(resp, MAX_INFO_BYTES).await.ok()?;
         Some(PeerDevice {
             alias: crate::model::shown_alias(&info.alias),
             version: info.version,
@@ -418,7 +425,7 @@ impl GlideSendClient {
         if !resp.status().is_success() {
             return Err(GlideSendError::Protocol(format!("GET /info failed with HTTP {}", resp.status())));
         }
-        let info: InfoResponseDto = resp.json().await?;
+        let info: InfoResponseDto = read_json(resp, MAX_INFO_BYTES).await?;
         let presented_fp = observed_slot
             .lock()
             .ok()
@@ -993,4 +1000,28 @@ async fn upload_single_file_with_retry(
     }
 
     Err(GlideSendError::ChecksumMismatch)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn info_limit_accepts_the_boundary_and_counts_chunks_without_a_length() {
+        for extra in [0, 1] {
+            let chunks = [
+                Ok::<_, std::io::Error>(vec![b' '; MAX_INFO_BYTES - 2]),
+                Ok(vec![b' '; extra]),
+                Ok(b"42".to_vec()),
+            ];
+            let body = reqwest::Body::wrap_stream(futures_util::stream::iter(chunks));
+            let resp = axum::http::Response::new(body).into();
+            let result = read_json::<u32>(resp, MAX_INFO_BYTES).await;
+            if extra == 0 {
+                assert_eq!(result.unwrap(), 42);
+            } else {
+                assert!(matches!(result, Err(GlideSendError::Protocol(_))));
+            }
+        }
+    }
 }
