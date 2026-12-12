@@ -269,9 +269,6 @@ def patch_manifest(manifest_path: Path) -> None:
     if "<queries>" not in xml:
         xml = xml.replace("<application", FOLDER_QUERIES.lstrip() + "    <application", 1)
 
-    if "android:usesCleartextTraffic=" not in xml:
-        xml = xml.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
-
     # The private folder holds the TLS key that is this device's identity, and the chats.
     # Neither goes to a cloud backup or to a new phone: whoever had the key would pass for this
     # device with its favorites. (allowBackup="false" alone still lets Android 12+ copy app data

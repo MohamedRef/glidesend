@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3 (2026-12-12)
+
+### Fixed
+
+- **Encrypted transfers.** GlideSend no longer retries over HTTP when a secure connection fails.
+  If a LocalSend device no longer appears, turn on encryption on that device.
+- **Android network settings.** Only the app's own local WebView address can use HTTP.
+  Update checks and downloads require HTTPS on all platforms.
+
 ## 1.0.2 (2026-12-12)
 
 ### Added

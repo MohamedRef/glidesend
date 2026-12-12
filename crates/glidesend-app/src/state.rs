@@ -995,45 +995,33 @@ impl AppState {
         self.contacts.insert(peer.fingerprint.clone(), peer);
     }
 
-    /// Notes what a device said about itself without proving it: a multicast announcement, a
-    /// `/register`, a plain-HTTP answer. Anyone on the network can send one with any device's
-    /// fingerprint, and a known device's stored address is where later sends go, so a claim
-    /// that would move or change a device known by its certificate is not believed: that
-    /// device is asked at the claimed address over a connection pinned to its certificate
-    /// first ([`Self::to_prove`]), at most once in [`PROOF_EVERY`]. Returns whether the claim
-    /// was taken. A plain-HTTP device proves nothing either way, so its claims are taken.
+    /// A multicast announcement or /register cannot move a known device until a
+    /// pinned probe confirms the new address. Ignore HTTP-only peers, including old contacts.
     pub fn claim(&mut self, peer: PeerDevice) -> bool {
+        if peer.protocol != ProtocolType::Https || peer.fingerprint.trim().is_empty() {
+            return false;
+        }
         let key = &peer.fingerprint;
         let stored =
             self.peers.get(key).or_else(|| self.contacts.get(key)).or_else(|| self.favorites.get(key));
-        let Some(stored) = stored else {
-            self.found(peer);
-            return true;
-        };
-        if *stored == peer || stored.protocol != ProtocolType::Https {
+        if stored.is_none_or(|stored| *stored == peer || stored.protocol != ProtocolType::Https) {
             self.found(peer);
             return true;
         }
-        // A device with a certificate does not drop it: a plain-HTTP claim to it is a stranger.
-        if peer.protocol == ProtocolType::Https {
-            let now = Instant::now();
-            let asked = self.proof_asked.get(key).is_some_and(|at| now.duration_since(*at) < PROOF_EVERY);
-            if !asked && self.to_prove.len() < MAX_PROOFS_WAITING {
-                self.proof_asked.insert(key.clone(), now);
-                self.to_prove.push(peer);
-                crate::platform::PROVE_WAKE.notify_one();
-            }
+        let now = Instant::now();
+        let asked = self.proof_asked.get(key).is_some_and(|at| now.duration_since(*at) < PROOF_EVERY);
+        if !asked && self.to_prove.len() < MAX_PROOFS_WAITING {
+            self.proof_asked.insert(key.clone(), now);
+            self.to_prove.push(peer);
+            crate::platform::PROVE_WAKE.notify_one();
         }
         false
     }
 
-    /// Notes a device that answered a probe: proven when it answered over HTTPS (the probe
-    /// pins the certificate to the fingerprint it reports), a claim otherwise.
+    /// Only an HTTPS probe pinned to the advertised fingerprint establishes presence.
     pub fn probed(&mut self, peer: PeerDevice) {
-        if peer.protocol == ProtocolType::Https {
+        if peer.protocol == ProtocolType::Https && !peer.fingerprint.trim().is_empty() {
             self.found(peer);
-        } else {
-            self.claim(peer);
         }
     }
 
@@ -2208,13 +2196,17 @@ mod tests {
         st.found(moved.clone());
         assert_eq!(st.device("aa"), Some(&moved));
 
-        // A device that never had a certificate proves nothing: its claims are taken.
+        // HTTP-only devices are not shown as available, even if previously saved.
         let mut old = device("Old PC", "bb", 20);
         old.protocol = ProtocolType::Http;
-        st.found(old.clone());
-        old.ip = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 21));
+        assert!(!st.claim(old.clone()));
+        st.remember(old.clone());
+        st.probed(old.clone());
+        assert!(!st.peers.contains_key("bb"));
+        old.protocol = ProtocolType::Https;
         assert!(st.claim(old.clone()));
         assert_eq!(st.device("bb"), Some(&old));
+        assert!(!st.claim(device("Missing fingerprint", "", 21)));
 
         // A flood of claims about many devices asks about a few at most.
         for n in 0..40u8 {

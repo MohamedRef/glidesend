@@ -296,6 +296,7 @@ fn release_for(json: &serde_json::Value, install: &Install, arch: &str) -> Optio
 
 fn http() -> Result<reqwest::Client, Failure> {
     reqwest::Client::builder()
+        .https_only(true)
         .user_agent(concat!("GlideSend/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(std::time::Duration::from_secs(15))
         .build()
@@ -823,6 +824,12 @@ mod tests {
         assert_eq!(std::fs::read_to_string(to.join("share").join("icon.png")).unwrap(), "icon");
         assert_eq!(std::fs::read_to_string(to.join("notes.txt")).unwrap(), "mine");
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn update_requests_reject_http_before_connecting() {
+        let err = http().unwrap().get("http://127.0.0.1:1/release").send().await.unwrap_err();
+        assert!(err.is_builder());
     }
 
     #[tokio::test]

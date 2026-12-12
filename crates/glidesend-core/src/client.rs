@@ -198,7 +198,7 @@ pub enum UploadProgressEvent {
 
 #[derive(Clone)]
 pub struct GlideSendClient {
-    plain_http: Client,
+    plain_http: Option<Client>,
     identity: Option<TlsIdentity>,
     pinned_cache: Arc<Mutex<HashMap<String, Client>>>,
     /// Unpinned mTLS client shared by discovery probes (built on first use).
@@ -207,22 +207,46 @@ pub struct GlideSendClient {
 }
 
 impl GlideSendClient {
+    /// The app requires TLS even if its identity could not be loaded.
     pub fn new(tuning: TransferTuningConfig, identity: Option<TlsIdentity>) -> Result<Self, GlideSendError> {
-        ensure_rustls_crypto_provider();
-        let plain_http = Client::builder()
-            .no_proxy()
-            .redirect(Policy::none())
-            .tcp_nodelay(tuning.tcp_nodelay)
-            .connect_timeout(Duration::from_secs(10))
-            .build()?;
+        let identity =
+            identity.ok_or_else(|| GlideSendError::Protocol("HTTPS requires a client TlsIdentity".into()))?;
+        Ok(Self::init(tuning, Some(identity)))
+    }
 
-        Ok(Self {
-            plain_http,
+    /// Explicit opt-in for the CLI's --no-https mode and HTTP protocol tests.
+    pub fn with_http(
+        tuning: TransferTuningConfig,
+        identity: Option<TlsIdentity>,
+    ) -> Result<Self, GlideSendError> {
+        let mut client = Self::init(tuning, identity);
+        client.plain_http = Some(
+            Client::builder()
+                .no_proxy()
+                .redirect(Policy::none())
+                .tcp_nodelay(client.tuning.tcp_nodelay)
+                .connect_timeout(Duration::from_secs(10))
+                .build()?,
+        );
+        Ok(client)
+    }
+
+    fn init(tuning: TransferTuningConfig, identity: Option<TlsIdentity>) -> Self {
+        ensure_rustls_crypto_provider();
+        Self {
+            plain_http: None,
             identity,
             pinned_cache: Arc::new(Mutex::new(HashMap::new())),
             probe_https: Arc::new(Mutex::new(None)),
             tuning,
-        })
+        }
+    }
+
+    pub(crate) fn allows(&self, protocol: ProtocolType) -> bool {
+        match protocol {
+            ProtocolType::Https => self.identity.is_some(),
+            ProtocolType::Http => self.plain_http.is_some(),
+        }
     }
 
     /// Returns an HTTP/1.1 `reqwest::Client` configured for `peer`:
@@ -230,7 +254,10 @@ impl GlideSendClient {
     /// - In HTTPS mode: mTLS client presenting our `TlsIdentity` and pinning `peer.fingerprint`.
     pub fn http_for(&self, peer: &PeerDevice) -> Result<Client, GlideSendError> {
         if peer.protocol == ProtocolType::Http {
-            return Ok(self.plain_http.clone());
+            return self
+                .plain_http
+                .clone()
+                .ok_or_else(|| GlideSendError::Protocol("This device requires HTTPS".into()));
         }
 
         let id = self.identity.as_ref().ok_or_else(|| {
@@ -274,12 +301,13 @@ impl GlideSendClient {
             .redirect(Policy::none())
             .tcp_nodelay(self.tuning.tcp_nodelay)
             .connect_timeout(Duration::from_secs(10))
+            .https_only(true)
             .use_preconfigured_tls(tls_cfg)
             .build()?;
         Ok(client)
     }
 
-    /// Asks `ip:port` for its LocalSend `/info` (HTTPS first, then plain HTTP) and returns the
+    /// Asks `ip:port` for its LocalSend `/info` (HTTP only when opted in) and returns the
     /// device if one answers within `timeout`. Used by the subnet scan when multicast is blocked.
     ///
     /// A device found over HTTPS is asked once more over a connection pinned to the
@@ -296,6 +324,10 @@ impl GlideSendClient {
             match https.get(format!("https://{host}:{port}{path}")).timeout(timeout).send().await {
                 Ok(resp) => {
                     let peer = Self::peer_from_info(resp, ip, port, ProtocolType::Https).await?;
+                    // Without a fingerprint the second request would also be unpinned.
+                    if peer.fingerprint.trim().is_empty() {
+                        return None;
+                    }
                     let pinned = self.http_for(&peer).ok()?;
                     let proof =
                         pinned.get(format!("https://{host}:{port}{path}")).timeout(timeout).send().await;
@@ -303,13 +335,18 @@ impl GlideSendClient {
                 }
                 // No host there at all: don't wait a second time for plain HTTP.
                 Err(e) if e.is_timeout() => return None,
-                // Refused, or listening without TLS (reqwest reports both as connect errors):
-                // a refused port fails again instantly, so just try plain HTTP.
+                // Only an explicitly HTTP-enabled client may retry without TLS.
                 Err(_) => {}
             }
         }
-        let resp =
-            self.plain_http.get(format!("http://{host}:{port}{path}")).timeout(timeout).send().await.ok()?;
+        let resp = self
+            .plain_http
+            .as_ref()?
+            .get(format!("http://{host}:{port}{path}"))
+            .timeout(timeout)
+            .send()
+            .await
+            .ok()?;
         Self::peer_from_info(resp, ip, port, ProtocolType::Http).await
     }
 

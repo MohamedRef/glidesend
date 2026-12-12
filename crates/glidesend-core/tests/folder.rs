@@ -175,7 +175,7 @@ async fn send(port: u16, files: &[(&str, Vec<u8>)]) -> Result<(), GlideSendError
         protocol: ProtocolType::Http,
         download: false,
     };
-    let client = GlideSendClient::new(TransferTuningConfig::default(), None).unwrap();
+    let client = GlideSendClient::with_http(TransferTuningConfig::default(), None).unwrap();
     client.send_files(&device("mac", 1), &target, queued, None, Arc::new(AtomicBool::new(false)), None).await
 }
 
