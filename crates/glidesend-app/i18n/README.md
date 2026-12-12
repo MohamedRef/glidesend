@@ -6,8 +6,8 @@ its name, such as `tr(lang, "chat_view.disconnect_from_alias")`.
 
 - **`en.json` is the base.** It has every name the app uses. A language that lacks a name shows
   the English words for it, so a missing translation never breaks anything.
-- **`ar.json` is complete.** Until the public release, new texts are written in English and
-  Arabic; the other languages follow in one pass before the release.
+- **Every language is complete** (since 1.0.1). A new text is written in English and Arabic first;
+  the other languages get it before the release that shows it.
 - **Names** read as `<where>.<what>`: the screen or part of the app first (`bubble_view`,
   `notice`, `actions`, `date`), then a few words of the English text. `common.` holds the words
   used in several places (`common.cancel`, `common.n_files`). A name never changes when its
