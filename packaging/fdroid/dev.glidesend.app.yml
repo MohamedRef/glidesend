@@ -15,9 +15,9 @@ Binaries:
   https://github.com/MohamedRef/glidesend/releases/download/v%v/GlideSend-%v-android-arm64v8.apk
 
 Builds:
-  - versionName: 1.0.2
-    versionCode: 10002
-    commit: v1.0.2
+  - versionName: 1.0.4
+    versionCode: 10004
+    commit: 323bc868991b76e77608b10658b11ca3f02a6e38
     sudo:
       - apt-get update
       - apt-get install -y build-essential openjdk-21-jdk-headless
@@ -43,5 +43,5 @@ AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v\d+\.\d+\.\d+$
 UpdateCheckData: android/gradle/app/build.gradle.kts|versionCode = (\d+)|Cargo.toml|(?m)^version
   = "(\d+\.\d+\.\d+)"
-CurrentVersion: 1.0.2
-CurrentVersionCode: 10002
+CurrentVersion: 1.0.4
+CurrentVersionCode: 10004
