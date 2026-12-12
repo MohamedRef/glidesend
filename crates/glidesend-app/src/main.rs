@@ -174,6 +174,7 @@ fn pick_receive_port(preferred: u16) -> u16 {
 #[component]
 fn App() -> Element {
     let mut app_state = use_signal(bootstrap_initial_state);
+    use_future(move || ui::scheduled_updates(app_state));
     #[cfg(debug_assertions)]
     devpage::use_dev_page();
 

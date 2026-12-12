@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/MohamedRef/glidesend/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MohamedRef/glidesend"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
-  <br><sub>Version 1.0.3 for Android, macOS, Windows and Linux. Settings › Other › Updates fetches the next one.</sub>
+  <br><sub>Version 1.0.4 for Android, macOS, Windows and Linux. Settings › Other › Updates fetches the next one.</sub>
 </p>
 
 <p align="center">
@@ -167,7 +167,7 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 - **Nothing leaves your network.** No account, no cloud, no advertising or analytics code. Files go straight from one device to the other ([PRIVACY.md](PRIVACY.md)).
 - **Encrypted by default.** Transfers use HTTPS with a certificate per device, checked against the fingerprint the device announced. A PIN can guard what you receive, and repeated wrong PINs lock the sender out for a while.
 - **Careful with what arrives.** Files stay inside the folder you chose, their sizes are checked against what the sender declared, and free space is checked before a transfer starts.
-- **Updates only when you ask.** Settings › Other › Updates asks GitHub for a newer version only when you press Check now. A download is used only when it matches the SHA-256 GitHub publishes for it and is signed like the app you have.
+- **Updates in Settings.** Check GitHub on demand or choose daily or weekly checks, or a check every one, three or four launches. Automatic checks are off by default. A download continues when you switch tabs. Settings shows its progress and size, then offers Install after checking the SHA-256. Recognized F-Droid clients manage updates themselves.
 - **Light on the battery.** GlideSend works in the background only while Receive is on or a transfer runs, keeps the phone awake only while bytes move, and checks the network less often off screen ([every background job](docs/BATTERY.md)).
 
 <br>

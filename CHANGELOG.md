@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.4 (2026-12-12)
+
+### Added
+
+- **Updates in Settings.** Download an update and keep using GlideSend. See the percentage and
+  downloaded size alongside the total, cancel a download, or install when you are ready.
+- **Optional update checks.** Check daily or weekly while the app runs, or every one, three or four
+  launches. Automatic checks are off by default. A dot on Settings points to an available update. Downloads and installation
+  still need a tap. Store-managed copies keep using their store.
+
+### Changed
+
+- **Phone layout.** The update controls have larger touch targets on Android. Release notes expand
+  inside Settings, and the update panel adapts to narrow screens and right-to-left languages.
+
 ## 1.0.3 (2026-12-12)
 
 ### Fixed

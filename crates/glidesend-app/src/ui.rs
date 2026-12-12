@@ -142,7 +142,6 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
             BatteryDialog { app_state }
             DiagDialog { app_state }
             CrashDialog { app_state }
-            UpdateDialog { app_state }
             Tour { app_state }
 
             if let Some(msg) = banner {
@@ -209,6 +208,10 @@ fn NavItem(
             onclick: move |_| app_state.write().tab = tab,
             span { class: "nav-pill",
                 Icon { name: icon }
+                if tab == ActiveTab::Settings && !active && matches!(app_state.read().update.as_ref(),
+                    Some(crate::update::View::Available(_) | crate::update::View::Ready { .. } | crate::update::View::Downloading { .. })) {
+                    span { class: "update-dot", "aria-label": tr(app_state.read().lang, "settings_tab.updates") }
+                }
             }
             span { class: "nav-label", "{label}" }
         }
@@ -5303,6 +5306,10 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
             div { class: "title-large center", {tr(lang, "common.settings")} }
             div { style: "height: 30px;" }
 
+            if crate::update::offered() {
+                UpdatePanel { app_state }
+            }
+
             SettingsSection { title: tr(lang, "settings_tab.general"),
                 SettingsEntry { label: tr(lang, "settings_tab.brightness"),
                     select {
@@ -5668,18 +5675,6 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         "data-whats-new": "1",
                         onclick: move |_| app_state.write().whats_new = Some(crate::whatsnew::history()),
                         {tr(lang, "settings_tab.show")}
-                    }
-                }
-                if crate::update::offered() {
-                    SettingsEntry {
-                        label: tr(lang, "settings_tab.updates"),
-                        description: tr(lang, "settings_tab.asks_github_for_a_newer_version"),
-                        button {
-                            class: "text-btn",
-                            "data-update": "1",
-                            onclick: move |_| check_for_update(app_state),
-                            {tr(lang, "settings_tab.check_now")}
-                        }
                     }
                 }
                 SettingsEntry { label: tr(lang, "settings_tab.walkthrough"),
@@ -6479,7 +6474,6 @@ fn Tour(mut app_state: Signal<AppState>) -> Element {
         let st = app_state.read();
         st.whats_new.is_some()
             || st.crash_note.is_some()
-            || st.update.is_some()
             || st.diag_open
             || st.battery_open
             || st.pin_for.is_some()
@@ -6587,20 +6581,54 @@ fn Tour(mut app_state: Signal<AppState>) -> Element {
     }
 }
 
-/// Settings › Other › Updates › Check now: asks GitHub (see `update.rs`) and shows the answer.
-fn check_for_update(mut app_state: Signal<AppState>) {
-    app_state.write().update = Some(crate::update::View::Checking);
-    spawn(async move {
-        use crate::update::View;
-        let view = match crate::update::check().await {
-            Ok(None) => View::UpToDate,
-            Ok(Some(release)) => View::Available(release),
-            Err(failure) => View::Failed(failure),
+/// Root-scoped, so a tab switch never cancels a check. No background service or wake lock.
+pub(crate) async fn scheduled_updates(app_state: Signal<AppState>) {
+    use crate::update::{self, SCHEDULE_CHANGED};
+    let offered = update::offered();
+    if !offered {
+        return;
+    }
+    let dir = app_state.peek().config_dir.clone();
+    let initial = app_state.peek().update_schedule;
+    if initial.on_launch(&dir, offered) {
+        check_for_update(app_state, true);
+    }
+    loop {
+        let schedule = app_state.peek().update_schedule;
+        let last = crate::platform::load_pref(&dir, update::LAST_CHECK).and_then(|v| v.parse().ok());
+        let Some(delay) = schedule.next_check(last, update::now()) else {
+            SCHEDULE_CHANGED.notified().await;
+            continue;
         };
-        // Closed meanwhile: nothing more to show.
-        if app_state.peek().update.is_some() {
-            app_state.write().update = Some(view);
+        if delay.is_zero() && update::can_check(app_state.peek().update.as_ref()) {
+            check_for_update(app_state, true);
         }
+        // A busy or offline session must not turn a due check into a tight retry loop.
+        let wait =
+            if delay.is_zero() { Duration::from_secs(3600) } else { delay.min(Duration::from_secs(3600)) };
+        tokio::select! {
+            _ = tokio::time::sleep(wait) => {},
+            _ = SCHEDULE_CHANGED.notified() => {},
+        }
+    }
+}
+
+fn check_for_update(mut app_state: Signal<AppState>, automatic: bool) {
+    use crate::update::{self, View};
+    if !update::offered() || !update::can_check(app_state.peek().update.as_ref()) {
+        return;
+    }
+    let dir = app_state.peek().config_dir.clone();
+    save_pref(&dir, update::LAST_CHECK, &update::now().to_string());
+    let previous = app_state.write().update.replace(View::Checking);
+    crate::actions::spawn_detached(async move {
+        let view = match update::check().await {
+            Ok(None) => Some(View::UpToDate),
+            Ok(Some(release)) => Some(View::Available(release)),
+            Err(_) if automatic => previous,
+            Err(failure) => Some(View::Failed(failure)),
+        };
+        app_state.write().update = view;
     });
 }
 
@@ -6610,53 +6638,71 @@ fn can_update_to(release: &crate::update::Release) -> bool {
         && crate::update::this_install() != crate::update::Install::Unknown
 }
 
-/// Downloads `release`'s file, then puts it in place ([`install_update`]).
+/// Downloads live under the app root. Only the explicit Cancel action stops one.
 fn start_update(mut app_state: Signal<AppState>, release: crate::update::Release) {
-    use crate::update::View;
+    use crate::update::{self, View};
     let Some(file) = release.file.clone() else {
         return;
     };
-    app_state.write().update = Some(View::Downloading { release: release.clone(), got: 0 });
-    let dir = app_state.peek().config_dir.join(crate::update::UPDATES_DIR);
-    spawn(async move {
+    if !update::offered()
+        || !matches!(app_state.peek().update.as_ref(), Some(View::Available(r)) if r == &release)
+    {
+        return;
+    }
+    let (cancel, stopped) = tokio::sync::oneshot::channel();
+    let dir = {
+        let mut st = app_state.write();
+        st.update_cancel = Some(cancel);
+        st.update = Some(View::Downloading { release: release.clone(), got: 0 });
+        st.config_dir.join(update::UPDATES_DIR)
+    };
+    crate::actions::spawn_detached(async move {
         let mut shown = 0;
-        let per_cent = |bytes: u64| bytes * 100 / file.size.max(1);
-        let got = crate::update::download(&file, &dir, |got| {
-            // Closing the window stops the download; the view changes once per per cent.
-            if app_state.peek().update.is_none() {
-                return false;
-            }
-            if per_cent(got) != per_cent(shown) {
-                shown = got;
-                if let Some(View::Downloading { got: on_screen, .. }) = app_state.write().update.as_mut() {
-                    *on_screen = got;
+        let mut last = Instant::now();
+        let result = tokio::select! {
+            biased;
+            _ = stopped => None,
+            result = update::download(&file, &dir, |got| {
+                let share = update::percent(got, file.size);
+                if share > shown || last.elapsed() >= Duration::from_millis(400) {
+                    shown = share;
+                    last = Instant::now();
+                    if let Some(View::Downloading { got: bytes, .. }) = app_state.write().update.as_mut() {
+                        *bytes = got;
+                    }
                 }
-            }
-            true
-        })
-        .await;
-        match got {
-            Ok(path) => install_update(app_state, release, path),
-            Err(failure) => {
-                if app_state.peek().update.is_some() {
-                    app_state.write().update = Some(View::Failed(failure));
-                }
-            }
+                true
+            }) => Some(result),
+        };
+        if !matches!(result, Some(Ok(_))) {
+            let _ = tokio::fs::remove_file(dir.join(format!("{}.part", file.name))).await;
         }
+        let mut st = app_state.write();
+        st.update_cancel = None;
+        st.update = Some(update::after_download(release, result));
     });
 }
 
-/// Puts a downloaded update in place; a computer then quits, and the new version opens.
+/// Only an explicit Install action may restart the app or open the system installer.
 fn install_update(mut app_state: Signal<AppState>, release: crate::update::Release, path: PathBuf) {
     use crate::update::{Done, Failure, View};
+    if !crate::update::offered()
+        || !matches!(app_state.peek().update.as_ref(), Some(View::Ready { file, .. }) if file == &path)
+    {
+        return;
+    }
     app_state.write().update = Some(View::Installing(release.clone()));
-    spawn(async move {
+    crate::actions::spawn_detached(async move {
         let install = crate::update::this_install();
         let file = path.clone();
         // It runs programs (tar, hdiutil, codesign): not on the thread that draws.
-        let done = tokio::task::spawn_blocking(move || crate::update::install(&install, &file))
-            .await
-            .unwrap_or_else(|_| Err(Failure::Other("stopped".into())));
+        let expected = release.file.clone();
+        let done = tokio::task::spawn_blocking(move || {
+            crate::update::verify_download(&file, expected.as_ref().ok_or(Failure::Damaged)?)?;
+            crate::update::install(&install, &file)
+        })
+        .await
+        .unwrap_or_else(|_| Err(Failure::Other("stopped".into())));
         let view = match done {
             Ok(Done::Restarting) => {
                 tracing::info!("update: quitting for GlideSend {}", release.version);
@@ -6664,116 +6710,174 @@ fn install_update(mut app_state: Signal<AppState>, release: crate::update::Relea
                 std::process::exit(0);
             }
             Ok(Done::Handed) => View::Handed(release),
-            Ok(Done::NeedsPermission) => View::Ready { release, file: path },
+            Ok(Done::NeedsPermission) => View::Ready { release, file: path, needs_permission: true },
             Err(failure) => View::Failed(failure),
         };
         app_state.write().update = Some(view);
     });
 }
 
-/// The updates window: checking, the answer, the download and what became of it.
+fn schedule_label(schedule: crate::update::Schedule, lang: UiLang) -> String {
+    use crate::update::Schedule::*;
+    match schedule {
+        Off => tr(lang, "settings_tab.off").to_owned(),
+        Daily => tr(lang, "updates.daily").to_owned(),
+        Weekly => tr(lang, "updates.weekly").to_owned(),
+        EachLaunch => tr(lang, "updates.on_launch").to_owned(),
+        ThirdLaunch | FourthLaunch => lang.format(
+            "updates.every_n_launches",
+            &[("count", if schedule == ThirdLaunch { "3" } else { "4" }.to_owned())],
+        ),
+    }
+}
+
+/// A persistent, nonmodal update section on every supported direct installation.
 #[component]
-fn UpdateDialog(mut app_state: Signal<AppState>) -> Element {
-    use crate::update::{Failure, View};
-    let st = app_state.read();
-    let Some(view) = st.update.clone() else {
-        return rsx! {};
+fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
+    use crate::update::{self, Failure, View};
+    let (lang, schedule, view) = {
+        let st = app_state.read();
+        (st.lang, st.update_schedule, st.update.clone())
     };
-    let lang = st.lang;
-    drop(st);
-    let close = move |_| app_state.write().update = None;
+    let check = move |_| check_for_update(app_state, false);
     let page = match &view {
-        View::Available(r) | View::Downloading { release: r, .. } | View::Ready { release: r, .. } => {
-            r.page.clone()
-        }
-        _ => crate::update::RELEASE_PAGE.to_string(),
+        Some(View::Available(release)) => release.page.clone(),
+        _ => update::RELEASE_PAGE.to_string(),
     };
     let open_page = move |_| {
         crate::platform::open_link(&page);
-        app_state.write().update = None;
     };
     let version = |r: &crate::update::Release| r.version.clone();
-    let text = match &view {
-        View::Checking => tr(lang, "update_dialog.asking_github_for_the_latest").to_string(),
-        View::UpToDate => lang
-            .format("update_dialog.glidesend_version_is_the_newest", &[("version", APP_VERSION.to_string())]),
-        View::Available(r) if can_update_to(r) => lang.format(
-            "update_dialog.glidesend_version_is_available",
-            &[("version", version(r)), ("current", APP_VERSION.to_string())],
-        ),
-        View::Available(r) => lang.format(
-            "update_dialog.glidesend_version_is_on_the_download",
-            &[("version", version(r)), ("current", APP_VERSION.to_string())],
-        ),
-        View::Downloading { release, got } => {
-            let per_cent = got * 100 / release.file.as_ref().map_or(1, |f| f.size.max(1));
-            lang.format("update_dialog.downloading_percent", &[("percent", per_cent.to_string())])
-        }
-        View::Ready { .. } => tr(lang, "update_dialog.allow_glidesend_to_install_apps").to_string(),
-        View::Installing(_) => tr(lang, "update_dialog.putting_the_new_version_in").to_string(),
-        View::Handed(_) => tr(lang, "update_dialog.the_system_installer_takes_it").to_string(),
-        View::Failed(Failure::NoAnswer) => tr(lang, "update_dialog.github_could_not_be_reached").to_string(),
-        View::Failed(Failure::Damaged) => tr(lang, "update_dialog.the_download_did_not_match").to_string(),
-        View::Failed(Failure::Signature) => {
-            tr(lang, "update_dialog.the_new_version_is_not_signed").to_string()
-        }
-        View::Failed(Failure::CannotReplace) => {
-            tr(lang, "update_dialog.glidesend_s_folder_cannot_be_changed").to_string()
-        }
-        View::Failed(Failure::Other(_)) => tr(lang, "update_dialog.the_update_did_not_work").to_string(),
+    let text = match view.as_ref() {
+        None if schedule != update::Schedule::Off => String::new(),
+        None => tr(lang, "settings_tab.asks_github_for_a_newer_version").to_string(),
+        Some(view) => match view {
+            View::Checking => tr(lang, "update_dialog.asking_github_for_the_latest").to_string(),
+            View::UpToDate => lang.format(
+                "update_dialog.glidesend_version_is_the_newest",
+                &[("version", APP_VERSION.to_string())],
+            ),
+            View::Available(r) if can_update_to(r) => lang.format(
+                "update_dialog.glidesend_version_is_available",
+                &[("version", version(r)), ("current", APP_VERSION.to_string())],
+            ),
+            View::Available(r) => lang.format(
+                "update_dialog.glidesend_version_is_on_the_download",
+                &[("version", version(r)), ("current", APP_VERSION.to_string())],
+            ),
+            View::Downloading { release, got } => {
+                let per_cent = update::percent(*got, release.file.as_ref().map_or(0, |f| f.size));
+                lang.format("update_dialog.downloading_percent", &[("percent", per_cent.to_string())])
+            }
+            View::Ready { release, needs_permission: false, .. } => format!(
+                "✓ GlideSend {} · {}",
+                release.version,
+                format_size(release.file.as_ref().map_or(0, |f| f.size))
+            ),
+            View::Ready { .. } => tr(lang, "update_dialog.allow_glidesend_to_install_apps").to_string(),
+            View::Installing(_) => tr(lang, "update_dialog.putting_the_new_version_in").to_string(),
+            View::Handed(_) => tr(lang, "update_dialog.the_system_installer_takes_it").to_string(),
+            View::Failed(Failure::NoAnswer) => {
+                tr(lang, "update_dialog.github_could_not_be_reached").to_string()
+            }
+            View::Failed(Failure::Damaged) => {
+                tr(lang, "update_dialog.the_download_did_not_match").to_string()
+            }
+            View::Failed(Failure::Signature) => {
+                tr(lang, "update_dialog.the_new_version_is_not_signed").to_string()
+            }
+            View::Failed(Failure::CannotReplace) => {
+                tr(lang, "update_dialog.glidesend_s_folder_cannot_be_changed").to_string()
+            }
+            View::Failed(Failure::Other(_)) => tr(lang, "update_dialog.the_update_did_not_work").to_string(),
+        },
     };
     let progress = match &view {
-        View::Downloading { release, got } => {
-            Some(got * 100 / release.file.as_ref().map_or(1, |f| f.size.max(1)))
-        }
+        Some(View::Downloading { release, got }) => release
+            .file
+            .as_ref()
+            .map(|f| (update::percent(*got, f.size), format_size(*got), format_size(f.size))),
         _ => None,
     };
-    let notes = match &view {
-        View::Available(r) if !r.notes.is_empty() => Some(r.notes.clone()),
-        _ => None,
-    };
+    let notes =
+        match &view {
+            Some(
+                View::Available(r) | View::Downloading { release: r, .. } | View::Ready { release: r, .. },
+            ) if !r.notes.is_empty() => Some(r.notes.clone()),
+            _ => None,
+        };
+    let style = if cfg!(target_os = "android") { "update-card android-update" } else { "update-card" };
     rsx! {
-        div { class: "scrim", "data-back": "2", onclick: close,
-            div { class: "dialog update-dialog", role: "dialog", "data-update-dialog": "1", onclick: move |ev| ev.stop_propagation(),
-                div { class: "dialog-title", {tr(lang, "settings_tab.updates")} }
-                div { class: "muted", "{text}" }
-                if let Some(per_cent) = progress {
-                    span { class: "progress-bar", span { class: "progress-bar-fill", style: "width: {per_cent}%;" } }
+        section { class: "card settings-section {style}", "data-update-panel": "1",
+            div { class: "update-heading",
+                div { class: "title-medium", {tr(lang, "settings_tab.updates")} }
+                span { class: "update-version", dir: "ltr", "GlideSend {APP_VERSION}" }
+            }
+            div { class: "update-body",
+                div { class: "update-detail",
+                    if !text.is_empty() {
+                        div { class: "update-status", role: "status", "{text}" }
+                    }
+                    if let Some((percent, got, total)) = progress {
+                        div { class: "update-amount", dir: "ltr", "{got} / {total}" }
+                        div { class: "progress-bar", role: "progressbar", "aria-label": tr(lang, "settings_tab.updates"),
+                            "aria-valuenow": "{percent}", "aria-valuemin": "0", "aria-valuemax": "100",
+                            span { class: "progress-bar-fill", style: "width: {percent}%;" }
+                        }
+                    }
                 }
-                if let Some(notes) = notes {
-                    div { class: "update-notes", dir: "auto", "{notes}" }
-                }
-                div { class: "dialog-actions",
-                    span { class: "grow" }
+                div { class: "update-actions",
                     match view {
-                        View::Checking | View::UpToDate | View::Handed(_) => rsx! {
-                            button { class: "text-btn", onclick: close, {tr(lang, "common.close")} }
+                        None | Some(View::UpToDate | View::Handed(_)) => rsx! {
+                            button { class: "update-primary", "data-update": "1", onclick: check, {tr(lang, "settings_tab.check_now")} }
                         },
-                        View::Available(release) if can_update_to(&release) => rsx! {
-                            button { class: "text-btn", onclick: close, {tr(lang, "update_dialog.later")} }
-                            button {
-                                class: "text-btn",
-                                "data-update-now": "1",
-                                onclick: move |_| start_update(app_state, release.clone()),
-                                {tr(lang, "update_dialog.update")}
+                        Some(View::Available(release)) if can_update_to(&release) => {
+                            let size = format_size(release.file.as_ref().map_or(0, |f| f.size));
+                            rsx! {
+                                button { class: "update-primary", "data-update-now": "1",
+                                    onclick: move |_| start_update(app_state, release.clone()),
+                                    {tr(lang, "updates.download")} " · {size}"
+                                }
                             }
                         },
-                        View::Available(_) | View::Failed(_) => rsx! {
-                            button { class: "text-btn", onclick: close, {tr(lang, "common.close")} }
+                        Some(View::Available(_) | View::Failed(_)) => rsx! {
                             button { class: "text-btn", onclick: open_page, {tr(lang, "update_dialog.download_page")} }
+                            button { class: "update-primary", "data-update": "1", onclick: check, {tr(lang, "settings_tab.check_now")} }
                         },
-                        View::Downloading { .. } => rsx! {
-                            button { class: "text-btn", onclick: close, {tr(lang, "common.cancel")} }
+                        Some(View::Downloading { .. }) => rsx! {
+                            button { class: "text-btn", "data-update-cancel": "1", onclick: move |_| {
+                                if let Some(cancel) = app_state.write().update_cancel.take() { let _ = cancel.send(()); }
+                            }, {tr(lang, "common.cancel")} }
                         },
-                        View::Ready { release, file } => rsx! {
-                            button { class: "text-btn", onclick: close, {tr(lang, "common.close")} }
-                            button {
-                                class: "text-btn",
+                        Some(View::Ready {release, file, ..}) => rsx! {
+                            button { class: "update-primary", "data-update-install": "1",
                                 onclick: move |_| install_update(app_state, release.clone(), file.clone()),
                                 {tr(lang, "update_dialog.install")}
                             }
                         },
-                        View::Installing(_) => rsx! {},
+                        Some(View::Installing(_) | View::Checking) => rsx! {},
+                    }
+                }
+            }
+            if let Some(notes) = notes {
+                details { class: "update-changes",
+                    summary { {tr(lang, "common.whats_new")} }
+                    div { class: "update-notes", dir: "auto", "{notes}" }
+                }
+            }
+            label { class: "update-schedule",
+                span { {tr(lang, "updates.automatic")} }
+                select { class: "dropdown", "data-update-schedule": "1", value: schedule.key(),
+                    onchange: move |event| {
+                        let chosen = update::Schedule::parse(&event.value());
+                        let mut st = app_state.write();
+                        if st.update_schedule != chosen {
+                            st.update_schedule = chosen;
+                            chosen.save(&st.config_dir);
+                        }
+                    },
+                    for choice in update::Schedule::ALL {
+                        option { value: choice.key(), selected: choice == schedule, {schedule_label(choice, lang)} }
                     }
                 }
             }
