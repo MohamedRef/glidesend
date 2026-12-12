@@ -1,0 +1,2 @@
+• GlideSend can now come from F-Droid, signed with the same key as the GitHub release. A copy installed from F-Droid gets its updates there, so Settings › Other › Updates is hidden in it.
+• The update window shows only what changed, as plain text.

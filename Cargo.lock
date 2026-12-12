@@ -2138,7 +2138,7 @@ dependencies = [
 
 [[package]]
 name = "glidesend-app"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "base64 0.22.1",
  "block2",
@@ -2173,7 +2173,7 @@ dependencies = [
 
 [[package]]
 name = "glidesend-cli"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "clap",
  "dirs",
@@ -2185,7 +2185,7 @@ dependencies = [
 
 [[package]]
 name = "glidesend-core"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "axum",
  "bytes",
