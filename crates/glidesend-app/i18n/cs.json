@@ -639,13 +639,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} je k dispozici. Máte {current}. Tato kopie se nemůže aktualizovat sama; novou verzi najdete na stránce ke stažení.",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} je nejnovější verze.",
   "update_dialog.install": "Nainstalovat",
-  "update_dialog.later": "Později",
   "update_dialog.putting_the_new_version_in": "Instalace nové verze…",
   "update_dialog.the_download_did_not_match": "Stažený soubor neodpovídá tomu, co GitHub zveřejnil, a byl proto smazán. Zkuste to znovu.",
   "update_dialog.the_new_version_is_not_signed": "Nová verze není podepsána stejně jako tato, a proto nebyla nainstalována. Získejte ji na stránce ke stažení.",
   "update_dialog.the_system_installer_takes_it": "Dál to převezme instalátor systému.",
   "update_dialog.the_update_did_not_work": "Aktualizace se nezdařila. Novou verzi získáte na stránce ke stažení.",
-  "update_dialog.update": "Aktualizovat",
+  "updates.daily": "Denně kontrolovat aktualizace na GitHubu",
+  "updates.download": "Stáhnout",
   "whats_new.n_changes": {
     "one": "{count} změna",
     "other": "{count} změny"

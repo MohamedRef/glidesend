@@ -662,7 +662,9 @@ pub struct AppState {
     /// The walkthrough of the main screen, at this stop (counted among those on screen); shown
     /// once on the first start (pref `tour_seen`), and again from Settings › Other.
     pub tour: Option<usize>,
-    /// The updates window (Settings › Other › Updates), while it is open.
+    /// These survive switching tabs. Dropping Settings must not stop the transfer.
+    pub daily_updates: bool,
+    pub update_cancel: Option<tokio::sync::oneshot::Sender<()>>,
     pub update: Option<crate::update::View>,
     /// Settings › Advanced shows the developer options (the extra logs); off unless the user
     /// turned it on (pref `developer`).
@@ -775,6 +777,9 @@ impl AppState {
             accent: UiAccent::Indigo,
             system_dark: None,
             opening: true,
+            daily_updates: crate::platform::load_pref(&config_dir, crate::update::DAILY_PREF).as_deref()
+                == Some("1"),
+            update_cancel: None,
             config_dir,
             own_name: self_info.alias.clone(),
             self_info,

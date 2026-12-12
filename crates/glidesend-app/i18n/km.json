@@ -621,13 +621,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} មានរួចហើយ។ អ្នកកំពុងប្រើ {current}។ ច្បាប់ចម្លងនេះមិនអាចជំនួសខ្លួនវាបានទេ ទំព័រទាញយកមានកំណែថ្មី។",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} ជាកំណែថ្មីបំផុត។",
   "update_dialog.install": "ដំឡើង",
-  "update_dialog.later": "ពេលក្រោយ",
   "update_dialog.putting_the_new_version_in": "កំពុងដាក់កំណែថ្មីនៅកន្លែងរបស់វា…",
   "update_dialog.the_download_did_not_match": "ឯកសារដែលបានទាញយកមិនត្រូវនឹងអ្វីដែល GitHub បានផ្សព្វផ្សាយទេ ដូច្នេះវាត្រូវបានលុប។ សូមព្យាយាមម្ដងទៀត។",
   "update_dialog.the_new_version_is_not_signed": "កំណែថ្មីមិនបានចុះហត្ថលេខាដូចកំណែនេះទេ ដូច្នេះមិនបានដំឡើង។ សូមយកវាពីទំព័រទាញយក។",
   "update_dialog.the_system_installer_takes_it": "កម្មវិធីដំឡើងរបស់ប្រព័ន្ធនឹងបន្តពីទីនេះ។",
   "update_dialog.the_update_did_not_work": "ការអាប់ដេតមិនដំណើរការទេ។ សូមយកកំណែថ្មីពីទំព័រទាញយក។",
-  "update_dialog.update": "អាប់ដេត",
+  "updates.daily": "ពិនិត្យមើលបច្ចុប្បន្នភាពនៅលើ GitHub រាល់ថ្ងៃ",
+  "updates.download": "ទាញយក",
   "whats_new.n_changes": {
     "one": "{count} ការផ្លាស់ប្ដូរ",
     "other": "{count} ការផ្លាស់ប្ដូរ"

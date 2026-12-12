@@ -627,13 +627,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} उपलब्ध छ। तपाईंसँग {current} छ। यो प्रति आफैँ बदलिन सक्दैन; नयाँ संस्करण डाउनलोड पेजमा छ।",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} नै सबैभन्दा नयाँ संस्करण हो।",
   "update_dialog.install": "इन्स्टल गर्नुहोस्",
-  "update_dialog.later": "पछि",
   "update_dialog.putting_the_new_version_in": "नयाँ संस्करण राखिँदैछ…",
   "update_dialog.the_download_did_not_match": "डाउनलोड गरिएको फाइल GitHub ले प्रकाशित गरेको फाइलसँग मिलेन, त्यसैले मेटाइयो। फेरि प्रयास गर्नुहोस्।",
   "update_dialog.the_new_version_is_not_signed": "नयाँ संस्करण यो संस्करणजस्तै साइन गरिएको छैन, त्यसैले इन्स्टल भएन। डाउनलोड पेजबाट लिनुहोस्।",
   "update_dialog.the_system_installer_takes_it": "अब बाँकी काम सिस्टम इन्स्टलरले गर्छ।",
   "update_dialog.the_update_did_not_work": "अपडेट भएन। नयाँ संस्करण डाउनलोड पेजबाट लिनुहोस्।",
-  "update_dialog.update": "अपडेट गर्नुहोस्",
+  "updates.daily": "हरेक दिन GitHub मा अपडेट जाँच्नुहोस्",
+  "updates.download": "डाउनलोड गर्नुहोस्",
   "whats_new.n_changes": {
     "one": "{count} परिवर्तन",
     "other": "{count} परिवर्तन"

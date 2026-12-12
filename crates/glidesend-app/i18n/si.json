@@ -627,13 +627,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} ලබා ගත හැක. ඔබ සතුව ඇත්තේ {current}. මෙම පිටපතට තමන්ව ප්\u200dරතිස්ථාපනය කළ නොහැක; අලුත් අනුවාදය බාගැනීම් පිටුවේ ඇත.",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} අලුත්ම අනුවාදයයි.",
   "update_dialog.install": "ස්ථාපනය",
-  "update_dialog.later": "පසුව",
   "update_dialog.putting_the_new_version_in": "අලුත් අනුවාදය සවි කරමින්…",
   "update_dialog.the_download_did_not_match": "බාගැනීම GitHub පළ කළ දේ සමඟ නොගැළපුණු බැවින් එය මකන ලදී. නැවත උත්සාහ කරන්න.",
   "update_dialog.the_new_version_is_not_signed": "අලුත් අනුවාදය මෙය මෙන් අත්සන් කර නැති බැවින් එය ස්ථාපනය නොකෙරිණි. එය බාගැනීම් පිටුවෙන් ගන්න.",
   "update_dialog.the_system_installer_takes_it": "දැන් පද්ධති ස්ථාපකය භාර ගනී.",
   "update_dialog.the_update_did_not_work": "යාවත්කාලීනය සාර්ථක නොවිණි. අලුත් අනුවාදය බාගැනීම් පිටුවෙන් ගන්න.",
-  "update_dialog.update": "යාවත්කාලීන කරන්න",
+  "updates.daily": "දිනපතා GitHub හි යාවත්කාලීන පරීක්ෂා කරන්න",
+  "updates.download": "බාගන්න",
   "whats_new.n_changes": {
     "one": "{count} වෙනස්කම",
     "other": "{count} වෙනස්කම්"

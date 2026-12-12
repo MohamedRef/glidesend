@@ -627,13 +627,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} está dispoñible. Tes a {current}. Esta copia non pode substituírse a si mesma; a nova versión está na páxina de descarga.",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} é a versión máis recente.",
   "update_dialog.install": "Instalar",
-  "update_dialog.later": "Máis tarde",
   "update_dialog.putting_the_new_version_in": "Instalando a nova versión…",
   "update_dialog.the_download_did_not_match": "A descarga non coincide co que GitHub publicou, así que se eliminou. Téntao de novo.",
   "update_dialog.the_new_version_is_not_signed": "A nova versión non está asinada como esta, así que non se instalou. Consegue a nova versión na páxina de descarga.",
   "update_dialog.the_system_installer_takes_it": "O instalador do sistema encárgase do resto.",
   "update_dialog.the_update_did_not_work": "A actualización non funcionou. Consegue a nova versión na páxina de descarga.",
-  "update_dialog.update": "Actualizar",
+  "updates.daily": "Buscar actualizacións en GitHub a diario",
+  "updates.download": "Descargar",
   "whats_new.n_changes": {
     "one": "{count} cambio",
     "other": "{count} cambios"

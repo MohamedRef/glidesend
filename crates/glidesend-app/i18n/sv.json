@@ -627,13 +627,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} är tillgängligt. Du har {current}. Den här kopian kan inte ersätta sig själv; den nya versionen finns på nedladdningssidan.",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} är den senaste versionen.",
   "update_dialog.install": "Installera",
-  "update_dialog.later": "Senare",
   "update_dialog.putting_the_new_version_in": "Den nya versionen läggs på plats…",
   "update_dialog.the_download_did_not_match": "Nedladdningen matchade inte det GitHub publicerade och raderades därför. Försök igen.",
   "update_dialog.the_new_version_is_not_signed": "Den nya versionen är inte signerad på samma sätt som den här och installerades därför inte. Hämta den från nedladdningssidan.",
   "update_dialog.the_system_installer_takes_it": "Systemets installationsprogram tar över härifrån.",
   "update_dialog.the_update_did_not_work": "Uppdateringen fungerade inte. Hämta den nya versionen från nedladdningssidan.",
-  "update_dialog.update": "Uppdatera",
+  "updates.daily": "Sök efter uppdateringar på GitHub dagligen",
+  "updates.download": "Hämta",
   "whats_new.n_changes": {
     "one": "{count} ändring",
     "other": "{count} ändringar"

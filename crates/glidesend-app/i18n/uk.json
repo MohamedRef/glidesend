@@ -639,13 +639,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "Доступний GlideSend {version}. У вас {current}. Ця копія не може оновитися сама; нова версія є на сторінці завантаження.",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} — остання версія.",
   "update_dialog.install": "Установити",
-  "update_dialog.later": "Пізніше",
   "update_dialog.putting_the_new_version_in": "Установлення нової версії…",
   "update_dialog.the_download_did_not_match": "Завантажений файл не збігся з опублікованим на GitHub, тому його видалено. Спробуйте ще раз.",
   "update_dialog.the_new_version_is_not_signed": "Нова версія підписана інакше, ніж ця, тому її не встановлено. Завантажте її зі сторінки завантаження.",
   "update_dialog.the_system_installer_takes_it": "Далі установлення виконає система.",
   "update_dialog.the_update_did_not_work": "Не вдалося оновити. Завантажте нову версію зі сторінки завантаження.",
-  "update_dialog.update": "Оновити",
+  "updates.daily": "Щодня перевіряти оновлення на GitHub",
+  "updates.download": "Завантажити",
   "whats_new.n_changes": {
     "one": "{count} зміна",
     "other": "{count} змін"

@@ -627,13 +627,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} on saatavilla. Sinulla on {current}. Tämä kopio ei voi korvata itseään; uusi versio löytyy latauksen sivulta.",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} on uusin versio.",
   "update_dialog.install": "Asenna",
-  "update_dialog.later": "Myöhemmin",
   "update_dialog.putting_the_new_version_in": "Uutta versiota otetaan käyttöön…",
   "update_dialog.the_download_did_not_match": "Lataus ei vastannut GitHubiin julkaistua, joten se poistettiin. Yritä uudelleen.",
   "update_dialog.the_new_version_is_not_signed": "Uutta versiota ei ole allekirjoitettu samoin kuin tätä, joten sitä ei asennettu. Hae se latauksen sivulta.",
   "update_dialog.the_system_installer_takes_it": "Järjestelmän asennusohjelma hoitaa lopun.",
   "update_dialog.the_update_did_not_work": "Päivitys ei onnistunut. Hae uusi versio latauksen sivulta.",
-  "update_dialog.update": "Päivitä",
+  "updates.daily": "Tarkista päivitykset GitHubista päivittäin",
+  "updates.download": "Lataa",
   "whats_new.n_changes": {
     "one": "{count} muutos",
     "other": "{count} muutosta"

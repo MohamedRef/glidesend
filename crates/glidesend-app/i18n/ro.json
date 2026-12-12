@@ -633,13 +633,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} este disponibil. Aveți {current}. Această copie nu se poate înlocui singură; noua versiune se află pe pagina de descărcare.",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} este cea mai recentă versiune.",
   "update_dialog.install": "Instalați",
-  "update_dialog.later": "Mai târziu",
   "update_dialog.putting_the_new_version_in": "Se pune la locul său noua versiune…",
   "update_dialog.the_download_did_not_match": "Descărcarea nu corespundea cu ce a publicat GitHub, așa că a fost ștearsă. Încercați din nou.",
   "update_dialog.the_new_version_is_not_signed": "Noua versiune nu este semnată ca aceasta, așa că nu a fost instalată. Luați-o de pe pagina de descărcare.",
   "update_dialog.the_system_installer_takes_it": "De aici preia instalatorul sistemului.",
   "update_dialog.the_update_did_not_work": "Actualizarea nu a reușit. Luați noua versiune de pe pagina de descărcare.",
-  "update_dialog.update": "Actualizați",
+  "updates.daily": "Caută zilnic actualizări pe GitHub",
+  "updates.download": "Descarcă",
   "whats_new.n_changes": {
     "one": "{count} modificare",
     "other": "{count} modificări"

@@ -1,5 +1,5 @@
-//! Updates, from Settings › Other › Updates. Only when the user presses Check does GlideSend ask
-//! GitHub for the latest release of MohamedRef/glidesend; nothing is checked on its own.
+//! Settings checks GitHub on demand, or at most daily while the app runs if explicitly enabled.
+//! Store-managed copies never use this updater. Download and install are separate user actions.
 //!
 //! The release file for this device is chosen by the end of its name, downloaded into the private
 //! folder (`updates/`) and checked against the SHA-256 that GitHub publishes for it; a file that
@@ -60,7 +60,7 @@ pub struct ReleaseFile {
     pub sha256: Option<String>,
 }
 
-/// What Settings › Other › Updates shows, while its window is open.
+/// Updater state belongs to the app, so it survives navigation away from Settings.
 #[derive(Clone, Debug, PartialEq)]
 pub enum View {
     Checking,
@@ -70,15 +70,46 @@ pub enum View {
         release: Release,
         got: u64,
     },
-    /// Downloaded; Android waits for the user to allow GlideSend to install apps.
+    /// Verified download awaiting explicit installation, or a retry after Android permission.
     Ready {
         release: Release,
         file: PathBuf,
+        needs_permission: bool,
     },
     Installing(Release),
     /// The system installer has it.
     Handed(Release),
     Failed(Failure),
+}
+
+/// Manual and scheduled checks share one gate. Never replace a download or the install action.
+pub fn can_check(view: Option<&View>) -> bool {
+    matches!(view, None | Some(View::UpToDate | View::Available(_) | View::Handed(_) | View::Failed(_)))
+}
+
+pub const DAILY_PREF: &str = "daily_updates";
+pub const LAST_CHECK: &str = "last_update_check";
+pub static SCHEDULE_CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+pub fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()
+}
+
+/// No clock or network work while disabled. A clock moved backwards cannot defer checks forever.
+pub fn next_check(enabled: bool, offered: bool, last: Option<u64>, now: u64) -> Option<std::time::Duration> {
+    const DAY: u64 = 24 * 60 * 60;
+    if !enabled || !offered {
+        return None;
+    }
+    let elapsed = last.and_then(|at| now.checked_sub(at)).unwrap_or(DAY);
+    Some(std::time::Duration::from_secs(DAY.saturating_sub(elapsed)))
+}
+
+pub fn percent(got: u64, size: u64) -> u64 {
+    if size == 0 {
+        return 0;
+    }
+    (u128::from(got.min(size)) * 100 / u128::from(size)) as u64
 }
 
 /// Why an update could not be checked or put in place.
@@ -297,6 +328,7 @@ fn release_for(json: &serde_json::Value, install: &Install, arch: &str) -> Optio
 fn http() -> Result<reqwest::Client, Failure> {
     reqwest::Client::builder()
         .https_only(true)
+        .read_timeout(std::time::Duration::from_secs(45))
         .user_agent(concat!("GlideSend/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(std::time::Duration::from_secs(15))
         .build()
@@ -338,8 +370,10 @@ pub async fn download(
         tracing::warn!("update: GitHub gave no SHA-256 for {}; not downloaded", file.name);
         return Err(Failure::Damaged);
     };
-    let _ = std::fs::remove_dir_all(dir);
-    std::fs::create_dir_all(dir).map_err(|err| Failure::Other(err.to_string()))?;
+    if tokio::fs::try_exists(dir).await.map_err(|err| Failure::Other(err.to_string()))? {
+        tokio::fs::remove_dir_all(dir).await.map_err(|err| Failure::Other(err.to_string()))?;
+    }
+    tokio::fs::create_dir_all(dir).await.map_err(|err| Failure::Other(err.to_string()))?;
     let path = dir.join(&file.name);
     let part = dir.join(format!("{}.part", file.name));
     let answer = http()?.get(&file.url).send().await.map_err(|_| Failure::NoAnswer)?;
@@ -379,6 +413,31 @@ pub async fn download(
     std::fs::rename(&part, &path).map_err(|err| Failure::Other(err.to_string()))?;
     tracing::info!("update: {} downloaded and checked", file.name);
     Ok(path)
+}
+
+/// Waiting in Settings is safe. Finishing a download must never invoke an installer.
+pub fn after_download(release: Release, result: Option<Result<PathBuf, Failure>>) -> View {
+    match result {
+        Some(Ok(file)) => View::Ready { release, file, needs_permission: false },
+        Some(Err(failure)) => View::Failed(failure),
+        None => View::Available(release),
+    }
+}
+
+/// The user may have continued working for hours before choosing Install.
+/// Check the file again on the blocking worker before handing it to the installer.
+pub fn verify_download(file: &Path, expected: &ReleaseFile) -> Result<(), Failure> {
+    let digest = expected.sha256.as_deref().ok_or(Failure::Damaged)?;
+    let mut input = std::fs::File::open(file).map_err(|_| Failure::Damaged)?;
+    if input.metadata().map_err(|_| Failure::Damaged)?.len() != expected.size {
+        return Err(Failure::Damaged);
+    }
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut input, &mut hasher).map_err(|_| Failure::Damaged)?;
+    if format!("{:x}", hasher.finalize()) != digest {
+        return Err(Failure::Damaged);
+    }
+    Ok(())
 }
 
 /// Puts the downloaded `file` in place for `install`.
@@ -731,6 +790,70 @@ fn whats_new(body: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn downloaded_updates_wait_for_user_and_are_verified_again() {
+        let file = std::env::temp_dir().join(format!("gs-wait-{}", std::process::id()));
+        let data = b"release fixture";
+        let expected = ReleaseFile {
+            name: "fixture.apk".into(),
+            url: "https://example.invalid/fixture.apk".into(),
+            size: data.len() as u64,
+            sha256: Some(format!("{:x}", Sha256::digest(data))),
+        };
+        let r = Release {
+            version: "2.0.0".into(),
+            notes: String::new(),
+            page: String::new(),
+            file: Some(expected.clone()),
+        };
+        assert_eq!(after_download(r.clone(), None), View::Available(r.clone()));
+        assert_eq!(after_download(r.clone(), Some(Err(Failure::NoAnswer))), View::Failed(Failure::NoAnswer));
+        std::fs::write(&file, data).unwrap();
+        assert!(matches!(
+            after_download(r, Some(Ok(file.clone()))),
+            View::Ready { needs_permission: false, .. }
+        ));
+        assert_eq!(verify_download(&file, &expected), Ok(()));
+        std::fs::write(&file, vec![0; data.len()]).unwrap();
+        assert_eq!(verify_download(&file, &expected), Err(Failure::Damaged));
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(verify_download(&file, &expected), Err(Failure::Damaged));
+    }
+
+    #[test]
+    fn daily_checks_are_opt_in_store_aware_and_survive_restarts() {
+        use std::time::Duration;
+        assert_eq!(next_check(false, true, None, 100), None);
+        assert_eq!(next_check(true, false, None, 100), None);
+        assert_eq!(next_check(true, true, None, 100), Some(Duration::ZERO));
+        assert_eq!(next_check(true, true, Some(100), 86499), Some(Duration::from_secs(1)));
+        assert_eq!(next_check(true, true, Some(100), 86500), Some(Duration::ZERO));
+        assert_eq!(next_check(true, true, Some(200), 100), Some(Duration::ZERO));
+    }
+
+    #[test]
+    fn checks_cannot_displace_a_transfer_or_verified_file() {
+        let r = Release { version: "2.0.0".into(), notes: String::new(), page: String::new(), file: None };
+        assert!(can_check(None));
+        assert!(!can_check(Some(&View::Checking)));
+        assert!(!can_check(Some(&View::Downloading { release: r.clone(), got: 1 })));
+        assert!(!can_check(Some(&View::Ready {
+            release: r.clone(),
+            file: "file".into(),
+            needs_permission: false
+        })));
+        assert!(!can_check(Some(&View::Installing(r))));
+        assert!(can_check(Some(&View::Failed(Failure::NoAnswer))));
+    }
+
+    #[test]
+    fn progress_is_bounded_for_any_declared_size() {
+        assert_eq!(percent(0, 0), 0);
+        assert_eq!(percent(1_500_000, 3_000_000), 50);
+        assert_eq!(percent(u64::MAX, u64::MAX), 100);
+        assert_eq!(percent(101, 100), 100);
+    }
 
     #[test]
     fn only_a_store_that_updates_the_app_hides_the_updater() {

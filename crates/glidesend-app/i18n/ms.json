@@ -621,13 +621,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} tersedia. Anda menggunakan {current}. Salinan ini tidak boleh menggantikan dirinya sendiri; halaman muat turun mempunyai versi baharu.",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} ialah versi terbaharu.",
   "update_dialog.install": "Pasang",
-  "update_dialog.later": "Nanti",
   "update_dialog.putting_the_new_version_in": "Meletakkan versi baharu di tempatnya…",
   "update_dialog.the_download_did_not_match": "Muat turun tidak sepadan dengan apa yang diterbitkan GitHub, jadi ia dipadamkan. Cuba lagi.",
   "update_dialog.the_new_version_is_not_signed": "Versi baharu tidak ditandatangani seperti yang ini, jadi ia tidak dipasang. Dapatkan daripada halaman muat turun.",
   "update_dialog.the_system_installer_takes_it": "Pemasang sistem mengambil alih dari sini.",
   "update_dialog.the_update_did_not_work": "Kemas kini tidak berjaya. Dapatkan versi baharu daripada halaman muat turun.",
-  "update_dialog.update": "Kemas kini",
+  "updates.daily": "Semak kemas kini di GitHub setiap hari",
+  "updates.download": "Muat turun",
   "whats_new.n_changes": {
     "one": "{count} perubahan",
     "other": "{count} perubahan"

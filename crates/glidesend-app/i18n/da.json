@@ -627,13 +627,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} er tilgængelig. Du har {current}. Denne kopi kan ikke erstatte sig selv; den nye version findes på downloadsiden.",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} er den nyeste version.",
   "update_dialog.install": "Installér",
-  "update_dialog.later": "Senere",
   "update_dialog.putting_the_new_version_in": "Den nye version lægges på plads…",
   "update_dialog.the_download_did_not_match": "Downloaden stemte ikke overens med det, GitHub har udgivet, så den blev slettet. Prøv igen.",
   "update_dialog.the_new_version_is_not_signed": "Den nye version er ikke signeret som denne, så den blev ikke installeret. Hent den fra downloadsiden.",
   "update_dialog.the_system_installer_takes_it": "Systemets installationsprogram overtager herfra.",
   "update_dialog.the_update_did_not_work": "Opdateringen virkede ikke. Hent den nye version fra downloadsiden.",
-  "update_dialog.update": "Opdatér",
+  "updates.daily": "Søg efter opdateringer på GitHub dagligt",
+  "updates.download": "Hent",
   "whats_new.n_changes": {
     "one": "{count} ændring",
     "other": "{count} ændringer"

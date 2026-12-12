@@ -627,13 +627,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} موجود است. نسخهٔ شما {current} است. این نسخه نمی\u200cتواند خودش را جایگزین کند؛ نسخهٔ جدید در صفحهٔ بارگیری است.",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} جدیدترین نسخه است.",
   "update_dialog.install": "نصب",
-  "update_dialog.later": "بعداً",
   "update_dialog.putting_the_new_version_in": "در حال جایگزینی نسخهٔ جدید…",
   "update_dialog.the_download_did_not_match": "فایل بارگیری\u200cشده با آنچه GitHub منتشر کرده بود نمی\u200cخواند، پس حذف شد. دوباره امتحان کنید.",
   "update_dialog.the_new_version_is_not_signed": "نسخهٔ جدید مثل این نسخه امضا نشده است، پس نصب نشد. آن را از صفحهٔ بارگیری بگیرید.",
   "update_dialog.the_system_installer_takes_it": "ادامهٔ کار با نصب\u200cکنندهٔ سیستم است.",
   "update_dialog.the_update_did_not_work": "به\u200cروزرسانی انجام نشد. نسخهٔ جدید را از صفحهٔ بارگیری بگیرید.",
-  "update_dialog.update": "به\u200cروزرسانی",
+  "updates.daily": "هر روز به‌روزرسانی‌های GitHub را بررسی کن",
+  "updates.download": "دانلود",
   "whats_new.n_changes": {
     "one": "{count} تغییر",
     "other": "{count} تغییر"

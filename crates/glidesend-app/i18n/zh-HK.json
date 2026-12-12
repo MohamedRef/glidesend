@@ -621,13 +621,13 @@
   "update_dialog.glidesend_version_is_on_the_download": "GlideSend {version} 已推出，你目前使用的是 {current}。這個副本無法自行替換，請從下載頁面取得新版本。",
   "update_dialog.glidesend_version_is_the_newest": "GlideSend {version} 已是最新版本。",
   "update_dialog.install": "安裝",
-  "update_dialog.later": "稍後",
   "update_dialog.putting_the_new_version_in": "正在套用新版本…",
   "update_dialog.the_download_did_not_match": "下載的檔案與 GitHub 發佈的不一致，已刪除。請再試一次。",
   "update_dialog.the_new_version_is_not_signed": "新版本的簽章與目前版本不同，因此未安裝。請從下載頁面取得。",
   "update_dialog.the_system_installer_takes_it": "接下來由系統安裝程式接手。",
   "update_dialog.the_update_did_not_work": "更新失敗。請從下載頁面取得新版本。",
-  "update_dialog.update": "更新",
+  "updates.daily": "每日在 GitHub 檢查更新",
+  "updates.download": "下載",
   "whats_new.n_changes": {
     "one": "{count} 項變更",
     "other": "{count} 項變更"
