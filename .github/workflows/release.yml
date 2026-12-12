@@ -35,7 +35,7 @@ jobs:
             target: aarch64-unknown-linux-gnu
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Linux build and smoke test dependencies
         run: |
           sudo apt-get update
@@ -62,7 +62,7 @@ jobs:
         run: |
           scripts/linux-bundle.sh
           scripts/linux-smoke-test.sh dist/linux/*.AppImage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: glidesend-linux-${{ matrix.target }}
           path: dist/linux
@@ -88,8 +88,8 @@ jobs:
             architecture: x86
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install the pinned Dioxus CLI
@@ -123,7 +123,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'GlideSend build failed' }
           } finally { Pop-Location }
           python scripts/windows-package.py $env:ARCHITECTURE target/dx/glidesend-app/release/windows/app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: glidesend-windows-${{ matrix.architecture }}
           path: dist/windows
@@ -140,18 +140,20 @@ jobs:
             rust: armv7-linux-androideabi
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           # The default also asks for "tools", which current SDK managers no longer have.
           packages: platform-tools
-      - uses: gradle/actions/setup-gradle@v4
+      # Gradle 9.1.0, a summary table of each Gradle build, and the open-source Gradle User Home cache
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.1.0"
+          cache-provider: basic
       - name: Install the Android target and SDK
         run: |
           sdkmanager --install "ndk;29.0.14206865" "platforms;android-35" "build-tools;35.0.0"
@@ -160,7 +162,7 @@ jobs:
       - name: Build the unsigned Android APK
         if: env.SIGN != 'true'
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865" GLIDESEND_ANDROID_ABI=${{ matrix.abi }} scripts/android-bundle.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.SIGN != 'true'
         with:
           name: glidesend-android-${{ matrix.abi }}-unsigned
@@ -177,7 +179,7 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865" GLIDESEND_ANDROID_ABI=${{ matrix.abi }} scripts/android-bundle.sh
           rm -f "$ANDROID_KEYSTORE_PATH"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.SIGN == 'true'
         with:
           name: glidesend-android-${{ matrix.abi }}
@@ -194,7 +196,7 @@ jobs:
     # Apple silicon; the Intel app is cross-built on it.
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install the pinned Dioxus CLI
         env:
           GH_TOKEN: ${{ github.token }}
@@ -230,7 +232,7 @@ jobs:
         run: |
           rustup target add "$GLIDESEND_MACOS_TARGET"
           scripts/macos-bundle.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: glidesend-macos-${{ matrix.target }}${{ env.SIGN != 'true' && '-adhoc' || '' }}
           path: dist/macos/*.dmg
@@ -245,8 +247,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
         with:
           path: artifacts
           pattern: glidesend-*
@@ -300,7 +302,7 @@ jobs:
       - name: Keep the signed files (dry run)
         if: env.PUBLISH != 'true'
         run: cp "$RUNNER_TEMP/notes.md" release/RELEASE_NOTES.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.PUBLISH != 'true'
         with:
           name: release-dry-run
