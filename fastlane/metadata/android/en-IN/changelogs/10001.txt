@@ -1,0 +1,3 @@
+• Settings › Language shows the language you picked, not System.
+• The receive PIN and Receive via link are kept when GlideSend closes.
+• All 59 languages are complete: texts that still showed in English are translated.

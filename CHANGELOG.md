@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.1 (2026-12-12)
+
+### Fixed
+
+- **Settings › Language** showed System each time Settings opened again, whatever language was
+  picked. The app itself was in the picked language; only the list showed the wrong entry.
+- **The receive PIN and Receive via link** were lost when GlideSend closed. They are now kept,
+  like every other setting.
+
+### Changed
+
+- **All 59 languages are complete.** The 154 texts added since 0.5 (updates, the walkthrough,
+  logs, notifications and more) showed in English everywhere except Arabic. They are now
+  translated into every language.
+
 ## 1.0.0 (2026-12-11)
 
 The first stable release, for Android, macOS, Windows and Linux.

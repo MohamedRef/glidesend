@@ -32,7 +32,7 @@ is copied to `dist/android/`.
 ## F-Droid packaging
 
 The [candidate recipe](../packaging/fdroid/dev.glidesend.app.yml) uses the unsigned build and
-localized Fastlane metadata. It targets version 1.0.0, the 64-bit ARM APK. Before
+localized Fastlane metadata. It targets version 1.0.1, the 64-bit ARM APK. Before
 submission, replace its version, version code and tag with the approved public release and run
 `fdroid lint`, `fdroid scanner` and `fdroid build --test` from an fdroiddata checkout with the
 recipe in `metadata/`. F-Droid needs access to the tagged source on GitHub.
