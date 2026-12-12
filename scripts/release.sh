@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Moves GlideSend to its next version. GitHub builds and signs the release itself, from the
-# version tag (.github/workflows/release.yml); see docs/RELEASE_PLAN.md.
+# Moves GlideSend to its next version. GitHub builds, signs and publishes the release itself once
+# the "chore(release): X.Y.Z" pull request is merged (.github/workflows/release.yml); see
+# docs/RELEASE_PLAN.md.
 #
 #   scripts/release.sh [patch|minor|major] [--build]      (patch when left out)
 #
@@ -92,7 +93,8 @@ echo "=== GlideSend $current -> $version ==="
 if [[ "$build" == 0 ]]; then
   trap - ERR
   echo "Cargo.toml, Cargo.lock and the Gradle project are at $version. Commit them through a pull"
-  echo "request; once it is merged, tag the commit v$version and push the tag: GitHub builds, signs and publishes it."
+  echo "request titled 'chore(release): $version'; once it is merged, GitHub builds, signs, tags"
+  echo "and publishes it."
   exit 0
 fi
 

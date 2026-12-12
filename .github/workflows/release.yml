@@ -6,14 +6,22 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the release of the version in Cargo.toml (off: a dry run)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# Signed builds come only from a version tag or a run started by hand (a dry run of a release).
-# Pull requests and pushes to main build the same packages unsigned, with no secret in reach.
+# Signed builds come only from a release: a version tag, a "chore(release): X.Y.Z" commit on main
+# (a merged release pull request), or a run started by hand (a dry run unless "publish" is on).
+# Pull requests and other pushes to main build the same packages unsigned, with no secret in reach.
+# A release from main creates its tag vX.Y.Z itself, so nobody has to push one.
 env:
-  SIGN: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
+  SIGN: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'chore(release)')) }}
+  PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'chore(release)')) }}
 
 jobs:
   linux:
@@ -232,7 +240,7 @@ jobs:
   # signed files as an artifact to look at.
   release:
     needs: [linux, windows, android, macos]
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'chore(release)'))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -272,17 +280,28 @@ jobs:
       - name: Write the release notes
         run: python3 scripts/release-notes.py "$VERSION" > "$RUNNER_TEMP/notes.md"
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/* --verify-tag \
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            gh release create "$GITHUB_REF_NAME" release/* --verify-tag \
+              --title "GlideSend $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            exit 0
+          fi
+          # From main: the release creates its tag on this commit. A version that already has a
+          # release (its tag was pushed too) is left alone.
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "::notice::GlideSend $VERSION is already released; nothing to publish"
+            exit 0
+          fi
+          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" \
             --title "GlideSend $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
       - name: Keep the signed files (dry run)
-        if: github.event_name == 'workflow_dispatch'
+        if: env.PUBLISH != 'true'
         run: cp "$RUNNER_TEMP/notes.md" release/RELEASE_NOTES.md
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
+        if: env.PUBLISH != 'true'
         with:
           name: release-dry-run
           path: release
