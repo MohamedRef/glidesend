@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "नया वर्शन इस वर्शन की तरह साइन नहीं है, इसलिए इंस्टॉल नहीं हुआ। इसे डाउनलोड पेज से लें।",
   "update_dialog.the_system_installer_takes_it": "अब आगे का काम सिस्टम इंस्टॉलर करेगा।",
   "update_dialog.the_update_did_not_work": "अपडेट नहीं हो सका। नया वर्शन डाउनलोड पेज से लें।",
-  "updates.daily": "हर दिन GitHub पर अपडेट देखें",
+  "updates.automatic": "GitHub पर अपने आप जाँचें",
+  "updates.daily": "रोज़",
+  "updates.weekly": "हर हफ़्ते",
+  "updates.on_launch": "हर बार खोलने पर",
+  "updates.every_n_launches": "हर {count} बार खोलने पर",
   "updates.download": "डाउनलोड करें",
   "whats_new.n_changes": {
     "one": "{count} बदलाव",

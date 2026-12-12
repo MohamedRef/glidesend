@@ -626,7 +626,11 @@
   "update_dialog.the_new_version_is_not_signed": "새 버전이 현재 버전과 같은 서명이 아니어서 설치하지 않았습니다. 다운로드 페이지에서 받으세요.",
   "update_dialog.the_system_installer_takes_it": "이후는 시스템 설치 프로그램이 진행합니다.",
   "update_dialog.the_update_did_not_work": "업데이트하지 못했습니다. 다운로드 페이지에서 새 버전을 받으세요.",
-  "updates.daily": "매일 GitHub에서 업데이트 확인",
+  "updates.automatic": "GitHub 자동 확인",
+  "updates.daily": "매일",
+  "updates.weekly": "매주",
+  "updates.on_launch": "실행할 때마다",
+  "updates.every_n_launches": "{count}번 실행할 때마다",
   "updates.download": "다운로드",
   "whats_new.n_changes": {
     "one": "{count} 개의 변경 사항",

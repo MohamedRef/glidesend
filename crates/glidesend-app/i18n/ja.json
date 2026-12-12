@@ -626,7 +626,11 @@
   "update_dialog.the_new_version_is_not_signed": "新しいバージョンの署名がこのバージョンと異なるため、インストールしませんでした。ダウンロードページから入手してください。",
   "update_dialog.the_system_installer_takes_it": "ここからはシステムのインストーラーが引き継ぎます。",
   "update_dialog.the_update_did_not_work": "アップデートできませんでした。ダウンロードページから新しいバージョンを入手してください。",
-  "updates.daily": "GitHub で毎日更新を確認",
+  "updates.automatic": "GitHub の自動確認",
+  "updates.daily": "毎日",
+  "updates.weekly": "毎週",
+  "updates.on_launch": "起動時に毎回",
+  "updates.every_n_launches": "起動 {count} 回ごと",
   "updates.download": "ダウンロード",
   "whats_new.n_changes": {
     "one": "{count} 件の変更",

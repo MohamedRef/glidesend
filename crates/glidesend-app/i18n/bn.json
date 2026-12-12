@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "নতুন ভার্সন এটির মতো সাইন করা নয়, তাই ইনস্টল হয়নি। ডাউনলোড পেজ থেকে নিন।",
   "update_dialog.the_system_installer_takes_it": "এখান থেকে সিস্টেম ইনস্টলার কাজ চালিয়ে যাবে।",
   "update_dialog.the_update_did_not_work": "আপডেট হয়নি। নতুন ভার্সন ডাউনলোড পেজ থেকে নিন।",
-  "updates.daily": "প্রতিদিন GitHub-এ আপডেট খুঁজুন",
+  "updates.automatic": "GitHub-এ স্বয়ংক্রিয় পরীক্ষা",
+  "updates.daily": "প্রতিদিন",
+  "updates.weekly": "প্রতি সপ্তাহে",
+  "updates.on_launch": "প্রতিবার চালু হলে",
+  "updates.every_n_launches": "প্রতি {count} বার চালু হলে",
   "updates.download": "ডাউনলোড",
   "whats_new.n_changes": {
     "one": "{count} পরিবর্তন",

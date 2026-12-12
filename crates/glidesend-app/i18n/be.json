@@ -644,7 +644,11 @@
   "update_dialog.the_new_version_is_not_signed": "Новая версія падпісана інакш, чым гэтая, таму яе не ўсталявана. Спампуйце яе са старонкі спампоўкі.",
   "update_dialog.the_system_installer_takes_it": "Далей усталёўку выканае сістэма.",
   "update_dialog.the_update_did_not_work": "Не ўдалося абнавіць. Спампуйце новую версію са старонкі спампоўкі.",
-  "updates.daily": "Штодня правяраць абнаўленні на GitHub",
+  "updates.automatic": "Аўтаматычная праверка GitHub",
+  "updates.daily": "Штодня",
+  "updates.weekly": "Штотыдзень",
+  "updates.on_launch": "Пры кожным запуску",
+  "updates.every_n_launches": "Кожныя {count} запускі",
   "updates.download": "Спампаваць",
   "whats_new.n_changes": {
     "one": "{count} змена",

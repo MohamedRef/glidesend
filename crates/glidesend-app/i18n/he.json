@@ -638,7 +638,11 @@
   "update_dialog.the_new_version_is_not_signed": "הגרסה החדשה לא חתומה כמו הגרסה הזו, ולכן לא הותקנה. יש להשיג אותה מדף ההורדה.",
   "update_dialog.the_system_installer_takes_it": "מכאן ממשיך מתקין המערכת.",
   "update_dialog.the_update_did_not_work": "העדכון לא הצליח. את הגרסה החדשה אפשר להשיג בדף ההורדה.",
-  "updates.daily": "בדיקת עדכונים ב־GitHub מדי יום",
+  "updates.automatic": "בדיקה אוטומטית ב־GitHub",
+  "updates.daily": "מדי יום",
+  "updates.weekly": "מדי שבוע",
+  "updates.on_launch": "בכל הפעלה",
+  "updates.every_n_launches": "כל {count} הפעלות",
   "updates.download": "הורדה",
   "whats_new.n_changes": {
     "one": "{count} שינוי",

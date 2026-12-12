@@ -644,7 +644,11 @@
   "update_dialog.the_new_version_is_not_signed": "Nova različica ni podpisana enako kot ta, zato ni bila nameščena. Dobite jo na strani za prenos.",
   "update_dialog.the_system_installer_takes_it": "Naprej prevzame sistemski namestitveni program.",
   "update_dialog.the_update_did_not_work": "Posodobitev ni uspela. Novo različico dobite na strani za prenos.",
-  "updates.daily": "Vsak dan preveri posodobitve na GitHubu",
+  "updates.automatic": "Samodejno preverjanje GitHuba",
+  "updates.daily": "Dnevno",
+  "updates.weekly": "Tedensko",
+  "updates.on_launch": "Ob vsakem zagonu",
+  "updates.every_n_launches": "Vsakih {count} zagonov",
   "updates.download": "Prenesi",
   "whats_new.n_changes": {
     "one": "{count} sprememba",

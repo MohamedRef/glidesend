@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Az új verzió aláírása nem egyezik ezzel, ezért nem lett telepítve. Szerezze be a letöltési oldalról.",
   "update_dialog.the_system_installer_takes_it": "Innen a rendszertelepítő veszi át.",
   "update_dialog.the_update_did_not_work": "A frissítés nem sikerült. Szerezze be az új verziót a letöltési oldalról.",
-  "updates.daily": "Frissítések keresése naponta a GitHubon",
+  "updates.automatic": "GitHub automatikus ellenőrzése",
+  "updates.daily": "Naponta",
+  "updates.weekly": "Hetente",
+  "updates.on_launch": "Minden indításkor",
+  "updates.every_n_launches": "Minden {count}. indításkor",
   "updates.download": "Letöltés",
   "whats_new.n_changes": {
     "one": "{count} módosítás",

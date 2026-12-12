@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "A nova versão não tem a mesma assinatura desta, por isso não foi instalada. Obtenha-a na página de download.",
   "update_dialog.the_system_installer_takes_it": "O instalador do sistema cuida do resto.",
   "update_dialog.the_update_did_not_work": "A atualização não funcionou. Obtenha a nova versão na página de download.",
-  "updates.daily": "Buscar atualizações no GitHub diariamente",
+  "updates.automatic": "Verificar o GitHub automaticamente",
+  "updates.daily": "Diariamente",
+  "updates.weekly": "Semanalmente",
+  "updates.on_launch": "Sempre que abrir",
+  "updates.every_n_launches": "A cada {count} aberturas",
   "updates.download": "Baixar",
   "whats_new.n_changes": {
     "one": "{count} alteração",

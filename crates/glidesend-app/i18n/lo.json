@@ -626,7 +626,11 @@
   "update_dialog.the_new_version_is_not_signed": "ເວີຊັນໃໝ່ບໍ່ໄດ້ລົງນາມແບບດຽວກັບເວີຊັນນີ້, ຈຶ່ງບໍ່ໄດ້ຕິດຕັ້ງ. ຮັບຈາກໜ້າດາວໂຫຼດ.",
   "update_dialog.the_system_installer_takes_it": "ຕົວຕິດຕັ້ງຂອງລະບົບຈະເຮັດຕໍ່ຈາກນີ້.",
   "update_dialog.the_update_did_not_work": "ອັບເດດບໍ່ສຳເລັດ. ຮັບເວີຊັນໃໝ່ຈາກໜ້າດາວໂຫຼດ.",
-  "updates.daily": "ກວດຫາອັບເດດໃນ GitHub ທຸກມື້",
+  "updates.automatic": "ກວດສອບ GitHub ອັດຕະໂນມັດ",
+  "updates.daily": "ທຸກມື້",
+  "updates.weekly": "ທຸກອາທິດ",
+  "updates.on_launch": "ທຸກຄັ້ງທີ່ເປີດ",
+  "updates.every_n_launches": "ທຸກ {count} ຄັ້ງທີ່ເປີດ",
   "updates.download": "ດາວໂຫຼດ",
   "whats_new.n_changes": {
     "one": "{count} ການປ່ຽນແປງ",

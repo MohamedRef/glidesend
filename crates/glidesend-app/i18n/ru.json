@@ -644,7 +644,11 @@
   "update_dialog.the_new_version_is_not_signed": "Новая версия подписана иначе, чем эта, поэтому она не установлена. Скачайте её на странице загрузки.",
   "update_dialog.the_system_installer_takes_it": "Дальше установку выполнит система.",
   "update_dialog.the_update_did_not_work": "Не удалось обновить. Скачайте новую версию на странице загрузки.",
-  "updates.daily": "Ежедневно проверять обновления на GitHub",
+  "updates.automatic": "Автопроверка на GitHub",
+  "updates.daily": "Ежедневно",
+  "updates.weekly": "Еженедельно",
+  "updates.on_launch": "При каждом запуске",
+  "updates.every_n_launches": "Каждые {count} запуска",
   "updates.download": "Скачать",
   "whats_new.n_changes": {
     "one": "{count} изменение",

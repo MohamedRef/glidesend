@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Uutta versiota ei ole allekirjoitettu samoin kuin tätä, joten sitä ei asennettu. Hae se latauksen sivulta.",
   "update_dialog.the_system_installer_takes_it": "Järjestelmän asennusohjelma hoitaa lopun.",
   "update_dialog.the_update_did_not_work": "Päivitys ei onnistunut. Hae uusi versio latauksen sivulta.",
-  "updates.daily": "Tarkista päivitykset GitHubista päivittäin",
+  "updates.automatic": "Automaattinen GitHub-tarkistus",
+  "updates.daily": "Päivittäin",
+  "updates.weekly": "Viikoittain",
+  "updates.on_launch": "Joka käynnistyksellä",
+  "updates.every_n_launches": "Joka {count}. käynnistyksellä",
   "updates.download": "Lataa",
   "whats_new.n_changes": {
     "one": "{count} muutos",

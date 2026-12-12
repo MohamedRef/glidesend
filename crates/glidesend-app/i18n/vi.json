@@ -626,7 +626,11 @@
   "update_dialog.the_new_version_is_not_signed": "Phiên bản mới không được ký giống bản này nên chưa được cài. Hãy lấy từ trang tải về.",
   "update_dialog.the_system_installer_takes_it": "Trình cài đặt của hệ thống sẽ làm tiếp.",
   "update_dialog.the_update_did_not_work": "Cập nhật không thành công. Hãy lấy phiên bản mới từ trang tải về.",
-  "updates.daily": "Kiểm tra bản cập nhật trên GitHub hằng ngày",
+  "updates.automatic": "Tự động kiểm tra GitHub",
+  "updates.daily": "Hằng ngày",
+  "updates.weekly": "Hằng tuần",
+  "updates.on_launch": "Mỗi lần mở",
+  "updates.every_n_launches": "Mỗi {count} lần mở",
   "updates.download": "Tải xuống",
   "whats_new.n_changes": {
     "one": "{count} thay đổi",

@@ -650,7 +650,11 @@
   "update_dialog.the_new_version_is_not_signed": "Níl an leagan nua sínithe mar an gceann seo, mar sin níor suiteáladh é. Faigh é ón leathanach íoslódála.",
   "update_dialog.the_system_installer_takes_it": "Tógann suiteálaí an chórais é as seo.",
   "update_dialog.the_update_did_not_work": "Níor oibrigh an nuashonrú. Faigh an leagan nua ón leathanach íoslódála.",
-  "updates.daily": "Seiceáil GitHub le haghaidh nuashonruithe gach lá",
+  "updates.automatic": "Seiceáil uathoibríoch ar GitHub",
+  "updates.daily": "Gach lá",
+  "updates.weekly": "Gach seachtain",
+  "updates.on_launch": "Gach uair a osclaítear é",
+  "updates.every_n_launches": "Gach {count} oscailt",
   "updates.download": "Íoslódáil",
   "whats_new.n_changes": {
     "one": "{count} athrú",

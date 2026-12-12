@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Uut versiooni pole allkirjastatud nagu seda, seega seda ei installitud. Hangi see allalaadimise lehelt.",
   "update_dialog.the_system_installer_takes_it": "Süsteemi installija võtab siit üle.",
   "update_dialog.the_update_did_not_work": "Värskendamine ei õnnestunud. Hangi uus versioon allalaadimise lehelt.",
-  "updates.daily": "Otsi GitHubist uuendusi iga päev",
+  "updates.automatic": "GitHubi automaatne kontroll",
+  "updates.daily": "Iga päev",
+  "updates.weekly": "Iga nädal",
+  "updates.on_launch": "Igal käivitamisel",
+  "updates.every_n_launches": "Igal {count}. käivitamisel",
   "updates.download": "Laadi alla",
   "whats_new.n_changes": {
     "one": "{count} muudatus",

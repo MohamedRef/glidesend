@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Yeni versiya bunun kimi imzalanmayıb, ona görə quraşdırılmadı. Onu yükləmə səhifəsindən əldə edin.",
   "update_dialog.the_system_installer_takes_it": "Bundan sonrasını sistem quraşdırıcısı edir.",
   "update_dialog.the_update_did_not_work": "Yeniləmə alınmadı. Yeni versiyanı yükləmə səhifəsindən əldə edin.",
-  "updates.daily": "GitHub yeniləmələrini hər gün yoxla",
+  "updates.automatic": "GitHub-da avtomatik yoxlama",
+  "updates.daily": "Hər gün",
+  "updates.weekly": "Hər həftə",
+  "updates.on_launch": "Hər açılışda",
+  "updates.every_n_launches": "Hər {count} açılışdan bir",
   "updates.download": "Endir",
   "whats_new.n_changes": {
     "one": "{count} dəyişiklik",

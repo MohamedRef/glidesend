@@ -638,7 +638,11 @@
   "update_dialog.the_new_version_is_not_signed": "La nueva versión no está firmada como esta, así que no se ha instalado. Consíguela en la página de descarga.",
   "update_dialog.the_system_installer_takes_it": "A partir de aquí se encarga el instalador del sistema.",
   "update_dialog.the_update_did_not_work": "La actualización ha fallado. Consigue la nueva versión en la página de descarga.",
-  "updates.daily": "Buscar actualizaciones en GitHub a diario",
+  "updates.automatic": "Comprobar GitHub automáticamente",
+  "updates.daily": "A diario",
+  "updates.weekly": "Cada semana",
+  "updates.on_launch": "Al iniciar la aplicación",
+  "updates.every_n_launches": "Cada {count} inicios",
   "updates.download": "Descargar",
   "whats_new.n_changes": {
     "one": "{count} cambio",

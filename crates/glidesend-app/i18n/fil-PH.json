@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Hindi pareho ng pagkaka-sign ang bagong bersyon sa kasalukuyan, kaya hindi ito na-install. Kunin ito sa pahina ng download.",
   "update_dialog.the_system_installer_takes_it": "Ang system installer na ang bahala mula rito.",
   "update_dialog.the_update_did_not_work": "Hindi gumana ang update. Kunin ang bagong bersyon sa pahina ng download.",
-  "updates.daily": "Tumingin ng mga update sa GitHub araw-araw",
+  "updates.automatic": "Awtomatikong tingnan ang GitHub",
+  "updates.daily": "Araw-araw",
+  "updates.weekly": "Linggo-linggo",
+  "updates.on_launch": "Sa bawat pagbukas",
+  "updates.every_n_launches": "Kada {count} pagbukas",
   "updates.download": "I-download",
   "whats_new.n_changes": {
     "one": "{count} pagbabago",

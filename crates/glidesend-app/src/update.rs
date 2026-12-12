@@ -1,4 +1,4 @@
-//! Settings checks GitHub on demand, or at most daily while the app runs if explicitly enabled.
+//! Settings checks GitHub on demand, or on the schedule the user enables.
 //! Store-managed copies never use this updater. Download and install are separate user actions.
 //!
 //! The release file for this device is chosen by the end of its name, downloaded into the private
@@ -87,22 +87,82 @@ pub fn can_check(view: Option<&View>) -> bool {
     matches!(view, None | Some(View::UpToDate | View::Available(_) | View::Handed(_) | View::Failed(_)))
 }
 
-pub const DAILY_PREF: &str = "daily_updates";
 pub const LAST_CHECK: &str = "last_update_check";
 pub static SCHEDULE_CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+const SCHEDULE: &str = "update_schedule";
+const OPENS: &str = "update_launch_count";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Schedule {
+    Off,
+    Daily,
+    Weekly,
+    EachLaunch,
+    ThirdLaunch,
+    FourthLaunch,
+}
+
+impl Schedule {
+    pub const ALL: [Self; 6] =
+        [Self::Off, Self::Daily, Self::Weekly, Self::EachLaunch, Self::ThirdLaunch, Self::FourthLaunch];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Daily => "daily",
+            Self::Weekly => "weekly",
+            Self::EachLaunch => "launch",
+            Self::ThirdLaunch => "launch3",
+            Self::FourthLaunch => "launch4",
+        }
+    }
+
+    pub fn parse(key: &str) -> Self {
+        Self::ALL.into_iter().find(|s| s.key() == key).unwrap_or(Self::Off)
+    }
+
+    pub fn load(dir: &Path) -> Self {
+        Self::parse(&crate::platform::load_pref(dir, SCHEDULE).unwrap_or_default())
+    }
+
+    pub fn save(self, dir: &Path) {
+        crate::platform::save_pref(dir, OPENS, "0");
+        crate::platform::save_pref(dir, SCHEDULE, self.key());
+        SCHEDULE_CHANGED.notify_one();
+    }
+
+    /// Called once by the app root, never when a tab mounts or Android resumes an activity.
+    pub fn on_launch(self, dir: &Path, offered: bool) -> bool {
+        if !offered {
+            return false;
+        }
+        let count = match self {
+            Self::EachLaunch => return true,
+            Self::ThirdLaunch => 3,
+            Self::FourthLaunch => 4,
+            _ => return false,
+        };
+        let previous =
+            crate::platform::load_pref(dir, OPENS).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+        let next = (previous % count + 1) % count;
+        crate::platform::save_pref(dir, OPENS, &next.to_string());
+        next == 0
+    }
+
+    /// Launch-based policies never start a timer. A clock adjustment cannot postpone a check forever.
+    pub fn next_check(self, last: Option<u64>, now: u64) -> Option<std::time::Duration> {
+        let interval = match self {
+            Self::Daily => 86400u64,
+            Self::Weekly => 7 * 86400,
+            _ => return None,
+        };
+        let elapsed = last.and_then(|at| now.checked_sub(at)).unwrap_or(interval);
+        Some(std::time::Duration::from_secs(interval.saturating_sub(elapsed)))
+    }
+}
 
 pub fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()
-}
-
-/// No clock or network work while disabled. A clock moved backwards cannot defer checks forever.
-pub fn next_check(enabled: bool, offered: bool, last: Option<u64>, now: u64) -> Option<std::time::Duration> {
-    const DAY: u64 = 24 * 60 * 60;
-    if !enabled || !offered {
-        return None;
-    }
-    let elapsed = last.and_then(|at| now.checked_sub(at)).unwrap_or(DAY);
-    Some(std::time::Duration::from_secs(DAY.saturating_sub(elapsed)))
 }
 
 pub fn percent(got: u64, size: u64) -> u64 {
@@ -822,14 +882,44 @@ mod tests {
     }
 
     #[test]
-    fn daily_checks_are_opt_in_store_aware_and_survive_restarts() {
+    fn checks_are_opt_in_and_time_intervals_survive_restarts() {
         use std::time::Duration;
-        assert_eq!(next_check(false, true, None, 100), None);
-        assert_eq!(next_check(true, false, None, 100), None);
-        assert_eq!(next_check(true, true, None, 100), Some(Duration::ZERO));
-        assert_eq!(next_check(true, true, Some(100), 86499), Some(Duration::from_secs(1)));
-        assert_eq!(next_check(true, true, Some(100), 86500), Some(Duration::ZERO));
-        assert_eq!(next_check(true, true, Some(200), 100), Some(Duration::ZERO));
+        use Schedule::*;
+        assert_eq!(Schedule::parse("unknown"), Off);
+        for schedule in [Off, EachLaunch, ThirdLaunch, FourthLaunch] {
+            assert_eq!(schedule.next_check(None, 100), None);
+        }
+        assert_eq!(Daily.next_check(None, 100), Some(Duration::ZERO));
+        assert_eq!(Daily.next_check(Some(100), 86499), Some(Duration::from_secs(1)));
+        assert_eq!(Daily.next_check(Some(100), 86500), Some(Duration::ZERO));
+        assert_eq!(Weekly.next_check(Some(100), 86500), Some(Duration::from_secs(6 * 86400)));
+        assert_eq!(Weekly.next_check(Some(100), 604900), Some(Duration::ZERO));
+        assert_eq!(Daily.next_check(Some(200), 100), Some(Duration::ZERO));
+    }
+
+    #[test]
+    fn launch_schedules_persist_count_once_and_reset_on_change() {
+        use Schedule::*;
+        let dir = std::env::temp_dir().join(format!("gs-schedule-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(Schedule::load(&dir), Off);
+        for (schedule, interval) in [(EachLaunch, 1), (ThirdLaunch, 3), (FourthLaunch, 4)] {
+            schedule.save(&dir);
+            for n in 1..=12 {
+                assert!(!Schedule::load(&dir).on_launch(&dir, false));
+                assert_eq!(Schedule::load(&dir).on_launch(&dir, true), n % interval == 0);
+            }
+        }
+        ThirdLaunch.save(&dir);
+        assert!(!ThirdLaunch.on_launch(&dir, true));
+        FourthLaunch.save(&dir);
+        for _ in 0..3 {
+            assert!(!FourthLaunch.on_launch(&dir, true));
+        }
+        assert!(FourthLaunch.on_launch(&dir, true));
+        Off.save(&dir);
+        assert!(!Schedule::load(&dir).on_launch(&dir, true));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

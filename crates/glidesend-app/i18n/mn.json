@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Шинэ хувилбар энэ хувилбартай адил гарын үсэггүй тул суулгаагүй. Татах хуудаснаас аваарай.",
   "update_dialog.the_system_installer_takes_it": "Цаашид системийн суулгагч хариуцна.",
   "update_dialog.the_update_did_not_work": "Шинэчлэлт амжилтгүй боллоо. Шинэ хувилбарыг татах хуудаснаас аваарай.",
-  "updates.daily": "GitHub дээр өдөр бүр шинэчлэлт шалгах",
+  "updates.automatic": "GitHub-ийг автоматаар шалгах",
+  "updates.daily": "Өдөр бүр",
+  "updates.weekly": "Долоо хоног бүр",
+  "updates.on_launch": "Нээх бүрд",
+  "updates.every_n_launches": "{count} удаа нээх тутамд",
   "updates.download": "Татах",
   "whats_new.n_changes": {
     "one": "{count} өөрчлөлт",

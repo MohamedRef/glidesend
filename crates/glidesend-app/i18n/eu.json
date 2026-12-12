@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Bertsio berria ez dago honen modu berean sinatuta, beraz ez da instalatu. Lortu deskargatzeko orritik.",
   "update_dialog.the_system_installer_takes_it": "Sistemaren instalatzaileak hortik aurrera hartzen du.",
   "update_dialog.the_update_did_not_work": "Eguneraketak ez du funtzionatu. Lortu bertsio berria deskargatzeko orritik.",
-  "updates.daily": "Bilatu eguneratzeak GitHuben egunero",
+  "updates.automatic": "Egiaztatu GitHub automatikoki",
+  "updates.daily": "Egunero",
+  "updates.weekly": "Astero",
+  "updates.on_launch": "Irekitzen den bakoitzean",
+  "updates.every_n_launches": "{count} abiaraztetik behin",
   "updates.download": "Deskargatu",
   "whats_new.n_changes": {
     "one": "{count} aldaketa",

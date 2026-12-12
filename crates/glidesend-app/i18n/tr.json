@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Yeni sürüm bununla aynı şekilde imzalanmamış, bu yüzden yüklenmedi. Onu indirme sayfasından alın.",
   "update_dialog.the_system_installer_takes_it": "Bundan sonrasını sistem yükleyicisi üstlenir.",
   "update_dialog.the_update_did_not_work": "Güncelleme başarısız oldu. Yeni sürümü indirme sayfasından alın.",
-  "updates.daily": "GitHub güncellemelerini her gün denetle",
+  "updates.automatic": "GitHub'ı otomatik denetle",
+  "updates.daily": "Her gün",
+  "updates.weekly": "Her hafta",
+  "updates.on_launch": "Her açılışta",
+  "updates.every_n_launches": "Her {count} açılışta bir",
   "updates.download": "İndir",
   "whats_new.n_changes": {
     "one": "{count} değişiklik",

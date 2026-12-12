@@ -644,7 +644,11 @@
   "update_dialog.the_new_version_is_not_signed": "Nowa wersja nie jest podpisana tak jak ta, więc jej nie zainstalowano. Pobierz ją ze strony pobierania.",
   "update_dialog.the_system_installer_takes_it": "Dalej zajmie się tym instalator systemowy.",
   "update_dialog.the_update_did_not_work": "Aktualizacja się nie udała. Pobierz nową wersję ze strony pobierania.",
-  "updates.daily": "Codziennie sprawdzaj aktualizacje na GitHubie",
+  "updates.automatic": "Automatyczne sprawdzanie GitHuba",
+  "updates.daily": "Codziennie",
+  "updates.weekly": "Co tydzień",
+  "updates.on_launch": "Przy każdym uruchomieniu",
+  "updates.every_n_launches": "Co {count} uruchomienia",
   "updates.download": "Pobierz",
   "whats_new.n_changes": {
     "one": "{count} zmiana",

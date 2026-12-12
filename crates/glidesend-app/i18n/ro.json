@@ -638,7 +638,11 @@
   "update_dialog.the_new_version_is_not_signed": "Noua versiune nu este semnată ca aceasta, așa că nu a fost instalată. Luați-o de pe pagina de descărcare.",
   "update_dialog.the_system_installer_takes_it": "De aici preia instalatorul sistemului.",
   "update_dialog.the_update_did_not_work": "Actualizarea nu a reușit. Luați noua versiune de pe pagina de descărcare.",
-  "updates.daily": "Caută zilnic actualizări pe GitHub",
+  "updates.automatic": "Verificare automată pe GitHub",
+  "updates.daily": "Zilnic",
+  "updates.weekly": "Săptămânal",
+  "updates.on_launch": "La fiecare pornire",
+  "updates.every_n_launches": "La fiecare {count} porniri",
   "updates.download": "Descarcă",
   "whats_new.n_changes": {
     "one": "{count} modificare",

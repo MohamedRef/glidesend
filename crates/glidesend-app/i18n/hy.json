@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Նոր տարբերակը ստորագրված չէ այս տարբերակի նման, ուստի չտեղադրվեց։ Վերցրեք այն ներբեռնման էջից։",
   "update_dialog.the_system_installer_takes_it": "Այստեղից շարունակում է համակարգի տեղադրիչը։",
   "update_dialog.the_update_did_not_work": "Թարմացումը չհաջողվեց։ Նոր տարբերակը վերցրեք ներբեռնման էջից։",
-  "updates.daily": "Ամեն օր ստուգել թարմացումները GitHub-ում",
+  "updates.automatic": "GitHub-ի ինքնաշխատ ստուգում",
+  "updates.daily": "Ամեն օր",
+  "updates.weekly": "Ամեն շաբաթ",
+  "updates.on_launch": "Ամեն գործարկելիս",
+  "updates.every_n_launches": "Ամեն {count} գործարկումից հետո",
   "updates.download": "Ներբեռնել",
   "whats_new.n_changes": {
     "one": "{count} փոփոխություն",

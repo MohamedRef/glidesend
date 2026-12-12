@@ -629,7 +629,11 @@
   "update_dialog.the_new_version_is_not_signed": "The new version is not signed like this one, so it was not installed. Get it from the download page.",
   "update_dialog.the_system_installer_takes_it": "The system installer takes it from here.",
   "update_dialog.the_update_did_not_work": "The update did not work. Get the new version from the download page.",
-  "updates.daily": "Check GitHub for updates daily",
+  "updates.automatic": "Automatic checks on GitHub",
+  "updates.daily": "Daily",
+  "updates.weekly": "Weekly",
+  "updates.on_launch": "Every launch",
+  "updates.every_n_launches": "Every {count} launches",
   "updates.download": "Download",
   "whats_new.n_changes": {
     "one": "{count} change",

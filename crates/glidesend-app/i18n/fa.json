@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "نسخهٔ جدید مثل این نسخه امضا نشده است، پس نصب نشد. آن را از صفحهٔ بارگیری بگیرید.",
   "update_dialog.the_system_installer_takes_it": "ادامهٔ کار با نصب\u200cکنندهٔ سیستم است.",
   "update_dialog.the_update_did_not_work": "به\u200cروزرسانی انجام نشد. نسخهٔ جدید را از صفحهٔ بارگیری بگیرید.",
-  "updates.daily": "هر روز به‌روزرسانی‌های GitHub را بررسی کن",
+  "updates.automatic": "بررسی خودکار GitHub",
+  "updates.daily": "روزانه",
+  "updates.weekly": "هفتگی",
+  "updates.on_launch": "با هر بار اجرا",
+  "updates.every_n_launches": "هر {count} بار اجرا",
   "updates.download": "دانلود",
   "whats_new.n_changes": {
     "one": "{count} تغییر",

@@ -672,7 +672,11 @@
   "update_dialog.the_new_version_is_not_signed": "الإصدار الجديد مش متوقّع بنفس توقيع النسخة دي، فمتثبّتش. نزّله من صفحة التنزيل.",
   "update_dialog.the_system_installer_takes_it": "مثبّت النظام هيكمل من هنا.",
   "update_dialog.the_update_did_not_work": "التحديث ماشتغلش. نزّل الإصدار الجديد من صفحة التنزيل.",
-  "updates.daily": "افحص تحديثات GitHub يوميًا",
+  "updates.automatic": "فحص تحديثات GitHub تلقائيًا",
+  "updates.daily": "يوميًا",
+  "updates.weekly": "أسبوعيًا",
+  "updates.on_launch": "مع كل تشغيل",
+  "updates.every_n_launches": "كل {count} مرات تشغيل",
   "updates.download": "نزّل",
   "whats_new.n_changes": {
     "one": "تغيير واحد",

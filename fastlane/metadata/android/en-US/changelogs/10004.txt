@@ -1,2 +1,2 @@
 • Download an update from Settings while you keep using GlideSend. See the percentage and size downloaded, then install when ready.
-• Turn on optional daily update checks while the app runs. A dot on Settings shows when an update is available. Store-managed copies still update through the store.
+• Choose daily or weekly checks, or check every one, three or four launches. Automatic checks are off by default. A dot on Settings shows when an update is available. Store-managed copies still update through the store.

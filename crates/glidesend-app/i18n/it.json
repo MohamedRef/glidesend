@@ -638,7 +638,11 @@
   "update_dialog.the_new_version_is_not_signed": "La nuova versione non è firmata come questa, quindi non è stata installata. Scaricala dalla pagina di download.",
   "update_dialog.the_system_installer_takes_it": "Da qui se ne occupa il programma di installazione del sistema.",
   "update_dialog.the_update_did_not_work": "L’aggiornamento non è riuscito. Scarica la nuova versione dalla pagina di download.",
-  "updates.daily": "Cerca aggiornamenti su GitHub ogni giorno",
+  "updates.automatic": "Controllo automatico su GitHub",
+  "updates.daily": "Ogni giorno",
+  "updates.weekly": "Ogni settimana",
+  "updates.on_launch": "A ogni avvio",
+  "updates.every_n_launches": "Ogni {count} avvii",
   "updates.download": "Scarica",
   "whats_new.n_changes": {
     "one": "{count} modifica",

@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "La nova versió no està signada com aquesta, de manera que no s’ha instal·lat. Aconsegueix-la a la pàgina de baixada.",
   "update_dialog.the_system_installer_takes_it": "L’instal·lador del sistema s’encarrega de la resta.",
   "update_dialog.the_update_did_not_work": "L’actualització no ha funcionat. Aconsegueix la nova versió a la pàgina de baixada.",
-  "updates.daily": "Cerca actualitzacions a GitHub cada dia",
+  "updates.automatic": "Comprova GitHub automàticament",
+  "updates.daily": "Cada dia",
+  "updates.weekly": "Cada setmana",
+  "updates.on_launch": "Cada vegada que s’obre",
+  "updates.every_n_launches": "Cada {count} obertures",
   "updates.download": "Baixa",
   "whats_new.n_changes": {
     "one": "{count} canvi",

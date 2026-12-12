@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Yangi versiya bunisi kabi imzolanmagan, shuning uchun oʻrnatilmadi. Uni yuklab olish sahifasidan oling.",
   "update_dialog.the_system_installer_takes_it": "Qolganini tizim oʻrnatuvchisi bajaradi.",
   "update_dialog.the_update_did_not_work": "Yangilash amalga oshmadi. Yangi versiyani yuklab olish sahifasidan oling.",
-  "updates.daily": "GitHub yangilanishlarini har kuni tekshirish",
+  "updates.automatic": "GitHub’ni avtomatik tekshirish",
+  "updates.daily": "Har kuni",
+  "updates.weekly": "Har hafta",
+  "updates.on_launch": "Har ochilganda",
+  "updates.every_n_launches": "Har {count} marta ochilganda",
   "updates.download": "Yuklab olish",
   "whats_new.n_changes": {
     "one": "{count} oʻzgarish",

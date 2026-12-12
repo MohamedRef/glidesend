@@ -6584,17 +6584,22 @@ fn Tour(mut app_state: Signal<AppState>) -> Element {
 /// Root-scoped, so a tab switch never cancels a check. No background service or wake lock.
 pub(crate) async fn scheduled_updates(app_state: Signal<AppState>) {
     use crate::update::{self, SCHEDULE_CHANGED};
-    if !update::offered() {
+    let offered = update::offered();
+    if !offered {
         return;
     }
+    let dir = app_state.peek().config_dir.clone();
+    let initial = app_state.peek().update_schedule;
+    if initial.on_launch(&dir, offered) {
+        check_for_update(app_state, true);
+    }
     loop {
-        if !app_state.peek().daily_updates {
+        let schedule = app_state.peek().update_schedule;
+        let last = crate::platform::load_pref(&dir, update::LAST_CHECK).and_then(|v| v.parse().ok());
+        let Some(delay) = schedule.next_check(last, update::now()) else {
             SCHEDULE_CHANGED.notified().await;
             continue;
-        }
-        let dir = app_state.peek().config_dir.clone();
-        let last = crate::platform::load_pref(&dir, update::LAST_CHECK).and_then(|v| v.parse().ok());
-        let delay = update::next_check(true, update::offered(), last, update::now()).unwrap_or_default();
+        };
         if delay.is_zero() && update::can_check(app_state.peek().update.as_ref()) {
             check_for_update(app_state, true);
         }
@@ -6712,13 +6717,27 @@ fn install_update(mut app_state: Signal<AppState>, release: crate::update::Relea
     });
 }
 
+fn schedule_label(schedule: crate::update::Schedule, lang: UiLang) -> String {
+    use crate::update::Schedule::*;
+    match schedule {
+        Off => tr(lang, "settings_tab.off").to_owned(),
+        Daily => tr(lang, "updates.daily").to_owned(),
+        Weekly => tr(lang, "updates.weekly").to_owned(),
+        EachLaunch => tr(lang, "updates.on_launch").to_owned(),
+        ThirdLaunch | FourthLaunch => lang.format(
+            "updates.every_n_launches",
+            &[("count", if schedule == ThirdLaunch { "3" } else { "4" }.to_owned())],
+        ),
+    }
+}
+
 /// A persistent, nonmodal update section on every supported direct installation.
 #[component]
 fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
     use crate::update::{self, Failure, View};
-    let (lang, daily, view) = {
+    let (lang, schedule, view) = {
         let st = app_state.read();
-        (st.lang, st.daily_updates, st.update.clone())
+        (st.lang, st.update_schedule, st.update.clone())
     };
     let check = move |_| check_for_update(app_state, false);
     let page = match &view {
@@ -6730,7 +6749,7 @@ fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
     };
     let version = |r: &crate::update::Release| r.version.clone();
     let text = match view.as_ref() {
-        None if daily => String::new(),
+        None if schedule != update::Schedule::Off => String::new(),
         None => tr(lang, "settings_tab.asks_github_for_a_newer_version").to_string(),
         Some(view) => match view {
             View::Checking => tr(lang, "update_dialog.asking_github_for_the_latest").to_string(),
@@ -6846,14 +6865,20 @@ fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
                     div { class: "update-notes", dir: "auto", "{notes}" }
                 }
             }
-            BooleanEntry {
-                label: tr(lang, "updates.daily"),
-                value: daily,
-                on_change: move |on: bool| {
-                    let mut st = app_state.write();
-                    st.daily_updates = on;
-                    save_pref(&st.config_dir, update::DAILY_PREF, if on { "1" } else { "0" });
-                    update::SCHEDULE_CHANGED.notify_one();
+            label { class: "update-schedule",
+                span { {tr(lang, "updates.automatic")} }
+                select { class: "dropdown", "data-update-schedule": "1", value: schedule.key(),
+                    onchange: move |event| {
+                        let chosen = update::Schedule::parse(&event.value());
+                        let mut st = app_state.write();
+                        if st.update_schedule != chosen {
+                            st.update_schedule = chosen;
+                            chosen.save(&st.config_dir);
+                        }
+                    },
+                    for choice in update::Schedule::ALL {
+                        option { value: choice.key(), selected: choice == schedule, {schedule_label(choice, lang)} }
+                    }
                 }
             }
         }

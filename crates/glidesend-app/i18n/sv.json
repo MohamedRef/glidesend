@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Den nya versionen är inte signerad på samma sätt som den här och installerades därför inte. Hämta den från nedladdningssidan.",
   "update_dialog.the_system_installer_takes_it": "Systemets installationsprogram tar över härifrån.",
   "update_dialog.the_update_did_not_work": "Uppdateringen fungerade inte. Hämta den nya versionen från nedladdningssidan.",
-  "updates.daily": "Sök efter uppdateringar på GitHub dagligen",
+  "updates.automatic": "Kontrollera GitHub automatiskt",
+  "updates.daily": "Dagligen",
+  "updates.weekly": "Varje vecka",
+  "updates.on_launch": "Vid varje start",
+  "updates.every_n_launches": "Vid var {count}:e start",
   "updates.download": "Hämta",
   "whats_new.n_changes": {
     "one": "{count} ändring",

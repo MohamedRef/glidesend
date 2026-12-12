@@ -626,7 +626,11 @@
   "update_dialog.the_new_version_is_not_signed": "新版本的簽章與目前版本不同，因此未安裝。請從下載頁面取得。",
   "update_dialog.the_system_installer_takes_it": "接下來由系統安裝程式接手。",
   "update_dialog.the_update_did_not_work": "更新失敗。請從下載頁面取得新版本。",
-  "updates.daily": "每日在 GitHub 檢查更新",
+  "updates.automatic": "自動檢查 GitHub 更新",
+  "updates.daily": "每日",
+  "updates.weekly": "每週",
+  "updates.on_launch": "每次啟動",
+  "updates.every_n_launches": "每啟動 {count} 次",
   "updates.download": "下載",
   "whats_new.n_changes": {
     "one": "{count} 項變更",

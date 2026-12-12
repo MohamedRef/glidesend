@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "De nieuwe versie is niet op dezelfde manier ondertekend als deze en is daarom niet geïnstalleerd. Haal hem op via de downloadpagina.",
   "update_dialog.the_system_installer_takes_it": "Het systeeminstallatieprogramma neemt het van hier over.",
   "update_dialog.the_update_did_not_work": "De update is mislukt. Haal de nieuwe versie op via de downloadpagina.",
-  "updates.daily": "Dagelijks op GitHub naar updates zoeken",
+  "updates.automatic": "GitHub automatisch controleren",
+  "updates.daily": "Dagelijks",
+  "updates.weekly": "Wekelijks",
+  "updates.on_launch": "Bij elke start",
+  "updates.every_n_launches": "Elke {count} keer opstarten",
   "updates.download": "Downloaden",
   "whats_new.n_changes": {
     "one": "{count} wijziging",

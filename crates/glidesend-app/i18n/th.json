@@ -626,7 +626,11 @@
   "update_dialog.the_new_version_is_not_signed": "เวอร์ชันใหม่ไม่ได้ลงนามแบบเดียวกับเวอร์ชันนี้ จึงไม่ได้ติดตั้ง ให้รับจากหน้าดาวน์โหลด",
   "update_dialog.the_system_installer_takes_it": "ตัวติดตั้งของระบบจะดำเนินการต่อ",
   "update_dialog.the_update_did_not_work": "อัปเดตไม่สำเร็จ ให้รับเวอร์ชันใหม่จากหน้าดาวน์โหลด",
-  "updates.daily": "ตรวจสอบการอัปเดตบน GitHub ทุกวัน",
+  "updates.automatic": "ตรวจสอบ GitHub อัตโนมัติ",
+  "updates.daily": "ทุกวัน",
+  "updates.weekly": "ทุกสัปดาห์",
+  "updates.on_launch": "ทุกครั้งที่เปิดแอป",
+  "updates.every_n_launches": "ทุก {count} ครั้งที่เปิดแอป",
   "updates.download": "ดาวน์โหลด",
   "whats_new.n_changes": {
     "one": "{count} การเปลี่ยนแปลง",

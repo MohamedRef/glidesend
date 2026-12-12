@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Η νέα έκδοση δεν έχει υπογραφεί όπως αυτή, γι' αυτό δεν εγκαταστάθηκε. Πάρτε την από τη σελίδα λήψης.",
   "update_dialog.the_system_installer_takes_it": "Από εδώ και πέρα αναλαμβάνει το πρόγραμμα εγκατάστασης του συστήματος.",
   "update_dialog.the_update_did_not_work": "Η ενημέρωση απέτυχε. Πάρτε τη νέα έκδοση από τη σελίδα λήψης.",
-  "updates.daily": "Καθημερινός έλεγχος για ενημερώσεις στο GitHub",
+  "updates.automatic": "Αυτόματος έλεγχος στο GitHub",
+  "updates.daily": "Καθημερινά",
+  "updates.weekly": "Εβδομαδιαία",
+  "updates.on_launch": "Σε κάθε εκκίνηση",
+  "updates.every_n_launches": "Κάθε {count} εκκινήσεις",
   "updates.download": "Λήψη",
   "whats_new.n_changes": {
     "one": "{count} αλλαγή",

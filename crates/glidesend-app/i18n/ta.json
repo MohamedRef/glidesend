@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "புதிய பதிப்பு இதைப் போலக் கையொப்பமிடப்படவில்லை, அதனால் நிறுவப்படவில்லை. பதிவிறக்கப் பக்கத்திலிருந்து பெறுங்கள்.",
   "update_dialog.the_system_installer_takes_it": "இனி சிஸ்டம் இன்ஸ்டாலர் பார்த்துக்கொள்ளும்.",
   "update_dialog.the_update_did_not_work": "புதுப்பிப்பு நடக்கவில்லை. புதிய பதிப்பைப் பதிவிறக்கப் பக்கத்திலிருந்து பெறுங்கள்.",
-  "updates.daily": "GitHub இல் தினமும் புதுப்பிப்புகளைச் சரிபார்",
+  "updates.automatic": "GitHub இல் தானாகச் சரிபார்",
+  "updates.daily": "தினமும்",
+  "updates.weekly": "வாரந்தோறும்",
+  "updates.on_launch": "ஒவ்வொரு முறையும் திறக்கும்போது",
+  "updates.every_n_launches": "ஒவ்வொரு {count} முறை திறக்கும்போதும்",
   "updates.download": "பதிவிறக்கு",
   "whats_new.n_changes": {
     "one": "{count} மாற்றம்",

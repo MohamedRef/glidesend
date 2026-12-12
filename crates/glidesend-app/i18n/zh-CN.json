@@ -626,7 +626,11 @@
   "update_dialog.the_new_version_is_not_signed": "新版本的签名与当前版本不同，因此未安装。请从下载页面获取。",
   "update_dialog.the_system_installer_takes_it": "接下来由系统安装程序接手。",
   "update_dialog.the_update_did_not_work": "更新失败。请从下载页面获取新版本。",
-  "updates.daily": "每天在 GitHub 上检查更新",
+  "updates.automatic": "自动检查 GitHub 更新",
+  "updates.daily": "每天",
+  "updates.weekly": "每周",
+  "updates.on_launch": "每次启动",
+  "updates.every_n_launches": "每启动 {count} 次",
   "updates.download": "下载",
   "whats_new.n_changes": {
     "one": "{count} 项更改",

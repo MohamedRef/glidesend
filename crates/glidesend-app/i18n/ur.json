@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "نیا ورژن اس ورژن کی طرح دستخط شدہ نہیں ہے، اس لیے انسٹال نہیں ہوا۔ اسے ڈاؤن لوڈ کے صفحے سے حاصل کریں۔",
   "update_dialog.the_system_installer_takes_it": "اب آگے کا کام سسٹم انسٹالر کرے گا۔",
   "update_dialog.the_update_did_not_work": "اپ ڈیٹ نہیں ہو سکی۔ نیا ورژن ڈاؤن لوڈ کے صفحے سے حاصل کریں۔",
-  "updates.daily": "روزانہ GitHub پر اپ ڈیٹس چیک کریں",
+  "updates.automatic": "GitHub پر خودکار جانچ",
+  "updates.daily": "روزانہ",
+  "updates.weekly": "ہفتہ وار",
+  "updates.on_launch": "ہر بار کھولنے پر",
+  "updates.every_n_launches": "ہر {count} بار کھولنے پر",
   "updates.download": "ڈاؤن لوڈ کریں",
   "whats_new.n_changes": {
     "one": "{count} تبدیلی",

@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Новата версия не е подписана като тази, затова не беше инсталирана. Вземете я от страницата за изтегляне.",
   "update_dialog.the_system_installer_takes_it": "Оттук нататък системният инсталатор поема.",
   "update_dialog.the_update_did_not_work": "Актуализацията не успя. Вземете новата версия от страницата за изтегляне.",
-  "updates.daily": "Ежедневна проверка за обновявания в GitHub",
+  "updates.automatic": "Автоматична проверка в GitHub",
+  "updates.daily": "Всеки ден",
+  "updates.weekly": "Всяка седмица",
+  "updates.on_launch": "При всяко стартиране",
+  "updates.every_n_launches": "На всеки {count} стартирания",
   "updates.download": "Изтегляне",
   "whats_new.n_changes": {
     "one": "{count} промяна",

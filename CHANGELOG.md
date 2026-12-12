@@ -6,8 +6,8 @@
 
 - **Updates in Settings.** Download an update and keep using GlideSend. See the percentage and
   downloaded size alongside the total, cancel a download, or install when you are ready.
-- **Optional daily checks.** Turn on daily checks in Settings to ask GitHub about new releases
-  while GlideSend runs. A dot on Settings points to an available update. Downloads and installation
+- **Optional update checks.** Check daily or weekly while the app runs, or every one, three or four
+  launches. Automatic checks are off by default. A dot on Settings points to an available update. Downloads and installation
   still need a tap. Store-managed copies keep using their store.
 
 ### Changed

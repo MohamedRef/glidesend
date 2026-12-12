@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "අලුත් අනුවාදය මෙය මෙන් අත්සන් කර නැති බැවින් එය ස්ථාපනය නොකෙරිණි. එය බාගැනීම් පිටුවෙන් ගන්න.",
   "update_dialog.the_system_installer_takes_it": "දැන් පද්ධති ස්ථාපකය භාර ගනී.",
   "update_dialog.the_update_did_not_work": "යාවත්කාලීනය සාර්ථක නොවිණි. අලුත් අනුවාදය බාගැනීම් පිටුවෙන් ගන්න.",
-  "updates.daily": "දිනපතා GitHub හි යාවත්කාලීන පරීක්ෂා කරන්න",
+  "updates.automatic": "GitHub ස්වයංක්‍රීයව පරීක්ෂා කරන්න",
+  "updates.daily": "දිනපතා",
+  "updates.weekly": "සතිපතා",
+  "updates.on_launch": "විවෘත කරන සෑම විටම",
+  "updates.every_n_launches": "විවෘත කිරීම් {count}කට වරක්",
   "updates.download": "බාගන්න",
   "whats_new.n_changes": {
     "one": "{count} වෙනස්කම",

@@ -626,7 +626,11 @@
   "update_dialog.the_new_version_is_not_signed": "កំណែថ្មីមិនបានចុះហត្ថលេខាដូចកំណែនេះទេ ដូច្នេះមិនបានដំឡើង។ សូមយកវាពីទំព័រទាញយក។",
   "update_dialog.the_system_installer_takes_it": "កម្មវិធីដំឡើងរបស់ប្រព័ន្ធនឹងបន្តពីទីនេះ។",
   "update_dialog.the_update_did_not_work": "ការអាប់ដេតមិនដំណើរការទេ។ សូមយកកំណែថ្មីពីទំព័រទាញយក។",
-  "updates.daily": "ពិនិត្យមើលបច្ចុប្បន្នភាពនៅលើ GitHub រាល់ថ្ងៃ",
+  "updates.automatic": "ពិនិត្យ GitHub ដោយស្វ័យប្រវត្តិ",
+  "updates.daily": "រាល់ថ្ងៃ",
+  "updates.weekly": "រាល់សប្តាហ៍",
+  "updates.on_launch": "រាល់ពេលបើក",
+  "updates.every_n_launches": "រាល់ការបើក {count} ដង",
   "updates.download": "ទាញយក",
   "whats_new.n_changes": {
     "one": "{count} ការផ្លាស់ប្ដូរ",

@@ -167,7 +167,7 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 - **Nothing leaves your network.** No account, no cloud, no advertising or analytics code. Files go straight from one device to the other ([PRIVACY.md](PRIVACY.md)).
 - **Encrypted by default.** Transfers use HTTPS with a certificate per device, checked against the fingerprint the device announced. A PIN can guard what you receive, and repeated wrong PINs lock the sender out for a while.
 - **Careful with what arrives.** Files stay inside the folder you chose, their sizes are checked against what the sender declared, and free space is checked before a transfer starts.
-- **Updates in Settings.** Check GitHub on demand or turn on daily checks while GlideSend runs. Daily checks are off by default. A download continues when you switch tabs. Settings shows its progress and size, then offers Install after checking the SHA-256. Recognized F-Droid clients manage updates themselves.
+- **Updates in Settings.** Check GitHub on demand or choose daily or weekly checks, or a check every one, three or four launches. Automatic checks are off by default. A download continues when you switch tabs. Settings shows its progress and size, then offers Install after checking the SHA-256. Recognized F-Droid clients manage updates themselves.
 - **Light on the battery.** GlideSend works in the background only while Receive is on or a transfer runs, keeps the phone awake only while bytes move, and checks the network less often off screen ([every background job](docs/BATTERY.md)).
 
 <br>

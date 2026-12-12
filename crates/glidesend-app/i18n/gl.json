@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "A nova versión non está asinada como esta, así que non se instalou. Consegue a nova versión na páxina de descarga.",
   "update_dialog.the_system_installer_takes_it": "O instalador do sistema encárgase do resto.",
   "update_dialog.the_update_did_not_work": "A actualización non funcionou. Consegue a nova versión na páxina de descarga.",
-  "updates.daily": "Buscar actualizacións en GitHub a diario",
+  "updates.automatic": "Comprobar GitHub automaticamente",
+  "updates.daily": "A diario",
+  "updates.weekly": "Cada semana",
+  "updates.on_launch": "Ao iniciar",
+  "updates.every_n_launches": "Cada {count} inicios",
   "updates.download": "Descargar",
   "whats_new.n_changes": {
     "one": "{count} cambio",

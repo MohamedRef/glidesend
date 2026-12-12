@@ -638,7 +638,11 @@
   "update_dialog.the_new_version_is_not_signed": "Nova verzija nije potpisana kao ova, pa nije instalirana. Preuzmite je sa stranice za preuzimanje.",
   "update_dialog.the_system_installer_takes_it": "Odavde preuzima sistemski instalater.",
   "update_dialog.the_update_did_not_work": "Ažuriranje nije uspelo. Preuzmite novu verziju sa stranice za preuzimanje.",
-  "updates.daily": "Svakodnevno proveravaj ažuriranja na GitHub-u",
+  "updates.automatic": "Automatska provera na GitHub-u",
+  "updates.daily": "Dnevno",
+  "updates.weekly": "Nedeljno",
+  "updates.on_launch": "Pri svakom pokretanju",
+  "updates.every_n_launches": "Na svaka {count} pokretanja",
   "updates.download": "Preuzmi",
   "whats_new.n_changes": {
     "one": "{count} izmena",

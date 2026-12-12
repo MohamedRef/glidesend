@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "Жаңы версия бул версия сыяктуу кол коюлган эмес, ошондуктан орнотулган жок. Аны жүктөп алуу барагынан алыңыз.",
   "update_dialog.the_system_installer_takes_it": "Мындан ары система орноткучу улантат.",
   "update_dialog.the_update_did_not_work": "Жаңыртуу ишке ашкан жок. Жаңы версияны жүктөп алуу барагынан алыңыз.",
-  "updates.daily": "GitHub жаңыртууларын күн сайын текшерүү",
+  "updates.automatic": "GitHub'ду автоматтык текшерүү",
+  "updates.daily": "Күн сайын",
+  "updates.weekly": "Апта сайын",
+  "updates.on_launch": "Ар бир ачканда",
+  "updates.every_n_launches": "Ар {count} ачканда",
   "updates.download": "Жүктөп алуу",
   "whats_new.n_changes": {
     "one": "{count} өзгөртүү",

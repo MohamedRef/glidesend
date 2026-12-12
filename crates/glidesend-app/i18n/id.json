@@ -626,7 +626,11 @@
   "update_dialog.the_new_version_is_not_signed": "Versi baru tidak ditandatangani seperti versi ini, jadi tidak dipasang. Ambil dari halaman unduhan.",
   "update_dialog.the_system_installer_takes_it": "Penginstal sistem melanjutkan dari sini.",
   "update_dialog.the_update_did_not_work": "Pembaruan gagal. Ambil versi baru dari halaman unduhan.",
-  "updates.daily": "Periksa pembaruan di GitHub setiap hari",
+  "updates.automatic": "Periksa GitHub otomatis",
+  "updates.daily": "Setiap hari",
+  "updates.weekly": "Setiap minggu",
+  "updates.on_launch": "Setiap kali dibuka",
+  "updates.every_n_launches": "Setiap {count} kali dibuka",
   "updates.download": "Unduh",
   "whats_new.n_changes": {
     "one": "{count} perubahan",

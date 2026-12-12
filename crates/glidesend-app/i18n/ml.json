@@ -632,7 +632,11 @@
   "update_dialog.the_new_version_is_not_signed": "പുതിയ പതിപ്പ് ഇതുപോലെ സൈൻ ചെയ്തിട്ടില്ല, അതിനാൽ ഇൻസ്റ്റാൾ ചെയ്തില്ല. ഡൗൺലോഡ് പേജിൽനിന്ന് എടുക്കൂ.",
   "update_dialog.the_system_installer_takes_it": "ഇനി സിസ്റ്റം ഇൻസ്റ്റാളർ ഏറ്റെടുക്കും.",
   "update_dialog.the_update_did_not_work": "അപ്ഡേറ്റ് പ്രവർത്തിച്ചില്ല. പുതിയ പതിപ്പ് ഡൗൺലോഡ് പേജിൽനിന്ന് എടുക്കൂ.",
-  "updates.daily": "ദിവസവും GitHub-ൽ അപ്‌ഡേറ്റുകൾ പരിശോധിക്കുക",
+  "updates.automatic": "GitHub സ്വയം പരിശോധിക്കുക",
+  "updates.daily": "ദിവസവും",
+  "updates.weekly": "ആഴ്ചതോറും",
+  "updates.on_launch": "ഓരോ തവണ തുറക്കുമ്പോഴും",
+  "updates.every_n_launches": "ഓരോ {count} തവണ തുറക്കുമ്പോഴും",
   "updates.download": "ഡൗൺലോഡ്",
   "whats_new.n_changes": {
     "one": "{count} മാറ്റം",

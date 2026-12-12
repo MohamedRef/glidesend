@@ -4750,12 +4750,16 @@ button.part-row:disabled {
   border-radius: 12px;
   background: var(--surface-container-high, var(--secondary-container));
 }
-.update-card .settings-entry {
+.update-schedule {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   border-top: 1px solid var(--outline-variant);
-  padding-block: 12px 0;
+  padding-top: 14px;
 }
-.update-card .settings-entry-control { width: auto; }
-.update-card .switch-box { background: transparent; width: auto; padding: 0; }
+.update-schedule span { flex: 1 1 190px; }
+.update-schedule select { flex: 1 1 205px; min-width: 0; max-width: 320px; border-radius: 14px; }
 .android-update .update-primary, .android-update .text-btn { min-height: 48px; }
 .android-update .update-changes summary { padding-block: 10px; }
 @media (max-width: 599px) {
@@ -4767,7 +4771,7 @@ button.part-row:disabled {
   .update-actions .text-btn { min-height: 44px; }
   .settings .android-update { border-radius: 26px; }
   .android-update .update-primary { border-radius: 28px; }
-  .settings-entry-control { width: min(42%, 150px); }
+  .update-schedule select { max-width: 100%; }
 }
 
 /* The walkthrough: the screen dimmed around one element, a card saying what it does, and the

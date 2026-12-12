@@ -638,7 +638,11 @@
   "update_dialog.the_new_version_is_not_signed": "La nouvelle version n’est pas signée comme celle-ci ; elle n’a donc pas été installée. Récupérez-la sur la page de téléchargement.",
   "update_dialog.the_system_installer_takes_it": "L’installateur du système prend le relais.",
   "update_dialog.the_update_did_not_work": "La mise à jour a échoué. Récupérez la nouvelle version sur la page de téléchargement.",
-  "updates.daily": "Rechercher des mises à jour sur GitHub chaque jour",
+  "updates.automatic": "Vérification automatique sur GitHub",
+  "updates.daily": "Chaque jour",
+  "updates.weekly": "Chaque semaine",
+  "updates.on_launch": "À chaque ouverture",
+  "updates.every_n_launches": "Toutes les {count} ouvertures",
   "updates.download": "Télécharger",
   "whats_new.n_changes": {
     "one": "{count} modification",

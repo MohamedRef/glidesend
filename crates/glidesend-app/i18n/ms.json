@@ -626,7 +626,11 @@
   "update_dialog.the_new_version_is_not_signed": "Versi baharu tidak ditandatangani seperti yang ini, jadi ia tidak dipasang. Dapatkan daripada halaman muat turun.",
   "update_dialog.the_system_installer_takes_it": "Pemasang sistem mengambil alih dari sini.",
   "update_dialog.the_update_did_not_work": "Kemas kini tidak berjaya. Dapatkan versi baharu daripada halaman muat turun.",
-  "updates.daily": "Semak kemas kini di GitHub setiap hari",
+  "updates.automatic": "Semak GitHub secara automatik",
+  "updates.daily": "Setiap hari",
+  "updates.weekly": "Setiap minggu",
+  "updates.on_launch": "Setiap kali dibuka",
+  "updates.every_n_launches": "Setiap {count} kali dibuka",
   "updates.download": "Muat turun",
   "whats_new.n_changes": {
     "one": "{count} perubahan",

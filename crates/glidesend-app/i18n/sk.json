@@ -644,7 +644,11 @@
   "update_dialog.the_new_version_is_not_signed": "Nová verzia nie je podpísaná rovnako ako táto, a preto sa nenainštalovala. Získajte ju na stránke na stiahnutie.",
   "update_dialog.the_system_installer_takes_it": "Ďalej to prevezme inštalátor systému.",
   "update_dialog.the_update_did_not_work": "Aktualizácia zlyhala. Novú verziu získate na stránke na stiahnutie.",
-  "updates.daily": "Denne kontrolovať aktualizácie na GitHube",
+  "updates.automatic": "Automatická kontrola na GitHube",
+  "updates.daily": "Denne",
+  "updates.weekly": "Týždenne",
+  "updates.on_launch": "Pri každom spustení",
+  "updates.every_n_launches": "Každé {count} spustenia",
   "updates.download": "Stiahnuť",
   "whats_new.n_changes": {
     "one": "{count} zmena",

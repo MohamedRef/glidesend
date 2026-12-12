@@ -663,7 +663,7 @@ pub struct AppState {
     /// once on the first start (pref `tour_seen`), and again from Settings › Other.
     pub tour: Option<usize>,
     /// These survive switching tabs. Dropping Settings must not stop the transfer.
-    pub daily_updates: bool,
+    pub update_schedule: crate::update::Schedule,
     pub update_cancel: Option<tokio::sync::oneshot::Sender<()>>,
     pub update: Option<crate::update::View>,
     /// Settings › Advanced shows the developer options (the extra logs); off unless the user
@@ -777,8 +777,7 @@ impl AppState {
             accent: UiAccent::Indigo,
             system_dark: None,
             opening: true,
-            daily_updates: crate::platform::load_pref(&config_dir, crate::update::DAILY_PREF).as_deref()
-                == Some("1"),
+            update_schedule: crate::update::Schedule::load(&config_dir),
             update_cancel: None,
             config_dir,
             own_name: self_info.alias.clone(),
