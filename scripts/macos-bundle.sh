@@ -125,7 +125,20 @@ trap 'rm -rf "$STAGE"' EXIT
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
-hdiutil create -quiet -volname "GlideSend" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
+# hdiutil can fail with "Resource busy" while the system still scans the new files (often on CI
+# runners); a later try works.
+for try in 1 2 3 4 5; do
+  if hdiutil create -quiet -volname "GlideSend" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"; then
+    break
+  fi
+  rm -f "$DMG"
+  if [[ "$try" == 5 ]]; then
+    echo "ERROR: hdiutil could not make the DMG" >&2
+    exit 1
+  fi
+  echo "hdiutil failed (try $try of 5); trying again..." >&2
+  sleep $((try * 5))
+done
 
 echo "App: $APP"
 echo "DMG: $DMG"
