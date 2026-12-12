@@ -38,23 +38,22 @@ Record the outcome of each build and runtime check against the selected release 
 
 ## F-Droid
 
-F-Droid reviews public source and builds the APK itself. The [Android build guide](ANDROID.md)
-and [candidate recipe](../packaging/fdroid/dev.glidesend.app.yml) describe the unsigned build.
-Fastlane supplies the listing text, images and release notes.
+F-Droid builds the APK from the tagged source and, when it matches the signed GitHub APK byte
+for byte, ships ours, signed with our key (see the [Android build guide](ANDROID.md#f-droid-packaging)
+and the [recipe](../packaging/fdroid/dev.glidesend.app.yml)). Fastlane supplies the listing
+text, images and release notes.
 
-1. Publish the public source and tag the approved release.
-2. Update the candidate metadata to the released version, using the tag and its Android version code.
-3. Run the F-Droid linter, scanner and test build against that tag.
-4. Open a packaging request or an fdroiddata merge request after checking the eligibility
-   criteria. The policy asks for three months of active public development unless an
-   exception applies.
-5. Explain the user-facing reasons to include GlideSend alongside other LocalSend-compatible
+1. Tag the release as usual. F-Droid's update check finds the tag and builds it.
+2. Before the first submission, and whenever the Android build changes, build the tag in another
+   folder and compare it with the release APK (see the build guide).
+3. First submission: add the recipe to `metadata/` in a fork of fdroiddata and open a merge
+   request; its CI runs `fdroid lint`, the scanner and the build.
+4. Explain the user-facing reasons to include GlideSend alongside other LocalSend-compatible
    apps. GlideSend offers an Android-hosted direct Wi-Fi link, chats for each device, and
    resumable GlideSend transfers.
 
-Start with F-Droid signing for the F-Droid channel unless the project establishes a reproducible
-build that supports using the upstream signing key. APKs signed by different keys do not update
-each other in place.
+If a later release stops matching, F-Droid skips that version until a release matches again.
+APKs signed by different keys do not update each other in place.
 
 [Inclusion policy](https://f-droid.org/docs/Inclusion_Policy/) ·
 [Submission guide](https://f-droid.org/docs/Submitting_to_F-Droid_Quick_Start_Guide/) ·

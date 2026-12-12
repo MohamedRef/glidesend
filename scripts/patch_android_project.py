@@ -62,6 +62,7 @@ PROGUARD_RULES = """
     public java.lang.String glideSendWakeLockMillis();
     public java.lang.String glideSendEarlierExits(java.lang.String);
     public java.lang.String glideSendInstallUpdate(java.lang.String);
+    public java.lang.String glideSendInstaller();
     public void updateGlideSendTransferNotice(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
     public void startGlideSendFastMode(java.lang.String, java.lang.String, java.lang.String);
     public void queryGlideSendFastMode();
@@ -371,12 +372,18 @@ def patch_gradle(app_dir: Path) -> None:
             raise RuntimeError(f"compileSdk not found in {gradle}")
         if int(found.group(1)) < MIN_COMPILE_SDK:
             text = text[: found.start()] + f"compileSdk = {MIN_COMPILE_SDK}" + text[found.end() :]
-        # dx always writes versionCode 1; Android installs a build over another only when its
-        # versionCode is not lower, and tells builds apart by it.
+        # Android installs a build over another only when its versionCode is not lower, and tells
+        # builds apart by it. android/gradle/app/build.gradle.kts holds the release's code too
+        # (scripts/release.sh moves it), where F-Droid's update check reads it; it must agree.
         name = re.search(r'versionName\s*=\s*"([^"]*)"', text)
         if name is None:
             raise RuntimeError(f"versionName not found in {gradle}")
         code = version_code(name.group(1))
+        written = re.search(r"versionCode\s*=\s*(\d+)", text)
+        if written is not None and int(written.group(1)) not in (1, code):
+            raise RuntimeError(
+                f"{gradle} has versionCode {written.group(1)}, but version {name.group(1)} needs {code}"
+            )
         text, count = re.subn(r"versionCode\s*=\s*\d+", f"versionCode = {code}", text, count=1)
         if count != 1:
             raise RuntimeError(f"versionCode not found in {gradle}")
@@ -724,6 +731,9 @@ def patch_main_activity(main_kt_path: Path) -> None:
     // Settings › Other › Updates: the downloaded APK to the system installer, if it is GlideSend
     // signed with this app's key.
     fun glideSendInstallUpdate(path: String): String = Updater.install(this, path)
+
+    // The app that installed GlideSend: Settings › Other › Updates is hidden when a store did.
+    fun glideSendInstaller(): String = Updater.installer(this)
 
     fun updateGlideSendTransferNotice(direction: String, title: String, text: String, details: String, permille: String, turnOff: String, exit: String, chat: String) {
         // "send" / "receive" while bytes move; "send-wait" / "receive-wait" otherwise.

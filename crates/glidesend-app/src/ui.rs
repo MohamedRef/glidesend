@@ -5670,14 +5670,16 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         {tr(lang, "settings_tab.show")}
                     }
                 }
-                SettingsEntry {
-                    label: tr(lang, "settings_tab.updates"),
-                    description: tr(lang, "settings_tab.asks_github_for_a_newer_version"),
-                    button {
-                        class: "text-btn",
-                        "data-update": "1",
-                        onclick: move |_| check_for_update(app_state),
-                        {tr(lang, "settings_tab.check_now")}
+                if crate::update::offered() {
+                    SettingsEntry {
+                        label: tr(lang, "settings_tab.updates"),
+                        description: tr(lang, "settings_tab.asks_github_for_a_newer_version"),
+                        button {
+                            class: "text-btn",
+                            "data-update": "1",
+                            onclick: move |_| check_for_update(app_state),
+                            {tr(lang, "settings_tab.check_now")}
+                        }
                     }
                 }
                 SettingsEntry { label: tr(lang, "settings_tab.walkthrough"),

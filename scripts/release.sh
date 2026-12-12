@@ -77,18 +77,22 @@ fi
 # The bundle scripts build with --locked, so Cargo.lock takes the workspace crates' new version
 # too (only theirs: --workspace leaves every dependency where it is).
 sed -i '' "/^\[workspace.package\]/,/^\[/ s/^version = \"$current\"/version = \"$version\"/" Cargo.toml
+# The Gradle project holds the versionCode too, where F-Droid's update check reads it.
+current_code="$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' android/gradle/app/build.gradle.kts)"
+sed -i '' "s/^\( *versionCode = \)$current_code\$/\1$code/" android/gradle/app/build.gradle.kts
 cargo update --workspace --offline --quiet
 restore_version() {
   sed -i '' "/^\[workspace.package\]/,/^\[/ s/^version = \"$version\"/version = \"$current\"/" Cargo.toml
+  sed -i '' "s/^\( *versionCode = \)$code\$/\1$current_code/" android/gradle/app/build.gradle.kts
   cargo update --workspace --offline --quiet || true
-  echo "Build failed: Cargo.toml and Cargo.lock are back at $current" >&2
+  echo "Build failed: Cargo.toml, Cargo.lock and the Gradle project are back at $current" >&2
 }
 trap restore_version ERR
 echo "=== GlideSend $current -> $version ==="
 if [[ "$build" == 0 ]]; then
   trap - ERR
-  echo "Cargo.toml and Cargo.lock are at $version. Commit them through a pull request; once it is"
-  echo "merged, tag the commit v$version and push the tag: GitHub builds, signs and publishes it."
+  echo "Cargo.toml, Cargo.lock and the Gradle project are at $version. Commit them through a pull"
+  echo "request; once it is merged, tag the commit v$version and push the tag: GitHub builds, signs and publishes it."
   exit 0
 fi
 
