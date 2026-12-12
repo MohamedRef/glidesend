@@ -303,7 +303,7 @@ async fn a_part_cut_off_midway_is_sent_again() {
     std::fs::write(src.join("cut.bin"), &data).unwrap();
     let queued = vec![QueuedFile::new(FileSource::from_path(src.join("cut.bin")).await.unwrap())];
 
-    let client = GlideSendClient::new(TransferTuningConfig::default(), None).unwrap();
+    let client = GlideSendClient::with_http(TransferTuningConfig::default(), None).unwrap();
     let (progress_tx, mut progress_rx) = tokio::sync::mpsc::unbounded_channel();
     let target = PeerDevice {
         alias: "receiver".into(),
@@ -424,7 +424,7 @@ async fn parts_use_as_many_connections_as_asked() {
         if let Some(n) = asked {
             tuning.parallel_files = n;
         }
-        let client = GlideSendClient::new(tuning, None).unwrap();
+        let client = GlideSendClient::with_http(tuning, None).unwrap();
         let target = PeerDevice {
             alias: "receiver".into(),
             version: PROTOCOL_VERSION.into(),

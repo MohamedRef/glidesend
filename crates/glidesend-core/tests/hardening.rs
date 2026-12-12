@@ -168,7 +168,7 @@ async fn checksum_mode_transfer_is_intact() {
         checksum_mode: glidesend_core::model::ChecksumMode::VerifyIntegrity,
         ..TransferTuningConfig::default()
     };
-    let client = GlideSendClient::new(tuning, None).unwrap();
+    let client = GlideSendClient::with_http(tuning, None).unwrap();
     client
         .send_files(
             &reg("me", 1, ProtocolType::Http, "me"),
@@ -217,7 +217,7 @@ async fn client_reports_insufficient_storage() {
         return; // filesystem cannot hold an 8 TiB sparse file; nothing to test here
     }
     let qf = QueuedFile::new(FileSource::from_path(sparse).await.unwrap());
-    let client = GlideSendClient::new(TransferTuningConfig::default(), None).unwrap();
+    let client = GlideSendClient::with_http(TransferTuningConfig::default(), None).unwrap();
     let res = client
         .send_files(
             &reg("me", 1, ProtocolType::Http, "me"),
@@ -285,7 +285,7 @@ async fn a_request_that_does_not_fit_is_asked_and_can_be_cut_down() {
         }
     });
 
-    let client = GlideSendClient::new(TransferTuningConfig::default(), None).unwrap();
+    let client = GlideSendClient::with_http(TransferTuningConfig::default(), None).unwrap();
     let files = vec![
         QueuedFile::new(FileSource::from_path(huge).await.unwrap()),
         QueuedFile::new(FileSource::from_path(src.join("small.txt")).await.unwrap()),
@@ -333,13 +333,34 @@ async fn per_ip_connection_limit_is_enforced() {
     assert!(ok.unwrap().status().is_success());
 }
 
-/// `probe` finds both HTTPS and plain-HTTP devices and reports their fingerprint.
+/// Keep query encoding intact alongside the resume flag, session ID, file ID and token.
+#[tokio::test]
+async fn encrypted_transfer_preserves_pin_and_upload_queries() {
+    let dest = tmpdir("encrypted_query");
+    let pin = "1+2 &3=%4";
+    let (_server, port, _) = start(dest.clone(), Some(pin), ProtocolType::Https).await;
+    let identity = generate_tls_identity("sender").unwrap();
+    let sender = reg("sender", 1, ProtocolType::Https, &identity.fingerprint);
+    let client = GlideSendClient::new(TransferTuningConfig::default(), Some(identity)).unwrap();
+    let peer = client.probe(Ipv4Addr::LOCALHOST.into(), port, Duration::from_secs(2)).await.unwrap();
+    let file = tmpdir("query_src").join("sample.txt");
+    std::fs::write(&file, b"encrypted query round trip").unwrap();
+    let files = vec![QueuedFile::new(FileSource::from_path(file).await.unwrap())];
+    client
+        .send_files(&sender, &peer, files, Some(pin), Arc::new(AtomicBool::new(false)), None)
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(dest.join("sample.txt")).unwrap(), b"encrypted query round trip");
+}
+
+/// HTTPS discovery still works. Only explicitly opted-in clients find HTTP devices.
 #[tokio::test]
 async fn probe_finds_https_and_http_devices() {
     let (_a, https_port, https_fp) = start(tmpdir("probe_s"), None, ProtocolType::Https).await;
     let (_b, http_port, _) = start(tmpdir("probe_h"), None, ProtocolType::Http).await;
     let me = generate_tls_identity("me").unwrap();
-    let client = GlideSendClient::new(TransferTuningConfig::default(), Some(me)).unwrap();
+    let info = reg("me", 1, ProtocolType::Https, &me.fingerprint);
+    let client = GlideSendClient::new(TransferTuningConfig::default(), Some(me.clone())).unwrap();
     let local = IpAddr::V4(Ipv4Addr::LOCALHOST);
 
     let s = client.probe(local, https_port, Duration::from_secs(2)).await.expect("https device");
@@ -347,7 +368,17 @@ async fn probe_finds_https_and_http_devices() {
     assert_eq!(s.fingerprint, https_fp);
     assert_eq!(s.port, https_port);
 
-    let h = client.probe(local, http_port, Duration::from_secs(2)).await.expect("http device");
+    let timeout = Duration::from_secs(2);
+    assert!(client.register_with(&s, &info, timeout).await);
+    assert!(client.probe(local, http_port, timeout).await.is_none());
+    assert!(GlideSendClient::new(TransferTuningConfig::default(), None).is_err());
+
+    let legacy = GlideSendClient::with_http(TransferTuningConfig::default(), Some(me)).unwrap();
+    let h = legacy.probe(local, http_port, timeout).await.expect("http device");
+    // A cached address must not bypass the discovery policy for register, upload or cancel.
+    assert!(client.http_for(&h).is_err());
+    assert!(!client.register_with(&h, &info, timeout).await);
+    assert!(legacy.register_with(&h, &info, timeout).await);
     assert_eq!(h.protocol, ProtocolType::Http);
 
     assert!(client.probe(local, free_port(), Duration::from_millis(500)).await.is_none());
@@ -735,7 +766,7 @@ async fn receiver_can_take_some_of_the_files() {
     });
 
     let (progress_tx, mut progress) = tokio::sync::mpsc::unbounded_channel();
-    let client = GlideSendClient::new(TransferTuningConfig::default(), None).unwrap();
+    let client = GlideSendClient::with_http(TransferTuningConfig::default(), None).unwrap();
     tokio::time::timeout(
         Duration::from_secs(10),
         client.send_files(

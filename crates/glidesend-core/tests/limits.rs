@@ -182,7 +182,7 @@ async fn send(
     tuning: TransferTuningConfig,
     cancel: Arc<AtomicBool>,
 ) -> (Result<(), GlideSendError>, Duration) {
-    let client = GlideSendClient::new(tuning, None).unwrap();
+    let client = GlideSendClient::with_http(tuning, None).unwrap();
     let started = Instant::now();
     let result = tokio::time::timeout(
         Duration::from_secs(20),

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.3 (2026-12-12)
+
+### Fixed
+
+- **Encrypted transfers.** GlideSend no longer retries over HTTP when a secure connection fails.
+  If a device no longer appears, turn on encryption on that device.
+- **Device discovery.** GlideSend limits each device description to 64 KiB to keep memory use
+  in check when several devices answer together. This limit does not apply to files.
+- **Android network settings.** Only the app's own local WebView address can use HTTP.
+  Update checks and downloads require HTTPS on all platforms.
+
 ## 1.0.2 (2026-12-12)
 
 ### Added

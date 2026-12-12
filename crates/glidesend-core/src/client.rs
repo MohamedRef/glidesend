@@ -89,30 +89,37 @@ async fn cancelled(flag: &AtomicBool) {
 /// Devices whose pinned HTTPS client is kept for reuse.
 const MAX_PINNED_CLIENTS: usize = 64;
 
+/// A device description is normally a few hundred bytes. Bound each concurrent probe
+/// independently of the much larger per-file response to prepare-upload.
+const MAX_INFO_BYTES: usize = 64 * 1024;
 /// Longest answer to prepare-upload read; a real one is a few KiB per hundred files.
 const MAX_ANSWER_BYTES: usize = 4 * 1024 * 1024;
 /// How long the body of an answer may take once its head has come.
 const ANSWER_BODY_WAIT: Duration = Duration::from_secs(30);
 
-/// Reads the JSON body of `resp`: at most [`MAX_ANSWER_BYTES`], within [`ANSWER_BODY_WAIT`],
-/// and no longer than until the user cancels.
-async fn read_answer<T: serde::de::DeserializeOwned>(
+/// Check the actual chunks before growing the buffer, even without a Content-Length.
+async fn read_json<T: serde::de::DeserializeOwned>(
     mut resp: reqwest::Response,
+    limit: usize,
+) -> Result<T, GlideSendError> {
+    let mut body = Vec::new();
+    while let Some(chunk) = resp.chunk().await? {
+        if chunk.len() > limit - body.len() {
+            return Err(GlideSendError::Protocol("the receiver's answer is too long".into()));
+        }
+        body.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&body)
+        .map_err(|err| GlideSendError::Protocol(format!("the receiver's answer cannot be read: {err}")))
+}
+
+/// Limit the prepare-upload response and stop immediately if cancelled.
+async fn read_answer<T: serde::de::DeserializeOwned>(
+    resp: reqwest::Response,
     cancel_flag: &AtomicBool,
 ) -> Result<T, GlideSendError> {
-    let read = async {
-        let mut body = Vec::new();
-        while let Some(chunk) = resp.chunk().await? {
-            body.extend_from_slice(&chunk);
-            if body.len() > MAX_ANSWER_BYTES {
-                return Err(GlideSendError::Protocol("the receiver's answer is too long".into()));
-            }
-        }
-        serde_json::from_slice(&body)
-            .map_err(|err| GlideSendError::Protocol(format!("the receiver's answer cannot be read: {err}")))
-    };
     tokio::select! {
-        answer = read => answer,
+        answer = read_json(resp, MAX_ANSWER_BYTES) => answer,
         () = cancelled(cancel_flag) => Err(GlideSendError::Cancelled),
         () = tokio::time::sleep(ANSWER_BODY_WAIT) => Err(GlideSendError::Stalled(ANSWER_BODY_WAIT)),
     }
@@ -198,7 +205,7 @@ pub enum UploadProgressEvent {
 
 #[derive(Clone)]
 pub struct GlideSendClient {
-    plain_http: Client,
+    plain_http: Option<Client>,
     identity: Option<TlsIdentity>,
     pinned_cache: Arc<Mutex<HashMap<String, Client>>>,
     /// Unpinned mTLS client shared by discovery probes (built on first use).
@@ -207,22 +214,46 @@ pub struct GlideSendClient {
 }
 
 impl GlideSendClient {
+    /// The app requires TLS even if its identity could not be loaded.
     pub fn new(tuning: TransferTuningConfig, identity: Option<TlsIdentity>) -> Result<Self, GlideSendError> {
-        ensure_rustls_crypto_provider();
-        let plain_http = Client::builder()
-            .no_proxy()
-            .redirect(Policy::none())
-            .tcp_nodelay(tuning.tcp_nodelay)
-            .connect_timeout(Duration::from_secs(10))
-            .build()?;
+        let identity =
+            identity.ok_or_else(|| GlideSendError::Protocol("HTTPS requires a client TlsIdentity".into()))?;
+        Ok(Self::init(tuning, Some(identity)))
+    }
 
-        Ok(Self {
-            plain_http,
+    /// Explicit opt-in for the CLI's --no-https mode and HTTP protocol tests.
+    pub fn with_http(
+        tuning: TransferTuningConfig,
+        identity: Option<TlsIdentity>,
+    ) -> Result<Self, GlideSendError> {
+        let mut client = Self::init(tuning, identity);
+        client.plain_http = Some(
+            Client::builder()
+                .no_proxy()
+                .redirect(Policy::none())
+                .tcp_nodelay(client.tuning.tcp_nodelay)
+                .connect_timeout(Duration::from_secs(10))
+                .build()?,
+        );
+        Ok(client)
+    }
+
+    fn init(tuning: TransferTuningConfig, identity: Option<TlsIdentity>) -> Self {
+        ensure_rustls_crypto_provider();
+        Self {
+            plain_http: None,
             identity,
             pinned_cache: Arc::new(Mutex::new(HashMap::new())),
             probe_https: Arc::new(Mutex::new(None)),
             tuning,
-        })
+        }
+    }
+
+    pub(crate) fn allows(&self, protocol: ProtocolType) -> bool {
+        match protocol {
+            ProtocolType::Https => self.identity.is_some(),
+            ProtocolType::Http => self.plain_http.is_some(),
+        }
     }
 
     /// Returns an HTTP/1.1 `reqwest::Client` configured for `peer`:
@@ -230,7 +261,10 @@ impl GlideSendClient {
     /// - In HTTPS mode: mTLS client presenting our `TlsIdentity` and pinning `peer.fingerprint`.
     pub fn http_for(&self, peer: &PeerDevice) -> Result<Client, GlideSendError> {
         if peer.protocol == ProtocolType::Http {
-            return Ok(self.plain_http.clone());
+            return self
+                .plain_http
+                .clone()
+                .ok_or_else(|| GlideSendError::Protocol("This device requires HTTPS".into()));
         }
 
         let id = self.identity.as_ref().ok_or_else(|| {
@@ -274,12 +308,13 @@ impl GlideSendClient {
             .redirect(Policy::none())
             .tcp_nodelay(self.tuning.tcp_nodelay)
             .connect_timeout(Duration::from_secs(10))
+            .https_only(true)
             .use_preconfigured_tls(tls_cfg)
             .build()?;
         Ok(client)
     }
 
-    /// Asks `ip:port` for its LocalSend `/info` (HTTPS first, then plain HTTP) and returns the
+    /// Asks `ip:port` for its LocalSend `/info` (HTTP only when opted in) and returns the
     /// device if one answers within `timeout`. Used by the subnet scan when multicast is blocked.
     ///
     /// A device found over HTTPS is asked once more over a connection pinned to the
@@ -296,6 +331,10 @@ impl GlideSendClient {
             match https.get(format!("https://{host}:{port}{path}")).timeout(timeout).send().await {
                 Ok(resp) => {
                     let peer = Self::peer_from_info(resp, ip, port, ProtocolType::Https).await?;
+                    // Without a fingerprint the second request would also be unpinned.
+                    if peer.fingerprint.trim().is_empty() {
+                        return None;
+                    }
                     let pinned = self.http_for(&peer).ok()?;
                     let proof =
                         pinned.get(format!("https://{host}:{port}{path}")).timeout(timeout).send().await;
@@ -303,13 +342,18 @@ impl GlideSendClient {
                 }
                 // No host there at all: don't wait a second time for plain HTTP.
                 Err(e) if e.is_timeout() => return None,
-                // Refused, or listening without TLS (reqwest reports both as connect errors):
-                // a refused port fails again instantly, so just try plain HTTP.
+                // Only an explicitly HTTP-enabled client may retry without TLS.
                 Err(_) => {}
             }
         }
-        let resp =
-            self.plain_http.get(format!("http://{host}:{port}{path}")).timeout(timeout).send().await.ok()?;
+        let resp = self
+            .plain_http
+            .as_ref()?
+            .get(format!("http://{host}:{port}{path}"))
+            .timeout(timeout)
+            .send()
+            .await
+            .ok()?;
         Self::peer_from_info(resp, ip, port, ProtocolType::Http).await
     }
 
@@ -349,7 +393,7 @@ impl GlideSendClient {
         if !resp.status().is_success() {
             return None;
         }
-        let info: InfoResponseDto = resp.json().await.ok()?;
+        let info: InfoResponseDto = read_json(resp, MAX_INFO_BYTES).await.ok()?;
         Some(PeerDevice {
             alias: crate::model::shown_alias(&info.alias),
             version: info.version,
@@ -381,7 +425,7 @@ impl GlideSendClient {
         if !resp.status().is_success() {
             return Err(GlideSendError::Protocol(format!("GET /info failed with HTTP {}", resp.status())));
         }
-        let info: InfoResponseDto = resp.json().await?;
+        let info: InfoResponseDto = read_json(resp, MAX_INFO_BYTES).await?;
         let presented_fp = observed_slot
             .lock()
             .ok()
@@ -956,4 +1000,28 @@ async fn upload_single_file_with_retry(
     }
 
     Err(GlideSendError::ChecksumMismatch)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn info_limit_accepts_the_boundary_and_counts_chunks_without_a_length() {
+        for extra in [0, 1] {
+            let chunks = [
+                Ok::<_, std::io::Error>(vec![b' '; MAX_INFO_BYTES - 2]),
+                Ok(vec![b' '; extra]),
+                Ok(b"42".to_vec()),
+            ];
+            let body = reqwest::Body::wrap_stream(futures_util::stream::iter(chunks));
+            let resp = axum::http::Response::new(body).into();
+            let result = read_json::<u32>(resp, MAX_INFO_BYTES).await;
+            if extra == 0 {
+                assert_eq!(result.unwrap(), 42);
+            } else {
+                assert!(matches!(result, Err(GlideSendError::Protocol(_))));
+            }
+        }
+    }
 }

@@ -150,6 +150,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         download: false,
     };
 
+    let make_client = if cli.no_https { GlideSendClient::with_http } else { GlideSendClient::new };
     match cli.command {
         Commands::Receive { output_dir, pin, receive_link } => {
             // Without a Downloads folder on record (Linux without xdg-user-dirs): the home one.
@@ -158,7 +159,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .or_else(|| dirs::home_dir().map(|home| home.join("Downloads")))
                 .unwrap_or_else(|| PathBuf::from("./downloads"));
             let tuning = TransferTuningConfig::default();
-            let client = GlideSendClient::new(tuning.clone(), Some(identity.clone()))?;
+            let client = make_client(tuning.clone(), Some(identity.clone()))?;
             let (srv_tx, mut srv_rx) = mpsc::unbounded_channel();
             let (disc_tx, mut disc_rx) = mpsc::unbounded_channel();
 
@@ -237,7 +238,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             if verify_checksum {
                 tuning.checksum_mode = ChecksumMode::VerifyIntegrity;
             }
-            let client = GlideSendClient::new(tuning, Some(identity))?;
+            let client = make_client(tuning, Some(identity))?;
             let mut queued = Vec::new();
             for input_path in files {
                 // Name the path in the error; a bare "No such file or directory" does not say which.
@@ -352,7 +353,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         Commands::Discover { seconds } => {
-            let client = GlideSendClient::new(TransferTuningConfig::default(), Some(identity))?;
+            let client = make_client(TransferTuningConfig::default(), Some(identity))?;
             let (disc_tx, mut disc_rx) = mpsc::unbounded_channel();
             let disc = DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, self_info)?;
             tokio::spawn(async move {

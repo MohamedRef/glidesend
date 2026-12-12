@@ -197,6 +197,9 @@ impl DiscoveryService {
                     if pkt.fingerprint.eq_ignore_ascii_case(&self.self_info.fingerprint) {
                         continue;
                     }
+                    if !client.allows(pkt.protocol) {
+                        continue;
+                    }
                     let should_reply = pkt.wants_answer()
                         && self.announcing
                         && answer_due(&mut answered, &answering, src_addr.ip(), std::time::Instant::now());
