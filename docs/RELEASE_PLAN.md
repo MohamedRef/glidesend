@@ -43,7 +43,7 @@ for byte, ships ours, signed with our key (see the [Android build guide](ANDROID
 and the [recipe](../packaging/fdroid/dev.glidesend.app.yml)). Fastlane supplies the listing
 text, images and release notes.
 
-1. Tag the release as usual. F-Droid's update check finds the tag and builds it.
+1. Release as usual. F-Droid's update check finds the tag and builds it.
 2. Before the first submission, and whenever the Android build changes, build the tag in another
    folder and compare it with the release APK (see the build guide).
 3. First submission: add the recipe to `metadata/` in a fork of fdroiddata and open a merge
@@ -61,23 +61,26 @@ APKs signed by different keys do not update each other in place.
 
 ## Publishing a release
 
-GitHub builds, signs and publishes every release from its version tag (`.github/workflows/release.yml`).
-Nothing is built on a maintainer's computer.
+GitHub builds, signs and publishes every release (`.github/workflows/release.yml`). Nothing is
+built on a maintainer's computer, and nobody pushes a tag: the release creates `vX.Y.Z` itself.
 
 1. Write the version's entry in `CHANGELOG.md`, and its What's new in
    `fastlane/metadata/android/{en-US,en-IN,ar}/changelogs/<versionCode>.txt`.
 2. Run `scripts/release.sh patch|minor|major`. It moves the version in `Cargo.toml` and
-   `Cargo.lock`. Merge that through a pull request.
-3. Tag the merged commit and push the tag: `git tag -a vX.Y.Z -m "Version X.Y.Z"`, then
-   `git push origin vX.Y.Z`. The run builds 15 packages:
+   `Cargo.lock` (and the versionCode in the Gradle project). Merge that through a pull request
+   titled `chore(release): X.Y.Z`.
+3. The squashed `chore(release): …` commit on main starts the release run. (Pushing a tag
+   `vX.Y.Z`, or running the workflow by hand with "publish" on, does the same.) It builds 15
+   packages:
    - signed APKs for 64- and 32-bit ARM;
    - Mac apps for Apple silicon and Intel, signed with the GlideSend certificate;
    - Windows ZIPs for x64, ARM64 and x86;
    - Linux `.deb`, `.rpm`, AppImage and tarball for x86-64 and ARM64.
 
    It then signs `SHA256SUMS` and each Linux package with the GlideSend release key (OpenPGP),
-   and publishes the release with notes from `scripts/release-notes.py`. The tag must match
-   the version in `Cargo.toml`, or the run stops.
+   and publishes the release with notes from `scripts/release-notes.py`, creating the tag
+   `vX.Y.Z` on that commit. A pushed tag must match the version in `Cargo.toml`, or the run
+   stops; a version that already has a release is not published again.
 
 **Dry run.** Starting the workflow by hand (Actions › GlideSend CI › Run workflow) does all of
 the above except publishing. It keeps the signed files and the notes as the `release-dry-run`
