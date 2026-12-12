@@ -432,6 +432,9 @@ fn App() -> Element {
             srv_tx,
         );
         server.update_quick_save_from(accept_favorites).await;
+        if app_state.peek().receive_link {
+            server.set_receive_link(true);
+        }
         app_state.write().server_handle = Some(server.clone());
 
         // Receiving (the server and discovery) follows the Receive switch.
@@ -1356,6 +1359,8 @@ fn bootstrap_initial_state() -> AppState {
     // Off until the user turns it on: a device nobody is sending to need not listen, announce or
     // keep the Wi-Fi passing multicast.
     state.receiving = load_pref(&state.config_dir, "receive").as_deref() == Some("on");
+    state.receive_pin = load_pref(&state.config_dir, "receive_pin").filter(|pin| !pin.trim().is_empty());
+    state.receive_link = load_pref(&state.config_dir, "receive_link").as_deref() == Some("on");
     match load_pref(&state.config_dir, "checksums").as_deref() {
         Some("on") => state.tuning.checksum_mode = glidesend_core::ChecksumMode::VerifyIntegrity,
         Some("off") => state.tuning.checksum_mode = glidesend_core::ChecksumMode::Disabled,

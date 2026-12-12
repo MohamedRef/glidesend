@@ -5046,6 +5046,7 @@ fn set_receive_link(mut app_state: Signal<AppState>, on: bool) {
     let server = {
         let mut st = app_state.write();
         st.receive_link = on;
+        save_pref(&st.config_dir, "receive_link", if on { "on" } else { "off" });
         st.server_handle.clone()
     };
     if let Some(server) = server {
@@ -5361,7 +5362,13 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         },
                         option { value: "system", selected: lang_choice == LangChoice::System, {tr(lang, "settings_tab.system")} }
                         for locale in &crate::locale::LANGUAGES {
-                            option { key: "{locale.tag}", value: locale.tag, {locale.name} }
+                            option {
+                                key: "{locale.tag}",
+                                value: locale.tag,
+                                // Without it the list shows its first entry (System) each time Settings opens.
+                                selected: lang_choice.as_str() == locale.tag,
+                                {locale.name}
+                            }
                         }
                     }
                 }
@@ -5477,6 +5484,7 @@ fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                             let srv = {
                                 let mut s = app_state.write();
                                 s.receive_pin = opt.clone();
+                                save_pref(&s.config_dir, "receive_pin", opt.as_deref().unwrap_or(""));
                                 s.server_handle.clone()
                             };
                             if let Some(server) = srv {
