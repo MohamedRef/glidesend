@@ -11,7 +11,8 @@ AutoName: GlideSend
 
 RepoType: git
 Repo: https://github.com/MohamedRef/glidesend.git
-Binaries: https://github.com/MohamedRef/glidesend/releases/download/v%v/GlideSend-%v-android-arm64v8.apk
+Binaries: 
+  https://github.com/MohamedRef/glidesend/releases/download/v%v/GlideSend-%v-android-arm64v8.apk
 
 Builds:
   - versionName: 1.0.2
@@ -19,7 +20,7 @@ Builds:
     commit: v1.0.2
     sudo:
       - apt-get update
-      - apt-get install -y openjdk-21-jdk-headless
+      - apt-get install -y build-essential openjdk-21-jdk-headless
     output: target/android/app/build/outputs/apk/release/app-release-unsigned.apk
     srclibs:
       - rustup@1.29.3
@@ -40,7 +41,7 @@ AllowedAPKSigningKeys: 9eff1546c4d4579555f1a24a824869e9dff9fcbd8d139a448565a561b
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v\d+\.\d+\.\d+$
-UpdateCheckData: android/gradle/app/build.gradle.kts|versionCode = (\d+)|Cargo.toml|^version
+UpdateCheckData: android/gradle/app/build.gradle.kts|versionCode = (\d+)|Cargo.toml|(?m)^version
   = "(\d+\.\d+\.\d+)"
 CurrentVersion: 1.0.2
 CurrentVersionCode: 10002
