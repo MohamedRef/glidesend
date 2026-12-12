@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The update window shows only what changed.** The list of files to download, which the app
+  picks itself, is left out. Release notes are now plain text, one line per point, so they read
+  the same in the app and on GitHub.
+
 ## 1.0.1 (2026-12-12)
 
 ### Fixed

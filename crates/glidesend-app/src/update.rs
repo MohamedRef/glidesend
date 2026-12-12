@@ -43,7 +43,7 @@ const WAIT_FOR: &str = "GLIDESEND_WAIT_FOR";
 pub struct Release {
     /// "1.0.0".
     pub version: String,
-    /// The release notes, as written on GitHub.
+    /// What changed, from the release notes on GitHub (see `whats_new`).
     pub notes: String,
     /// The release's page.
     pub page: String,
@@ -257,7 +257,7 @@ fn release_for(json: &serde_json::Value, install: &Install, arch: &str) -> Optio
     });
     Some(Release {
         version: tag.trim_start_matches('v').to_string(),
-        notes: json.get("body").and_then(|b| b.as_str()).unwrap_or_default().trim().to_string(),
+        notes: whats_new(json.get("body").and_then(|b| b.as_str()).unwrap_or_default()),
         page: json.get("html_url").and_then(|u| u.as_str()).unwrap_or(RELEASE_PAGE).to_string(),
         file,
     })
@@ -682,6 +682,20 @@ fn still_running(_pid: u32) -> bool {
     false
 }
 
+/// The part of a release's notes that says what changed. The notes go on with which file to
+/// download and how to check it (scripts/release-notes.py), from a line "Which file": the app
+/// picks and checks its file itself, so that part is left out.
+fn whats_new(body: &str) -> String {
+    let mut kept = Vec::new();
+    for line in body.lines() {
+        if line.trim().trim_start_matches('#').trim() == "Which file" {
+            break;
+        }
+        kept.push(line);
+    }
+    kept.join("\n").trim().to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -779,5 +793,14 @@ mod tests {
         };
         let dir = std::env::temp_dir().join(format!("gs_update_dl_{}", std::process::id()));
         assert_eq!(download(&file, &dir, |_| true).await, Err(Failure::Damaged));
+    }
+
+    /// The update window shows what changed, not the list of files that follows it.
+    #[test]
+    fn the_notes_stop_before_the_list_of_files() {
+        let body = "Fixed\r\n• One\r\n\r\nWhich file\r\n• Android: GlideSend.apk\r\n";
+        assert_eq!(whats_new(body), "Fixed\n• One");
+        assert_eq!(whats_new("### Fixed\n- One\n\n## Which file\n| a | b |"), "### Fixed\n- One");
+        assert_eq!(whats_new("  • Only this\n"), "• Only this");
     }
 }
