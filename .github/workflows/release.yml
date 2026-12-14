@@ -280,7 +280,8 @@ jobs:
           scripts/sign-release.sh release
           rm -rf "$GLIDESEND_GPG_HOME"
       - name: Write the release notes
-        run: python3 scripts/release-notes.py "$VERSION" > "$RUNNER_TEMP/notes.md"
+        # --check-files: every gathered file has a cell in the download table and every cell a file.
+        run: python3 scripts/release-notes.py "$VERSION" --check-files release > "$RUNNER_TEMP/notes.md"
       - name: Publish the release
         if: env.PUBLISH == 'true'
         env:
