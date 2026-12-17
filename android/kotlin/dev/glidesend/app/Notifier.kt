@@ -106,17 +106,25 @@ object Notifier {
      * Each notification has its own (`id`).
      */
     fun openChatIntent(context: Context, id: Int, peer: String): PendingIntent? {
-        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
-        val open = Intent(ACTION_OPEN_CHAT)
-            .setComponent(launch.component)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(EXTRA_CHAT, peer)
+        val open = openChat(context, peer) ?: return null
         return PendingIntent.getActivity(
             context,
             id,
             open,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+    }
+
+    /**
+     * The intent that opens GlideSend on the chat with `peer`, through the launcher entry in the
+     * app's color (also for the share sheet's and the launcher's device shortcuts).
+     */
+    fun openChat(context: Context, peer: String): Intent? {
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
+        return Intent(ACTION_OPEN_CHAT)
+            .setComponent(launch.component)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(EXTRA_CHAT, peer)
     }
 
     /** Decline and Accept for the request in `answer` ("<request>\n<accept>\n<decline>"). */

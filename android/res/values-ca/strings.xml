@@ -4,4 +4,5 @@
     <string name="received_channel_description">"Sol·licituds, fitxers i textos que arriben mentre GlideSend és en segon pla"</string>
     <string name="quiet_channel">"Rebuts en silenci"</string>
     <string name="quiet_channel_description">"Mostra els elements rebuts sense so ni finestra emergent"</string>
+    <string name="tile_receive">Recepció</string>
 </resources>

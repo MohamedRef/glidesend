@@ -271,6 +271,10 @@ pub fn search_snippet(words: &str, wanted: &str) -> Option<String> {
     Some(snippet)
 }
 
+/// How many devices Android's share sheet is offered ([`AppState::share_targets`]): it shows
+/// about four of an app's in its top row.
+pub const SHARE_TARGETS: usize = 4;
+
 /// One send or receive: a message in the chat with the other device.
 pub struct Transfer {
     pub id: u64,
@@ -1085,6 +1089,42 @@ impl AppState {
         }
         hits.truncate(SEARCH_HITS);
         hits
+    }
+
+    /// The devices offered in Android's share sheet and on the held app icon, key and name, at
+    /// most [`SHARE_TARGETS`]: the pinned chats as pinned, then the chats with the newest
+    /// messages, then the other favorites by name. Only devices this one knows how to reach.
+    pub fn share_targets(&self) -> Vec<(String, String)> {
+        let mut latest: HashMap<&str, u64> = HashMap::new();
+        for t in &self.transfers {
+            let at = latest.entry(t.peer.as_str()).or_insert(0);
+            *at = (*at).max(t.created);
+        }
+        let mut chats: Vec<(&str, u64)> = latest.into_iter().collect();
+        chats.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+        let mut favorites: Vec<(&str, &str)> =
+            self.favorites.iter().map(|(k, d)| (k.as_str(), d.alias.as_str())).collect();
+        favorites.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then_with(|| a.0.cmp(b.0)));
+
+        let order = self
+            .pinned
+            .iter()
+            .map(String::as_str)
+            .chain(chats.into_iter().map(|(k, _)| k))
+            .chain(favorites.into_iter().map(|(k, _)| k));
+        let mut targets: Vec<(String, String)> = Vec::new();
+        for key in order {
+            if targets.len() == SHARE_TARGETS {
+                break;
+            }
+            if key.is_empty() || targets.iter().any(|(k, _)| k == key) {
+                continue;
+            }
+            if let Some(device) = self.device(key).or_else(|| self.favorites.get(key)) {
+                targets.push((key.to_string(), device.alias.clone()));
+            }
+        }
+        targets
     }
 
     /// Says `msg` at the bottom of the window, about the chat with `peer`: a tap opens that chat.
@@ -2428,6 +2468,47 @@ mod tests {
         assert!(snippet.contains("the key word"));
         assert!(snippet.chars().count() < 100);
         assert_eq!(super::search_snippet("line one\nline two", "two").as_deref(), Some("line one line two"));
+    }
+
+    /// The share sheet offers the pinned chats first, then the newest chats, then the other
+    /// favorites, each once, at most four, and only devices that can be reached.
+    #[test]
+    fn share_sheet_devices_are_pinned_then_newest_then_favorites() {
+        use super::{TransferDirection, TransferStatus, SHARE_TARGETS};
+        let mut st = fresh_state();
+        assert!(st.share_targets().is_empty());
+        for (name, key, ip) in [
+            ("Phone", "aa", 10),
+            ("Laptop", "bb", 11),
+            ("Tablet", "cc", 12),
+            ("Desk", "dd", 13),
+            ("TV", "ee", 14),
+        ] {
+            st.found(device(name, key, ip));
+        }
+        let chat = |st: &mut AppState, key: &str, at: u64| {
+            let id =
+                st.add_transfer(TransferDirection::Sending, key.into(), Vec::new(), TransferStatus::Done);
+            st.transfer_mut(id).unwrap().created = at;
+        };
+        chat(&mut st, "aa", 100);
+        chat(&mut st, "bb", 300);
+        chat(&mut st, "aa", 200);
+        // A chat with a device this one cannot reach is left out.
+        chat(&mut st, "gone", 400);
+        assert!(st.toggle_favorite("ee"));
+        assert!(st.toggle_favorite("dd"));
+        st.pinned = vec!["cc".into(), "missing".into()];
+
+        let keys: Vec<String> = st.share_targets().into_iter().map(|(k, _)| k).collect();
+        assert_eq!(keys, ["cc", "bb", "aa", "dd"]);
+        assert_eq!(keys.len(), SHARE_TARGETS);
+        assert_eq!(st.share_targets()[0].1, "Tablet");
+
+        // Pinning a chat that is also among the newest does not offer it twice.
+        st.pinned = vec!["aa".into()];
+        let keys: Vec<String> = st.share_targets().into_iter().map(|(k, _)| k).collect();
+        assert_eq!(keys, ["aa", "bb", "dd", "ee"]);
     }
 
     #[test]

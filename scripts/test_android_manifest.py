@@ -46,6 +46,30 @@ class AndroidManifestTest(unittest.TestCase):
             for i in intents
         ))
 
+    def test_launcher_entries_name_the_share_sheet_devices(self):
+        aliases = self.manifest.findall("application/activity-alias")
+        self.assertEqual(len(aliases), 3)
+        for alias in aliases:
+            (shortcuts,) = [m for m in alias.findall("meta-data") if m.get(ANDROID + "name") == "android.app.shortcuts"]
+            self.assertEqual(shortcuts.get(ANDROID + "resource"), "@xml/glidesend_share_targets")
+        targets = ET.parse(MAIN.parents[3] / "res/xml/glidesend_share_targets.xml")
+        (target,) = targets.findall("share-target")
+        main = self.manifest.find("application/activity")
+        self.assertEqual(target.get(ANDROID + "targetClass"), main.get(ANDROID + "name"))
+        self.assertEqual(target.find("category").get(ANDROID + "name"), "dev.glidesend.app.category.SHARE_TARGET")
+
+    def test_receive_tile_is_bound_only_by_the_system(self):
+        (tile,) = [
+            s for s in self.manifest.findall("application/service")
+            if s.get(ANDROID + "name") == "dev.glidesend.app.ReceiveTile"
+        ]
+        self.assertEqual(tile.get(ANDROID + "permission"), "android.permission.BIND_QUICK_SETTINGS_TILE")
+        self.assertEqual(tile.get(ANDROID + "label"), "@string/tile_receive")
+        self.assertEqual(
+            tile.find("intent-filter/action").get(ANDROID + "name"),
+            "android.service.quicksettings.action.QS_TILE",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

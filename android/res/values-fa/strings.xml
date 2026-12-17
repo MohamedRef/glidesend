@@ -4,4 +4,5 @@
     <string name="received_channel_description">"درخواست‌ها، فایل‌ها و متن‌هایی که وقتی GlideSend در پس‌زمینه است می‌رسند"</string>
     <string name="quiet_channel">"دریافت‌شده‌های بی‌صدا"</string>
     <string name="quiet_channel_description">"نمایش موارد دریافتی، بدون صدا و بدون باز شدن روی صفحه"</string>
+    <string name="tile_receive">دریافت</string>
 </resources>

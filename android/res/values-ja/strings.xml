@@ -4,4 +4,5 @@
     <string name="received_channel_description">"GlideSend がバックグラウンドにあるときに届くリクエスト、ファイル、テキスト"</string>
     <string name="quiet_channel">"サイレント受信"</string>
     <string name="quiet_channel_description">"届いた項目を音やポップアップなしで表示"</string>
+    <string name="tile_receive">受信</string>
 </resources>

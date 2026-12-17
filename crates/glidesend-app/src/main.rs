@@ -299,6 +299,28 @@ fn App() -> Element {
         }
     });
 
+    // A tap on the dark Receive tile in Android's Quick Settings opened the app.
+    use_future(move || async move {
+        loop {
+            crate::platform::RECEIVE_ON.notified().await;
+            crate::actions::set_receiving(app_state, true);
+        }
+    });
+
+    // The devices offered in Android's share sheet and on the held app icon follow the chats:
+    // set again only when the list changes.
+    let mut offered: Signal<Option<Vec<(String, String)>>> = use_signal(|| None);
+    use_effect(move || {
+        if !cfg!(target_os = "android") {
+            return;
+        }
+        let targets = app_state.read().share_targets();
+        if offered.peek().as_ref() != Some(&targets) {
+            crate::platform::offer_share_targets(&targets);
+            offered.set(Some(targets));
+        }
+    });
+
     // Fast Mode (Android): the buttons and the phone's answers reach the state machines in
     // fastmode.rs through one channel; they decide, and this task carries out what they return.
     // The phone either opens its own network (host) or joins a scanned one (guest), not both.
@@ -507,7 +529,7 @@ fn App() -> Element {
 
         // Files from GlideSend's picker go to the chat that opened it; files shared from
         // another app (on a computer: the Share menu, Open With) wait on the Devices page for
-        // the user to pick a device.
+        // the user to pick a device, unless one was picked in Android's share sheet already.
         spawn(async move {
             while let Some(batch) = android_rx.recv().await {
                 #[cfg(not(target_os = "android"))]
@@ -518,10 +540,18 @@ fn App() -> Element {
                     batch
                 };
                 let target = if batch.from_picker { app_state.write().pick_target.take() } else { None };
-                match target {
-                    Some(peer) => send_files(app_state, peer, batch.files),
-                    None if batch.files.is_empty() => {}
-                    None => {
+                match (target, batch.to) {
+                    (Some(peer), _) => send_files(app_state, peer, batch.files),
+                    (None, Some(peer)) if !batch.files.is_empty() => {
+                        tracing::info!(
+                            "{} item(s) shared to a device from the share sheet",
+                            batch.files.len()
+                        );
+                        send_files(app_state, peer.clone(), batch.files);
+                        crate::ui::open_chat(app_state, peer);
+                    }
+                    (None, _) if batch.files.is_empty() => {}
+                    (None, _) => {
                         let mut st = app_state.write();
                         st.queue.extend(batch.files);
                         st.tab = crate::state::ActiveTab::Devices;
