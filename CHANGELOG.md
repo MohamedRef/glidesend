@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.1.0 (2026-12-17)
+
+### Added
+
+- **Devices in Android's share sheet.** The devices you send to most appear in the system share
+  sheet (Android 10 and later) and when you hold the app icon. Picking one sends straight to it.
+- **Receive tile in Quick Settings (Android).** Tap it to turn Receive off, or to open GlideSend
+  with Receive on.
+- **Photo and video thumbnails in chats.** Photos and videos show a small picture instead of an
+  icon. On computers, video thumbnails need Quick Look (Mac) or ffmpeg (Windows and Linux).
+- **Keep running in the background (computers).** Closing the window keeps GlideSend receiving,
+  with its icon in the menu bar or by the clock. GlideSend can also start when you log in.
+  Both are off by default. On Linux the icon needs libayatana-appindicator3.
+- **Search in chats.** Find devices by name, texts by their words and files by their names. A
+  result opens its chat on that message. Arabic letters match with or without hamza and
+  diacritics.
+- **Reply from a notification.** On Android and Mac, type a reply in the notification of
+  something received, and it goes back without opening the app. On Windows and Linux, Reply opens
+  the chat ready to type. Notifications set to Private have no Reply.
+
+### Changed
+
+- **Security.** A share goes straight to a device only when GlideSend offered that device in the
+  share sheet. On Windows, start at login runs reg.exe from the system folder.
+
 ## 1.0.4 (2026-12-12)
 
 ### Added

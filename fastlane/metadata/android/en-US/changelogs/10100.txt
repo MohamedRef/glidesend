@@ -1,0 +1,5 @@
+• Send from the share sheet: your top devices appear there. Picking one sends straight to it.
+• Quick Settings tile to turn Receive on or off.
+• Thumbnails of photos and videos in chats.
+• Search chats for devices, texts and file names.
+• Reply to something you received from its notification.
