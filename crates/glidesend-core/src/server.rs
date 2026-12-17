@@ -253,6 +253,19 @@ const ACTIVE_AFTER_BYTES: u64 = 64 * 1024;
 /// without bytes holds one of the few places to send here.
 const BODY_STALL: Duration = Duration::from_secs(60);
 
+async fn bind_receiver(addr: SocketAddr) -> std::io::Result<TcpListener> {
+    // Windows defaults to IPv6-only. A wildcard IPv6 listener must also accept IPv4
+    // senders. Keep explicit interface addresses and IPv4-only listeners unchanged.
+    #[cfg(windows)]
+    if matches!(addr.ip(), IpAddr::V6(ip) if ip.is_unspecified()) {
+        let socket = tokio::net::TcpSocket::new_v6()?;
+        socket2::SockRef::from(&socket).set_only_v6(false)?;
+        socket.bind(addr)?;
+        return socket.listen(1024);
+    }
+    TcpListener::bind(addr).await
+}
+
 /// The shortest time between two progress events of one upload: the app draws progress a few
 /// times a second, and at Wi-Fi speeds an event per 256 KiB was hundreds a second, each taking
 /// the app's state lock.
@@ -907,7 +920,7 @@ impl GlideSendServer {
             None
         };
 
-        let listener = TcpListener::bind(bind_addr).await?;
+        let listener = bind_receiver(bind_addr).await?;
         tracing::info!("receiving on port {} over {protocol:?}", bind_addr.port());
         let app_router = build_router(self.shared.clone());
 

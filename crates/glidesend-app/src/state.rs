@@ -3416,7 +3416,7 @@ mod tests {
     #[test]
     fn each_color_has_its_schemes_in_main_css() {
         use super::UiAccent;
-        let css = include_str!("../assets/main.css");
+        let css = include_str!("../assets/main.css").replace("\r\n", "\n");
         let surface = |selector: &str| {
             let at = css.find(&format!("{selector} {{\n")).unwrap_or_else(|| panic!("no {selector}"));
             let value = css[at..].split("--surface: #").nth(1).expect("--surface");

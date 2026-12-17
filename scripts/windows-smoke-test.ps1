@@ -8,12 +8,18 @@ try {
     $exe = Join-Path $stage $packages[0].BaseName 'glidesend-app.exe'
     $app = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
     try {
-        if (-not $app.WaitForInputIdle(60000)) { throw 'GlideSend did not become responsive' }
-        if ($app.WaitForExit(5000)) { throw "GlideSend exited with code $($app.ExitCode)" }
-        $app.Refresh()
-        if ($app.MainWindowHandle -eq 0 -or $app.MainWindowTitle -ne 'GlideSend' -or -not $app.Responding) {
-            throw "Expected a responsive GlideSend window, saw '$($app.MainWindowTitle)'"
+        # WebView2 can still be starting when the process first enters its message loop.
+        # Wait for a visible, responsive app window, with a fixed upper bound on cold starts.
+        $deadline = [System.Diagnostics.Stopwatch]::StartNew()
+        do {
+            if ($app.WaitForExit(1000)) { throw "GlideSend exited with code $($app.ExitCode)" }
+            $app.Refresh()
+            $ready = $app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -eq 'GlideSend' -and $app.Responding
+        } until ($ready -or $deadline.Elapsed.TotalSeconds -ge 60)
+        if (-not $ready) {
+            throw "No responsive GlideSend window in 60s. Title '$($app.MainWindowTitle)', handle $($app.MainWindowHandle)"
         }
+        if ($app.WaitForExit(3000)) { throw "GlideSend closed unexpectedly with code $($app.ExitCode)" }
         Write-Output "Opened $($app.MainWindowTitle) from $($packages[0].Name)"
     } finally {
         if (-not $app.HasExited) {
