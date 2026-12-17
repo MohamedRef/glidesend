@@ -648,6 +648,11 @@
   "updates.weekly": "Semanalmente",
   "updates.on_launch": "Sempre que abrir",
   "updates.every_n_launches": "A cada {count} aberturas",
+  "updates.pause": "Pausar",
+  "updates.resume": "Retomar",
+  "updates.paused": "Transferência em pausa",
+  "updates.disconnected": "A ligação foi interrompida. Pode retomar a transferência onde parou.",
+  "updates.reconnecting": "A restabelecer a ligação…",
   "updates.download": "Transferir",
   "whats_new.n_changes": {
     "one": "{count} alteração",

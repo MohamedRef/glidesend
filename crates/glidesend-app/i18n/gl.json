@@ -648,6 +648,11 @@
   "updates.weekly": "Cada semana",
   "updates.on_launch": "Ao iniciar",
   "updates.every_n_launches": "Cada {count} inicios",
+  "updates.pause": "Pausar",
+  "updates.resume": "Continuar",
+  "updates.paused": "Descarga en pausa",
+  "updates.disconnected": "Perdeuse a conexión. Podes retomar a descarga onde quedou.",
+  "updates.reconnecting": "Reconectando…",
   "updates.download": "Descargar",
   "whats_new.n_changes": {
     "one": "{count} cambio",

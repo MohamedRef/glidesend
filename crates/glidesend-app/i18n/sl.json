@@ -660,6 +660,11 @@
   "updates.weekly": "Tedensko",
   "updates.on_launch": "Ob vsakem zagonu",
   "updates.every_n_launches": "Vsakih {count} zagonov",
+  "updates.pause": "Začasno ustavi",
+  "updates.resume": "Nadaljuj",
+  "updates.paused": "Prenos je začasno ustavljen",
+  "updates.disconnected": "Povezava je prekinjena. Nadaljujete lahko tam, kjer se je prenos ustavil.",
+  "updates.reconnecting": "Ponovno povezovanje…",
   "updates.download": "Prenesi",
   "whats_new.n_changes": {
     "one": "{count} sprememba",

@@ -648,6 +648,11 @@
   "updates.weekly": "Hetente",
   "updates.on_launch": "Minden indításkor",
   "updates.every_n_launches": "Minden {count}. indításkor",
+  "updates.pause": "Szünet",
+  "updates.resume": "Folytatás",
+  "updates.paused": "Letöltés szüneteltetve",
+  "updates.disconnected": "Megszakadt a kapcsolat. A letöltés a megszakítás helyétől folytatható.",
+  "updates.reconnecting": "Újracsatlakozás…",
   "updates.download": "Letöltés",
   "whats_new.n_changes": {
     "one": "{count} módosítás",

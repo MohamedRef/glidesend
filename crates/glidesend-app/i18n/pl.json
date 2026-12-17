@@ -660,6 +660,11 @@
   "updates.weekly": "Co tydzień",
   "updates.on_launch": "Przy każdym uruchomieniu",
   "updates.every_n_launches": "Co {count} uruchomienia",
+  "updates.pause": "Wstrzymaj",
+  "updates.resume": "Wznów",
+  "updates.paused": "Pobieranie wstrzymane",
+  "updates.disconnected": "Utracono połączenie. Możesz wznowić pobieranie od miejsca przerwania.",
+  "updates.reconnecting": "Ponowne łączenie…",
   "updates.download": "Pobierz",
   "whats_new.n_changes": {
     "one": "{count} zmiana",

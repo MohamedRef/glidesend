@@ -648,6 +648,11 @@
   "updates.weekly": "هفتگی",
   "updates.on_launch": "با هر بار اجرا",
   "updates.every_n_launches": "هر {count} بار اجرا",
+  "updates.pause": "مکث",
+  "updates.resume": "ادامه",
+  "updates.paused": "دانلود متوقف شده است",
+  "updates.disconnected": "ارتباط قطع شد. می‌توانید دانلود را از همان نقطه ادامه دهید.",
+  "updates.reconnecting": "در حال اتصال مجدد…",
   "updates.download": "دانلود",
   "whats_new.n_changes": {
     "one": "{count} تغییر",

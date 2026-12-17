@@ -31,6 +31,7 @@ pub struct TransferNotice {
 /// transfer that has not finished (a send waiting for the receiver or for its turn counts).
 pub fn needs_transfer_service(st: &AppState) -> bool {
     st.transfers.iter().any(|t| t.status.is_active())
+        || matches!(st.update, Some(crate::update::View::Downloading { .. }))
 }
 
 /// Whether the Android service should run: while a transfer needs it, and all the time Receive
@@ -82,7 +83,25 @@ pub fn ready_notice(lang: UiLang) -> TransferNotice {
 /// style chosen for notifications: it stays in the shade and on the lock screen while files
 /// move, so "Private" and "Minimal" hold for it as for the others.
 pub fn compose(st: &AppState, now: Instant) -> Option<TransferNotice> {
-    compose_detailed(st, now).map(|notice| notice.in_style(st.note_style, st.lang))
+    if let Some(transfer) = compose_detailed(st, now) {
+        return Some(transfer.in_style(st.note_style, st.lang));
+    }
+    // Keep Android's foreground service alive for an explicit update, even with Receive off.
+    let crate::update::View::Downloading { release, got, retry } = st.update.as_ref()? else { return None };
+    let total = release.file.as_ref()?.size;
+    let percent = crate::update::percent(*got, total);
+    let text = if *retry > 0 {
+        st.lang.t("updates.reconnecting").to_owned()
+    } else {
+        st.lang.format("update_dialog.downloading_percent", &[("percent", percent.to_string())])
+    };
+    Some(TransferNotice {
+        sending: false,
+        title: format!("GlideSend {}", release.version),
+        text,
+        details: String::new(),
+        permille: (percent * 10) as i32,
+    })
 }
 
 impl TransferNotice {
@@ -658,6 +677,35 @@ mod tests {
             ["2 transfers at once", "33% · 5 s left", "↑ Mac · 30%", "↓ Galaxy · 40%", "Files: 0 / 2"]
         );
         assert!(needs_transfer_service(&st));
+    }
+
+    #[test]
+    fn an_update_keeps_android_alive_only_during_transfer_or_reconnect() {
+        use crate::update::{Release, ReleaseFile, View};
+        let mut st = state(UiLang::En);
+        st.receiving = false;
+        let release = Release {
+            version: "1.2.3".into(),
+            notes: String::new(),
+            page: String::new(),
+            file: Some(ReleaseFile {
+                name: "test".into(),
+                url: String::new(),
+                asset_id: None,
+                size: 10,
+                sha256: None,
+            }),
+        };
+        for retry in [0, 1] {
+            st.update = Some(View::Downloading { release: release.clone(), got: 4, retry });
+            assert!(wants_service(&st));
+            let notice = compose(&st, Instant::now()).unwrap();
+            assert_eq!(notice.permille, 400);
+            assert!(notice.text.contains(if retry == 0 { "40%" } else { "Reconnecting" }));
+        }
+        st.update = Some(View::Paused { release, got: 4, interrupted: false });
+        assert!(!wants_service(&st));
+        assert!(compose(&st, Instant::now()).is_none());
     }
 
     #[test]

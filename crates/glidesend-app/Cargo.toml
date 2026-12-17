@@ -50,6 +50,7 @@ base64 = "0.22"
 # Updates (update.rs): GitHub's release description and the file, checked by its SHA-256.
 reqwest.workspace = true
 sha2.workspace = true
+pulldown-cmark = { version = "0.13", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

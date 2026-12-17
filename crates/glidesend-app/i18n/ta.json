@@ -648,6 +648,11 @@
   "updates.weekly": "வாரந்தோறும்",
   "updates.on_launch": "ஒவ்வொரு முறையும் திறக்கும்போது",
   "updates.every_n_launches": "ஒவ்வொரு {count} முறை திறக்கும்போதும்",
+  "updates.pause": "இடைநிறுத்து",
+  "updates.resume": "தொடர்",
+  "updates.paused": "பதிவிறக்கம் இடைநிறுத்தப்பட்டது",
+  "updates.disconnected": "இணைப்பு துண்டிக்கப்பட்டது. நிறுத்திய இடத்திலிருந்து தொடரலாம்.",
+  "updates.reconnecting": "மீண்டும் இணைக்கிறது…",
   "updates.download": "பதிவிறக்கு",
   "whats_new.n_changes": {
     "one": "{count} மாற்றம்",

@@ -648,6 +648,11 @@
   "updates.weekly": "Astero",
   "updates.on_launch": "Irekitzen den bakoitzean",
   "updates.every_n_launches": "{count} abiaraztetik behin",
+  "updates.pause": "Pausatu",
+  "updates.resume": "Jarraitu",
+  "updates.paused": "Deskarga pausatuta",
+  "updates.disconnected": "Konexioa galdu da. Jarraitu deskarga gelditu den lekutik.",
+  "updates.reconnecting": "Berriro konektatzen…",
   "updates.download": "Deskargatu",
   "whats_new.n_changes": {
     "one": "{count} aldaketa",

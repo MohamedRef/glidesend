@@ -648,6 +648,11 @@
   "updates.weekly": "Апта сайын",
   "updates.on_launch": "Ар бир ачканда",
   "updates.every_n_launches": "Ар {count} ачканда",
+  "updates.pause": "Тындыруу",
+  "updates.resume": "Улантуу",
+  "updates.paused": "Жүктөп алуу тындырылды",
+  "updates.disconnected": "Байланыш үзүлдү. Токтогон жерден уланта аласыз.",
+  "updates.reconnecting": "Кайра туташууда…",
   "updates.download": "Жүктөп алуу",
   "whats_new.n_changes": {
     "one": "{count} өзгөртүү",

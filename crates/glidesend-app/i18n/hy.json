@@ -648,6 +648,11 @@
   "updates.weekly": "Ամեն շաբաթ",
   "updates.on_launch": "Ամեն գործարկելիս",
   "updates.every_n_launches": "Ամեն {count} գործարկումից հետո",
+  "updates.pause": "Դադարեցնել",
+  "updates.resume": "Շարունակել",
+  "updates.paused": "Ներբեռնումը դադարեցված է",
+  "updates.disconnected": "Կապն ընդհատվել է։ Կարող եք շարունակել ընդհատման տեղից։",
+  "updates.reconnecting": "Կապը վերականգնվում է…",
   "updates.download": "Ներբեռնել",
   "whats_new.n_changes": {
     "one": "{count} փոփոխություն",

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0 (2026-12-17)
+
+### Added
+
+- **Update controls in Settings.** Use the icons beside the progress bar to pause, resume or
+  cancel. The bar shows the percentage and download size. On Android you can follow progress
+  in a notification while using another app.
+- **Release notes.** Expand What's new to browse the download table and links. On phones, swipe
+  sideways to see other platforms while the processor column stays visible.
+
+### Fixed
+
+- **Interrupted downloads.** GlideSend retries using GitHub's download and asset links. After a
+  restart, check for updates to resume a matching download. GlideSend checks the file size and
+  SHA-256 before offering Install.
+
 ## 1.1.1 (2026-12-17)
 
 ### Fixed

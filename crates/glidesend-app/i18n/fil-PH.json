@@ -648,6 +648,11 @@
   "updates.weekly": "Linggo-linggo",
   "updates.on_launch": "Sa bawat pagbukas",
   "updates.every_n_launches": "Kada {count} pagbukas",
+  "updates.pause": "I-pause",
+  "updates.resume": "Ipagpatuloy",
+  "updates.paused": "Naka-pause ang pag-download",
+  "updates.disconnected": "Naputol ang koneksyon. Ipagpatuloy ang pag-download kung saan ito nahinto.",
+  "updates.reconnecting": "Kumokonekta muli…",
   "updates.download": "I-download",
   "whats_new.n_changes": {
     "one": "{count} pagbabago",

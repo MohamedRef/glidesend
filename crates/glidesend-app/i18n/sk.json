@@ -660,6 +660,11 @@
   "updates.weekly": "Týždenne",
   "updates.on_launch": "Pri každom spustení",
   "updates.every_n_launches": "Každé {count} spustenia",
+  "updates.pause": "Pozastaviť",
+  "updates.resume": "Pokračovať",
+  "updates.paused": "Sťahovanie pozastavené",
+  "updates.disconnected": "Spojenie sa prerušilo. Môžete pokračovať od miesta prerušenia.",
+  "updates.reconnecting": "Obnovuje sa spojenie…",
   "updates.download": "Stiahnuť",
   "whats_new.n_changes": {
     "one": "{count} zmena",

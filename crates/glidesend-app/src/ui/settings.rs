@@ -916,7 +916,17 @@ pub(super) fn check_for_update(mut app_state: Signal<AppState>, automatic: bool)
     crate::actions::spawn_detached(async move {
         let view = match update::check().await {
             Ok(None) => Some(View::UpToDate),
-            Ok(Some(release)) => Some(View::Available(release)),
+            Ok(Some(release)) => {
+                let cached = if let Some(file) = &release.file {
+                    update::transfer::cached(&dir.join(update::UPDATES_DIR), file).await
+                } else {
+                    None
+                };
+                Some(match cached {
+                    Some(result) => update::after_download(release, Ok(result)),
+                    None => View::Available(release),
+                })
+            }
             Err(_) if automatic => previous,
             Err(failure) => Some(View::Failed(failure)),
         };
@@ -930,49 +940,65 @@ pub(super) fn can_update_to(release: &crate::update::Release) -> bool {
         && crate::update::this_install() != crate::update::Install::Unknown
 }
 
-/// Downloads live under the app root. Only the explicit Cancel action stops one.
+/// The root owns the transfer, including retries, even while the settings page is gone.
 pub(super) fn start_update(mut app_state: Signal<AppState>, release: crate::update::Release) {
     use crate::update::{self, View};
-    let Some(file) = release.file.clone() else {
-        return;
-    };
-    if !update::offered()
-        || !matches!(app_state.peek().update.as_ref(), Some(View::Available(r)) if r == &release)
-    {
+    let Some(file) = release.file.clone() else { return };
+    if !update::offered() || !can_update_to(&release) {
         return;
     }
-    let (cancel, stopped) = tokio::sync::oneshot::channel();
+    let (control, stopped) = tokio::sync::oneshot::channel();
     let dir = {
         let mut st = app_state.write();
-        st.update_cancel = Some(cancel);
-        st.update = Some(View::Downloading { release: release.clone(), got: 0 });
+        let got = match st.update.as_ref() {
+            Some(View::Available(r)) if r == &release => 0,
+            Some(View::Paused { release: r, got, .. }) if r == &release => *got,
+            _ => return,
+        };
+        st.update_control = Some(control);
+        st.update = Some(View::Downloading { release: release.clone(), got, retry: 0 });
+        crate::actions::sync_transfer_service(&st);
         st.config_dir.join(update::UPDATES_DIR)
     };
     crate::actions::spawn_detached(async move {
-        let mut shown = 0;
+        let mut shown = None;
         let mut last = Instant::now();
-        let result = tokio::select! {
-            biased;
-            _ = stopped => None,
-            result = update::download(&file, &dir, |got| {
-                let share = update::percent(got, file.size);
-                if share > shown || last.elapsed() >= Duration::from_millis(400) {
-                    shown = share;
-                    last = Instant::now();
-                    if let Some(View::Downloading { got: bytes, .. }) = app_state.write().update.as_mut() {
-                        *bytes = got;
-                    }
+        let result = update::transfer::download(&file, &dir, stopped, |got, retry| {
+            let status = (update::percent(got, file.size), retry);
+            if shown != Some(status) || last.elapsed() >= Duration::from_millis(400) {
+                shown = Some(status);
+                last = Instant::now();
+                if let Some(View::Downloading { got: bytes, retry: attempt, .. }) =
+                    app_state.write().update.as_mut()
+                {
+                    *bytes = got;
+                    *attempt = retry;
                 }
-                true
-            }) => Some(result),
-        };
-        if !matches!(result, Some(Ok(_))) {
-            let _ = tokio::fs::remove_file(dir.join(format!("{}.part", file.name))).await;
-        }
+            }
+        })
+        .await;
         let mut st = app_state.write();
-        st.update_cancel = None;
+        st.update_control = None;
         st.update = Some(update::after_download(release, result));
+        crate::actions::sync_transfer_service(&st);
     });
+}
+
+fn control_update(mut app_state: Signal<AppState>, action: crate::update::transfer::Control) {
+    use crate::update::{self, transfer::Control, View};
+    let mut st = app_state.write();
+    if let Some(control) = st.update_control.take() {
+        let _ = control.send(action);
+    } else if let Some(View::Paused { release, .. }) = &st.update {
+        if action == Control::Cancel {
+            let Some(file) = &release.file else { return };
+            st.update =
+                Some(match update::transfer::discard(&st.config_dir.join(update::UPDATES_DIR), file) {
+                    Ok(()) => View::Available(release.clone()),
+                    Err(err) => View::Failed(err),
+                });
+        }
+    }
 }
 
 /// Only an explicit Install action may restart the app or open the system installer.
@@ -1030,7 +1056,7 @@ pub(super) fn schedule_label(schedule: crate::update::Schedule, lang: UiLang) ->
 /// A persistent, nonmodal update section on every supported direct installation.
 #[component]
 pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
-    use crate::update::{self, Failure, View};
+    use crate::update::{self, transfer::Control, Failure, View};
     let (lang, schedule, view) = {
         let st = app_state.read();
         (st.lang, st.update_schedule, st.update.clone())
@@ -1061,7 +1087,10 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
                 "update_dialog.glidesend_version_is_on_the_download",
                 &[("version", version(r)), ("current", APP_VERSION.to_string())],
             ),
-            View::Downloading { release, got } => {
+            View::Paused { interrupted: true, .. } => tr(lang, "updates.disconnected").to_string(),
+            View::Paused { .. } => tr(lang, "updates.paused").to_string(),
+            View::Downloading { retry, .. } if *retry > 0 => tr(lang, "updates.reconnecting").to_string(),
+            View::Downloading { release, got, .. } => {
                 let per_cent = update::percent(*got, release.file.as_ref().map_or(0, |f| f.size));
                 lang.format("update_dialog.downloading_percent", &[("percent", per_cent.to_string())])
             }
@@ -1089,35 +1118,43 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
         },
     };
     let progress = match &view {
-        Some(View::Downloading { release, got }) => release
+        Some(View::Downloading { release, got, .. } | View::Paused { release, got, .. }) => release
             .file
             .as_ref()
             .map(|f| (update::percent(*got, f.size), format_size(*got), format_size(f.size))),
         _ => None,
     };
-    let notes =
-        match &view {
-            Some(
-                View::Available(r) | View::Downloading { release: r, .. } | View::Ready { release: r, .. },
-            ) if !r.notes.is_empty() => Some(r.notes.clone()),
-            _ => None,
-        };
+    let notes = match &view {
+        Some(
+            View::Available(r)
+            | View::Downloading { release: r, .. }
+            | View::Paused { release: r, .. }
+            | View::Ready { release: r, .. },
+        ) if !r.notes.is_empty() => Some(r.notes.clone()),
+        _ => None,
+    };
     let style = if cfg!(target_os = "android") { "update-card android-update" } else { "update-card" };
+    let transferring = progress.is_some();
+    let compact =
+        matches!(view, Some(View::Paused { interrupted: false, .. } | View::Downloading { retry: 0, .. }));
     rsx! {
         section { class: "card settings-section {style}", "data-update-panel": "1",
             div { class: "update-heading",
                 div { class: "title-medium", {tr(lang, "settings_tab.updates")} }
                 span { class: "update-version", dir: "ltr", "GlideSend {APP_VERSION}" }
             }
-            div { class: "update-body",
+            div { class: if transferring { "update-body update-transfer" } else { "update-body" },
                 div { class: "update-detail",
-                    if !text.is_empty() {
+                    if !compact && !text.is_empty() {
                         div { class: "update-status", role: "status", "{text}" }
                     }
                     if let Some((percent, got, total)) = progress {
-                        div { class: "update-amount", dir: "ltr", "{got} / {total}" }
+                        div { class: "update-amount", dir: "ltr",
+                            span { "{got} / {total}" }
+                            span { class: "update-percent", "{percent}%" }
+                        }
                         div { class: "progress-bar", role: "progressbar", "aria-label": tr(lang, "settings_tab.updates"),
-                            "aria-valuenow": "{percent}", "aria-valuemin": "0", "aria-valuemax": "100",
+                            "aria-valuetext": "{text} · {got} / {total}", "aria-valuenow": "{percent}", "aria-valuemin": "0", "aria-valuemax": "100",
                             span { class: "progress-bar-fill", style: "width: {percent}%;" }
                         }
                     }
@@ -1130,9 +1167,10 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
                         Some(View::Available(release)) if can_update_to(&release) => {
                             let size = format_size(release.file.as_ref().map_or(0, |f| f.size));
                             rsx! {
-                                button { class: "update-primary", "data-update-now": "1",
+                                button { class: "update-primary update-download", "data-update-now": "1",
+                                    title: tr(lang, "updates.download"), "aria-label": tr(lang, "updates.download"),
                                     onclick: move |_| start_update(app_state, release.clone()),
-                                    {tr(lang, "updates.download")} " · {size}"
+                                    Icon { name: Ic::Download } "{size}"
                                 }
                             }
                         },
@@ -1140,10 +1178,25 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
                             button { class: "text-btn", onclick: open_page, {tr(lang, "update_dialog.download_page")} }
                             button { class: "update-primary", "data-update": "1", onclick: check, {tr(lang, "settings_tab.check_now")} }
                         },
-                        Some(View::Downloading { .. }) => rsx! {
-                            button { class: "text-btn", "data-update-cancel": "1", onclick: move |_| {
-                                if let Some(cancel) = app_state.write().update_cancel.take() { let _ = cancel.send(()); }
-                            }, {tr(lang, "common.cancel")} }
+                        Some(View::Downloading { .. } | View::Paused { .. }) => rsx! {
+                            if let Some(View::Paused { release, .. }) = view {
+                                button { class: "icon-btn update-toggle", "data-update-resume": "1",
+                                    title: tr(lang, "updates.resume"), "aria-label": tr(lang, "updates.resume"),
+                                    onclick: move |_| start_update(app_state, release.clone()),
+                                    Icon { name: Ic::Play }
+                                }
+                            } else {
+                                button { class: "icon-btn update-toggle", "data-update-pause": "1",
+                                    title: tr(lang, "updates.pause"), "aria-label": tr(lang, "updates.pause"),
+                                    onclick: move |_| control_update(app_state, Control::Pause),
+                                    Icon { name: Ic::Pause }
+                                }
+                            }
+                            button { class: "icon-btn update-cancel", "data-update-cancel": "1",
+                                title: tr(lang, "common.cancel"), "aria-label": tr(lang, "common.cancel"),
+                                onclick: move |_| control_update(app_state, Control::Cancel),
+                                Icon { name: Ic::Close }
+                            }
                         },
                         Some(View::Ready {release, file, ..}) => rsx! {
                             button { class: "update-primary", "data-update-install": "1",
@@ -1158,7 +1211,7 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
             if let Some(notes) = notes {
                 details { class: "update-changes",
                     summary { {tr(lang, "common.whats_new")} }
-                    div { class: "update-notes", dir: "auto", "{notes}" }
+                    super::release_notes::ReleaseNotes { markdown: notes }
                 }
             }
             label { class: "update-schedule",

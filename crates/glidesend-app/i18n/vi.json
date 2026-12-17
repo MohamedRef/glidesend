@@ -642,6 +642,11 @@
   "updates.weekly": "Hằng tuần",
   "updates.on_launch": "Mỗi lần mở",
   "updates.every_n_launches": "Mỗi {count} lần mở",
+  "updates.pause": "Tạm dừng",
+  "updates.resume": "Tiếp tục",
+  "updates.paused": "Đã tạm dừng tải xuống",
+  "updates.disconnected": "Mất kết nối. Bạn có thể tiếp tục tải xuống từ chỗ đã dừng.",
+  "updates.reconnecting": "Đang kết nối lại…",
   "updates.download": "Tải xuống",
   "whats_new.n_changes": {
     "one": "{count} thay đổi",

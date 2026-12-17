@@ -648,6 +648,11 @@
   "updates.weekly": "Iga nädal",
   "updates.on_launch": "Igal käivitamisel",
   "updates.every_n_launches": "Igal {count}. käivitamisel",
+  "updates.pause": "Peata",
+  "updates.resume": "Jätka",
+  "updates.paused": "Allalaadimine peatatud",
+  "updates.disconnected": "Ühendus katkes. Jätka sealt, kus pooleli jäi.",
+  "updates.reconnecting": "Ühenduse taastamine…",
   "updates.download": "Laadi alla",
   "whats_new.n_changes": {
     "one": "{count} muudatus",

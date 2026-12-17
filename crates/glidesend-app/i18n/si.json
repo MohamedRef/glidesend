@@ -648,6 +648,11 @@
   "updates.weekly": "සතිපතා",
   "updates.on_launch": "විවෘත කරන සෑම විටම",
   "updates.every_n_launches": "විවෘත කිරීම් {count}කට වරක්",
+  "updates.pause": "තාවකාලිකව නවත්වන්න",
+  "updates.resume": "නැවත අරඹන්න",
+  "updates.paused": "බාගැනීම තාවකාලිකව නවත්වා ඇත",
+  "updates.disconnected": "සම්බන්ධතාව බිඳ වැටුණි. නැවතුණු තැනින් නැවත අරඹන්න.",
+  "updates.reconnecting": "යළි සම්බන්ධ වෙමින්…",
   "updates.download": "බාගන්න",
   "whats_new.n_changes": {
     "one": "{count} වෙනස්කම",

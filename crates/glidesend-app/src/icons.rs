@@ -62,6 +62,8 @@ pub enum Ic {
     Check,
     /// Play, over a video's thumbnail (Material's play_arrow).
     Play,
+    Pause,
+    Download,
 }
 
 impl Ic {
@@ -160,6 +162,12 @@ impl Ic {
             Ic::Forward => r#"<path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z"/>"#,
             Ic::Check => {
                 r#"<path d="M9 16.17L5.53 12.7c-.39-.39-1.02-.39-1.41 0-.39.39-.39 1.02 0 1.41l4.18 4.18c.39.39 1.02.39 1.41 0L20.29 7.71c.39-.39.39-1.02 0-1.41-.39-.39-1.02-.39-1.41 0L9 16.17z"/>"#
+            }
+            Ic::Pause => {
+                r#"<rect x="5.5" y="4" width="4.5" height="16" rx="1.4"/><rect x="14" y="4" width="4.5" height="16" rx="1.4"/>"#
+            }
+            Ic::Download => {
+                r#"<path d="M12 3.5V15m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>"#
             }
             Ic::Play => {
                 r#"<path d="M8 6.82v10.36c0 .79.87 1.27 1.54.84l8.14-5.18a1 1 0 0 0 0-1.69L9.54 5.98A.997.997 0 0 0 8 6.82z"/>"#

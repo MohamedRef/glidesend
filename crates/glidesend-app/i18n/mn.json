@@ -648,6 +648,11 @@
   "updates.weekly": "Долоо хоног бүр",
   "updates.on_launch": "Нээх бүрд",
   "updates.every_n_launches": "{count} удаа нээх тутамд",
+  "updates.pause": "Түр зогсоох",
+  "updates.resume": "Үргэлжлүүлэх",
+  "updates.paused": "Таталтыг түр зогсоосон",
+  "updates.disconnected": "Холболт тасарлаа. Зогссон газраас нь үргэлжлүүлж болно.",
+  "updates.reconnecting": "Дахин холбогдож байна…",
   "updates.download": "Татах",
   "whats_new.n_changes": {
     "one": "{count} өөрчлөлт",

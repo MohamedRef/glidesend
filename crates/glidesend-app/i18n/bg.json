@@ -648,6 +648,11 @@
   "updates.weekly": "Всяка седмица",
   "updates.on_launch": "При всяко стартиране",
   "updates.every_n_launches": "На всеки {count} стартирания",
+  "updates.pause": "Пауза",
+  "updates.resume": "Продължи",
+  "updates.paused": "Изтеглянето е на пауза",
+  "updates.disconnected": "Връзката прекъсна. Можете да продължите от същото място.",
+  "updates.reconnecting": "Повторно свързване…",
   "updates.download": "Изтегляне",
   "whats_new.n_changes": {
     "one": "{count} промяна",

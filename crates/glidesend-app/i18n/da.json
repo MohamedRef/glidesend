@@ -648,6 +648,11 @@
   "updates.weekly": "Ugentligt",
   "updates.on_launch": "Ved hver start",
   "updates.every_n_launches": "Ved hver {count}. start",
+  "updates.pause": "Sæt på pause",
+  "updates.resume": "Fortsæt",
+  "updates.paused": "Download sat på pause",
+  "updates.disconnected": "Forbindelsen blev afbrudt. Du kan fortsætte, hvor du slap.",
+  "updates.reconnecting": "Opretter forbindelse igen…",
   "updates.download": "Hent",
   "whats_new.n_changes": {
     "one": "{count} ændring",

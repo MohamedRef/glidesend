@@ -648,6 +648,11 @@
   "updates.weekly": "Varje vecka",
   "updates.on_launch": "Vid varje start",
   "updates.every_n_launches": "Vid var {count}:e start",
+  "updates.pause": "Pausa",
+  "updates.resume": "Återuppta",
+  "updates.paused": "Hämtningen är pausad",
+  "updates.disconnected": "Anslutningen bröts. Fortsätt hämtningen där den avbröts.",
+  "updates.reconnecting": "Ansluter igen…",
   "updates.download": "Hämta",
   "whats_new.n_changes": {
     "one": "{count} ändring",

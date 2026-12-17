@@ -648,6 +648,11 @@
   "updates.weekly": "Viikoittain",
   "updates.on_launch": "Joka käynnistyksellä",
   "updates.every_n_launches": "Joka {count}. käynnistyksellä",
+  "updates.pause": "Keskeytä",
+  "updates.resume": "Jatka",
+  "updates.paused": "Lataus keskeytetty",
+  "updates.disconnected": "Yhteys katkesi. Voit jatkaa latausta siitä, mihin se jäi.",
+  "updates.reconnecting": "Yhdistetään uudelleen…",
   "updates.download": "Lataa",
   "whats_new.n_changes": {
     "one": "{count} muutos",

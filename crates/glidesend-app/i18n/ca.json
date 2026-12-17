@@ -648,6 +648,11 @@
   "updates.weekly": "Cada setmana",
   "updates.on_launch": "Cada vegada que s’obre",
   "updates.every_n_launches": "Cada {count} obertures",
+  "updates.pause": "Pausa",
+  "updates.resume": "Reprèn",
+  "updates.paused": "Baixada en pausa",
+  "updates.disconnected": "S’ha perdut la connexió. Pots reprendre la baixada on s’ha aturat.",
+  "updates.reconnecting": "S’està reconnectant…",
   "updates.download": "Baixa",
   "whats_new.n_changes": {
     "one": "{count} canvi",

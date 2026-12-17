@@ -648,6 +648,11 @@
   "updates.weekly": "প্রতি সপ্তাহে",
   "updates.on_launch": "প্রতিবার চালু হলে",
   "updates.every_n_launches": "প্রতি {count} বার চালু হলে",
+  "updates.pause": "বিরতি",
+  "updates.resume": "চালিয়ে যান",
+  "updates.paused": "ডাউনলোড থামানো হয়েছে",
+  "updates.disconnected": "সংযোগ বিচ্ছিন্ন হয়েছে। যেখানে থেমেছিল সেখান থেকে চালিয়ে যান।",
+  "updates.reconnecting": "আবার সংযোগ করা হচ্ছে…",
   "updates.download": "ডাউনলোড",
   "whats_new.n_changes": {
     "one": "{count} পরিবর্তন",

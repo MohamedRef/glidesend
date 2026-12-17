@@ -648,6 +648,11 @@
   "updates.weekly": "ہفتہ وار",
   "updates.on_launch": "ہر بار کھولنے پر",
   "updates.every_n_launches": "ہر {count} بار کھولنے پر",
+  "updates.pause": "وقفہ دیں",
+  "updates.resume": "جاری رکھیں",
+  "updates.paused": "ڈاؤن لوڈ روک دیا گیا ہے",
+  "updates.disconnected": "کنکشن منقطع ہو گیا۔ جہاں رکے تھے وہیں سے جاری رکھیں۔",
+  "updates.reconnecting": "دوبارہ رابطہ ہو رہا ہے…",
   "updates.download": "ڈاؤن لوڈ کریں",
   "whats_new.n_changes": {
     "one": "{count} تبدیلی",

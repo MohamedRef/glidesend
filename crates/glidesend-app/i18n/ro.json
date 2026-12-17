@@ -654,6 +654,11 @@
   "updates.weekly": "Săptămânal",
   "updates.on_launch": "La fiecare pornire",
   "updates.every_n_launches": "La fiecare {count} porniri",
+  "updates.pause": "Pauză",
+  "updates.resume": "Reia",
+  "updates.paused": "Descărcare întreruptă",
+  "updates.disconnected": "Conexiune pierdută. Poți relua descărcarea de unde s-a oprit.",
+  "updates.reconnecting": "Reconectare…",
   "updates.download": "Descarcă",
   "whats_new.n_changes": {
     "one": "{count} modificare",

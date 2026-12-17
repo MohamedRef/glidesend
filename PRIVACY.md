@@ -11,16 +11,17 @@ your device. Transfers go directly between devices or between a device and a
 browser when link sharing is enabled. Android Fast Mode can create a direct Wi-Fi link and show
 the credentials in a QR code for the device you want to connect.
 
-GlideSend makes no connection to any server of its own or of anyone else on its own: no
-automatic update checks, no crash reports, no usage counts. Every connection it makes is to a
-device on your local network (or to one you type in), and transfers to devices that run
-GlideSend are encrypted with each device's own certificate.
+GlideSend sends no crash reports or usage counts. It connects to devices on your local
+network or to an address you enter. Transfers between GlideSend devices are encrypted with
+each device's own certificate.
 
-The one exception is the one you ask for: **Settings › Other › Updates › Check now** asks
-GitHub (api.github.com) for the latest release of GlideSend, and **Update** downloads its file
-from GitHub. GitHub sees your network address and the app's version, as any website would;
-nothing else is sent. The download is used only when its SHA-256 matches the one GitHub
-publishes for it, and the new version must be signed like the one you have.
+On direct installations, **Settings › Updates** checks GitHub for the latest release when you
+choose **Check now** or enable a schedule. Scheduled checks are off by default. When you start
+an update download, GlideSend can retry it in the background using GitHub's download and
+asset links. GitHub receives your IP address, app version and the requested file or byte range.
+GlideSend saves partial downloads in its private updates folder so you can resume them.
+Cancelling deletes the partial download. GlideSend checks the file size and SHA-256 before it
+offers to install the update. Recognized F-Droid clients handle their own updates.
 
 Settings, trusted devices and chat history are stored on your device, in a folder only your
 user account can read. On Android they are left out of cloud backups and device-to-device
@@ -52,5 +53,5 @@ Fast Mode may request Nearby devices access or the location permission on Androi
 Camera access is requested when you scan a QR code. Transfer notifications and a foreground
 service keep you informed while the app runs in the background. GlideSend opens Android’s
 file and media pickers so you can grant access to individual files or folders. Installing an
-update you downloaded from Settings › Other › Updates asks you, once, to allow GlideSend to
+update you downloaded from Settings › Updates asks you, once, to allow GlideSend to
 install apps; Android's own installer then asks before it installs.

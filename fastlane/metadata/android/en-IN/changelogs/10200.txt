@@ -1,0 +1,3 @@
+• Pause, resume or cancel an update in Settings. The progress bar shows the percentage and download size while you use the app.
+• GlideSend retries interrupted downloads from GitHub and can resume from the saved portion.
+• Expand What’s new to browse the package table. On phones, swipe sideways to see more platforms.

@@ -654,6 +654,11 @@
   "updates.weekly": "Chaque semaine",
   "updates.on_launch": "À chaque ouverture",
   "updates.every_n_launches": "Toutes les {count} ouvertures",
+  "updates.pause": "Suspendre",
+  "updates.resume": "Reprendre",
+  "updates.paused": "Téléchargement en pause",
+  "updates.disconnected": "Connexion perdue. Vous pouvez reprendre le téléchargement là où il s’est arrêté.",
+  "updates.reconnecting": "Reconnexion…",
   "updates.download": "Télécharger",
   "whats_new.n_changes": {
     "one": "{count} modification",

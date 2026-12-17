@@ -21,9 +21,10 @@
 
 use std::path::{Path, PathBuf};
 
-use futures_util::StreamExt;
 use sha2::{Digest, Sha256};
-use tokio::io::AsyncWriteExt;
+
+pub mod transfer;
+use transfer::Outcome;
 
 /// The page of the latest release, for the browser.
 pub const RELEASE_PAGE: &str = "https://github.com/MohamedRef/glidesend/releases/latest";
@@ -43,7 +44,7 @@ const WAIT_FOR: &str = "GLIDESEND_WAIT_FOR";
 pub struct Release {
     /// "1.0.0".
     pub version: String,
-    /// What changed, from the release notes on GitHub (see `whats_new`).
+    /// Release notes, including the download table, as GitHub Markdown.
     pub notes: String,
     /// The release's page.
     pub page: String,
@@ -55,9 +56,20 @@ pub struct Release {
 pub struct ReleaseFile {
     pub name: String,
     pub url: String,
+    /// Alternate GitHub asset API for networks where the browser download link drops out.
+    pub asset_id: Option<u64>,
     pub size: u64,
     /// Lowercase hex, from GitHub's `digest` ("sha256:…").
     pub sha256: Option<String>,
+}
+
+impl ReleaseFile {
+    fn source(&self, attempt: u8) -> String {
+        if let Some(id) = self.asset_id.filter(|_| attempt % 2 == 1) {
+            return format!("https://api.github.com/repos/MohamedRef/glidesend/releases/assets/{id}");
+        }
+        self.url.clone()
+    }
 }
 
 /// Updater state belongs to the app, so it survives navigation away from Settings.
@@ -69,6 +81,12 @@ pub enum View {
     Downloading {
         release: Release,
         got: u64,
+        retry: u8,
+    },
+    Paused {
+        release: Release,
+        got: u64,
+        interrupted: bool,
     },
     /// Verified download awaiting explicit installation, or a retry after Android permission.
     Ready {
@@ -360,7 +378,7 @@ fn release_for(json: &serde_json::Value, install: &Install, arch: &str) -> Optio
             let name = asset.get("name")?.as_str()?;
             let fits = name.to_ascii_lowercase().starts_with("glidesend-") && name.ends_with(&suffix);
             // The name becomes a file name here: nothing that reaches out of the folder.
-            if !fits || name.contains(['/', '\\']) || name.starts_with('.') {
+            if !fits || name.contains(['/', '\\', ':']) || name.starts_with('.') {
                 return None;
             }
             let sha256 = asset
@@ -371,6 +389,7 @@ fn release_for(json: &serde_json::Value, install: &Install, arch: &str) -> Optio
                 .map(str::to_ascii_lowercase);
             Some(ReleaseFile {
                 name: name.to_string(),
+                asset_id: asset.get("id").and_then(|id| id.as_u64()),
                 url: asset.get("browser_download_url")?.as_str()?.to_string(),
                 size: asset.get("size")?.as_u64()?,
                 sha256,
@@ -379,7 +398,7 @@ fn release_for(json: &serde_json::Value, install: &Install, arch: &str) -> Optio
     });
     Some(Release {
         version: tag.trim_start_matches('v').to_string(),
-        notes: whats_new(json.get("body").and_then(|b| b.as_str()).unwrap_or_default()),
+        notes: json.get("body").and_then(|b| b.as_str()).unwrap_or_default().trim().to_string(),
         page: json.get("html_url").and_then(|u| u.as_str()).unwrap_or(RELEASE_PAGE).to_string(),
         file,
     })
@@ -397,10 +416,21 @@ fn http() -> Result<reqwest::Client, Failure> {
 
 /// Asks GitHub for the latest release: `None` when this build is that version or newer.
 pub async fn check() -> Result<Option<Release>, Failure> {
-    let answer = http()?
+    let client = http()?;
+    for delay in [1, 3] {
+        match check_once(&client).await {
+            Err(Failure::NoAnswer) => tokio::time::sleep(std::time::Duration::from_secs(delay)).await,
+            result => return result,
+        }
+    }
+    check_once(&client).await
+}
+
+async fn check_once(client: &reqwest::Client) -> Result<Option<Release>, Failure> {
+    let answer = client
         .get(LATEST_RELEASE)
         .header("Accept", "application/vnd.github+json")
-        .timeout(std::time::Duration::from_secs(30))
+        .timeout(std::time::Duration::from_secs(15))
         .send()
         .await
         .map_err(|_| Failure::NoAnswer)?;
@@ -419,68 +449,13 @@ pub async fn check() -> Result<Option<Release>, Failure> {
     Ok(newer.then_some(release))
 }
 
-/// Downloads `file` into `dir` (emptied first), reporting the bytes so far to `progress` (which
-/// stops it by answering false), and keeps it only when its SHA-256 is the one GitHub gave.
-pub async fn download(
-    file: &ReleaseFile,
-    dir: &Path,
-    mut progress: impl FnMut(u64) -> bool,
-) -> Result<PathBuf, Failure> {
-    let Some(wanted) = file.sha256.clone() else {
-        tracing::warn!("update: GitHub gave no SHA-256 for {}; not downloaded", file.name);
-        return Err(Failure::Damaged);
-    };
-    if tokio::fs::try_exists(dir).await.map_err(|err| Failure::Other(err.to_string()))? {
-        tokio::fs::remove_dir_all(dir).await.map_err(|err| Failure::Other(err.to_string()))?;
-    }
-    tokio::fs::create_dir_all(dir).await.map_err(|err| Failure::Other(err.to_string()))?;
-    let path = dir.join(&file.name);
-    let part = dir.join(format!("{}.part", file.name));
-    let answer = http()?.get(&file.url).send().await.map_err(|_| Failure::NoAnswer)?;
-    if !answer.status().is_success() {
-        return Err(Failure::NoAnswer);
-    }
-    let mut out = tokio::fs::File::create(&part).await.map_err(|err| Failure::Other(err.to_string()))?;
-    let mut hasher = Sha256::new();
-    let mut got = 0u64;
-    let mut body = answer.bytes_stream();
-    while let Some(chunk) = body.next().await {
-        let chunk = chunk.map_err(|_| Failure::NoAnswer)?;
-        got += chunk.len() as u64;
-        if got > file.size {
-            break;
-        }
-        hasher.update(&chunk);
-        out.write_all(&chunk).await.map_err(|err| Failure::Other(err.to_string()))?;
-        if !progress(got) {
-            drop(out);
-            let _ = std::fs::remove_file(&part);
-            return Err(Failure::Other("stopped".into()));
-        }
-    }
-    out.flush().await.map_err(|err| Failure::Other(err.to_string()))?;
-    drop(out);
-    let digest: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    if got != file.size || digest != wanted {
-        let _ = std::fs::remove_file(&part);
-        tracing::warn!(
-            "update: {} came with {got} of {} bytes or another SHA-256; deleted",
-            file.name,
-            file.size
-        );
-        return Err(Failure::Damaged);
-    }
-    std::fs::rename(&part, &path).map_err(|err| Failure::Other(err.to_string()))?;
-    tracing::info!("update: {} downloaded and checked", file.name);
-    Ok(path)
-}
-
-/// Waiting in Settings is safe. Finishing a download must never invoke an installer.
-pub fn after_download(release: Release, result: Option<Result<PathBuf, Failure>>) -> View {
+/// Installation always requires a separate action, even after restoring a verified package.
+pub fn after_download(release: Release, result: Result<Outcome, Failure>) -> View {
     match result {
-        Some(Ok(file)) => View::Ready { release, file, needs_permission: false },
-        Some(Err(failure)) => View::Failed(failure),
-        None => View::Available(release),
+        Ok(Outcome::Verified(file)) => View::Ready { release, file, needs_permission: false },
+        Ok(Outcome::Paused { got, interrupted }) => View::Paused { release, got, interrupted },
+        Ok(Outcome::Cancelled) => View::Available(release),
+        Err(failure) => View::Failed(failure),
     }
 }
 
@@ -833,20 +808,6 @@ fn still_running(_pid: u32) -> bool {
     false
 }
 
-/// The part of a release's notes that says what changed. The notes go on with which file to
-/// download and how to check it (scripts/release-notes.py), from a line "Which file": the app
-/// picks and checks its file itself, so that part is left out.
-fn whats_new(body: &str) -> String {
-    let mut kept = Vec::new();
-    for line in body.lines() {
-        if line.trim().trim_start_matches('#').trim() == "Which file" {
-            break;
-        }
-        kept.push(line);
-    }
-    kept.join("\n").trim().to_string()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -857,6 +818,7 @@ mod tests {
         let data = b"release fixture";
         let expected = ReleaseFile {
             name: "fixture.apk".into(),
+            asset_id: None,
             url: "https://example.invalid/fixture.apk".into(),
             size: data.len() as u64,
             sha256: Some(format!("{:x}", Sha256::digest(data))),
@@ -867,11 +829,11 @@ mod tests {
             page: String::new(),
             file: Some(expected.clone()),
         };
-        assert_eq!(after_download(r.clone(), None), View::Available(r.clone()));
-        assert_eq!(after_download(r.clone(), Some(Err(Failure::NoAnswer))), View::Failed(Failure::NoAnswer));
+        assert_eq!(after_download(r.clone(), Ok(Outcome::Cancelled)), View::Available(r.clone()));
+        assert_eq!(after_download(r.clone(), Err(Failure::NoAnswer)), View::Failed(Failure::NoAnswer));
         std::fs::write(&file, data).unwrap();
         assert!(matches!(
-            after_download(r, Some(Ok(file.clone()))),
+            after_download(r, Ok(Outcome::Verified(file.clone()))),
             View::Ready { needs_permission: false, .. }
         ));
         assert_eq!(verify_download(&file, &expected), Ok(()));
@@ -927,12 +889,13 @@ mod tests {
         let r = Release { version: "2.0.0".into(), notes: String::new(), page: String::new(), file: None };
         assert!(can_check(None));
         assert!(!can_check(Some(&View::Checking)));
-        assert!(!can_check(Some(&View::Downloading { release: r.clone(), got: 1 })));
+        assert!(!can_check(Some(&View::Downloading { release: r.clone(), got: 1, retry: 0 })));
         assert!(!can_check(Some(&View::Ready {
             release: r.clone(),
             file: "file".into(),
             needs_permission: false
         })));
+        assert!(!can_check(Some(&View::Paused { release: r.clone(), got: 1, interrupted: true })));
         assert!(!can_check(Some(&View::Installing(r))));
         assert!(can_check(Some(&View::Failed(Failure::NoAnswer))));
     }
@@ -1049,20 +1012,30 @@ mod tests {
     async fn a_file_without_a_sha256_is_never_downloaded() {
         let file = ReleaseFile {
             name: "x.apk".into(),
+            asset_id: None,
             url: "https://example.invalid/x".into(),
             size: 1,
             sha256: None,
         };
         let dir = std::env::temp_dir().join(format!("gs_update_dl_{}", std::process::id()));
-        assert_eq!(download(&file, &dir, |_| true).await, Err(Failure::Damaged));
+        let (_tx, rx) = tokio::sync::oneshot::channel();
+        assert_eq!(transfer::download(&file, &dir, rx, |_, _| {}).await, Err(Failure::Damaged));
     }
 
-    /// The update window shows what changed, not the list of files that follows it.
     #[test]
-    fn the_notes_stop_before_the_list_of_files() {
-        let body = "Fixed\r\n• One\r\n\r\nWhich file\r\n• Android: GlideSend.apk\r\n";
-        assert_eq!(whats_new(body), "Fixed\n• One");
-        assert_eq!(whats_new("### Fixed\n- One\n\n## Which file\n| a | b |"), "### Fixed\n- One");
-        assert_eq!(whats_new("  • Only this\n"), "• Only this");
+    fn release_keeps_the_download_table_and_can_switch_to_the_asset_api() {
+        let mut json = sample();
+        json["body"] = "Fixed\n\n## Which file\n| CPU | Mac |\n|---|---|\n| ARM | DMG |".into();
+        let file = ReleaseFile {
+            name: "a.apk".into(),
+            url: "https://github.com/example".into(),
+            asset_id: Some(42),
+            size: 100,
+            sha256: None,
+        };
+        assert!(release_from(&json, &Install::Unknown).unwrap().notes.contains("| ARM | DMG |"));
+        assert_eq!(file.source(0), file.url);
+        assert_eq!(file.source(1), "https://api.github.com/repos/MohamedRef/glidesend/releases/assets/42");
+        assert_eq!(file.source(2), file.url);
     }
 }

@@ -660,6 +660,11 @@
   "updates.weekly": "Штотыдзень",
   "updates.on_launch": "Пры кожным запуску",
   "updates.every_n_launches": "Кожныя {count} запускі",
+  "updates.pause": "Прыпыніць",
+  "updates.resume": "Працягнуць",
+  "updates.paused": "Спампоўванне прыпынена",
+  "updates.disconnected": "Злучэнне страчана. Можна працягнуць з месца спынення.",
+  "updates.reconnecting": "Паўторнае падключэнне…",
   "updates.download": "Спампаваць",
   "whats_new.n_changes": {
     "one": "{count} змена",
