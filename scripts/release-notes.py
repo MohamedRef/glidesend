@@ -11,9 +11,8 @@ What changed is plain text, one line per point, because two readers show it as w
 app's update window (GlideSend 1.0.0 shows it character for character) and GitHub, which keeps
 every line break. So the CHANGELOG's markdown is undone here: hard-wrapped lines are joined,
 headings and bold lose their markers, list items become bullets, and links show their address.
-The app cuts the notes at the line "Which file" (update.rs). From there on only GitHub reads
-them, so that part is markdown: a download table with one row per processor and one column per
-platform, laid out like RustDesk's release pages, then how to pick and check a file.
+Keep the download table after "Which file". Older builds stop there, while GlideSend 1.2.0
+and later display the full table in Settings.
 """
 import pathlib
 import re
@@ -68,8 +67,8 @@ you find.
 • Checking a download: SHA256SUMS lists every file, signed with the GlideSend release key \
 (SHA256SUMS.asc, key A049 559F 2485 79B3 3026 08ED 86FC 09CF 19FA 44C3). Each Linux package has \
 its own .asc. How to check: {repo}docs/LINUX.md#checking-a-download
-• Updates: Settings › Other › Updates › Check now finds the next version.
-• Every file was built and signed on GitHub Actions from the commit this release's tag names."""
+• Find the next version in Settings › Updates › Check now.
+• GitHub Actions builds the packages from the tagged commit and signs the checksum list."""
 
 
 def release_files(version: str) -> list[str]:
@@ -79,9 +78,7 @@ def release_files(version: str) -> list[str]:
 
 
 def downloads(version: str) -> str:
-    """The "Which file" part: the download table, then how to pick and check a file. The app's
-    update window stops at the line "Which file" (update.rs, whats_new), so the table never
-    shows there."""
+    """The package table and download guide for GitHub and the in-app release notes."""
     base = DOWNLOAD.format(v=version)
     rows = ["## Which file", "", "| Processor | " + " | ".join(PLATFORMS) + " |",
             "|---|" + "---|" * len(PLATFORMS)]
