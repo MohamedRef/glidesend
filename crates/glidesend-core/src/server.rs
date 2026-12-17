@@ -264,9 +264,7 @@ pub const MAX_INCOMING_SESSIONS: usize = 4;
 
 /// One file being received as byte ranges. The ranges in `done` and `in_flight` never overlap,
 /// so the file is complete when `done_bytes` reaches its size.
-// Ranged uploads are taken on unix only (see `ACCEPTS_RANGED_UPLOADS`): elsewhere a sender
-// sends whole files, and what reads these parts is not built.
-#[cfg_attr(not(unix), allow(dead_code))]
+#[cfg_attr(not(any(unix, windows)), allow(dead_code))]
 struct PartedFile {
     temp_path: PathBuf,
     file: Arc<std::fs::File>,
@@ -288,9 +286,7 @@ struct InFlightPart {
     written: Arc<AtomicU64>,
 }
 
-// Ranged uploads are taken on unix only (see `ACCEPTS_RANGED_UPLOADS`): elsewhere a sender
-// sends whole files, and what reads these parts is not built.
-#[cfg_attr(not(unix), allow(dead_code))]
+#[cfg_attr(not(any(unix, windows)), allow(dead_code))]
 impl PartedFile {
     fn overlaps(&self, start: u64, end: u64) -> bool {
         self.done
@@ -447,8 +443,8 @@ fn merge_ranges(mut ranges: Vec<(u64, u64)>) -> Vec<(u64, u64)> {
     merged
 }
 
-/// Whether this receiver accepts files as parallel byte ranges (positional writes need Unix).
-const ACCEPTS_RANGED_UPLOADS: bool = cfg!(unix);
+/// Accept byte ranges only where the writer supports explicit file offsets.
+const ACCEPTS_RANGED_UPLOADS: bool = cfg!(any(unix, windows));
 
 struct SharedServerState {
     cfg: RwLock<ServerConfig>,
@@ -1880,7 +1876,7 @@ async fn handle_upload(
 
     match (query.offset, query.length) {
         (None, None) => {}
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         (Some(offset), Some(length)) => {
             let part =
                 PartRequest { session_id, file_id, file_dto, offset, length, cancel_flag, cancel_notify };
@@ -2096,7 +2092,7 @@ async fn finalize_received_file(
 }
 
 /// One byte range of a file, as sent by a GlideSend sender over one of several connections.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 struct PartRequest {
     session_id: String,
     file_id: String,
@@ -2109,7 +2105,7 @@ struct PartRequest {
 
 /// Receives bytes `offset..offset + length` of a file and writes them in place. The first part
 /// creates the temp file at full size; the part that completes the file renames it.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: Request) -> Response {
     let PartRequest { session_id, file_id, file_dto, offset, length, cancel_flag, cancel_notify } = part;
     let size = file_dto.size;

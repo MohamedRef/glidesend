@@ -11,9 +11,9 @@ use bytes::Bytes;
 use futures_util::Stream;
 use std::io::{self, IoSlice, Read, Write};
 use std::path::PathBuf;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use std::sync::atomic::{AtomicU64, Ordering};
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -174,21 +174,25 @@ impl FileWriter {
     }
 
     /// Writes into an already open file at `offset` and onwards with positional writes
-    /// (`pwrite`), so several writers can fill different parts of one file at the same time.
+    /// so several writers can fill different parts of one file at the same time.
     /// `written` counts the bytes on disk, from `offset` on, as each write completes.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn create_at(
         file: Arc<std::fs::File>,
         offset: u64,
         queue_chunks: usize,
         written: Arc<AtomicU64>,
     ) -> Self {
+        #[cfg(unix)]
         use std::os::unix::fs::FileExt;
         let (tx, mut rx) = mpsc::channel::<Bytes>(queue_chunks.max(1));
         let handle = tokio::task::spawn_blocking(move || -> io::Result<()> {
             let mut pos = offset;
             while let Some(chunk) = rx.blocking_recv() {
+                #[cfg(unix)]
                 file.write_all_at(&chunk, pos)?;
+                #[cfg(windows)]
+                write_all_at(&file, &chunk, pos)?;
                 pos += chunk.len() as u64;
                 written.fetch_add(chunk.len() as u64, Ordering::Release);
             }
@@ -219,6 +223,24 @@ impl FileWriter {
             Err(e) => Err(io::Error::other(e.to_string())),
         }
     }
+}
+
+// Each write names its offset. A separate seek and write would race another part's cursor.
+#[cfg(windows)]
+fn write_all_at(file: &std::fs::File, mut bytes: &[u8], mut pos: u64) -> io::Result<()> {
+    use std::os::windows::fs::FileExt;
+    while !bytes.is_empty() {
+        match file.seek_write(bytes, pos) {
+            Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+            Ok(n) => {
+                bytes = &bytes[n..];
+                pos += n as u64;
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
 }
 
 fn write_all_vectored(file: &mut std::fs::File, chunks: &[Bytes]) -> io::Result<()> {
