@@ -1,0 +1,3 @@
+• Chat search results stay visible above the keyboard. Arabic search matches more spellings of hamza and alif.
+• Photo and video previews refresh when a file changes.
+• When storage is tight, open the request to choose which files to accept. Reply is available after a transfer arrives.
