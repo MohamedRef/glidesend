@@ -648,6 +648,11 @@
   "updates.weekly": "Her hafta",
   "updates.on_launch": "Her açılışta",
   "updates.every_n_launches": "Her {count} açılışta bir",
+  "updates.pause": "Duraklat",
+  "updates.resume": "Sürdür",
+  "updates.paused": "İndirme duraklatıldı",
+  "updates.disconnected": "Bağlantı kesildi. Kaldığınız yerden devam edebilirsiniz.",
+  "updates.reconnecting": "Yeniden bağlanılıyor…",
   "updates.download": "İndir",
   "whats_new.n_changes": {
     "one": "{count} değişiklik",

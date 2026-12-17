@@ -648,6 +648,11 @@
   "updates.weekly": "ആഴ്ചതോറും",
   "updates.on_launch": "ഓരോ തവണ തുറക്കുമ്പോഴും",
   "updates.every_n_launches": "ഓരോ {count} തവണ തുറക്കുമ്പോഴും",
+  "updates.pause": "താൽക്കാലികമായി നിർത്തുക",
+  "updates.resume": "തുടരുക",
+  "updates.paused": "ഡൗൺലോഡ് താൽക്കാലികമായി നിർത്തി",
+  "updates.disconnected": "കണക്ഷൻ നഷ്ടപ്പെട്ടു. നിർത്തിയിടത്തുനിന്ന് തുടരാം.",
+  "updates.reconnecting": "വീണ്ടും ബന്ധിപ്പിക്കുന്നു…",
   "updates.download": "ഡൗൺലോഡ്",
   "whats_new.n_changes": {
     "one": "{count} മാറ്റം",

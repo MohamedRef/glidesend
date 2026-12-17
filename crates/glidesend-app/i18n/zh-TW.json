@@ -642,6 +642,11 @@
   "updates.weekly": "每週",
   "updates.on_launch": "每次啟動",
   "updates.every_n_launches": "每啟動 {count} 次",
+  "updates.pause": "暫停",
+  "updates.resume": "繼續",
+  "updates.paused": "下載已暫停",
+  "updates.disconnected": "連線中斷，可從中斷處繼續下載。",
+  "updates.reconnecting": "正在重新連線…",
   "updates.download": "下載",
   "whats_new.n_changes": {
     "one": "{count} 項變更",

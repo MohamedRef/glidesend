@@ -666,6 +666,11 @@
   "updates.weekly": "Gach seachtain",
   "updates.on_launch": "Gach uair a osclaítear é",
   "updates.every_n_launches": "Gach {count} oscailt",
+  "updates.pause": "Cuir ar sos",
+  "updates.resume": "Lean ar aghaidh",
+  "updates.paused": "Íoslódáil ar sos",
+  "updates.disconnected": "Cailleadh an ceangal. Is féidir leanúint ar aghaidh ón áit ar stop tú.",
+  "updates.reconnecting": "Ag athcheangal…",
   "updates.download": "Íoslódáil",
   "whats_new.n_changes": {
     "one": "{count} athrú",

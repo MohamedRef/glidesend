@@ -648,6 +648,11 @@
   "updates.weekly": "Har hafta",
   "updates.on_launch": "Har ochilganda",
   "updates.every_n_launches": "Har {count} marta ochilganda",
+  "updates.pause": "Pauza",
+  "updates.resume": "Davom ettirish",
+  "updates.paused": "Yuklab olish toʻxtatildi",
+  "updates.disconnected": "Aloqa uzildi. Toʻxtagan joydan davom ettirishingiz mumkin.",
+  "updates.reconnecting": "Qayta ulanmoqda…",
   "updates.download": "Yuklab olish",
   "whats_new.n_changes": {
     "one": "{count} oʻzgarish",

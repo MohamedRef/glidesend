@@ -645,6 +645,11 @@
   "updates.weekly": "Weekly",
   "updates.on_launch": "Every launch",
   "updates.every_n_launches": "Every {count} launches",
+  "updates.pause": "Pause",
+  "updates.resume": "Resume",
+  "updates.paused": "Download paused",
+  "updates.disconnected": "Connection lost. Resume from where you left off.",
+  "updates.reconnecting": "Reconnecting…",
   "updates.download": "Download",
   "whats_new.n_changes": {
     "one": "{count} change",

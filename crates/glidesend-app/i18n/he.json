@@ -654,6 +654,11 @@
   "updates.weekly": "מדי שבוע",
   "updates.on_launch": "בכל הפעלה",
   "updates.every_n_launches": "כל {count} הפעלות",
+  "updates.pause": "השהיה",
+  "updates.resume": "המשך",
+  "updates.paused": "ההורדה הושהתה",
+  "updates.disconnected": "החיבור נותק. אפשר להמשיך בהורדה מהמקום שבו נעצרה.",
+  "updates.reconnecting": "מתחבר מחדש…",
   "updates.download": "הורדה",
   "whats_new.n_changes": {
     "one": "{count} שינוי",

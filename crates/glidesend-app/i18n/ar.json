@@ -688,6 +688,11 @@
   "updates.weekly": "أسبوعيًا",
   "updates.on_launch": "مع كل تشغيل",
   "updates.every_n_launches": "كل {count} مرات تشغيل",
+  "updates.pause": "إيقاف مؤقت",
+  "updates.resume": "استكمال",
+  "updates.paused": "التنزيل متوقف مؤقتًا",
+  "updates.disconnected": "الاتصال انقطع. تقدر تكمّل التنزيل من آخر نقطة.",
+  "updates.reconnecting": "بنحاول نتصل تاني…",
   "updates.download": "نزّل",
   "whats_new.n_changes": {
     "one": "تغيير واحد",

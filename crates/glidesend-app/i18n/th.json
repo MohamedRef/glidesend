@@ -642,6 +642,11 @@
   "updates.weekly": "ทุกสัปดาห์",
   "updates.on_launch": "ทุกครั้งที่เปิดแอป",
   "updates.every_n_launches": "ทุก {count} ครั้งที่เปิดแอป",
+  "updates.pause": "หยุดชั่วคราว",
+  "updates.resume": "ทำต่อ",
+  "updates.paused": "หยุดดาวน์โหลดชั่วคราว",
+  "updates.disconnected": "การเชื่อมต่อขาดหาย คุณดาวน์โหลดต่อจากจุดเดิมได้",
+  "updates.reconnecting": "กำลังเชื่อมต่ออีกครั้ง…",
   "updates.download": "ดาวน์โหลด",
   "whats_new.n_changes": {
     "one": "{count} การเปลี่ยนแปลง",

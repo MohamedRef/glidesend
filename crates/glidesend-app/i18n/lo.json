@@ -642,6 +642,11 @@
   "updates.weekly": "ທຸກອາທິດ",
   "updates.on_launch": "ທຸກຄັ້ງທີ່ເປີດ",
   "updates.every_n_launches": "ທຸກ {count} ຄັ້ງທີ່ເປີດ",
+  "updates.pause": "ຢຸດຊົ່ວຄາວ",
+  "updates.resume": "ສືບຕໍ່",
+  "updates.paused": "ຢຸດການດາວໂຫຼດຊົ່ວຄາວ",
+  "updates.disconnected": "ການເຊື່ອມຕໍ່ຂາດ. ສືບຕໍ່ຈາກຈຸດທີ່ຢຸດໄວ້ໄດ້.",
+  "updates.reconnecting": "ກຳລັງເຊື່ອມຕໍ່ໃໝ່…",
   "updates.download": "ດາວໂຫຼດ",
   "whats_new.n_changes": {
     "one": "{count} ການປ່ຽນແປງ",

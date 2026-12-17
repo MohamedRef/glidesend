@@ -654,6 +654,11 @@
   "updates.weekly": "Nedeljno",
   "updates.on_launch": "Pri svakom pokretanju",
   "updates.every_n_launches": "Na svaka {count} pokretanja",
+  "updates.pause": "Pauziraj",
+  "updates.resume": "Nastavi",
+  "updates.paused": "Preuzimanje je pauzirano",
+  "updates.disconnected": "Veza je prekinuta. Možete da nastavite tamo gde ste stali.",
+  "updates.reconnecting": "Ponovno povezivanje…",
   "updates.download": "Preuzmi",
   "whats_new.n_changes": {
     "one": "{count} izmena",

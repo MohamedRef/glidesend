@@ -642,6 +642,11 @@
   "updates.weekly": "Setiap minggu",
   "updates.on_launch": "Setiap kali dibuka",
   "updates.every_n_launches": "Setiap {count} kali dibuka",
+  "updates.pause": "Jeda",
+  "updates.resume": "Lanjutkan",
+  "updates.paused": "Unduhan dijeda",
+  "updates.disconnected": "Koneksi terputus. Lanjutkan unduhan dari posisi terakhir.",
+  "updates.reconnecting": "Menghubungkan kembali…",
   "updates.download": "Unduh",
   "whats_new.n_changes": {
     "one": "{count} perubahan",

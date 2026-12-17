@@ -660,6 +660,11 @@
   "updates.weekly": "Еженедельно",
   "updates.on_launch": "При каждом запуске",
   "updates.every_n_launches": "Каждые {count} запуска",
+  "updates.pause": "Пауза",
+  "updates.resume": "Продолжить",
+  "updates.paused": "Загрузка приостановлена",
+  "updates.disconnected": "Соединение прервано. Загрузку можно продолжить с места остановки.",
+  "updates.reconnecting": "Повторное подключение…",
   "updates.download": "Скачать",
   "whats_new.n_changes": {
     "one": "{count} изменение",

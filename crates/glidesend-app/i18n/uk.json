@@ -660,6 +660,11 @@
   "updates.weekly": "Щотижня",
   "updates.on_launch": "Під час кожного запуску",
   "updates.every_n_launches": "Кожні {count} запуски",
+  "updates.pause": "Призупинити",
+  "updates.resume": "Продовжити",
+  "updates.paused": "Завантаження призупинено",
+  "updates.disconnected": "З’єднання втрачено. Можна продовжити завантаження з місця зупинки.",
+  "updates.reconnecting": "Повторне підключення…",
   "updates.download": "Завантажити",
   "whats_new.n_changes": {
     "one": "{count} зміна",

@@ -648,6 +648,11 @@
   "updates.weekly": "हर हफ़्ते",
   "updates.on_launch": "हर बार खोलने पर",
   "updates.every_n_launches": "हर {count} बार खोलने पर",
+  "updates.pause": "रोकें",
+  "updates.resume": "जारी रखें",
+  "updates.paused": "डाउनलोड रुका हुआ है",
+  "updates.disconnected": "कनेक्शन टूट गया। डाउनलोड वहीं से जारी रखें जहाँ रुका था।",
+  "updates.reconnecting": "फिर से कनेक्ट हो रहा है…",
   "updates.download": "डाउनलोड करें",
   "whats_new.n_changes": {
     "one": "{count} बदलाव",

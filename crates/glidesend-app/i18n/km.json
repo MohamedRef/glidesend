@@ -642,6 +642,11 @@
   "updates.weekly": "រាល់សប្តាហ៍",
   "updates.on_launch": "រាល់ពេលបើក",
   "updates.every_n_launches": "រាល់ការបើក {count} ដង",
+  "updates.pause": "ផ្អាក",
+  "updates.resume": "បន្ត",
+  "updates.paused": "បានផ្អាកការទាញយក",
+  "updates.disconnected": "ដាច់ការតភ្ជាប់។ អ្នកអាចបន្តទាញយកពីកន្លែងដែលបានឈប់។",
+  "updates.reconnecting": "កំពុងភ្ជាប់ឡើងវិញ…",
   "updates.download": "ទាញយក",
   "whats_new.n_changes": {
     "one": "{count} ការផ្លាស់ប្ដូរ",

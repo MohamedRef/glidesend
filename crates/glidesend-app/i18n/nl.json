@@ -648,6 +648,11 @@
   "updates.weekly": "Wekelijks",
   "updates.on_launch": "Bij elke start",
   "updates.every_n_launches": "Elke {count} keer opstarten",
+  "updates.pause": "Pauzeren",
+  "updates.resume": "Hervatten",
+  "updates.paused": "Download gepauzeerd",
+  "updates.disconnected": "Verbinding verbroken. Je kunt de download hervatten waar die is gestopt.",
+  "updates.reconnecting": "Opnieuw verbinden…",
   "updates.download": "Downloaden",
   "whats_new.n_changes": {
     "one": "{count} wijziging",

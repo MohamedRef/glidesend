@@ -642,6 +642,11 @@
   "updates.weekly": "每周",
   "updates.on_launch": "每次启动",
   "updates.every_n_launches": "每启动 {count} 次",
+  "updates.pause": "暂停",
+  "updates.resume": "继续",
+  "updates.paused": "下载已暂停",
+  "updates.disconnected": "连接已断开，可以从中断处继续下载。",
+  "updates.reconnecting": "正在重新连接…",
   "updates.download": "下载",
   "whats_new.n_changes": {
     "one": "{count} 项更改",

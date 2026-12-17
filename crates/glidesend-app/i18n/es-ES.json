@@ -654,6 +654,11 @@
   "updates.weekly": "Cada semana",
   "updates.on_launch": "Al iniciar la aplicación",
   "updates.every_n_launches": "Cada {count} inicios",
+  "updates.pause": "Pausar",
+  "updates.resume": "Reanudar",
+  "updates.paused": "Descarga en pausa",
+  "updates.disconnected": "Se perdió la conexión. Puedes reanudar la descarga donde se quedó.",
+  "updates.reconnecting": "Reconectando…",
   "updates.download": "Descargar",
   "whats_new.n_changes": {
     "one": "{count} cambio",

@@ -42,6 +42,7 @@ mod devices;
 mod dialogs;
 mod format;
 mod network;
+mod release_notes;
 mod search;
 mod selection;
 mod settings;
@@ -230,7 +231,7 @@ fn NavItem(
             span { class: "nav-pill",
                 Icon { name: icon }
                 if tab == ActiveTab::Settings && !active && matches!(app_state.read().update.as_ref(),
-                    Some(crate::update::View::Available(_) | crate::update::View::Ready { .. } | crate::update::View::Downloading { .. })) {
+                    Some(crate::update::View::Available(_) | crate::update::View::Ready { .. } | crate::update::View::Downloading { .. } | crate::update::View::Paused { .. })) {
                     span { class: "update-dot", "aria-label": tr(app_state.read().lang, "settings_tab.updates") }
                 }
             }
@@ -403,7 +404,7 @@ mod tests {
     use super::*;
 
     /// Every file of the interface, for the tests that read its markup.
-    const UI_FILES: [(&str, &str); 11] = [
+    const UI_FILES: [(&str, &str); 12] = [
         ("ui/mod.rs", include_str!("mod.rs")),
         ("ui/devices.rs", include_str!("devices.rs")),
         ("ui/network.rs", include_str!("network.rs")),
@@ -411,6 +412,7 @@ mod tests {
         ("ui/chat.rs", include_str!("chat.rs")),
         ("ui/tree.rs", include_str!("tree.rs")),
         ("ui/settings.rs", include_str!("settings.rs")),
+        ("ui/release_notes.rs", include_str!("release_notes.rs")),
         ("ui/format.rs", include_str!("format.rs")),
         ("ui/tour.rs", include_str!("tour.rs")),
         ("ui/dialogs.rs", include_str!("dialogs.rs")),

@@ -648,6 +648,11 @@
   "updates.weekly": "Εβδομαδιαία",
   "updates.on_launch": "Σε κάθε εκκίνηση",
   "updates.every_n_launches": "Κάθε {count} εκκινήσεις",
+  "updates.pause": "Παύση",
+  "updates.resume": "Συνέχεια",
+  "updates.paused": "Η λήψη είναι σε παύση",
+  "updates.disconnected": "Η σύνδεση χάθηκε. Συνεχίστε από το σημείο που σταμάτησε η λήψη.",
+  "updates.reconnecting": "Επανασύνδεση…",
   "updates.download": "Λήψη",
   "whats_new.n_changes": {
     "one": "{count} αλλαγή",

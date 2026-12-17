@@ -4747,8 +4747,23 @@ button.part-row:disabled {
 .update-body { margin-block: 14px; }
 .update-detail { flex: 1 1 215px; min-width: 0; }
 .update-detail:empty, .update-actions:empty { display: none; }
-.update-amount { margin-block: 6px 8px; text-align: start; }
-[dir="rtl"] .update-amount { text-align: right; }
+.update-amount {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block: 6px 8px;
+}
+[dir="rtl"] .update-amount { flex-direction: row-reverse; }
+.update-body.update-transfer { flex-direction: row; align-items: center; gap: 14px; }
+.update-transfer .update-detail { flex: 1 1 172px; }
+.update-transfer .update-actions { width: auto; gap: 6px; flex-wrap: nowrap; margin-inline-start: auto; }
+.update-transfer .icon-btn { width: 48px; height: 48px; cursor: pointer; }
+.update-toggle { color: var(--on-primary); background: var(--primary); }
+.update-cancel { color: var(--on-surface); background: var(--surface-container-high); }
+.update-primary.update-download { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.update-amount > span { white-space: nowrap; }
+.update-percent { font-weight: 700; }
 .update-status { line-height: 1.5; }
 .update-card .progress-bar { height: 8px; }
 .update-actions { justify-content: flex-end; }
@@ -4764,20 +4779,63 @@ button.part-row:disabled {
 }
 .update-primary:hover { filter: brightness(1.08); }
 .update-primary:active { filter: brightness(.91); }
-.update-changes { margin-bottom: 14px; }
+.update-changes { margin-bottom: 14px; min-width: 0; }
 .update-changes summary { color: var(--primary); cursor: pointer; font-weight: 500; }
 .update-notes {
   margin-top: 8px;
-  max-height: 32vh;
+  max-height: clamp(12rem, 50vh, 35rem);
   overflow: auto;
-  overscroll-behavior: contain;
-  white-space: pre-wrap;
+  text-align: start;
+  white-space: normal;
   font-size: .9rem;
   line-height: 1.55;
   padding: 12px;
   border-radius: 12px;
   background: var(--surface-container-high);
 }
+/* GitHub release descriptions can include a wide file matrix. Keep scrolling local to it. */
+.update-notes h3 { font-size: 1rem; margin: 1.15em 0 .5em; }
+.update-notes p, .update-notes ul, .update-notes ol { margin-block: 0 .85em; }
+.update-notes > :first-child { margin-top: 0; }
+.update-notes > :last-child { margin-bottom: 0; }
+.update-notes ul, .update-notes ol { padding-inline-start: 1.4em; }
+.update-notes pre { white-space: pre-wrap; }
+.update-notes code { font-family: monospace; }
+.notes-table {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-block: 8px 12px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.notes-table table { border-spacing: 0; width: 100%; min-width: 34rem; line-height: 1.4; }
+.notes-table th, .notes-table td { padding: 9px 10px; text-align: start; overflow-wrap: normal; }
+.notes-table th { background: var(--secondary-container); color: var(--on-secondary-container); }
+.notes-table td { border-top: 1px solid var(--outline-variant); }
+.notes-table :is(th,td) + :is(th,td) { border-inline-start: 1px solid var(--outline-variant); }
+.notes-table tr > :first-child {
+  width: 23%;
+  font-weight: 600;
+  position: sticky;
+  inset-inline-start: 0;
+  box-shadow: 0 0 0 1px var(--outline-variant);
+}
+.notes-table td { background: var(--surface); }
+.notes-table tbody tr:nth-child(even) td { background: var(--surface-container); }
+.notes-link {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  cursor: pointer;
+}
+.notes-table .notes-link { padding-block: 3px; }
+.notes-link:focus-visible, .notes-table:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .update-schedule {
   display: flex;
   align-items: center;
@@ -4797,6 +4855,15 @@ button.part-row:disabled {
   .update-detail { flex: none; }
   .update-actions, .update-primary { width: 100%; }
   .update-actions .text-btn { min-height: 44px; }
+  .update-notes { margin-inline: -6px; padding: 10px; }
+  /* Leave room for two complete platform columns beside the pinned processor. */
+  .notes-table table:has(th:nth-child(5):last-child) {
+    width: calc(500% / 3);
+    min-width: 29rem;
+    table-layout: fixed;
+  }
+  .notes-table table:has(th:nth-child(5):last-child) tr > :first-child { width: 20%; }
+  .notes-table :is(td, th) { padding-inline: 8px; overflow-wrap: anywhere; }
   .settings .android-update { border-radius: 26px; }
   .android-update .update-primary { border-radius: 28px; }
   .update-schedule select { max-width: 100%; }

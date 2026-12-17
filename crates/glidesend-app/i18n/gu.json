@@ -648,6 +648,11 @@
   "updates.weekly": "દર અઠવાડિયે",
   "updates.on_launch": "દરેક શરૂઆત પર",
   "updates.every_n_launches": "દર {count} વખત ખોલવા પર",
+  "updates.pause": "થોભાવો",
+  "updates.resume": "ચાલુ રાખો",
+  "updates.paused": "ડાઉનલોડ થોભાવ્યું છે",
+  "updates.disconnected": "કનેક્શન તૂટી ગયું. જ્યાંથી અટક્યું હતું ત્યાંથી ચાલુ રાખો.",
+  "updates.reconnecting": "ફરી કનેક્ટ થઈ રહ્યું છે…",
   "updates.download": "ડાઉનલોડ કરો",
   "whats_new.n_changes": {
     "one": "{count} ફેરફાર",
