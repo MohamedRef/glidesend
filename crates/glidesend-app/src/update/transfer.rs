@@ -4,10 +4,11 @@
 use super::{verify_download, Failure, ReleaseFile};
 use futures_util::StreamExt;
 use reqwest::{header, Client, StatusCode};
+use std::io::SeekFrom;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::fs;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 use tokio::sync::oneshot;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +74,12 @@ fn valid_range(header: &str, start: u64, size: u64) -> Option<u64> {
         .then_some(end)
 }
 
+// Truncating a file does not reset its cursor. A replacement response starts at byte zero.
+async fn restart(out: &mut fs::File) -> Result<(), Failure> {
+    out.rewind().await.map_err(io)?;
+    out.set_len(0).await.map_err(io)
+}
+
 struct Download<'a, F> {
     file: &'a ReleaseFile,
     out: fs::File,
@@ -104,7 +111,7 @@ impl<F: FnMut(u64, u8)> Download<'_, F> {
                     return Err(Failure::NoAnswer);
                 }
                 if self.got > 0 {
-                    self.out.set_len(0).await.map_err(io)?;
+                    restart(&mut self.out).await?;
                     self.got = 0;
                 }
                 self.file.size
@@ -170,10 +177,13 @@ async fn download_with(
     let part = partial(dir, file)?;
     let path = dir.join(&file.name);
     fs::create_dir_all(dir).await.map_err(io)?;
-    let out = fs::OpenOptions::new().create(true).append(true).open(&part).await.map_err(io)?;
-    let mut got = out.metadata().await.map_err(io)?.len();
+    // Windows append-only handles cannot truncate the file when a server ignores Range.
+    // Keep the existing bytes and position a writable handle at the resume offset.
+    let mut out =
+        fs::OpenOptions::new().create(true).write(true).truncate(false).open(&part).await.map_err(io)?;
+    let mut got = out.seek(SeekFrom::End(0)).await.map_err(io)?;
     if got > file.size {
-        out.set_len(0).await.map_err(io)?;
+        restart(&mut out).await?;
         got = 0;
     }
     let mut transfer = Download { file, out, got, progress };
@@ -327,9 +337,19 @@ mod tests {
     async fn a_full_response_to_a_range_replaces_the_prefix() {
         let mut case = Case::new(&[FULL]).await;
         std::fs::write(case.part(), b"xxx").unwrap();
-        assert!(matches!(case.run().await, Ok(Outcome::Verified(_))));
+        assert_eq!(case.run().await, Ok(Outcome::Verified(case.dir.join(&case.file.name))));
         assert!(case.requests.try_recv().unwrap().contains("range: bytes=3-\r\n"));
         assert_eq!(std::fs::read(case.dir.join(&case.file.name)).unwrap(), b"abcdefghij");
+    }
+
+    #[tokio::test]
+    async fn oversized_checkpoint_restarts_at_zero_without_a_range() {
+        let mut case = Case::new(&[FULL]).await;
+        std::fs::write(case.part(), b"larger than the expected file").unwrap();
+        let path = case.dir.join(&case.file.name);
+        assert_eq!(case.run().await, Ok(Outcome::Verified(path.clone())));
+        assert!(!case.requests.try_recv().unwrap().contains("range:"));
+        assert_eq!(std::fs::read(path).unwrap(), b"abcdefghij");
     }
 
     #[tokio::test]
