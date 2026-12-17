@@ -227,45 +227,49 @@ pub struct SearchHit {
 /// Text as a search compares it: lower case, Arabic hamza and taa marbuta forms made one,
 /// vowel marks and the tatweel left out.
 pub fn fold_for_search(text: &str) -> String {
-    folded_chars(text).into_iter().map(|(c, _)| c).collect()
+    folded_chars(text).map(|(c, _)| c).collect()
 }
 
 /// Each searched character with the index (in chars) of the one it came from.
-fn folded_chars(text: &str) -> Vec<(char, usize)> {
-    let mut out = Vec::with_capacity(text.len());
-    for (i, c) in text.chars().enumerate() {
-        match c {
-            // Arabic vowel marks (fathatan to sukun, superscript alef) and the tatweel.
-            '\u{064B}'..='\u{0652}' | '\u{0670}' | '\u{0640}' => {}
-            'أ' | 'إ' | 'آ' | 'ٱ' => out.push(('ا', i)),
-            'ة' => out.push(('ه', i)),
-            'ى' => out.push(('ي', i)),
-            _ => out.extend(c.to_lowercase().map(|l| (l, i))),
-        }
-    }
-    out
+fn folded_chars(text: &str) -> impl Iterator<Item = (char, usize)> + '_ {
+    text.chars()
+        .enumerate()
+        .filter_map(|(i, c)| {
+            // Combining hamza and madda must match their precomposed forms too.
+            let c = match c {
+                '\u{064B}'..='\u{065F}' | '\u{0670}' | '\u{0640}' => return None,
+                'أ' | 'إ' | 'آ' | 'ٱ' => 'ا',
+                'ؤ' => 'و',
+                'ئ' | 'ى' => 'ي',
+                'ة' => 'ه',
+                _ => c,
+            };
+            Some((c, i))
+        })
+        .flat_map(|(c, i)| c.to_lowercase().map(move |l| (l, i)))
 }
 
 /// The part of `words` around the first match of `wanted` (already folded), on one line;
 /// `None` when it does not match.
 pub fn search_snippet(words: &str, wanted: &str) -> Option<String> {
     const AROUND: usize = 40;
-    let folded = folded_chars(words);
-    let wanted: Vec<char> = wanted.chars().collect();
-    let at =
-        folded.windows(wanted.len()).position(|w| w.iter().map(|(c, _)| *c).eq(wanted.iter().copied()))?;
-    let start_char = folded[at].1;
-    let end_char = folded[at + wanted.len() - 1].1 + 1;
-    let chars: Vec<char> = words.chars().collect();
+    if wanted.is_empty() {
+        return None;
+    }
+    // Search the normalized string once. Only hits need mapping back to the original spelling.
+    let folded = fold_for_search(words);
+    let at = folded.find(wanted)?;
+    let mut positions = folded_chars(words).skip(folded[..at].chars().count()).take(wanted.chars().count());
+    let start_char = positions.next()?.1;
+    let end_char = positions.last().map_or(start_char, |(_, i)| i) + 1;
     let from = start_char.saturating_sub(AROUND);
-    let to = (end_char + AROUND).min(chars.len());
-    let mut snippet: String =
-        chars[from..to].iter().map(|c| if c.is_whitespace() { ' ' } else { *c }).collect();
-    snippet = snippet.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    let mut chars = words.chars().skip(from);
+    let window: String = chars.by_ref().take(end_char + AROUND - from).collect();
+    let mut snippet = window.split_whitespace().collect::<Vec<_>>().join(" ");
     if from > 0 {
         snippet.insert(0, '…');
     }
-    if to < chars.len() {
+    if chars.next().is_some() {
         snippet.push('…');
     }
     Some(snippet)
@@ -1065,6 +1069,9 @@ impl AppState {
                     label: device.alias.clone(),
                     created: 0,
                 });
+                if hits.len() == SEARCH_HITS {
+                    return hits;
+                }
             }
         }
         for t in self.transfers.iter().rev() {
@@ -2458,6 +2465,39 @@ mod tests {
 
         assert!(st.search("p").is_empty());
         assert!(st.search("nothing like it").is_empty());
+    }
+
+    #[test]
+    fn arabic_search_handles_combining_hamza_and_preserves_the_original_spelling() {
+        let words = "ا\u{0655}رْسَال مَسْؤُولِيَّة رَئِيس";
+        let wanted = super::fold_for_search("ارسال مسووليه رييس");
+        assert_eq!(super::search_snippet(words, &wanted).as_deref(), Some(words));
+        assert_eq!(super::fold_for_search("آثار"), super::fold_for_search("ا\u{0653}ثار"));
+        assert_eq!(super::search_snippet("anything", ""), None);
+    }
+
+    #[test]
+    fn device_hits_alone_cannot_exceed_the_search_limit() {
+        let mut st = fresh_state();
+        for n in 0..=super::SEARCH_HITS {
+            st.found(device(&format!("Phone {n:03}"), &format!("p{n}"), 10));
+        }
+        st.add_transfer(
+            super::TransferDirection::Receiving,
+            "p0".into(),
+            vec![super::TransferFile {
+                origin: None,
+                id: "f".into(),
+                name: "phone.pdf".into(),
+                size: 0,
+                transferred: 0,
+                finished: true,
+                saved_path: None,
+                text: None,
+            }],
+            super::TransferStatus::Done,
+        );
+        assert_eq!(st.search("phone").len(), super::SEARCH_HITS);
     }
 
     #[test]

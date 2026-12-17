@@ -327,10 +327,7 @@ pub enum NoteButtons<'a> {
 }
 
 impl<'a> NoteButtons<'a> {
-    #[cfg_attr(
-        not(any(target_os = "android", target_os = "macos", windows, target_os = "linux")),
-        allow(dead_code)
-    )]
+    #[cfg(any(target_os = "android", windows, target_os = "linux"))]
     fn answer(&self) -> Option<&AnswerButtons<'a>> {
         match self {
             NoteButtons::Answer(b) => Some(b),
@@ -338,7 +335,7 @@ impl<'a> NoteButtons<'a> {
         }
     }
 
-    #[cfg_attr(not(any(target_os = "android", target_os = "macos")), allow(dead_code))]
+    #[cfg(target_os = "android")]
     fn reply(&self) -> Option<&ReplyButton<'a>> {
         match self {
             NoteButtons::Reply(r) => Some(r),
@@ -2772,6 +2769,17 @@ pub fn free_path(dir: &Path, name: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn notice_replies_skip_empty_input_and_keep_peer_order() {
+        super::reply_from_notice("mac".into(), "  ".into());
+        super::reply_from_notice(String::new(), "skip".into());
+        super::reply_from_notice("phone".into(), "  أهلا  ".into());
+        super::reply_from_notice("mac".into(), "next".into());
+        let replies =
+            tokio::time::timeout(std::time::Duration::from_secs(1), super::notice_replies()).await.unwrap();
+        assert_eq!(replies, [("phone".into(), "أهلا".into()), ("mac".into(), "next".into())]);
+    }
+
     /// Rust reaches the activity's own methods by name over JNI, and a release build's R8 drops
     /// any that its keep rules do not name: 0.5.51's color switch was dropped that way.
     #[test]

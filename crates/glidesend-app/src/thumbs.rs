@@ -57,9 +57,9 @@ pub fn place(f: &TransferFile) -> Option<String> {
     f.saved_path.as_ref().map(|p| p.to_string_lossy().into_owned()).or_else(|| f.origin.clone())
 }
 
-/// The thumbnails made while the app runs, by place: `None` for a file that has none.
-fn made() -> &'static Mutex<HashMap<String, Option<String>>> {
-    static MADE: OnceLock<Mutex<HashMap<String, Option<String>>>> = OnceLock::new();
+/// The same versioned path identifies a thumbnail in memory and on disk.
+fn made() -> &'static Mutex<HashMap<PathBuf, String>> {
+    static MADE: OnceLock<Mutex<HashMap<PathBuf, String>>> = OnceLock::new();
     MADE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -77,30 +77,16 @@ pub async fn thumbnail(
     config_dir: PathBuf,
     folders: Vec<crate::savefolder::Picked>,
 ) -> Option<String> {
-    if let Some(known) = made().lock().ok()?.get(&place) {
-        return known.clone();
-    }
     let kind = visual(&name)?;
-    let _turn = one_at_a_time().acquire().await.ok()?;
-    if let Some(known) = made().lock().ok()?.get(&place) {
-        return known.clone();
-    }
-    let at = place.clone();
-    let jpeg = tokio::task::spawn_blocking(move || make_or_reuse(&at, kind, &config_dir, &folders))
-        .await
-        .ok()
-        .flatten();
-    let url = jpeg.map(|bytes| {
-        use base64::Engine as _;
-        format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
-    });
-    if let Ok(mut made) = made().lock() {
-        if made.len() >= HELD {
-            made.clear();
-        }
-        made.insert(place, url.clone());
-    }
-    url
+    let turn = one_at_a_time().acquire().await.ok()?;
+    tokio::task::spawn_blocking(move || {
+        // A cancelled UI task must not release the permit while a decoder is still running.
+        let _turn = turn;
+        make_or_reuse(&place, kind, &config_dir, &folders)
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 /// The JPEG thumbnail of the file at `place`: from `thumbs/` when made before, else made now and
@@ -110,29 +96,44 @@ fn make_or_reuse(
     kind: Visual,
     config_dir: &Path,
     folders: &[crate::savefolder::Picked],
-) -> Option<Vec<u8>> {
+) -> Option<String> {
     let file = open(place, folders)?;
     let meta = file.metadata().ok()?;
     let changed = meta
         .modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_secs());
+        .map_or(0, |d| d.as_nanos());
     let dir = config_dir.join("thumbs");
     let kept = dir.join(format!("{}.jpg", cache_name(place, meta.len(), changed)));
-    if let Ok(bytes) = std::fs::read(&kept) {
-        return (!bytes.is_empty()).then_some(bytes);
+    // Check the source before consulting either cache. A path may have been reused,
+    // deleted or temporarily unavailable (e.g. a document provider on Android).
+    if let Some(known) = made().lock().ok()?.get(&kept) {
+        return Some(known.clone());
     }
-    let bytes = make(file, place, kind);
-    // An empty file marks one that has none, so it is not tried at every start.
-    let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(&kept, bytes.as_deref().unwrap_or_default());
-    prune(&dir, KEPT);
-    bytes
+    let bytes = match std::fs::read(&kept) {
+        Ok(bytes) if !bytes.is_empty() => bytes,
+        _ => {
+            let bytes = make(file, place, kind)?;
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::fs::write(&kept, &bytes);
+            prune(&dir, KEPT);
+            bytes
+        }
+    };
+    use base64::Engine as _;
+    let url = format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes));
+    if let Ok(mut cache) = made().lock() {
+        if cache.len() >= HELD {
+            cache.clear();
+        }
+        cache.insert(kept, url.clone());
+    }
+    Some(url)
 }
 
 /// The name a thumbnail is kept under: a hash of the file's place, size and last change.
-pub fn cache_name(place: &str, size: u64, changed: u64) -> String {
+pub fn cache_name(place: &str, size: u64, changed: u128) -> String {
     use sha2::{Digest, Sha256};
     let mut hash = Sha256::new();
     hash.update(place.as_bytes());
@@ -221,21 +222,26 @@ fn system_thumbnail(path: &Path, size: u32) -> Option<Vec<u8>> {
 }
 
 #[cfg(not(target_os = "android"))]
+fn quiet(c: &mut std::process::Command) {
+    use std::process::Stdio;
+    c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        c.creation_flags(CREATE_NO_WINDOW);
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn read_frame(made: &Path, size: u32) -> Option<Vec<u8>> {
+    let file = std::fs::File::open(made).ok()?;
+    photo(std::io::BufReader::new(file), size)
+}
+
+#[cfg(not(target_os = "android"))]
 fn system_thumbnail_into(path: &Path, size: u32, dir: &Path) -> Option<Vec<u8>> {
-    use std::process::{Command, Stdio};
-    let quiet = |c: &mut Command| {
-        c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt as _;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            c.creation_flags(CREATE_NO_WINDOW);
-        }
-    };
-    let read_back = |made: &Path| -> Option<Vec<u8>> {
-        let file = std::fs::File::open(made).ok()?;
-        photo(std::io::BufReader::new(file), size)
-    };
+    use std::process::Command;
     if cfg!(target_os = "macos") {
         // Quick Look writes <name>.png into the folder.
         let mut c = Command::new("qlmanage");
@@ -243,7 +249,7 @@ fn system_thumbnail_into(path: &Path, size: u32, dir: &Path) -> Option<Vec<u8>> 
         quiet(&mut c);
         if c.status().ok()?.success() {
             let made = std::fs::read_dir(dir).ok()?.filter_map(Result::ok).next()?.path();
-            return read_back(&made);
+            return read_frame(&made, size);
         }
         return None;
     }
@@ -252,20 +258,25 @@ fn system_thumbnail_into(path: &Path, size: u32, dir: &Path) -> Option<Vec<u8>> 
     c.arg("-i").arg(path).arg("-o").arg(&out).args(["-s", &size.to_string(), "-c", "png"]);
     quiet(&mut c);
     if c.status().is_ok_and(|s| s.success()) {
-        if let Some(bytes) = read_back(&out) {
+        if let Some(bytes) = read_frame(&out, size) {
             return Some(bytes);
         }
     }
-    let mut c = Command::new("ffmpeg");
-    c.args(["-hide_banner", "-loglevel", "error", "-y", "-ss", "1", "-i"])
-        .arg(path)
-        .args(["-frames:v", "1", "-vf", &format!("scale={size}:{size}:force_original_aspect_ratio=decrease")])
-        .arg(&out);
-    quiet(&mut c);
-    if !c.status().ok()?.success() {
-        // A video shorter than a second has no frame there: its first one.
+    ffmpeg_frame(path, size, &out)
+}
+
+#[cfg(not(target_os = "android"))]
+fn ffmpeg_frame(path: &Path, size: u32, out: &Path) -> Option<Vec<u8>> {
+    use std::process::Command;
+    // ffmpeg may succeed without writing a frame when seeking past the end.
+    // Accept a frame only after decoding it, otherwise retry from the beginning.
+    for seek in [true, false] {
         let mut c = Command::new("ffmpeg");
-        c.args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        c.args(["-hide_banner", "-loglevel", "error", "-y"]);
+        if seek {
+            c.args(["-ss", "1"]);
+        }
+        c.arg("-i")
             .arg(path)
             .args([
                 "-frames:v",
@@ -273,11 +284,15 @@ fn system_thumbnail_into(path: &Path, size: u32, dir: &Path) -> Option<Vec<u8>> 
                 "-vf",
                 &format!("scale={size}:{size}:force_original_aspect_ratio=decrease"),
             ])
-            .arg(&out);
+            .arg(out);
         quiet(&mut c);
-        c.status().ok()?;
+        if c.status().ok()?.success() {
+            if let Some(bytes) = read_frame(out, size) {
+                return Some(bytes);
+            }
+        }
     }
-    read_back(&out)
+    None
 }
 
 #[cfg(test)]
@@ -332,6 +347,43 @@ mod tests {
         assert_eq!((small.width(), small.height()), (SIZE, SIZE / 2));
 
         assert_eq!(photo(std::io::Cursor::new(b"not a picture".to_vec()), SIZE), None);
+    }
+
+    #[cfg(not(target_os = "android"))]
+    #[tokio::test]
+    async fn thumbnail_tracks_replacements_and_deletions_in_the_same_session() {
+        let dir = std::env::temp_dir().join(format!("glidesend-thumb-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("sent.png");
+        let get = || thumbnail(file.to_string_lossy().into_owned(), "sent.png".into(), dir.clone(), vec![]);
+        assert!(get().await.is_none());
+        image::RgbImage::from_pixel(48, 32, image::Rgb([255, 0, 0])).save(&file).unwrap();
+        let first = get().await.expect("the file became readable");
+        image::RgbImage::from_pixel(32, 48, image::Rgb([0, 0, 255])).save(&file).unwrap();
+        let second = get().await.expect("replacement");
+        assert_ne!(first, second);
+        std::fs::remove_file(&file).unwrap();
+        assert!(get().await.is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(not(target_os = "android"))]
+    #[test]
+    #[ignore = "requires ffmpeg on PATH"]
+    fn a_subsecond_video_still_gets_a_frame() {
+        let dir = std::env::temp_dir().join(format!("glidesend-frame-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let clip = dir.join("short.mp4");
+        assert!(std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-f", "lavfi", "-i", "color=blue:s=320x240:r=10:d=0.3", "-c:v", "mpeg4"])
+            .arg(&clip)
+            .status()
+            .unwrap()
+            .success());
+        let frame = ffmpeg_frame(&clip, 160, &dir.join("frame.png"));
+        std::fs::remove_dir_all(dir).unwrap();
+        let image = image::load_from_memory(&frame.expect("the first frame")).unwrap();
+        assert_eq!((image.width(), image.height()), (160, 120));
     }
 
     #[test]

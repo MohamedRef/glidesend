@@ -466,7 +466,7 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
         if server_error.is_none() { suffixes.join(" ") } else { tr(lang, "device_list.offline").to_string() };
 
     rsx! {
-        div { class: "tab list-view device-list",
+        div { class: if search().is_some() { "tab list-view device-list searching" } else { "tab list-view device-list" },
             div { class: "me-card",
                 Emblem { size: 52, live: running }
                 div { class: "me-text",
