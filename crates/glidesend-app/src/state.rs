@@ -196,6 +196,85 @@ impl TransferFile {
     }
 }
 
+/// The most results a search shows ([`AppState::search`]).
+pub const SEARCH_HITS: usize = 200;
+
+/// What a search result is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HitKind {
+    /// A device whose name matches: its chat.
+    Device,
+    /// A text message whose words match.
+    Text,
+    /// A file or folder whose name matches.
+    File,
+}
+
+/// One thing a search found ([`AppState::search`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SearchHit {
+    /// The device whose chat it is in.
+    pub peer: String,
+    /// The message (transfer) it is in; `None` for a device.
+    pub transfer: Option<u64>,
+    pub kind: HitKind,
+    /// The device's name, the file's name, or the part of the text around the match.
+    pub label: String,
+    /// When the message was sent or received, in seconds since 1970 (0 for a device).
+    pub created: u64,
+}
+
+/// Text as a search compares it: lower case, Arabic hamza and taa marbuta forms made one,
+/// vowel marks and the tatweel left out.
+pub fn fold_for_search(text: &str) -> String {
+    folded_chars(text).into_iter().map(|(c, _)| c).collect()
+}
+
+/// Each searched character with the index (in chars) of the one it came from.
+fn folded_chars(text: &str) -> Vec<(char, usize)> {
+    let mut out = Vec::with_capacity(text.len());
+    for (i, c) in text.chars().enumerate() {
+        match c {
+            // Arabic vowel marks (fathatan to sukun, superscript alef) and the tatweel.
+            '\u{064B}'..='\u{0652}' | '\u{0670}' | '\u{0640}' => {}
+            'أ' | 'إ' | 'آ' | 'ٱ' => out.push(('ا', i)),
+            'ة' => out.push(('ه', i)),
+            'ى' => out.push(('ي', i)),
+            _ => out.extend(c.to_lowercase().map(|l| (l, i))),
+        }
+    }
+    out
+}
+
+/// The part of `words` around the first match of `wanted` (already folded), on one line;
+/// `None` when it does not match.
+pub fn search_snippet(words: &str, wanted: &str) -> Option<String> {
+    const AROUND: usize = 40;
+    let folded = folded_chars(words);
+    let wanted: Vec<char> = wanted.chars().collect();
+    let at =
+        folded.windows(wanted.len()).position(|w| w.iter().map(|(c, _)| *c).eq(wanted.iter().copied()))?;
+    let start_char = folded[at].1;
+    let end_char = folded[at + wanted.len() - 1].1 + 1;
+    let chars: Vec<char> = words.chars().collect();
+    let from = start_char.saturating_sub(AROUND);
+    let to = (end_char + AROUND).min(chars.len());
+    let mut snippet: String =
+        chars[from..to].iter().map(|c| if c.is_whitespace() { ' ' } else { *c }).collect();
+    snippet = snippet.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    if from > 0 {
+        snippet.insert(0, '…');
+    }
+    if to < chars.len() {
+        snippet.push('…');
+    }
+    Some(snippet)
+}
+
+/// How many devices Android's share sheet is offered ([`AppState::share_targets`]): it shows
+/// about four of an app's in its top row.
+pub const SHARE_TARGETS: usize = 4;
+
 /// One send or receive: a message in the chat with the other device.
 pub struct Transfer {
     pub id: u64,
@@ -707,6 +786,8 @@ pub struct AppState {
     pub next_transfer_id: u64,
     /// The device whose chat is open.
     pub open_chat: Option<String>,
+    /// The message a search result opened its chat on: the chat scrolls to it once.
+    pub focus_message: Option<u64>,
     /// The chat that opened the Android picker: what it picks goes there.
     pub pick_target: Option<String>,
     /// The send that waits for the user to type the receiver's PIN.
@@ -820,6 +901,7 @@ impl AppState {
             transfers: Vec::new(),
             next_transfer_id: 1,
             open_chat: None,
+            focus_message: None,
             pick_target: None,
             pin_for: None,
             server_error: None,
@@ -956,6 +1038,93 @@ impl AppState {
     /// Where to reach a device: as found on the network now, else as last seen.
     pub fn device(&self, key: &str) -> Option<&PeerDevice> {
         self.peers.get(key).or_else(|| self.contacts.get(key))
+    }
+
+    /// What a search finds in the chats, at most [`SEARCH_HITS`]: devices by name first, then
+    /// texts and files by their words or names, the newest first. Case, Arabic letter shapes
+    /// (أ إ آ ا, ة ه, ى ي) and vowel marks do not count. Under two letters finds nothing.
+    pub fn search(&self, query: &str) -> Vec<SearchHit> {
+        let wanted = fold_for_search(query.trim());
+        if wanted.chars().count() < 2 {
+            return Vec::new();
+        }
+        let mut hits = Vec::new();
+        let mut devices: Vec<(&String, &PeerDevice)> =
+            self.contacts.iter().chain(self.favorites.iter()).chain(self.peers.iter()).collect();
+        devices.sort_by(|a, b| {
+            a.1.alias.to_lowercase().cmp(&b.1.alias.to_lowercase()).then_with(|| a.0.cmp(b.0))
+        });
+        devices.dedup_by(|a, b| a.0 == b.0);
+        let mut seen = HashSet::new();
+        for (key, device) in devices {
+            if seen.insert(key.as_str()) && fold_for_search(&device.alias).contains(&wanted) {
+                hits.push(SearchHit {
+                    peer: key.clone(),
+                    transfer: None,
+                    kind: HitKind::Device,
+                    label: device.alias.clone(),
+                    created: 0,
+                });
+            }
+        }
+        for t in self.transfers.iter().rev() {
+            for f in &t.files {
+                if hits.len() >= SEARCH_HITS {
+                    return hits;
+                }
+                let (kind, words) = match &f.text {
+                    Some(text) => (HitKind::Text, text.as_str()),
+                    None => (HitKind::File, f.name.as_str()),
+                };
+                if let Some(label) = search_snippet(words, &wanted) {
+                    hits.push(SearchHit {
+                        peer: t.peer.clone(),
+                        transfer: Some(t.id),
+                        kind,
+                        label,
+                        created: t.created,
+                    });
+                }
+            }
+        }
+        hits.truncate(SEARCH_HITS);
+        hits
+    }
+
+    /// The devices offered in Android's share sheet and on the held app icon, key and name, at
+    /// most [`SHARE_TARGETS`]: the pinned chats as pinned, then the chats with the newest
+    /// messages, then the other favorites by name. Only devices this one knows how to reach.
+    pub fn share_targets(&self) -> Vec<(String, String)> {
+        let mut latest: HashMap<&str, u64> = HashMap::new();
+        for t in &self.transfers {
+            let at = latest.entry(t.peer.as_str()).or_insert(0);
+            *at = (*at).max(t.created);
+        }
+        let mut chats: Vec<(&str, u64)> = latest.into_iter().collect();
+        chats.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+        let mut favorites: Vec<(&str, &str)> =
+            self.favorites.iter().map(|(k, d)| (k.as_str(), d.alias.as_str())).collect();
+        favorites.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then_with(|| a.0.cmp(b.0)));
+
+        let order = self
+            .pinned
+            .iter()
+            .map(String::as_str)
+            .chain(chats.into_iter().map(|(k, _)| k))
+            .chain(favorites.into_iter().map(|(k, _)| k));
+        let mut targets: Vec<(String, String)> = Vec::new();
+        for key in order {
+            if targets.len() == SHARE_TARGETS {
+                break;
+            }
+            if key.is_empty() || targets.iter().any(|(k, _)| k == key) {
+                continue;
+            }
+            if let Some(device) = self.device(key).or_else(|| self.favorites.get(key)) {
+                targets.push((key.to_string(), device.alias.clone()));
+            }
+        }
+        targets
     }
 
     /// Says `msg` at the bottom of the window, about the chat with `peer`: a tap opens that chat.
@@ -2234,6 +2403,112 @@ mod tests {
             download: false,
         };
         AppState::new(PathBuf::from("cfg"), me, Vec::new(), PathBuf::from("dl"))
+    }
+
+    /// A search finds devices by name, then texts and files, the newest first; Arabic letter
+    /// shapes, vowel marks and case do not count.
+    #[test]
+    fn search_finds_devices_texts_and_files() {
+        use super::{HitKind, TransferDirection, TransferFile, TransferStatus};
+        let mut st = fresh_state();
+        st.found(device("Mona's Phone", "aa", 10));
+        st.found(device("Laptop", "bb", 11));
+        let file = |name: &str, text: Option<&str>| TransferFile {
+            origin: None,
+            id: name.into(),
+            name: name.into(),
+            size: 1,
+            transferred: 1,
+            finished: true,
+            saved_path: None,
+            text: text.map(Into::into),
+        };
+        let old = st.add_transfer(
+            TransferDirection::Receiving,
+            "aa".into(),
+            vec![file("Phone bill.pdf", None)],
+            TransferStatus::Done,
+        );
+        st.transfer_mut(old).unwrap().created = 100;
+        let new = st.add_transfer(
+            TransferDirection::Sending,
+            "bb".into(),
+            vec![file("message.txt", Some("Call me about the phone tomorrow"))],
+            TransferStatus::Done,
+        );
+        st.transfer_mut(new).unwrap().created = 200;
+        let arabic = st.add_transfer(
+            TransferDirection::Receiving,
+            "bb".into(),
+            vec![file("note.txt", Some("المُحاضرة الأولى غداً"))],
+            TransferStatus::Done,
+        );
+
+        let hits = st.search("PHONE");
+        let found: Vec<(HitKind, Option<u64>)> = hits.iter().map(|h| (h.kind, h.transfer)).collect();
+        assert_eq!(found, [(HitKind::Device, None), (HitKind::Text, Some(new)), (HitKind::File, Some(old))]);
+        assert_eq!(hits[0].label, "Mona's Phone");
+        assert_eq!(hits[0].peer, "aa");
+        assert_eq!(hits[1].label, "Call me about the phone tomorrow");
+
+        let hits = st.search("محاضره الاولي");
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].transfer, Some(arabic));
+        assert_eq!(hits[0].label, "المُحاضرة الأولى غداً");
+
+        assert!(st.search("p").is_empty());
+        assert!(st.search("nothing like it").is_empty());
+    }
+
+    #[test]
+    fn a_long_text_shows_the_part_around_its_match() {
+        let words = format!("{} the key word {}", "a ".repeat(60), "b ".repeat(60));
+        let snippet = super::search_snippet(&words, "key").unwrap();
+        assert!(snippet.starts_with('…') && snippet.ends_with('…'), "{snippet}");
+        assert!(snippet.contains("the key word"));
+        assert!(snippet.chars().count() < 100);
+        assert_eq!(super::search_snippet("line one\nline two", "two").as_deref(), Some("line one line two"));
+    }
+
+    /// The share sheet offers the pinned chats first, then the newest chats, then the other
+    /// favorites, each once, at most four, and only devices that can be reached.
+    #[test]
+    fn share_sheet_devices_are_pinned_then_newest_then_favorites() {
+        use super::{TransferDirection, TransferStatus, SHARE_TARGETS};
+        let mut st = fresh_state();
+        assert!(st.share_targets().is_empty());
+        for (name, key, ip) in [
+            ("Phone", "aa", 10),
+            ("Laptop", "bb", 11),
+            ("Tablet", "cc", 12),
+            ("Desk", "dd", 13),
+            ("TV", "ee", 14),
+        ] {
+            st.found(device(name, key, ip));
+        }
+        let chat = |st: &mut AppState, key: &str, at: u64| {
+            let id =
+                st.add_transfer(TransferDirection::Sending, key.into(), Vec::new(), TransferStatus::Done);
+            st.transfer_mut(id).unwrap().created = at;
+        };
+        chat(&mut st, "aa", 100);
+        chat(&mut st, "bb", 300);
+        chat(&mut st, "aa", 200);
+        // A chat with a device this one cannot reach is left out.
+        chat(&mut st, "gone", 400);
+        assert!(st.toggle_favorite("ee"));
+        assert!(st.toggle_favorite("dd"));
+        st.pinned = vec!["cc".into(), "missing".into()];
+
+        let keys: Vec<String> = st.share_targets().into_iter().map(|(k, _)| k).collect();
+        assert_eq!(keys, ["cc", "bb", "aa", "dd"]);
+        assert_eq!(keys.len(), SHARE_TARGETS);
+        assert_eq!(st.share_targets()[0].1, "Tablet");
+
+        // Pinning a chat that is also among the newest does not offer it twice.
+        st.pinned = vec!["aa".into()];
+        let keys: Vec<String> = st.share_targets().into_iter().map(|(k, _)| k).collect();
+        assert_eq!(keys, ["aa", "bb", "dd", "ee"]);
     }
 
     #[test]

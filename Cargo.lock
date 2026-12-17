@@ -2146,6 +2146,7 @@ dependencies = [
  "dirs",
  "futures-util",
  "glidesend-core",
+ "image",
  "jni 0.21.1",
  "libc",
  "mime_guess",

@@ -4,4 +4,5 @@
     <string name="received_channel_description">"Հարցումներ, ֆայլեր և տեքստեր, որոնք ստացվում են, երբ GlideSend-ը ֆոնային ռեժիմում է"</string>
     <string name="quiet_channel">"Լուռ ստացված"</string>
     <string name="quiet_channel_description">"Ցույց տալ ստացվածը առանց ձայնի և թռուցիկ պատուհանի"</string>
+    <string name="tile_receive">Ստացում</string>
 </resources>

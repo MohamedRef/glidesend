@@ -152,7 +152,7 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
                 Log.w(TAG, "Could not read the folder $tree", e)
             }
             try {
-                nativeOnBatchDone(true)
+                nativeOnBatchDone(true, "")
             } catch (e: UnsatisfiedLinkError) {
                 Log.w(TAG, "Native library missing", e)
             }
@@ -226,25 +226,28 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
 
     fun handleIncomingShareIntent(intent: Intent?) {
         if (intent == null) return
+        // A device picked in the system share sheet itself (Direct Share, Android 10+): the
+        // items go straight to it instead of waiting on the Devices page.
+        val target = ShareTargets.peerOf(intent)
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 val uri = extractSingleUri(intent)
                 if (uri != null) {
-                    uri.takeIf(::sharable)?.let { handOffUris(listOf(it), fromPicker = false) }
+                    uri.takeIf(::sharable)?.let { handOffUris(listOf(it), fromPicker = false, target = target) }
                 } else {
                     // A text or a link shared from another app: it waits for a device as a message.
                     intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
                         ?.takeIf { it.isNotBlank() && it.length <= SHARED_TEXT_MAX }
                         ?.let { text ->
                             try {
-                                nativeOnSharedText(text)
+                                nativeOnSharedText(text, target)
                             } catch (e: UnsatisfiedLinkError) {
                                 Log.w(TAG, "Native library missing", e)
                             }
                         }
                 }
             }
-            Intent.ACTION_SEND_MULTIPLE -> handOffUris(extractMultipleUris(intent).filter(::sharable), fromPicker = false)
+            Intent.ACTION_SEND_MULTIPLE -> handOffUris(extractMultipleUris(intent).filter(::sharable), fromPicker = false, target = target)
         }
     }
 
@@ -260,9 +263,10 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
     /**
      * Opens every item on the IO thread, then tells Rust the batch is complete, so the files of
      * one pick are sent together. A picker closed without a choice still reports an empty
-     * batch, so the chat that opened it stops waiting for it.
+     * batch, so the chat that opened it stops waiting for it. `target` is the device a share
+     * was sent to from the share sheet ("" when none was picked there).
      */
-    private fun handOffUris(uris: List<Uri>, fromPicker: Boolean) {
+    private fun handOffUris(uris: List<Uri>, fromPicker: Boolean, target: String = "") {
         if (uris.isEmpty() && !fromPicker) return
         runOnIo {
             uris.forEach { uri ->
@@ -278,7 +282,7 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
                 }
             }
             try {
-                nativeOnBatchDone(fromPicker)
+                nativeOnBatchDone(fromPicker, target)
             } catch (e: UnsatisfiedLinkError) {
                 Log.w(TAG, "Native library missing", e)
             }
@@ -451,8 +455,9 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
         @JvmStatic
         external fun nativeOnLanguageChanged(tag: String)
 
+        /** The items opened since the last batch are complete; `target` as in [handOffUris]. */
         @JvmStatic
-        external fun nativeOnBatchDone(fromPicker: Boolean)
+        external fun nativeOnBatchDone(fromPicker: Boolean, target: String)
 
         @JvmStatic
         external fun nativeNote(text: String)
@@ -461,7 +466,7 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
         private const val SHARED_TEXT_MAX = 1_000_000
 
         @JvmStatic
-        external fun nativeOnSharedText(text: String)
+        external fun nativeOnSharedText(text: String, target: String)
 
         @JvmStatic
         external fun nativeOnMediaPicked(

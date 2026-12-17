@@ -59,6 +59,13 @@ class TransferForegroundService : Service() {
                 if (!running) stopSelf(startId)
                 return START_NOT_STICKY
             }
+            Notifier.ACTION_REPLY -> {
+                // A text typed under Reply goes back without opening the app; it is sent while
+                // GlideSend runs, as it does while Receive is on.
+                if (intent != null) Notifier.replyFrom(applicationContext, intent)
+                if (!running) stopSelf(startId)
+                return START_NOT_STICKY
+            }
         }
         try {
             startAsForeground()

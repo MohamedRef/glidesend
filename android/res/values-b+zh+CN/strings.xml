@@ -4,4 +4,5 @@
     <string name="received_channel_description">"GlideSend 在后台时收到的请求、文件和文本"</string>
     <string name="quiet_channel">"静默接收"</string>
     <string name="quiet_channel_description">"收到内容时不发出声音，也不弹出通知"</string>
+    <string name="tile_receive">接收</string>
 </resources>

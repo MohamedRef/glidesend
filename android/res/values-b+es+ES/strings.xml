@@ -4,4 +4,5 @@
     <string name="received_channel_description">"Solicitudes, archivos y textos que llegan mientras GlideSend está en segundo plano"</string>
     <string name="quiet_channel">"Recibidos en silencio"</string>
     <string name="quiet_channel_description">"Muestra los elementos recibidos sin sonido ni ventana emergente"</string>
+    <string name="tile_receive">Recepción</string>
 </resources>

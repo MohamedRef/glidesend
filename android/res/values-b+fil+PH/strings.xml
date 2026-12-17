@@ -4,4 +4,5 @@
     <string name="received_channel_description">"Mga request, file at text na dumarating habang nasa background ang GlideSend"</string>
     <string name="quiet_channel">"Natanggap nang tahimik"</string>
     <string name="quiet_channel_description">"Ipakita ang mga papasok na item nang walang tunog o pop-up"</string>
+    <string name="tile_receive">Tumanggap</string>
 </resources>

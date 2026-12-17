@@ -4,4 +4,5 @@
     <string name="received_channel_description">"GlideSend арын горимд байх үед ирсэн хүсэлт, файл, текст"</string>
     <string name="quiet_channel">"Чимээгүй хүлээн авсан"</string>
     <string name="quiet_channel_description">"Ирсэн зүйлсийг дуугүй, гарч ирэх цонхгүйгээр харуулна"</string>
+    <string name="tile_receive">Хүлээн авах</string>
 </resources>

@@ -1,4 +1,5 @@
 mod actions;
+mod background;
 mod battery;
 #[cfg(debug_assertions)]
 mod devpage;
@@ -12,6 +13,7 @@ mod platform;
 mod savefolder;
 mod scanner;
 mod state;
+mod thumbs;
 mod trash;
 mod ui;
 mod update;
@@ -39,9 +41,9 @@ use crate::ui::AppShell;
 use glidesend_core::discovery::local_ipv4_addresses;
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, GlideSendClient,
-    GlideSendServer, ProtocolType, RegisterDto, ServerConfig, ServerEvent, TlsIdentity, TransferTuningConfig,
-    DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+    load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, FileSource, GlideSendClient,
+    GlideSendServer, ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent, TlsIdentity,
+    TransferTuningConfig, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
 };
 
 /// The page's look. It goes into the page's head so the first paint already has it: a stylesheet
@@ -107,7 +109,17 @@ fn main() {
             return;
         }
         use dioxus::desktop::{LogicalSize, WindowBuilder};
+        // Started at login with "Keep running in the background" on: no window until the icon
+        // by the clock (or the menu bar) opens it.
+        let config_dir = resolve_private_config_dir();
+        crate::background::refresh_start_at_login(&config_dir);
+        let hidden =
+            crate::background::started_in_background() && crate::background::keep_running(&config_dir);
+        if hidden {
+            tracing::info!("started at login: waiting in the background");
+        }
         let window = WindowBuilder::new()
+            .with_visible(!hidden)
             .with_title("GlideSend")
             .with_inner_size(LogicalSize::new(960.0, 680.0))
             .with_min_inner_size(LogicalSize::new(400.0, 560.0));
@@ -127,6 +139,9 @@ fn main() {
                     tracing::info!("window {}", if *front { "in front" } else { "behind other windows" });
                     crate::platform::set_in_front(*front)
                 }
+                // A click on the Dock icon while the window is hidden in the background.
+                #[cfg(target_os = "macos")]
+                Event::Reopen { has_visible_windows: false, .. } => crate::platform::SHOW_WINDOW.notify_one(),
                 _ => {}
             }
         });
@@ -175,6 +190,8 @@ fn pick_receive_port(preferred: u16) -> u16 {
 fn App() -> Element {
     let mut app_state = use_signal(bootstrap_initial_state);
     use_future(move || ui::scheduled_updates(app_state));
+    #[cfg(feature = "desktop")]
+    crate::background::use_background(app_state);
     #[cfg(debug_assertions)]
     devpage::use_dev_page();
 
@@ -221,6 +238,11 @@ fn App() -> Element {
             let peer = taps.borrow_and_update().clone();
             if let Some(peer) = peer {
                 crate::ui::open_chat(app_state, peer);
+                // Reply tapped on Windows or Linux: the message field takes the keys once the chat
+                // is on screen.
+                if crate::platform::take_compose_request() {
+                    crate::ui::focus_composer();
+                }
                 #[cfg(feature = "desktop")]
                 {
                     let window = dioxus::desktop::window();
@@ -236,8 +258,8 @@ fn App() -> Element {
     });
 
     // GlideSend opened again on Windows or Linux: the second start quit, and this window comes
-    // forward.
-    #[cfg(all(feature = "desktop", any(windows, target_os = "linux")))]
+    // forward. On a Mac: the Dock icon clicked while the window is hidden in the background.
+    #[cfg(all(feature = "desktop", any(windows, target_os = "linux", target_os = "macos")))]
     use_future(move || async move {
         loop {
             crate::platform::SHOW_WINDOW.notified().await;
@@ -258,12 +280,44 @@ fn App() -> Element {
         }
     });
 
+    // A text typed under a notification's Reply (Android, a Mac): sent back to that device like
+    // one typed in its chat, while the app stays where it is.
+    use_future(move || async move {
+        loop {
+            for (peer, text) in crate::platform::notice_replies().await {
+                send_files(app_state, peer, vec![QueuedFile::new(FileSource::from_text_message(text))]);
+            }
+        }
+    });
+
     // "Turn off Receive" under Android's notification: the same as the switch on the main page.
     use_future(move || async move {
         loop {
             crate::platform::RECEIVE_OFF.notified().await;
             tracing::info!("notification: Turn off Receive tapped");
             crate::actions::set_receiving(app_state, false);
+        }
+    });
+
+    // A tap on the dark Receive tile in Android's Quick Settings opened the app.
+    use_future(move || async move {
+        loop {
+            crate::platform::RECEIVE_ON.notified().await;
+            crate::actions::set_receiving(app_state, true);
+        }
+    });
+
+    // The devices offered in Android's share sheet and on the held app icon follow the chats:
+    // set again only when the list changes.
+    let mut offered: Signal<Option<Vec<(String, String)>>> = use_signal(|| None);
+    use_effect(move || {
+        if !cfg!(target_os = "android") {
+            return;
+        }
+        let targets = app_state.read().share_targets();
+        if offered.peek().as_ref() != Some(&targets) {
+            crate::platform::offer_share_targets(&targets);
+            offered.set(Some(targets));
         }
     });
 
@@ -475,7 +529,7 @@ fn App() -> Element {
 
         // Files from GlideSend's picker go to the chat that opened it; files shared from
         // another app (on a computer: the Share menu, Open With) wait on the Devices page for
-        // the user to pick a device.
+        // the user to pick a device, unless one was picked in Android's share sheet already.
         spawn(async move {
             while let Some(batch) = android_rx.recv().await {
                 #[cfg(not(target_os = "android"))]
@@ -486,10 +540,23 @@ fn App() -> Element {
                     batch
                 };
                 let target = if batch.from_picker { app_state.write().pick_target.take() } else { None };
-                match target {
-                    Some(peer) => send_files(app_state, peer, batch.files),
-                    None if batch.files.is_empty() => {}
-                    None => {
+                match (target, batch.to) {
+                    (Some(peer), _) => send_files(app_state, peer, batch.files),
+                    // Only a device GlideSend offered there: any app can name a shortcut in its
+                    // share, and the person picked nothing else.
+                    (None, Some(peer))
+                        if !batch.files.is_empty()
+                            && app_state.peek().share_targets().iter().any(|(key, _)| *key == peer) =>
+                    {
+                        tracing::info!(
+                            "{} item(s) shared to a device from the share sheet",
+                            batch.files.len()
+                        );
+                        send_files(app_state, peer.clone(), batch.files);
+                        crate::ui::open_chat(app_state, peer);
+                    }
+                    (None, _) if batch.files.is_empty() => {}
+                    (None, _) => {
                         let mut st = app_state.write();
                         st.queue.extend(batch.files);
                         st.tab = crate::state::ActiveTab::Devices;

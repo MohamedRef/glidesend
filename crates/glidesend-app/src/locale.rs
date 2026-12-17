@@ -395,8 +395,12 @@ mod tests {
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut asked = std::collections::BTreeSet::new();
         let mut mentioned = std::collections::BTreeSet::new();
-        for file in std::fs::read_dir(&src).unwrap() {
-            let path = file.unwrap().path();
+        // The interface's own folder (src/ui) too.
+        let files = std::fs::read_dir(&src)
+            .unwrap()
+            .chain(std::fs::read_dir(src.join("ui")).unwrap())
+            .map(|file| file.unwrap().path());
+        for path in files {
             if path.extension().is_some_and(|e| e == "rs") {
                 // This file's own tests ask for keys that are not there on purpose.
                 if path.file_name().is_some_and(|name| name == "locale.rs") {
