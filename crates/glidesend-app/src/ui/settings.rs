@@ -12,6 +12,9 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
         (typed, st.own_name.clone())
     };
     let initial_pin = app_state.read().receive_pin.clone().unwrap_or_default();
+    // Computers: keep running with the window closed, and start at login (background.rs).
+    let mut keep_running = use_signal(|| crate::background::keep_running(&app_state.peek().config_dir));
+    let mut start_at_login = use_signal(|| crate::background::start_at_login(&app_state.peek().config_dir));
     let mut alias_draft = use_signal(move || initial_alias);
     let mut pin_draft = use_signal(move || initial_pin);
 
@@ -169,6 +172,39 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                             let mut st = app_state.write();
                             st.note_popup = v;
                             save_pref(&st.config_dir, "note_popup", if v { "on" } else { "off" });
+                        },
+                    }
+                }
+                if crate::background::AVAILABLE {
+                    BooleanEntry {
+                        label: tr(lang, "settings_tab.keep_running_in_the_background"),
+                        description: tr(lang, "settings_tab.receives_with_the_window_closed"),
+                        value: keep_running(),
+                        on_change: move |v: bool| {
+                            let dir = app_state.peek().config_dir.clone();
+                            crate::background::set_keep_running(&dir, v);
+                            keep_running.set(v);
+                            // Starting at login opens no window, so it needs the background.
+                            if !v && start_at_login() && crate::background::set_start_at_login(&dir, false) {
+                                start_at_login.set(false);
+                            }
+                        },
+                    }
+                    BooleanEntry {
+                        label: tr(lang, "settings_tab.start_when_you_log_in"),
+                        description: tr(lang, "settings_tab.opens_in_the_background_ready"),
+                        value: start_at_login(),
+                        on_change: move |v: bool| {
+                            let dir = app_state.peek().config_dir.clone();
+                            if crate::background::set_start_at_login(&dir, v) {
+                                start_at_login.set(v);
+                                if v {
+                                    keep_running.set(true);
+                                }
+                            } else {
+                                app_state.write().status_banner =
+                                    Some(tr(lang, "settings_tab.could_not_change_start_at_login").to_string());
+                            }
                         },
                     }
                 }

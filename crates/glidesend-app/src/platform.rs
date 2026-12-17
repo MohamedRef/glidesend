@@ -1601,8 +1601,9 @@ fn feed(tool: &str, args: &[&str], text: &str) -> bool {
 }
 
 /// A second start of GlideSend on Windows or Linux asks the running one to bring its window
-/// forward; main.rs does that.
-#[cfg(any(windows, target_os = "linux"))]
+/// forward, as does a click on the Dock icon while the window is hidden on a Mac; main.rs does
+/// that.
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 pub static SHOW_WINDOW: std::sync::LazyLock<tokio::sync::Notify> =
     std::sync::LazyLock::new(tokio::sync::Notify::new);
 

@@ -1,4 +1,5 @@
 mod actions;
+mod background;
 mod battery;
 #[cfg(debug_assertions)]
 mod devpage;
@@ -108,7 +109,17 @@ fn main() {
             return;
         }
         use dioxus::desktop::{LogicalSize, WindowBuilder};
+        // Started at login with "Keep running in the background" on: no window until the icon
+        // by the clock (or the menu bar) opens it.
+        let config_dir = resolve_private_config_dir();
+        crate::background::refresh_start_at_login(&config_dir);
+        let hidden =
+            crate::background::started_in_background() && crate::background::keep_running(&config_dir);
+        if hidden {
+            tracing::info!("started at login: waiting in the background");
+        }
         let window = WindowBuilder::new()
+            .with_visible(!hidden)
             .with_title("GlideSend")
             .with_inner_size(LogicalSize::new(960.0, 680.0))
             .with_min_inner_size(LogicalSize::new(400.0, 560.0));
@@ -128,6 +139,9 @@ fn main() {
                     tracing::info!("window {}", if *front { "in front" } else { "behind other windows" });
                     crate::platform::set_in_front(*front)
                 }
+                // A click on the Dock icon while the window is hidden in the background.
+                #[cfg(target_os = "macos")]
+                Event::Reopen { has_visible_windows: false, .. } => crate::platform::SHOW_WINDOW.notify_one(),
                 _ => {}
             }
         });
@@ -176,6 +190,8 @@ fn pick_receive_port(preferred: u16) -> u16 {
 fn App() -> Element {
     let mut app_state = use_signal(bootstrap_initial_state);
     use_future(move || ui::scheduled_updates(app_state));
+    #[cfg(feature = "desktop")]
+    crate::background::use_background(app_state);
     #[cfg(debug_assertions)]
     devpage::use_dev_page();
 
@@ -237,8 +253,8 @@ fn App() -> Element {
     });
 
     // GlideSend opened again on Windows or Linux: the second start quit, and this window comes
-    // forward.
-    #[cfg(all(feature = "desktop", any(windows, target_os = "linux")))]
+    // forward. On a Mac: the Dock icon clicked while the window is hidden in the background.
+    #[cfg(all(feature = "desktop", any(windows, target_os = "linux", target_os = "macos")))]
     use_future(move || async move {
         loop {
             crate::platform::SHOW_WINDOW.notified().await;
