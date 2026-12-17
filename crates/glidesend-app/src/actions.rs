@@ -144,7 +144,7 @@ pub fn copy_arrived_texts(mut app_state: Signal<AppState>) {
 /// Sends out the notifications waiting, while the app is not in front. Those that come while it
 /// is in front are dropped: the screen says it already.
 pub fn post_alerts(app_state: Signal<AppState>) {
-    use crate::notice::NoteStyle;
+    use crate::notice::AlertAction;
     use crate::platform::{AnswerButtons, NoteButtons, ReplyButton};
     if app_state.peek().alerts.is_empty() {
         return;
@@ -160,21 +160,17 @@ pub fn post_alerts(app_state: Signal<AppState>) {
         (st.note_style, st.note_popup, st.lang)
     };
     for alert in alerts {
-        let buttons = match alert.request {
-            Some(request) => Some(NoteButtons::Answer(AnswerButtons {
+        let buttons = match alert.action_for(style) {
+            AlertAction::Answer(request) => Some(NoteButtons::Answer(AnswerButtons {
                 request,
                 accept: lang.t("common.accept"),
                 decline: lang.t("common.decline"),
             })),
-            // Reply under the news of something received; not where the notification keeps
-            // the sender hidden (Private).
-            None if style != NoteStyle::Private && !alert.peer.is_empty() => {
-                Some(NoteButtons::Reply(ReplyButton {
-                    label: lang.t("notification.reply"),
-                    hint: lang.t("common.type_a_message_or_a_link"),
-                }))
-            }
-            None => None,
+            AlertAction::Reply => Some(NoteButtons::Reply(ReplyButton {
+                label: lang.t("notification.reply"),
+                hint: lang.t("common.type_a_message_or_a_link"),
+            })),
+            AlertAction::OpenOnly => None,
         };
         crate::platform::notify(&alert.shown(style, lang), &alert.peer, popup, buttons);
     }

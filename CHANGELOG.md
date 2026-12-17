@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.1 (2026-12-17)
+
+### Fixed
+
+- **Chat search.** On phones, results stay visible above the keyboard. Arabic searches match
+  more spellings of hamza and alif, including combining marks. Results stop at 200 matches.
+- **Thumbnails.** Replaced or deleted files no longer keep their old previews when reopened.
+  Very short videos get a preview even when FFmpeg finds no frame one second in.
+- **Notifications.** A request that needs you to choose which files fit opens the app without
+  offering a reply before the files arrive.
+- **Background settings.** If the system reports an error removing the login entry, GlideSend
+  keeps both switches on and tells you what happened.
+- **Windows transfers.** Windows can now receive large files in parallel parts from GlideSend
+  and resume interrupted transfers.
+
 ## 1.1.0 (2026-12-17)
 
 ### Added

@@ -182,12 +182,17 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         value: keep_running(),
                         on_change: move |v: bool| {
                             let dir = app_state.peek().config_dir.clone();
-                            crate::background::set_keep_running(&dir, v);
-                            keep_running.set(v);
-                            // Starting at login opens no window, so it needs the background.
-                            if !v && start_at_login() && crate::background::set_start_at_login(&dir, false) {
+                            // Keep both switches on if the system refuses to remove the login entry.
+                            if !v && start_at_login() {
+                                if !crate::background::set_start_at_login(&dir, false) {
+                                    app_state.write().status_banner =
+                                        Some(tr(lang, "settings_tab.could_not_change_start_at_login").to_string());
+                                    return;
+                                }
                                 start_at_login.set(false);
                             }
+                            crate::background::set_keep_running(&dir, v);
+                            keep_running.set(v);
                         },
                     }
                     BooleanEntry {

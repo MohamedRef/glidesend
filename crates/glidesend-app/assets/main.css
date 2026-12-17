@@ -4892,6 +4892,19 @@ button.part-row:disabled {
 
 /* ---------- Searching the chats (ui/search.rs) ---------- */
 
+/* Leave room for matches above the phone keyboard. Keep any pending files visible. */
+@media (max-width: 699px), (max-height: 550px) {
+  .device-list.searching > .me-card,
+  .device-list.searching > .info-card,
+  .device-list.searching > .quick-save-row,
+  .device-list.searching > .quick-save-help,
+  .device-list.searching > .send-bar,
+  .device-list.searching > .troubleshoot-row,
+  .device-list.searching > .help-text {
+    display: none;
+  }
+}
+
 .search-chip {
   padding-inline: 8px;
 }

@@ -40,12 +40,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
-            libxdo-dev libssl-dev librsvg2-dev file rpm cpio patchelf desktop-file-utils xvfb xauth xdotool dbus-x11
+            libxdo-dev libssl-dev librsvg2-dev file rpm cpio patchelf desktop-file-utils xvfb xauth xdotool dbus-x11 ffmpeg
       - name: Check and test the Rust workspace
         run: |
           cargo fmt --all -- --check
           cargo clippy --locked --workspace --all-targets -- -D warnings
-          cargo test --locked --workspace -- --test-threads=1
+          cargo test --locked --workspace --no-fail-fast -- --include-ignored --test-threads=1
+          python3 scripts/test_android_manifest.py
       - name: Install the pinned Dioxus CLI
         env:
           DX_TARGET: ${{ matrix.target }}
@@ -69,7 +70,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    strategy:
+    strategy: &windows-strategy
       fail-fast: false
       matrix:
         include:
@@ -123,11 +124,43 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'GlideSend build failed' }
           } finally { Pop-Location }
           python scripts/windows-package.py $env:ARCHITECTURE target/dx/glidesend-app/release/windows/app
+      - name: Open the packaged Windows app
+        shell: pwsh
+        run: ./scripts/windows-smoke-test.ps1
       - uses: actions/upload-artifact@v7
         with:
           name: glidesend-windows-${{ matrix.architecture }}
           path: dist/windows
           if-no-files-found: error
+
+  windows-tests:
+    strategy: *windows-strategy
+    runs-on: ${{ matrix.runner }}
+    env:
+      CARGO_PROFILE_TEST_DEBUG: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_INCREMENTAL: 0
+      DX_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install the test target and FFmpeg
+        run: |
+          rustup target add $env:DX_TARGET
+          if ($LASTEXITCODE -ne 0) { throw 'Rust target installation failed' }
+          # Run the same pinned FFmpeg executable on x64 and Windows 11 on Arm.
+          $tools = Join-Path $env:RUNNER_TEMP 'ffmpeg-test'
+          $spec = Join-Path $env:RUNNER_TEMP 'ffmpeg-qa.txt'
+          Set-Content -LiteralPath $spec -Encoding ascii -Value 'imageio-ffmpeg==0.6.0 --hash=sha256:02fa47c83703c37df6bfe4896aab339013f62bf02c5ebf2dce6da56af04ffc0a'
+          python -m pip install --no-deps --only-binary=:all: --platform win_amd64 --target $tools --require-hashes -r $spec
+          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg installation failed' }
+          $exe = Get-ChildItem "$tools/imageio_ffmpeg/binaries/ffmpeg*.exe" | Select-Object -First 1
+          Copy-Item -LiteralPath $exe.FullName -Destination "$tools/ffmpeg.exe"
+          $tools | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Test the Rust workspace including short video previews
+        run: cargo test --locked --workspace --target $env:DX_TARGET --no-fail-fast -- --include-ignored --test-threads=1
 
   android:
     strategy:
@@ -241,7 +274,7 @@ jobs:
   # A version tag publishes the release; a run started by hand stops short of that and keeps the
   # signed files as an artifact to look at.
   release:
-    needs: [linux, windows, android, macos]
+    needs: [linux, windows, windows-tests, android, macos]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'chore(release)'))
     runs-on: ubuntu-24.04
     permissions:

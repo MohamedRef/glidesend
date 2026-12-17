@@ -279,6 +279,14 @@ fn time_left(secs: u64, lang: UiLang) -> String {
     }
 }
 
+/// The action available without opening the chat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AlertAction {
+    Answer(u64),
+    Reply,
+    OpenOnly,
+}
+
 /// A notification for something that came while the app was not in front: a request waiting
 /// for an answer, files or a text that arrived, a text put on the clipboard.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -287,9 +295,7 @@ pub struct Alert {
     pub body: String,
     /// The device it is about, whose chat a tap on it opens.
     pub peer: String,
-    /// The request its own Accept and Decline answer, without opening the app: one that fits in
-    /// the free space (else its card offers what does).
-    pub request: Option<u64>,
+    pub action: AlertAction,
 }
 
 /// How much a notification tells, chosen in Settings.
@@ -338,6 +344,15 @@ pub struct Shown {
 const COMPACT_CHARS: usize = 60;
 
 impl Alert {
+    pub fn action_for(&self, style: NoteStyle) -> AlertAction {
+        match self.action {
+            AlertAction::Reply if style == NoteStyle::Private || self.peer.is_empty() => {
+                AlertAction::OpenOnly
+            }
+            action => action,
+        }
+    }
+
     /// This alert in `style`.
     pub fn shown(&self, style: NoteStyle, lang: UiLang) -> Shown {
         let title = self.title.clone();
@@ -409,8 +424,13 @@ pub fn request_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
     };
     let body = if texts { text_line(t, lang) } else { names_line(t, lang) };
     let fits = t.room.is_none_or(|room| t.total_bytes() <= room);
-    let request = (t.status == TransferStatus::Asking && fits).then_some(t.id);
-    Alert { title, body, peer: t.peer.clone(), request }
+    // A request that does not fit needs the file picker in the app.
+    let action = if t.status == TransferStatus::Asking && fits {
+        AlertAction::Answer(t.id)
+    } else {
+        AlertAction::OpenOnly
+    };
+    Alert { title, body, peer: t.peer.clone(), action }
 }
 
 /// Files or a text are all here.
@@ -420,7 +440,7 @@ pub fn arrival_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
             title: lang.format("notice.text_from_alias", &[("alias", alias.to_string())]),
             body: text_line(t, lang),
             peer: t.peer.clone(),
-            request: None,
+            action: AlertAction::Reply,
         };
     }
     let count = t.files.len();
@@ -431,7 +451,7 @@ pub fn arrival_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
         ),
         body: names_line(t, lang),
         peer: t.peer.clone(),
-        request: None,
+        action: AlertAction::Reply,
     }
 }
 
@@ -442,7 +462,7 @@ pub fn copied_alert(alias: &str, t: &Transfer, copied: bool, lang: UiLang) -> Al
     } else {
         lang.format("notice.couldnt_copy_the_text_from_alias", &[("alias", alias.to_string())])
     };
-    Alert { title, body: text_line(t, lang), peer: t.peer.clone(), request: None }
+    Alert { title, body: text_line(t, lang), peer: t.peer.clone(), action: AlertAction::Reply }
 }
 
 /// A path kept left to right inside Arabic text.
@@ -498,6 +518,33 @@ mod tests {
             });
         }
         st
+    }
+
+    #[test]
+    fn insufficient_space_needs_the_app_and_only_arrivals_offer_reply() {
+        let mut st = state(UiLang::En);
+        let id = st.add_transfer(
+            TransferDirection::Receiving,
+            "mac".into(),
+            vec![file("big.bin", 0, 10)],
+            TransferStatus::Asking,
+        );
+        let t = st.transfer_mut(id).unwrap();
+        t.room = Some(9);
+        for style in NoteStyle::ALL {
+            assert_eq!(request_alert("Mac", t, UiLang::En).action_for(style), AlertAction::OpenOnly);
+        }
+        t.room = Some(10);
+        assert_eq!(
+            request_alert("Mac", t, UiLang::En).action_for(NoteStyle::Detailed),
+            AlertAction::Answer(id)
+        );
+        t.arrived(Instant::now());
+        let mut alert = arrival_alert("Mac", t, UiLang::En);
+        assert_eq!(alert.action_for(NoteStyle::Detailed), AlertAction::Reply);
+        assert_eq!(alert.action_for(NoteStyle::Private), AlertAction::OpenOnly);
+        alert.peer.clear();
+        assert_eq!(alert.action_for(NoteStyle::Detailed), AlertAction::OpenOnly);
     }
 
     fn file(name: &str, moved: u64, total: u64) -> TransferFile {
@@ -793,7 +840,7 @@ mod tests {
                 title: "Copied from Galaxy".into(),
                 body: "Meet at 6…".into(),
                 peer: "galaxy".into(),
-                request: None,
+                action: AlertAction::Reply,
             }]
         );
 
@@ -810,13 +857,13 @@ mod tests {
                     body: "hello".into(),
                     peer: "mac".into(),
                     // Answered from the notification too.
-                    request: Some(plain),
+                    action: AlertAction::Answer(plain),
                 },
                 Alert {
                     title: "Text from Mac".into(),
                     body: "hello".into(),
                     peer: "mac".into(),
-                    request: None
+                    action: AlertAction::Reply
                 },
             ]
         );
@@ -866,7 +913,7 @@ mod tests {
             body: "The meeting moved to Thursday at six, room 4, bring the printed slides and the charger…"
                 .into(),
             peer: "mac".into(),
-            request: None,
+            action: AlertAction::Reply,
         };
         let shown = |style| alert.shown(style, UiLang::En);
 

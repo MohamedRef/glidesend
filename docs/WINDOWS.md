@@ -11,8 +11,8 @@ GlideSend uses the [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com
 Install the Evergreen Runtime if Windows does not already have it. To discover and
 transfer with other devices, allow GlideSend on your private network if Windows Firewall asks.
 
-The preview uses whole-file uploads for incoming transfers. Resuming and receiving a single
-file over parallel connections currently require a Unix-based receiver.
+GlideSend can receive large files in parallel parts on Windows and resume an interrupted
+transfer from another GlideSend device. Checksummed transfers still use whole files.
 
 ## Build from source
 
@@ -33,6 +33,6 @@ python scripts/windows-package.py $architecture target/dx/glidesend-app/release/
 ```
 
 The package and its SHA-256 checksum are written to `dist/windows`. The release workflow runs
-the same build on Windows runners for both architectures. Before publishing, extract each ZIP
-on a matching Windows system. Check that the window opens, then test peer discovery, an upload,
-a download, and saving to a selected folder.
+the workspace tests on all three targets, extracts each ZIP and checks that the app opens.
+The x86 build runs on a 64-bit Windows runner. On a physical PC, also check peer discovery,
+an upload, a download and saving to a selected folder.
