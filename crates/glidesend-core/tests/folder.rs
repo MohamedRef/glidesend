@@ -47,8 +47,9 @@ impl Provider {
     }
 
     fn note(&self, verb: &str, path: &Path) {
-        let rel =
-            path.strip_prefix(TREE).unwrap_or(path).to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/");
+        let rel = path.strip_prefix(TREE).unwrap_or(path).to_string_lossy();
+        #[cfg(windows)]
+        let rel = rel.replace('\\', "/");
         self.calls.lock().unwrap().push(format!("{verb} {rel}"));
     }
 
