@@ -542,7 +542,12 @@ fn App() -> Element {
                 let target = if batch.from_picker { app_state.write().pick_target.take() } else { None };
                 match (target, batch.to) {
                     (Some(peer), _) => send_files(app_state, peer, batch.files),
-                    (None, Some(peer)) if !batch.files.is_empty() => {
+                    // Only a device GlideSend offered there: any app can name a shortcut in its
+                    // share, and the person picked nothing else.
+                    (None, Some(peer))
+                        if !batch.files.is_empty()
+                            && app_state.peek().share_targets().iter().any(|(key, _)| *key == peer) =>
+                    {
                         tracing::info!(
                             "{} item(s) shared to a device from the share sheet",
                             batch.files.len()

@@ -203,7 +203,11 @@ fn unregister() -> std::io::Result<()> {
 fn reg(args: &[&str]) -> std::io::Result<()> {
     use std::os::windows::process::CommandExt as _;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let status = std::process::Command::new("reg")
+    // reg.exe by its full path: a "reg" earlier on the PATH is not run instead.
+    let reg = std::env::var_os("SystemRoot")
+        .map(|root| PathBuf::from(root).join("System32").join("reg.exe"))
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows\System32\reg.exe"));
+    let status = std::process::Command::new(reg)
         .args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())

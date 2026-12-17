@@ -24,6 +24,10 @@ pub const SIZE: u32 = 160;
 /// Thumbnails kept in `thumbs/` at most; the oldest go first.
 const KEPT: usize = 2000;
 
+/// Thumbnails held in memory at most (about 10 KB each); past it they are read from `thumbs/`
+/// again.
+const HELD: usize = 400;
+
 /// What a file is, for its thumbnail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Visual {
@@ -91,6 +95,9 @@ pub async fn thumbnail(
         format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
     });
     if let Ok(mut made) = made().lock() {
+        if made.len() >= HELD {
+            made.clear();
+        }
         made.insert(place, url.clone());
     }
     url
