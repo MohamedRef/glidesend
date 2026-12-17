@@ -482,6 +482,8 @@ pub(super) fn FileLine(
         _ => "file-line",
     };
     let shown_name = label.unwrap_or_else(|| f.name.clone());
+    let thumb = use_thumbnail(app_state, &f);
+    let video = crate::thumbs::visual(&f.name) == Some(crate::thumbs::Visual::Video);
     rsx! {
         div {
             class,
@@ -497,8 +499,24 @@ pub(super) fn FileLine(
                     open_files(app_state, &saved, lang);
                 }
             },
-            span { class: "file-icon",
-                Icon { name: icon, size: 22 }
+            if let Some(src) = thumb {
+                span { class: "file-icon has-thumb",
+                    img {
+                        class: "file-thumb",
+                        src,
+                        alt: "",
+                        draggable: "false",
+                    }
+                    if video {
+                        span { class: "thumb-play", "aria-hidden": "true",
+                            Icon { name: Ic::Play, size: 14 }
+                        }
+                    }
+                }
+            } else {
+                span { class: "file-icon",
+                    Icon { name: icon, size: 22 }
+                }
             }
             span { class: "file-body",
                 span { class: "file-name", "{shown_name}" }
@@ -521,4 +539,28 @@ pub(super) fn FileLine(
             }
         }
     }
+}
+
+/// The thumbnail of a finished photo or video, once made (see thumbs.rs); `None` until then, and
+/// for every other file.
+fn use_thumbnail(app_state: Signal<AppState>, f: &TransferFile) -> Option<String> {
+    let place = crate::thumbs::place(f);
+    let name = f.name.clone();
+    let mut wanted = use_signal(|| place.clone());
+    if *wanted.peek() != place {
+        wanted.set(place.clone());
+    }
+    let made = use_resource(move || {
+        let name = name.clone();
+        async move {
+            let place = wanted()?;
+            let (config_dir, folders) = {
+                let st = app_state.peek();
+                (st.config_dir.clone(), st.save_folders())
+            };
+            crate::thumbs::thumbnail(place, name, config_dir, folders).await
+        }
+    });
+    let shown = made.read().clone().flatten();
+    shown
 }

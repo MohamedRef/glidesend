@@ -12,6 +12,7 @@ mod platform;
 mod savefolder;
 mod scanner;
 mod state;
+mod thumbs;
 mod trash;
 mod ui;
 mod update;

@@ -34,6 +34,8 @@ Automatically patches Dioxus's generated Android Gradle project (`MainActivity.k
   again in a fresh process instead of aborting on the assert above.
 - The launcher icon in the app's color: an activity-alias per color (`glideSendShowColor`
   enables the chosen one), so MainActivity has no launcher entry of its own.
+- Thumbnails of photos and videos for the chat (`glideSendThumbnail`, `Thumbnails`), made with
+  the system's decoders from a descriptor Rust opened
 - Resources from `android/res` (DayNight theme so the WebView follows the system dark mode,
   app name, the launcher icon as vectors only, the shared-files paths), copied over the ones dx
   generates.
@@ -92,6 +94,7 @@ PROGUARD_RULES = """
     public java.lang.String glideSendDocFree(java.lang.String);
     public java.lang.String glideSendKeptHere(java.lang.String);
     public java.lang.String glideSendKeptOpen(java.lang.String);
+    public java.lang.String glideSendThumbnail(java.lang.String, java.lang.String, java.lang.String);
 }
 """
 
@@ -425,6 +428,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
         "import dev.glidesend.app.KeptFiles",
         "import dev.glidesend.app.RestartActivity",
         "import dev.glidesend.app.SaveFolder",
+        "import dev.glidesend.app.Thumbnails",
         "import dev.glidesend.app.TransferForegroundService",
         "import dev.glidesend.app.Updater",
         "import dev.glidesend.app.ZeroCopyPickerBridge",
@@ -659,6 +663,10 @@ def patch_main_activity(main_kt_path: Path) -> None:
     fun glideSendKeptHere(item: String): String = KeptFiles.here(this, item)
 
     fun glideSendKeptOpen(item: String): String = KeptFiles.open(this, item)
+
+    // A photo's or a video's thumbnail for the chat (Rust, thumbs.rs), from Rust's worker threads.
+    fun glideSendThumbnail(fd: String, video: String, size: String): String =
+        Thumbnails.make(fd.toIntOrNull() ?: -1, video == "1", size.toIntOrNull() ?: 160)
 
     override fun onDestroy() {
         multicastLock?.let { if (it.isHeld) it.release() }

@@ -3997,6 +3997,34 @@ a {
   gap: 8px;
 }
 
+/* A photo's or a video's thumbnail in place of its icon (thumbs.rs). */
+.file-icon.has-thumb {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-container-high, var(--secondary-container));
+}
+
+.file-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.thumb-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+
 .tree-list .file-icon {
   width: 32px;
   height: 32px;

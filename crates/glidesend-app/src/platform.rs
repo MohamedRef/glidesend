@@ -269,6 +269,24 @@ pub fn open_kept_item(item: &str) -> Option<(std::os::fd::OwnedFd, u64, String)>
     Some((unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) }, size, mime))
 }
 
+/// Android: the thumbnail of `file` (a photo of any kind the phone opens, or a frame of a video)
+/// as a JPEG, `size` pixels on its longer side, made by `Thumbnails.kt`.
+#[cfg(target_os = "android")]
+pub fn android_thumbnail(file: std::fs::File, video: bool, size: u32) -> Option<Vec<u8>> {
+    use base64::Engine as _;
+    use std::os::fd::AsRawFd;
+    // Kotlin reads its own copy of the descriptor; `file` is closed when this returns.
+    let fd = file.as_raw_fd().to_string();
+    let answer = call_activity_strings(
+        "glideSendThumbnail",
+        &[&fd, if video { "1" } else { "0" }, &size.to_string()],
+    )?;
+    if answer.is_empty() {
+        return None;
+    }
+    base64::engine::general_purpose::STANDARD.decode(answer).ok()
+}
+
 /// Only Android keeps items open to the app; on Windows there are no descriptors to hand out.
 #[cfg(all(unix, not(target_os = "android")))]
 pub fn open_kept_item(item: &str) -> Option<(std::os::fd::OwnedFd, u64, String)> {
