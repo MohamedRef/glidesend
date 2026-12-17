@@ -4,4 +4,5 @@
     <string name="received_channel_description">"GlideSend atzeko planoan dagoela iristen diren eskaerak, fitxategiak eta testuak"</string>
     <string name="quiet_channel">"Isilean jasotakoak"</string>
     <string name="quiet_channel_description">"Erakutsi sarrerakoak soinurik eta leiho gainerakorrik gabe"</string>
+    <string name="tile_receive">Jaso</string>
 </resources>

@@ -4,4 +4,5 @@
     <string name="received_channel_description">"Yêu cầu, tệp và văn bản được gửi đến khi GlideSend chạy trong nền"</string>
     <string name="quiet_channel">"Nhận không âm thanh"</string>
     <string name="quiet_channel_description">"Hiện các mục mới đến mà không phát âm thanh hay bật lên trên màn hình"</string>
+    <string name="tile_receive">Nhận</string>
 </resources>

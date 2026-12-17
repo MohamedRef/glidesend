@@ -4,4 +4,5 @@
     <string name="received_channel_description">"GlideSend фондо иштеп жатканда келген суроо-талаптар, файлдар жана тексттер"</string>
     <string name="quiet_channel">"Үнсүз алынгандар"</string>
     <string name="quiet_channel_description">"Келгендерди үнсүз жана калкып чыкпастан көрсөтүү"</string>
+    <string name="tile_receive">Кабыл алуу</string>
 </resources>

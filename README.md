@@ -192,7 +192,7 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 | A chat per device: forward, delete with the files, copy texts as they arrive, day dividers, joined and left lines | ✅ |
 | Resume a broken transfer; big files in parts over several connections | ✅ |
 | Fast Mode: a direct Wi-Fi network from an Android phone, with a QR code | ✅ |
-| Android: share sheet, photo picker, Save to any folder, notifications with Accept and Decline, a themed icon | ✅ |
+| Android: share sheet with your devices in its top row, a Receive tile in Quick Settings, photo picker, Save to any folder, notifications with Accept and Decline, a themed icon | ✅ |
 | Mac: the Share menu, Open With, drag and drop, progress on the Dock icon | ✅ |
 | Three colors, light and dark, and an app icon that follows the color | ✅ |
 | Works with the LocalSend app, checked against its command-line tool | ✅ |

@@ -34,6 +34,11 @@ Automatically patches Dioxus's generated Android Gradle project (`MainActivity.k
   again in a fresh process instead of aborting on the assert above.
 - The launcher icon in the app's color: an activity-alias per color (`glideSendShowColor`
   enables the chosen one), so MainActivity has no launcher entry of its own.
+- The devices sent to most as shortcuts (`setGlideSendShareTargets`, `ShareTargets`): in the
+  system share sheet (Direct Share, `res/xml/glidesend_share_targets.xml`, named by each launcher
+  entry's `android.app.shortcuts` meta-data) and when the app icon is held
+- The Receive tile in Quick Settings (`ReceiveTile`): told of each Receive change through
+  `setGlideSendReceiving`; a tap on it while dark opens the app with Receive on
 - Resources from `android/res` (DayNight theme so the WebView follows the system dark mode,
   app name, the launcher icon as vectors only, the shared-files paths), copied over the ones dx
   generates.
@@ -73,6 +78,7 @@ PROGUARD_RULES = """
     public void leaveGlideSendFastMode();
     public void setGlideSendReceiving(java.lang.String);
     public void glideSendShowColor(java.lang.String);
+    public void setGlideSendShareTargets(java.lang.String);
     public void askGlideSendCamera();
     public java.lang.String glideSendCameraAnswer();
     public void shareGlideSendApp(java.lang.String, java.lang.String);
@@ -177,6 +183,19 @@ PROVIDER_DECL = """
                 android:resource="@xml/glidesend_shared_files" />
         </provider>"""
 
+# The Receive tile in Quick Settings (ReceiveTile.kt). Its label is translated in android/res.
+TILE_DECL = """
+        <service
+            android:name="dev.glidesend.app.ReceiveTile"
+            android:exported="true"
+            android:label="@string/tile_receive"
+            android:icon="@drawable/ic_stat_glidesend"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>"""
+
 RESTART_DECL = """
         <activity
             android:name="dev.glidesend.app.RestartActivity"
@@ -235,6 +254,9 @@ def icon_aliases(target: str) -> str:
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/glidesend_share_targets" />
         </activity-alias>""")
     return "".join(aliases)
 
@@ -287,6 +309,9 @@ def patch_manifest(manifest_path: Path) -> None:
 
     if "TransferForegroundService" not in xml and "</application>" in xml:
         xml = xml.replace("</application>", f"{SERVICE_DECL}\n    </application>", 1)
+
+    if "ReceiveTile" not in xml and "</application>" in xml:
+        xml = xml.replace("</application>", f"{TILE_DECL}\n    </application>", 1)
 
     if "RestartActivity" not in xml and "</application>" in xml:
         xml = xml.replace("</application>", f"{RESTART_DECL}\n    </application>", 1)
@@ -420,6 +445,8 @@ def patch_main_activity(main_kt_path: Path) -> None:
         "import dev.glidesend.app.ClipText",
         "import dev.glidesend.app.CrashNote",
         "import dev.glidesend.app.Notifier",
+        "import dev.glidesend.app.ReceiveTile",
+        "import dev.glidesend.app.ShareTargets",
         "import dev.glidesend.app.FastModeHost",
         "import dev.glidesend.app.FolderOpener",
         "import dev.glidesend.app.KeptFiles",
@@ -485,6 +512,13 @@ def patch_main_activity(main_kt_path: Path) -> None:
                 else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             runCatching { packageManager.setComponentEnabledSetting(alias, wanted, PackageManager.DONT_KILL_APP) }
         }
+        // The device shortcuts belong to the launcher entry: set again for the one enabled now.
+        ShareTargets.republish(this)
+    }
+
+    // The devices offered in the share sheet and on the held app icon (Rust, main.rs).
+    fun setGlideSendShareTargets(lines: String) {
+        ShareTargets.publish(this, lines)
     }
 
     override fun onStop() {
@@ -516,6 +550,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
         if (savedInstanceState == null && !fromHistory) {
             glideSendBridge.handleIncomingShareIntent(intent)
             Notifier.openChatFrom(intent)
+            ReceiveTile.turnOnFrom(intent)
         }
         ZeroCopyPickerBridge.reportNightMode(resources.configuration)
         // Back goes one step back in the app: the page closes its topmost layer (scanner,
@@ -574,6 +609,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
     }
 
     fun setGlideSendReceiving(on: String) {
+        ReceiveTile.noteReceiving(this, on == "1")
         runOnUiThread {
             glideSendReceiving = on == "1"
             if (glideSendReceiving) {
@@ -678,6 +714,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
             glideSendBridge.handleIncomingShareIntent(intent)
         }
         Notifier.openChatFrom(intent)
+        ReceiveTile.turnOnFrom(intent)
     }
 
     fun launchGlideSendMediaPicker() {

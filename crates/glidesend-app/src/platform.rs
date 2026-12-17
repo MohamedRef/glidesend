@@ -15,6 +15,9 @@ pub struct PickedBatch {
     /// handled ([`queue_dropped`]).
     #[cfg_attr(target_os = "android", allow(dead_code))]
     pub paths: Vec<PathBuf>,
+    /// The device it was shared to from the system share sheet (Android's Direct Share): it
+    /// goes straight there. `None` when the app itself was picked there.
+    pub to: Option<String>,
 }
 
 #[derive(Default)]
@@ -212,6 +215,11 @@ pub fn installer() -> String {
 /// A tap on "Turn off Receive" under the service's notification (Android): main.rs turns Receive
 /// off, as the switch on the main page does.
 pub static RECEIVE_OFF: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
+/// A tap on the dark Receive tile in Android's Quick Settings opened the app: main.rs turns
+/// Receive on. A tap before the app listens is kept until it does.
+pub static RECEIVE_ON: std::sync::LazyLock<tokio::sync::Notify> =
     std::sync::LazyLock::new(tokio::sync::Notify::new);
 
 pub static NOTICE_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
@@ -935,7 +943,7 @@ fn enqueue_from_jni(file: QueuedFile) {
 /// Hands over the files opened since the last batch. An empty batch from the picker means it
 /// was closed without a choice.
 #[cfg(target_os = "android")]
-fn finish_batch(from_picker: bool) {
+fn finish_batch(from_picker: bool, to: Option<String>) {
     if let Ok(mut guard) = hub().lock() {
         let count = guard.pending.len();
         if count > 0 {
@@ -943,7 +951,8 @@ fn finish_batch(from_picker: bool) {
             let how = if from_picker { "picked" } else { "shared by another app" };
             tracing::info!("{count} file(s) {how}, {kept} kept open to forward later");
         }
-        let batch = PickedBatch { from_picker, files: std::mem::take(&mut guard.pending), paths: Vec::new() };
+        let batch =
+            PickedBatch { from_picker, files: std::mem::take(&mut guard.pending), paths: Vec::new(), to };
         deliver(&mut guard, batch);
     }
 }
@@ -957,7 +966,7 @@ pub fn hand_off_opened(paths: Vec<PathBuf>) {
         return;
     }
     if let Ok(mut guard) = hub().lock() {
-        deliver(&mut guard, PickedBatch { from_picker: false, files: Vec::new(), paths });
+        deliver(&mut guard, PickedBatch { from_picker: false, files: Vec::new(), paths, to: None });
     }
 }
 
@@ -2361,11 +2370,59 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeNote<'l
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnBatchDone<'local>(
-    _env: jni::JNIEnv<'local>,
+    mut env: jni::JNIEnv<'local>,
     _class: jni::objects::JClass<'local>,
     from_picker: jni::sys::jboolean,
+    target: jni::objects::JString<'local>,
 ) {
-    finish_batch(from_picker != 0);
+    let to = share_target(&mut env, &target);
+    finish_batch(from_picker != 0, to);
+}
+
+/// The device a share was sent to from the share sheet: `None` for "" (none picked there).
+#[cfg(target_os = "android")]
+fn share_target(env: &mut jni::JNIEnv<'_>, target: &jni::objects::JString<'_>) -> Option<String> {
+    match env.get_string(target).map(String::from) {
+        Ok(key) => Some(key.trim().to_string()).filter(|k| !k.is_empty()),
+        Err(_) => {
+            clear_java_exception(env);
+            None
+        }
+    }
+}
+
+/// A tap on the dark Receive tile in Quick Settings opened the app.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_ReceiveTile_nativeTurnOnReceive<'local>(
+    _env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+) {
+    tracing::info!("Quick Settings: the Receive tile turned Receive on");
+    RECEIVE_ON.notify_one();
+}
+
+/// Offers `targets` (device key and name, the first first) in Android's share sheet and on the
+/// held app icon. Elsewhere nothing is done.
+pub fn offer_share_targets(targets: &[(String, String)]) {
+    #[cfg(target_os = "android")]
+    call_activity_string_method("setGlideSendShareTargets", &[&share_target_lines(targets)]);
+    #[cfg(not(target_os = "android"))]
+    let _ = targets;
+}
+
+/// One line per device, its key and its name split by a tab (ShareTargets.kt reads it); tabs
+/// and line breaks in a name become spaces.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+pub fn share_target_lines(targets: &[(String, String)]) -> String {
+    targets
+        .iter()
+        .map(|(key, name)| {
+            let name: String = name.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+            format!("{key}\t{}", name.trim())
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// A text or a link another app shared to GlideSend: it waits on the Devices page for a device
@@ -2376,7 +2433,9 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnShare
     mut env: jni::JNIEnv<'local>,
     _class: jni::objects::JClass<'local>,
     text: jni::objects::JString<'local>,
+    target: jni::objects::JString<'local>,
 ) {
+    let to = share_target(&mut env, &target);
     let Ok(text) = env.get_string(&text).map(String::from) else {
         clear_java_exception(&env);
         return;
@@ -2386,7 +2445,7 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnShare
     }
     if let Ok(mut guard) = hub().lock() {
         let files = vec![QueuedFile::new(FileSource::from_text_message(text))];
-        deliver(&mut guard, PickedBatch { from_picker: false, files, paths: Vec::new() });
+        deliver(&mut guard, PickedBatch { from_picker: false, files, paths: Vec::new(), to });
     }
 }
 
@@ -2536,6 +2595,16 @@ mod tests {
             }
         }
         assert!(checked > 20, "only {checked} calls found");
+    }
+
+    /// ShareTargets.kt splits each line at the first tab: a name's own tabs and line breaks
+    /// must not cut it into two devices.
+    #[test]
+    fn share_sheet_lines_hold_one_device_each() {
+        let targets =
+            [("aa".to_string(), "Phone".to_string()), ("bb".to_string(), " Big\tTV\nroom ".to_string())];
+        assert_eq!(super::share_target_lines(&targets), "aa\tPhone\nbb\tBig TV room");
+        assert_eq!(super::share_target_lines(&[]), "");
     }
 
     #[test]
