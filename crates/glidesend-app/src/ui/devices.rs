@@ -417,6 +417,8 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
         }
     });
     let mut show_info = use_signal(|| false);
+    // The search over the chats, while its field is open (search.rs).
+    let mut search = use_signal(|| None::<String>);
     // Renaming this device from its card: the name being typed, while the field is open.
     let mut renaming = use_signal(|| None::<String>);
     let st = app_state.read();
@@ -823,6 +825,9 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
             }
             }
 
+            if search().is_some() {
+                SearchBar { app_state, query: search }
+            } else {
             // Always there, also with no device on the network: All still holds every chat.
             div { class: "list-filters", role: "tablist",
                 "data-tour": "filters",
@@ -851,6 +856,18 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                         }
                     }
                 }
+                button {
+                    class: "filter-chip search-chip",
+                    "data-search": "",
+                    title: tr(lang, "search.search_chats"),
+                    "aria-label": tr(lang, "search.search_chats"),
+                    onclick: move |_| {
+                        picked.set(None);
+                        search.set(Some(String::new()));
+                    },
+                    Icon { name: Ic::Search, size: 18 }
+                }
+            }
             }
 
             if discovery_off && receiving {
@@ -877,7 +894,9 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 }
             }
 
-            if rows.is_empty()
+            if let Some(query) = search().filter(|q| q.trim().chars().count() >= 2) {
+                SearchResults { app_state, query }
+            } else if rows.is_empty()
                 && (shown == ListFilter::Favorites
                     || (any_rows && !(shown == ListFilter::Online && (scanning || FIRST_LOOK()))))
             {

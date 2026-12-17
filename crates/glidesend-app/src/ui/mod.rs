@@ -42,6 +42,7 @@ mod devices;
 mod dialogs;
 mod format;
 mod network;
+mod search;
 mod selection;
 mod settings;
 mod tour;
@@ -51,6 +52,7 @@ pub(crate) use devices::*;
 pub(crate) use dialogs::*;
 pub(crate) use format::*;
 pub(crate) use network::*;
+pub(crate) use search::*;
 pub(crate) use selection::*;
 pub(crate) use settings::*;
 pub(crate) use tour::*;
@@ -389,7 +391,7 @@ mod tests {
     use super::*;
 
     /// Every file of the interface, for the tests that read its markup.
-    const UI_FILES: [(&str, &str); 10] = [
+    const UI_FILES: [(&str, &str); 11] = [
         ("ui/mod.rs", include_str!("mod.rs")),
         ("ui/devices.rs", include_str!("devices.rs")),
         ("ui/network.rs", include_str!("network.rs")),
@@ -400,6 +402,7 @@ mod tests {
         ("ui/format.rs", include_str!("format.rs")),
         ("ui/tour.rs", include_str!("tour.rs")),
         ("ui/dialogs.rs", include_str!("dialogs.rs")),
+        ("ui/search.rs", include_str!("search.rs")),
     ];
 
     /// The whole interface as one text.

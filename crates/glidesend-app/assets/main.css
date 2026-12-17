@@ -4001,7 +4001,7 @@ a {
 .file-icon.has-thumb {
   position: relative;
   overflow: hidden;
-  background: var(--surface-container-high, var(--secondary-container));
+  background: var(--surface-container-high);
 }
 
 .file-thumb {
@@ -4776,7 +4776,7 @@ button.part-row:disabled {
   line-height: 1.55;
   padding: 12px;
   border-radius: 12px;
-  background: var(--surface-container-high, var(--secondary-container));
+  background: var(--surface-container-high);
 }
 .update-schedule {
   display: flex;
@@ -4888,4 +4888,57 @@ button.part-row:disabled {
     animation: none;
     transition: none;
   }
+}
+
+/* ---------- Searching the chats (ui/search.rs) ---------- */
+
+.search-chip {
+  padding-inline: 8px;
+}
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 15px 8px;
+  padding-inline: 12px 4px;
+  height: 48px;
+  border-radius: 24px;
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+}
+
+.search-field {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--on-surface);
+  font: inherit;
+  font-size: 16px;
+}
+
+.search-field::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-hit .device-row-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-when {
+  flex: none;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The message a search result opened on, lit for a moment. */
+.bubble-row.found .bubble {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  transition: outline-color 0.6s;
 }

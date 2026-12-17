@@ -199,6 +199,14 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
     // The device is back: the code it scanned has done its work. Read inside the effect, so
     // it runs again when the link comes (the view is keyed by its peer).
     let link_peer = peer.clone();
+    // A search result opened this chat on one of its messages: bring it into view.
+    use_effect(move || {
+        let focus = app_state.read().focus_message;
+        if let Some(id) = focus {
+            app_state.write().focus_message = None;
+            show_focused_message(id);
+        }
+    });
     use_effect(move || {
         if code_open() && app_state.read().link_with(&link_peer).is_some() {
             code_open.set(false);
@@ -964,6 +972,7 @@ pub(super) fn BubbleView(
     rsx! {
         div {
             class: "{row_class}",
+            "data-msg": "{b.id}",
             onclick: move |_| {
                 if *held.peek() {
                     held.set(false);
