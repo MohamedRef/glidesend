@@ -90,7 +90,7 @@ PROGUARD_RULES = """
     public java.lang.String glideSendDocOpen(java.lang.String, java.lang.String);
     public java.lang.String glideSendDocList(java.lang.String);
     public java.lang.String glideSendCopyLongText(java.lang.String);
-    public java.lang.String glideSendNotify(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
+    public java.lang.String glideSendNotify(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
     public java.lang.String glideSendDocFree(java.lang.String);
     public java.lang.String glideSendKeptHere(java.lang.String);
     public java.lang.String glideSendKeptOpen(java.lang.String);
@@ -654,7 +654,8 @@ def patch_main_activity(main_kt_path: Path) -> None:
     // A received text too long for the clipboard as text (Rust, platform.rs `copy_any_text`).
     fun glideSendCopyLongText(text: String): String = ClipText.copyAsFile(this, text)
 
-    fun glideSendNotify(title: String, body: String, peer: String, how: String, answer: String): String = Notifier.post(this, title, body, peer, how, answer)
+    fun glideSendNotify(title: String, body: String, peer: String, how: String, answer: String, reply: String): String =
+        Notifier.post(this, title, body, peer, how, answer, reply)
 
     fun glideSendDocFree(tree: String): String = SaveFolder.freeSpace(this, tree)
 

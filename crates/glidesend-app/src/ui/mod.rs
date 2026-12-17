@@ -273,6 +273,18 @@ pub fn open_chat(mut app_state: Signal<AppState>, key: String) {
     st.tab = ActiveTab::Devices;
 }
 
+/// Puts the keys in the open chat's message field, as soon as the chat is on screen (it may
+/// still be on its way); gives up after a second.
+pub fn focus_composer() {
+    let _ = document::eval(
+        "let tries = 0; const wait = setInterval(() => { \
+           const field = document.getElementById('composer-input'); \
+           if (field) { field.focus(); clearInterval(wait); } \
+           else if (++tries > 20) clearInterval(wait); \
+         }, 50);",
+    );
+}
+
 fn close_chat(app_state: Signal<AppState>) {
     leave_chat(app_state, false);
 }

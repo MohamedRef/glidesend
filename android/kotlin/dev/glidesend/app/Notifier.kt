@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -38,6 +39,12 @@ object Notifier {
     private const val EXTRA_REQUEST = "dev.glidesend.app.REQUEST"
     private const val EXTRA_NOTIFICATION = "dev.glidesend.app.NOTIFICATION"
 
+    // Reply under the news of something received: a text typed in the notification goes back to
+    // that device through the transfer service, without opening the app.
+    const val ACTION_REPLY = "dev.glidesend.app.action.REPLY"
+    private const val EXTRA_PEER = "dev.glidesend.app.PEER"
+    private const val REPLY_KEY = "dev.glidesend.app.REPLY_TEXT"
+
     // Clear of the transfer service's own notification id.
     private val nextId = AtomicInteger(2000)
 
@@ -45,9 +52,10 @@ object Notifier {
      * `how` lists words: "expand" lets a long body open up to several lines, "popup" sends it on
      * the channel that pops up with a sound. An empty `body` shows the title alone. `answer`,
      * "<request>\n<accept>\n<decline>", puts the request's own buttons under it; empty for none.
+     * `reply`, "<label>\n<hint>", puts Reply under it, with a text field; empty for none.
      */
     @android.annotation.TargetApi(Build.VERSION_CODES.O)
-    fun post(activity: Activity, title: String, body: String, peer: String, how: String, answer: String): String {
+    fun post(activity: Activity, title: String, body: String, peer: String, how: String, answer: String, reply: String): String {
         if (activity.hasWindowFocus()) return "in-front"
         // Channels came with Android 8, as for the transfer notification.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return "old"
@@ -84,6 +92,7 @@ object Notifier {
             val id = nextId.getAndIncrement()
             openChatIntent(activity, id, peer)?.let { builder.setContentIntent(it) }
             answerButtons(activity, id, answer).forEach { builder.addAction(it) }
+            replyButton(activity, id, peer, reply)?.let { builder.addAction(it) }
             manager.notify(id, builder.build())
             "ok"
         } catch (e: Exception) {
@@ -152,6 +161,61 @@ object Notifier {
         }
         return button.build()
     }
+
+    /**
+     * Reply with a text field ("<label>\n<hint>" in `reply`), for the device `peer`. The intent
+     * must stay mutable: Android writes the typed text into it.
+     */
+    @android.annotation.TargetApi(Build.VERSION_CODES.O)
+    private fun replyButton(context: Context, notification: Int, peer: String, reply: String): Notification.Action? {
+        val parts = reply.split('\n')
+        val label = parts.firstOrNull()?.takeIf { it.isNotEmpty() } ?: return null
+        if (peer.isEmpty()) return null
+        val intent = Intent(context, TransferForegroundService::class.java)
+            .setAction(ACTION_REPLY)
+            .putExtra(EXTRA_PEER, peer)
+            .putExtra(EXTRA_NOTIFICATION, notification)
+        val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val pending = PendingIntent.getService(
+            context,
+            // Clear of the request buttons' codes (notification * 2 + 0 or 1).
+            -notification,
+            intent,
+            mutable or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val input = RemoteInput.Builder(REPLY_KEY)
+            .setLabel(parts.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: label)
+            .build()
+        val button = Notification.Action.Builder(
+            Icon.createWithResource(context, R.drawable.ic_stat_glidesend),
+            label,
+            pending,
+        )
+            .addRemoteInput(input)
+            .setAllowGeneratedReplies(false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            button.setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY)
+        }
+        return button.build()
+    }
+
+    /** A text was typed under Reply: the notification goes, and Rust sends the text back. */
+    fun replyFrom(context: Context, intent: Intent) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // Taken off, else Android keeps it spinning as if the reply were still on its way.
+        manager.cancel(intent.getIntExtra(EXTRA_NOTIFICATION, 0))
+        val peer = intent.getStringExtra(EXTRA_PEER) ?: return
+        val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(REPLY_KEY)?.toString()
+        if (text.isNullOrBlank()) return
+        try {
+            nativeReply(peer, text)
+        } catch (e: UnsatisfiedLinkError) {
+            android.util.Log.w("GlideSend", "Could not send a reply from its notification", e)
+        }
+    }
+
+    @JvmStatic
+    external fun nativeReply(peer: String, text: String)
 
     /** Accept or Decline was tapped: the notification goes, and Rust answers the request. */
     fun answerFrom(context: Context, intent: Intent) {

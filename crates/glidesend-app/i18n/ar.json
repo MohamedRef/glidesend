@@ -470,6 +470,7 @@
   "notice.value_from_alias": "وصلك {value} من {alias}",
   "notice.value_transfers_at_once": "{value} عمليات نقل مع بعض",
   "notice.waiting_for_other_to_accept": "مستني {other} يقبل",
+  "notification.reply": "رد",
   "of.doesnt_fit_extra_more_than_the": "مش هيكفي: زيادة {extra} عن المساحة الفاضية. سيب ملفات، أو اختار:",
   "of.doesnt_fit_free_up_extra_on": "مش هيكفي: فضّي {extra} على الجهاز ده، وبعدين خلّيه يبعت تاني.",
   "of.fits_now_with_spare_to_spare": "كده يكفي، وهيفضل {spare} فاضي.",

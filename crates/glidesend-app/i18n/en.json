@@ -427,6 +427,7 @@
   "notice.value_from_alias": "{value} from {alias}",
   "notice.value_transfers_at_once": "{value} transfers at once",
   "notice.waiting_for_other_to_accept": "Waiting for {other} to accept",
+  "notification.reply": "Reply",
   "of.doesnt_fit_extra_more_than_the": "Doesn't fit: {extra} more than the free space. Leave files out, or pick:",
   "of.doesnt_fit_free_up_extra_on": "Doesn't fit: free up {extra} on this device, then have it sent again.",
   "of.fits_now_with_spare_to_spare": "Fits now, with {spare} to spare.",

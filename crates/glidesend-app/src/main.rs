@@ -41,9 +41,9 @@ use crate::ui::AppShell;
 use glidesend_core::discovery::local_ipv4_addresses;
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, GlideSendClient,
-    GlideSendServer, ProtocolType, RegisterDto, ServerConfig, ServerEvent, TlsIdentity, TransferTuningConfig,
-    DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+    load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, FileSource, GlideSendClient,
+    GlideSendServer, ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent, TlsIdentity,
+    TransferTuningConfig, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
 };
 
 /// The page's look. It goes into the page's head so the first paint already has it: a stylesheet
@@ -238,6 +238,11 @@ fn App() -> Element {
             let peer = taps.borrow_and_update().clone();
             if let Some(peer) = peer {
                 crate::ui::open_chat(app_state, peer);
+                // Reply tapped on Windows or Linux: the message field takes the keys once the chat
+                // is on screen.
+                if crate::platform::take_compose_request() {
+                    crate::ui::focus_composer();
+                }
                 #[cfg(feature = "desktop")]
                 {
                     let window = dioxus::desktop::window();
@@ -271,6 +276,16 @@ fn App() -> Element {
         loop {
             for (id, accept) in crate::platform::notice_answers().await {
                 crate::actions::answer_request(app_state, id, accept);
+            }
+        }
+    });
+
+    // A text typed under a notification's Reply (Android, a Mac): sent back to that device like
+    // one typed in its chat, while the app stays where it is.
+    use_future(move || async move {
+        loop {
+            for (peer, text) in crate::platform::notice_replies().await {
+                send_files(app_state, peer, vec![QueuedFile::new(FileSource::from_text_message(text))]);
             }
         }
     });

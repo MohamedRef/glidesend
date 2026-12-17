@@ -302,29 +302,76 @@ pub struct AnswerButtons<'a> {
     pub decline: &'a str,
 }
 
+/// Reply under the news of something received, in the app's language. Android and a Mac take
+/// the text right there and send it back to that device; Windows and Linux open its chat with
+/// the message field ready (their notifications here have no text field).
+pub struct ReplyButton<'a> {
+    pub label: &'a str,
+    /// The hint in the empty text field.
+    #[cfg_attr(not(any(target_os = "android", target_os = "macos")), allow(dead_code))]
+    pub hint: &'a str,
+}
+
+/// The buttons under a notification: a request's answers, or Reply.
+pub enum NoteButtons<'a> {
+    Answer(AnswerButtons<'a>),
+    Reply(ReplyButton<'a>),
+}
+
+impl<'a> NoteButtons<'a> {
+    #[cfg_attr(
+        not(any(target_os = "android", target_os = "macos", windows, target_os = "linux")),
+        allow(dead_code)
+    )]
+    fn answer(&self) -> Option<&AnswerButtons<'a>> {
+        match self {
+            NoteButtons::Answer(b) => Some(b),
+            NoteButtons::Reply(_) => None,
+        }
+    }
+
+    #[cfg_attr(not(any(target_os = "android", target_os = "macos")), allow(dead_code))]
+    fn reply(&self) -> Option<&ReplyButton<'a>> {
+        match self {
+            NoteButtons::Reply(r) => Some(r),
+            NoteButtons::Answer(_) => None,
+        }
+    }
+}
+
 /// Shows `note` about the device `peer`, whose chat a tap on it opens. With `popup` it comes on
 /// screen with a sound; without, it goes quietly to the notification list. `buttons` answer a
-/// request from it. False where it could not go out, or (Android) where the app was in front
-/// after all.
+/// request from it, or reply to it. False where it could not go out, or (Android) where the app
+/// was in front after all.
 pub fn notify(
     note: &crate::notice::Shown,
     peer: &str,
     popup: bool,
-    buttons: Option<AnswerButtons<'_>>,
+    buttons: Option<NoteButtons<'_>>,
 ) -> bool {
     #[cfg(target_os = "android")]
     {
         // What Notifier.kt reads: "expand" lets the body open up, "popup" picks the loud channel;
-        // the buttons go as "<request>\n<accept>\n<decline>", empty for none.
+        // the buttons go as "<request>\n<accept>\n<decline>", empty for none; Reply as
+        // "<label>\n<hint>".
         let how = [(note.expand, "expand"), (popup, "popup")]
             .iter()
             .filter(|(on, _)| *on)
             .map(|(_, word)| *word)
             .collect::<Vec<_>>()
             .join(",");
-        let answer =
-            buttons.map(|b| format!("{}\n{}\n{}", b.request, b.accept, b.decline)).unwrap_or_default();
-        call_activity_strings("glideSendNotify", &[&note.title, &note.body, peer, &how, &answer]).as_deref()
+        let answer = buttons
+            .as_ref()
+            .and_then(NoteButtons::answer)
+            .map(|b| format!("{}\n{}\n{}", b.request, b.accept, b.decline))
+            .unwrap_or_default();
+        let reply = buttons
+            .as_ref()
+            .and_then(NoteButtons::reply)
+            .map(|r| format!("{}\n{}", r.label, r.hint))
+            .unwrap_or_default();
+        call_activity_strings("glideSendNotify", &[&note.title, &note.body, peer, &how, &answer, &reply])
+            .as_deref()
             == Some("ok")
     }
     #[cfg(target_os = "macos")]
@@ -362,13 +409,19 @@ mod desktop_alerts {
         .clone()
     }
 
-    /// What a click on the notification did: a request answered, or its chat brought forward.
+    /// What a click on the notification did: a request answered, its chat brought forward, or
+    /// (Reply) that chat with its message field ready.
     fn acted(action: Option<&str>, request: Option<u64>, peer: &str) {
         match (action, request) {
             (Some("accept"), Some(request)) => super::answer_from_notice(request, true),
             (Some("decline"), Some(request)) => super::answer_from_notice(request, false),
             // Closed or timed out (Linux): nothing was asked.
             (Some("__closed"), _) => {}
+            (Some("reply"), _) => {
+                tracing::info!("notification: Reply tapped, opening the chat to write");
+                super::request_reply(peer.to_string());
+                super::SHOW_WINDOW.notify_one();
+            }
             _ => {
                 tracing::info!("notification tapped: opening a chat");
                 super::request_chat(peer.to_string());
@@ -383,7 +436,7 @@ mod desktop_alerts {
         body: &str,
         peer: &str,
         popup: bool,
-        buttons: Option<super::AnswerButtons<'_>>,
+        buttons: Option<super::NoteButtons<'_>>,
     ) -> bool {
         use notify_rust::{Hint, Notification, Urgency};
         let mut note = Notification::new();
@@ -393,9 +446,15 @@ mod desktop_alerts {
         }
         // "default" is a click on the notification itself.
         note.action("default", title);
-        let request = buttons.as_ref().map(|b| b.request);
-        if let Some(b) = &buttons {
-            note.action("accept", b.accept).action("decline", b.decline);
+        let request = buttons.as_ref().and_then(super::NoteButtons::answer).map(|b| b.request);
+        match &buttons {
+            Some(super::NoteButtons::Answer(b)) => {
+                note.action("accept", b.accept).action("decline", b.decline);
+            }
+            Some(super::NoteButtons::Reply(r)) => {
+                note.action("reply", r.label);
+            }
+            None => {}
         }
         if popup {
             note.urgency(Urgency::Normal).hint(Hint::SoundName("message-new-instant".into()));
@@ -422,17 +481,21 @@ mod desktop_alerts {
         body: &str,
         peer: &str,
         popup: bool,
-        buttons: Option<super::AnswerButtons<'_>>,
+        buttons: Option<super::NoteButtons<'_>>,
     ) -> bool {
         use tauri_winrt_notification::{IconCrop, Sound, Toast};
-        let request = buttons.as_ref().map(|b| b.request);
+        let request = buttons.as_ref().and_then(super::NoteButtons::answer).map(|b| b.request);
         // Without a pop-up wanted, it comes without a sound.
         let mut toast = Toast::new(app_id()).title(title).text1(body).sound(popup.then_some(Sound::Default));
         if let Some(icon) = icon_file() {
             toast = toast.icon(&icon, IconCrop::Square, "GlideSend");
         }
-        if let Some(b) = &buttons {
-            toast = toast.add_button(b.accept, "accept").add_button(b.decline, "decline");
+        match &buttons {
+            Some(super::NoteButtons::Answer(b)) => {
+                toast = toast.add_button(b.accept, "accept").add_button(b.decline, "decline");
+            }
+            Some(super::NoteButtons::Reply(r)) => toast = toast.add_button(r.label, "reply"),
+            None => {}
         }
         let peer = peer.to_string();
         let shown = toast
@@ -509,6 +572,32 @@ pub async fn notice_answers() -> Vec<(u64, bool)> {
             return taken;
         }
         NOTICE_ANSWER_WAKE.notified().await;
+    }
+}
+
+/// Texts typed under a notification's Reply (Android, a Mac), not yet sent: (device, text).
+static NOTICE_REPLIES: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+static NOTICE_REPLY_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
+#[cfg_attr(not(any(target_os = "android", target_os = "macos")), allow(dead_code))]
+fn reply_from_notice(peer: String, text: String) {
+    let text = text.trim().to_string();
+    if peer.is_empty() || text.is_empty() {
+        return;
+    }
+    NOTICE_REPLIES.lock().unwrap_or_else(|e| e.into_inner()).push((peer, text));
+    NOTICE_REPLY_WAKE.notify_one();
+}
+
+/// The next texts typed under a notification's Reply: (device, text), oldest first.
+pub async fn notice_replies() -> Vec<(String, String)> {
+    loop {
+        let taken = std::mem::take(&mut *NOTICE_REPLIES.lock().unwrap_or_else(|e| e.into_inner()));
+        if !taken.is_empty() {
+            return taken;
+        }
+        NOTICE_REPLY_WAKE.notified().await;
     }
 }
 
@@ -644,6 +733,21 @@ fn request_chat(peer: String) {
     }
 }
 
+/// Reply tapped where a notification has no text field (Windows, Linux): the chat opens, and its
+/// message field takes the keys (`take_compose_request`).
+static COMPOSE_ON_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+fn request_reply(peer: String) {
+    COMPOSE_ON_OPEN.store(true, std::sync::atomic::Ordering::Release);
+    request_chat(peer);
+}
+
+/// Whether the chat a notification opens was asked for by its Reply; once.
+pub fn take_compose_request() -> bool {
+    COMPOSE_ON_OPEN.swap(false, std::sync::atomic::Ordering::AcqRel)
+}
+
 /// Makes a tap on one of GlideSend's notifications open the chat it is about (a Mac; Android
 /// passes it in the intent that opens the app). Set before the app is up, so that a tap that
 /// starts GlideSend is heard too.
@@ -666,8 +770,8 @@ mod mac_alerts {
         UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationAction,
         UNNotificationActionOptions, UNNotificationCategory, UNNotificationCategoryOptions,
         UNNotificationDefaultActionIdentifier, UNNotificationInterruptionLevel, UNNotificationRequest,
-        UNNotificationResponse, UNNotificationSound, UNUserNotificationCenter,
-        UNUserNotificationCenterDelegate,
+        UNNotificationResponse, UNNotificationSound, UNTextInputNotificationAction,
+        UNTextInputNotificationResponse, UNUserNotificationCenter, UNUserNotificationCenterDelegate,
     };
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::Mutex;
@@ -684,9 +788,23 @@ mod mac_alerts {
     const ACCEPT: &str = "accept";
     const DECLINE: &str = "decline";
 
-    /// The labels the request buttons were set up with ("accept\ndecline"), set again only
-    /// when the language changes.
+    /// The news of something received, with Reply under it: a text field that sends back.
+    const REPLY_CATEGORY: &str = "glidesend-reply";
+    const REPLY: &str = "reply";
+
+    /// The labels the buttons were set up with ("accept\ndecline\nreply\nhint"), set again
+    /// only when the language changes.
     static BUTTON_LABELS: Mutex<String> = Mutex::new(String::new());
+
+    /// The words of the buttons, in the app's language (the system keeps one set for the app).
+    struct Labels {
+        accept: String,
+        decline: String,
+        reply: String,
+        hint: String,
+    }
+
+    static LABELS: Mutex<Option<Labels>> = Mutex::new(None);
 
     /// What a notification's identifier says ("glidesend-<pid>-<n>[-r<request>]#<key>"): the
     /// device it is about, and the request its buttons answer. That is kept only for this run
@@ -730,6 +848,13 @@ mod mac_alerts {
                     Some((_, Some(request))) if action == ACCEPT || action == DECLINE => {
                         tracing::info!(accept = action == ACCEPT, "notification: a request answered there");
                         super::answer_from_notice(request, action == ACCEPT);
+                    }
+                    // Reply: the text typed in the notification goes back to that device.
+                    Some((peer, _)) if action == REPLY => {
+                        if let Some(typed) = response.downcast_ref::<UNTextInputNotificationResponse>() {
+                            tracing::info!("notification: a reply typed there");
+                            super::reply_from_notice(peer.to_string(), typed.userText().to_string());
+                        }
                     }
                     _ => {}
                 }
@@ -784,10 +909,11 @@ mod mac_alerts {
         );
     }
 
-    /// Sets up Accept and Decline for a request's notifications, in the app's language. Accept
-    /// asks to unlock the Mac first; neither brings the app forward.
-    fn set_request_buttons(accept: &str, decline: &str) {
-        let labels = format!("{accept}\n{decline}");
+    /// Sets up Accept and Decline for a request's notifications, and Reply for the news of
+    /// something received, in the app's language. Accept asks to unlock the Mac first; none
+    /// brings the app forward. The system keeps one set of categories, so both go together.
+    fn set_buttons(accept: &str, decline: &str, reply: &str, hint: &str) {
+        let labels = format!("{accept}\n{decline}\n{reply}\n{hint}");
         let mut set = BUTTON_LABELS.lock().unwrap_or_else(|e| e.into_inner());
         if *set == labels {
             return;
@@ -809,9 +935,43 @@ mod mac_alerts {
             &NSArray::new(),
             UNNotificationCategoryOptions::empty(),
         );
+        let reply_action =
+            UNTextInputNotificationAction::actionWithIdentifier_title_options_textInputButtonTitle_textInputPlaceholder(
+                &NSString::from_str(REPLY),
+                &NSString::from_str(reply),
+                UNNotificationActionOptions::empty(),
+                &NSString::from_str(reply),
+                &NSString::from_str(hint),
+            );
+        let reply_category = UNNotificationCategory::categoryWithIdentifier_actions_intentIdentifiers_options(
+            &NSString::from_str(REPLY_CATEGORY),
+            &NSArray::from_retained_slice(&[Retained::into_super(reply_action)]),
+            &NSArray::new(),
+            UNNotificationCategoryOptions::empty(),
+        );
         UNUserNotificationCenter::currentNotificationCenter()
-            .setNotificationCategories(&NSSet::from_retained_slice(&[category]));
+            .setNotificationCategories(&NSSet::from_retained_slice(&[category, reply_category]));
         *set = labels;
+    }
+
+    /// Keeps the newest words of the buttons and sets up both categories with them.
+    fn set_labels(answer: Option<(&str, &str)>, reply: Option<(&str, &str)>) {
+        let mut kept = LABELS.lock().unwrap_or_else(|e| e.into_inner());
+        let labels = kept.get_or_insert_with(|| Labels {
+            accept: String::new(),
+            decline: String::new(),
+            reply: String::new(),
+            hint: String::new(),
+        });
+        if let Some((accept, decline)) = answer {
+            labels.accept = accept.to_string();
+            labels.decline = decline.to_string();
+        }
+        if let Some((reply, hint)) = reply {
+            labels.reply = reply.to_string();
+            labels.hint = hint.to_string();
+        }
+        set_buttons(&labels.accept, &labels.decline, &labels.reply, &labels.hint);
     }
 
     pub fn post(
@@ -819,7 +979,7 @@ mod mac_alerts {
         body: &str,
         peer: &str,
         popup: bool,
-        buttons: Option<super::AnswerButtons<'_>>,
+        buttons: Option<super::NoteButtons<'_>>,
     ) -> bool {
         if !in_bundle() {
             return false;
@@ -839,10 +999,15 @@ mod mac_alerts {
         // Grouped by device in Notification Centre.
         content.setThreadIdentifier(&NSString::from_str(peer));
         let answers = match buttons {
-            Some(b) => {
-                set_request_buttons(b.accept, b.decline);
+            Some(super::NoteButtons::Answer(b)) => {
+                set_labels(Some((b.accept, b.decline)), None);
                 content.setCategoryIdentifier(&NSString::from_str(REQUEST_CATEGORY));
                 format!("-r{}", b.request)
+            }
+            Some(super::NoteButtons::Reply(r)) => {
+                set_labels(None, Some((r.label, r.hint)));
+                content.setCategoryIdentifier(&NSString::from_str(REPLY_CATEGORY));
+                String::new()
             }
             None => String::new(),
         };
@@ -2268,6 +2433,26 @@ pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeAnswerRequest<'loca
     tracing::info!(accept = accept != 0, "notification: a request answered there");
     if let Ok(request) = u64::try_from(request) {
         answer_from_notice(request, accept != 0);
+    }
+}
+
+/// A text typed under a notification's Reply, for the device `peer` the notification is about.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeReply<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    peer: jni::objects::JString<'local>,
+    text: jni::objects::JString<'local>,
+) {
+    let peer = env.get_string(&peer).map(String::from);
+    let text = env.get_string(&text).map(String::from);
+    match (peer, text) {
+        (Ok(peer), Ok(text)) => {
+            tracing::info!("notification: a reply typed there");
+            reply_from_notice(peer, text);
+        }
+        _ => clear_java_exception(&env),
     }
 }
 
