@@ -152,8 +152,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Rust target installation failed' }
           # Run the same pinned FFmpeg executable on x64 and Windows 11 on Arm.
           $tools = Join-Path $env:RUNNER_TEMP 'ffmpeg-test'
-          'imageio-ffmpeg==0.6.0 --hash=sha256:02fa47c83703c37df6bfe4896aab339013f62bf02c5ebf2dce6da56af04ffc0a' |
-            python -m pip install --no-deps --only-binary=:all: --platform win_amd64 --target $tools --require-hashes -r -
+          $spec = Join-Path $env:RUNNER_TEMP 'ffmpeg-qa.txt'
+          Set-Content -LiteralPath $spec -Encoding ascii -Value 'imageio-ffmpeg==0.6.0 --hash=sha256:02fa47c83703c37df6bfe4896aab339013f62bf02c5ebf2dce6da56af04ffc0a'
+          python -m pip install --no-deps --only-binary=:all: --platform win_amd64 --target $tools --require-hashes -r $spec
           if ($LASTEXITCODE -ne 0) { throw 'FFmpeg installation failed' }
           $exe = Get-ChildItem "$tools/imageio_ffmpeg/binaries/ffmpeg*.exe" | Select-Object -First 1
           Copy-Item -LiteralPath $exe.FullName -Destination "$tools/ffmpeg.exe"
