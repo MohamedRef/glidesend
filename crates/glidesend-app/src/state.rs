@@ -275,6 +275,42 @@ pub fn search_snippet(words: &str, wanted: &str) -> Option<String> {
     Some(snippet)
 }
 
+/// `words` cut where `wanted` (already folded) matches, each part with whether it is a match,
+/// in the words' own spelling: how the search inside a chat lights what it found.
+pub fn mark_matches(words: &str, wanted: &str) -> Vec<(String, bool)> {
+    let folded: Vec<(char, usize)> = folded_chars(words).collect();
+    let wanted: Vec<char> = wanted.chars().collect();
+    let chars: Vec<char> = words.chars().collect();
+    let mut parts = Vec::new();
+    let mut done = 0; // chars of `words` already in `parts`
+    let mut i = 0;
+    while !wanted.is_empty() && i + wanted.len() <= folded.len() {
+        if folded[i..i + wanted.len()].iter().map(|(c, _)| *c).eq(wanted.iter().copied()) {
+            let start = folded[i].1.max(done);
+            let end = folded[i + wanted.len() - 1].1 + 1;
+            if start > done {
+                parts.push((chars[done..start].iter().collect(), false));
+            }
+            // Vowel marks right after the last letter belong to it.
+            let end = (end..chars.len())
+                .find(|&k| !matches!(chars[k], '\u{064B}'..='\u{065F}' | '\u{0670}'))
+                .unwrap_or(chars.len());
+            parts.push((chars[start..end].iter().collect(), true));
+            done = end;
+            i += wanted.len();
+            while i < folded.len() && folded[i].1 < done {
+                i += 1;
+            }
+        } else {
+            i += 1;
+        }
+    }
+    if done < chars.len() || parts.is_empty() {
+        parts.push((chars[done..].iter().collect(), false));
+    }
+    parts
+}
+
 /// How many devices Android's share sheet is offered ([`AppState::share_targets`]): it shows
 /// about four of an app's in its top row.
 pub const SHARE_TARGETS: usize = 4;
@@ -1096,6 +1132,25 @@ impl AppState {
         }
         hits.truncate(SEARCH_HITS);
         hits
+    }
+
+    /// The messages in the chat with `peer` whose texts or file names hold `query`, oldest
+    /// first, as the chat's own search steps through them. Empty for under two letters.
+    pub fn chat_search(&self, peer: &str, query: &str) -> Vec<u64> {
+        let wanted = fold_for_search(query.trim());
+        if wanted.chars().count() < 2 {
+            return Vec::new();
+        }
+        self.transfers
+            .iter()
+            .filter(|t| t.peer == peer)
+            .filter(|t| {
+                t.files
+                    .iter()
+                    .any(|f| fold_for_search(f.text.as_deref().unwrap_or(&f.name)).contains(&wanted))
+            })
+            .map(|t| t.id)
+            .collect()
     }
 
     /// The devices offered in Android's share sheet and on the held app icon, key and name, at
@@ -2465,6 +2520,54 @@ mod tests {
 
         assert!(st.search("p").is_empty());
         assert!(st.search("nothing like it").is_empty());
+    }
+
+    /// The search inside one chat finds that chat's messages alone, oldest first, by their
+    /// words or file names, and leaves the other chats out.
+    #[test]
+    fn chat_search_steps_through_one_chat() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        let mut st = fresh_state();
+        let file = |name: &str, text: Option<&str>| TransferFile {
+            origin: None,
+            id: name.into(),
+            name: name.into(),
+            size: 1,
+            transferred: 1,
+            finished: true,
+            saved_path: None,
+            text: text.map(Into::into),
+        };
+        let mut send = |peer: &str, f: TransferFile| {
+            st.add_transfer(TransferDirection::Sending, peer.into(), vec![f], TransferStatus::Done)
+        };
+        let first = send("aa", file("Invoice March.pdf", None));
+        let _other = send("bb", file("message.txt", Some("the invoice is late")));
+        let _no = send("aa", file("message.txt", Some("see you tomorrow")));
+        let second = send("aa", file("message.txt", Some("Did the INVOICE arrive?")));
+        let arabic = send("aa", file("message.txt", Some("الفاتورة وصلت")));
+
+        assert_eq!(st.chat_search("aa", " invoice "), [first, second]);
+        assert_eq!(st.chat_search("aa", "فاتوره"), [arabic]);
+        assert_eq!(st.chat_search("bb", "invoice").len(), 1);
+        assert!(st.chat_search("aa", "i").is_empty());
+        assert!(st.chat_search("aa", "nothing like it").is_empty());
+    }
+
+    #[test]
+    fn chat_search_marks_what_it_found_in_the_words_own_spelling() {
+        let wanted = super::fold_for_search("invoice");
+        let parts = super::mark_matches("Invoice, then the INVOICE.", &wanted);
+        let want: Vec<(String, bool)> =
+            [("Invoice", true), (", then the ", false), ("INVOICE", true), (".", false)]
+                .into_iter()
+                .map(|(t, m)| (t.to_string(), m))
+                .collect();
+        assert_eq!(parts, want);
+        let parts = super::mark_matches("وصلت الفاتورةُ امبارح", &super::fold_for_search("فاتوره"));
+        assert_eq!(parts[1], ("فاتورةُ".to_string(), true));
+        assert_eq!(super::mark_matches("no match", &wanted), [("no match".to_string(), false)]);
+        assert_eq!(super::mark_matches("", ""), [(String::new(), false)]);
     }
 
     #[test]

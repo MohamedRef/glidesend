@@ -172,6 +172,9 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
     let mut picked = use_signal(|| None::<Vec<u64>>);
     let mut forward_picked = use_signal(|| false);
     let mut delete_picked = use_signal(|| false);
+    // The search inside this chat: `Some` while its field is open; `found_at` is the match shown.
+    let finding = use_signal(|| None::<String>);
+    let found_at = use_signal(|| 0usize);
     let st = app_state.read();
     let lang = st.lang;
     let now = Instant::now();
@@ -193,6 +196,14 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
     // Those picked that are still here and over (one may go, or start again, meanwhile).
     let chosen: Option<Vec<u64>> =
         picked.read().as_ref().map(|ids| ids.iter().copied().filter(|id| pickable.contains(id)).collect());
+    let found: Option<Vec<u64>> = finding.read().as_ref().map(|q| st.chat_search(&peer, q));
+    // What the search inside the chat lights in the texts, folded; empty when it finds nothing.
+    let lit = match &found {
+        Some(ids) if !ids.is_empty() => {
+            crate::state::fold_for_search(finding.read().as_deref().unwrap_or_default().trim())
+        }
+        _ => String::new(),
+    };
     drop(st);
     let picking = chosen.is_some();
     let all_ids = pickable.clone();
@@ -284,6 +295,8 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                         }
                     }
                 }
+            } else if let Some(found) = found.clone() {
+                ChatFindBar { app_state, peer: peer.clone(), query: finding, at: found_at, found }
             } else {
             div { class: "chat-bar",
                 button {
@@ -313,6 +326,14 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                         }
                     }
                     span { class: "chat-sub", dir: "auto", "{subtitle}" }
+                }
+                button {
+                    class: "icon-btn",
+                    "data-chat-search": "",
+                    title: tr(lang, "search.search_in_chat"),
+                    "aria-label": tr(lang, "search.search_in_chat"),
+                    onclick: move |_| open_chat_search(finding, found_at),
+                    Icon { name: Ic::Search }
                 }
                 if device.is_some() {
                     button {
@@ -478,7 +499,7 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                         ChatItem::Bubble(b) => {
                             let on = chosen.as_ref().map(|ids| ids.contains(&b.id));
                             rsx! {
-                                BubbleView { key: "{b.id}", app_state, b, lang, alias: alias.clone(), picking: on, picked }
+                                BubbleView { key: "{b.id}", app_state, b, lang, alias: alias.clone(), picking: on, picked, lit: lit.clone() }
                             }
                         }
                         ChatItem::Link(n, line) => {
@@ -826,6 +847,8 @@ pub(super) fn BubbleView(
     /// While messages are picked in the chat: whether this one is.
     picking: Option<bool>,
     picked: Signal<Option<Vec<u64>>>,
+    /// The words the search inside the chat found (folded), lit in its texts; empty for none.
+    lit: String,
 ) -> Element {
     let mut expanded = use_signal(|| false);
     // A finger held on it: picked once LONG_PRESS_MS pass (see the device list).
@@ -1041,7 +1064,15 @@ pub(super) fn BubbleView(
                 }
                 if is_text {
                     for f in b.files.iter() {
-                        div { class: "bubble-text selectable", dir: "auto", {f.text.clone().unwrap_or_default()} }
+                        div { class: "bubble-text selectable", dir: "auto",
+                            for (n, (part, hit)) in crate::state::mark_matches(f.text.as_deref().unwrap_or_default(), &lit).into_iter().enumerate() {
+                                if hit {
+                                    mark { key: "{n}", class: "find-mark", "{part}" }
+                                } else {
+                                    span { key: "{n}", "{part}" }
+                                }
+                            }
+                        }
                     }
                 } else if tree.is_some() {
                     div { class: "bubble-files tree",
