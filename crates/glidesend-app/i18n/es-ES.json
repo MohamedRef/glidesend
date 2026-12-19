@@ -188,6 +188,7 @@
   "common.whats_new": "Novedades",
   "common.yesterday": "Ayer",
   "composer.media": "Multimedia",
+  "composer.could_not_paste_the_picture": "No se ha podido pegar la imagen",
   "composer.send": "Enviar",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend se ha cerrado inesperadamente",
   "crash_dialog.show_the_log": "Ver el registro",

@@ -184,6 +184,7 @@
   "common.whats_new": "புதியவை",
   "common.yesterday": "நேற்று",
   "composer.media": "மீடியா",
+  "composer.could_not_paste_the_picture": "படத்தை ஒட்ட முடியவில்லை",
   "composer.send": "அனுப்பு",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend எதிர்பாராமல் மூடப்பட்டது",
   "crash_dialog.show_the_log": "பதிவைக் காட்டு",

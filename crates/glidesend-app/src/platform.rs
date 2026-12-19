@@ -18,6 +18,10 @@ pub struct PickedBatch {
     /// The device it was shared to from the system share sheet (Android's Direct Share): it
     /// goes straight there. `None` when the app itself was picked there.
     pub to: Option<String>,
+    /// A picture the keyboard pasted into a chat's message field (Android): it goes to the
+    /// chat on screen.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub pasted: bool,
 }
 
 #[derive(Default)]
@@ -1131,8 +1135,13 @@ fn finish_batch(from_picker: bool, to: Option<String>) {
             let how = if from_picker { "picked" } else { "shared by another app" };
             tracing::info!("{count} file(s) {how}, {kept} kept open to forward later");
         }
-        let batch =
-            PickedBatch { from_picker, files: std::mem::take(&mut guard.pending), paths: Vec::new(), to };
+        let batch = PickedBatch {
+            from_picker,
+            files: std::mem::take(&mut guard.pending),
+            paths: Vec::new(),
+            to,
+            pasted: false,
+        };
         deliver(&mut guard, batch);
     }
 }
@@ -1146,7 +1155,10 @@ pub fn hand_off_opened(paths: Vec<PathBuf>) {
         return;
     }
     if let Ok(mut guard) = hub().lock() {
-        deliver(&mut guard, PickedBatch { from_picker: false, files: Vec::new(), paths, to: None });
+        deliver(
+            &mut guard,
+            PickedBatch { from_picker: false, files: Vec::new(), paths, to: None, pasted: false },
+        );
     }
 }
 
@@ -2028,6 +2040,41 @@ pub fn clipboard_text() -> Option<String> {
     }
 }
 
+/// A picture on the system clipboard, as its file bytes and MIME type: where the WebView does
+/// not hand a pasted picture to the page (WebKitGTK on Linux). Elsewhere the page has it.
+pub fn clipboard_picture() -> Option<(Vec<u8>, String)> {
+    #[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
+    {
+        let run = |tool: &str, args: &[&str]| -> Option<Vec<u8>> {
+            let out = std::process::Command::new(tool).args(args).output().ok()?;
+            (out.status.success() && !out.stdout.is_empty()).then_some(out.stdout)
+        };
+        // What the clipboard offers, then the first picture type in it, PNG first.
+        let tools: [(&str, &[&str], &[&str]); 2] = [
+            ("wl-paste", &["--list-types"], &["--no-newline", "--type"]),
+            (
+                "xclip",
+                &["-selection", "clipboard", "-t", "TARGETS", "-o"],
+                &["-selection", "clipboard", "-o", "-t"],
+            ),
+        ];
+        tools.iter().find_map(|(tool, list, read)| {
+            let types = String::from_utf8(run(tool, list)?).ok()?;
+            let mut pictures: Vec<&str> =
+                types.lines().map(str::trim).filter(|t| t.starts_with("image/")).collect();
+            pictures.sort_by_key(|t| *t != "image/png");
+            let mime = pictures.first()?.to_string();
+            let mut args = read.to_vec();
+            args.push(&mime);
+            Some((run(tool, &args)?, mime))
+        })
+    }
+    #[cfg(not(all(unix, not(target_os = "android"), not(target_os = "macos"))))]
+    {
+        None
+    }
+}
+
 /// The link a message holds, when the whole message is one http(s) link.
 pub fn link_in(text: &str) -> Option<&str> {
     let t = text.trim();
@@ -2555,6 +2602,31 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnMedia
     enqueue_from_jni(if origin.is_empty() { file } else { file.with_origin(origin) });
 }
 
+/// A picture the keyboard pasted into a chat's message field, kept by `ImagePaste.kt` at
+/// `path`: it goes to the chat on screen.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_ImagePaste_nativeOnImagePasted<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    path: jni::objects::JString<'local>,
+    mime_type: jni::objects::JString<'local>,
+) {
+    let (Ok(path), Ok(mime)) =
+        (env.get_string(&path).map(String::from), env.get_string(&mime_type).map(String::from))
+    else {
+        clear_java_exception(&mut env);
+        return;
+    };
+    let file = crate::paste::as_file(PathBuf::from(path), &mime);
+    if let Ok(mut guard) = hub().lock() {
+        deliver(
+            &mut guard,
+            PickedBatch { from_picker: false, files: vec![file], paths: Vec::new(), to: None, pasted: true },
+        );
+    }
+}
+
 /// A line from the picker for the log (why a picked item was not kept open, say).
 #[cfg(target_os = "android")]
 #[no_mangle]
@@ -2646,7 +2718,7 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnShare
     }
     if let Ok(mut guard) = hub().lock() {
         let files = vec![QueuedFile::new(FileSource::from_text_message(text))];
-        deliver(&mut guard, PickedBatch { from_picker: false, files, paths: Vec::new(), to });
+        deliver(&mut guard, PickedBatch { from_picker: false, files, paths: Vec::new(), to, pasted: false });
     }
 }
 

@@ -184,6 +184,7 @@
   "common.whats_new": "Nyheter",
   "common.yesterday": "Igår",
   "composer.media": "Media",
+  "composer.could_not_paste_the_picture": "Bilden kunde inte klistras in",
   "composer.send": "Skicka",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend stängdes oväntat",
   "crash_dialog.show_the_log": "Visa loggen",

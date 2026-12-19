@@ -56,6 +56,7 @@ PROGUARD_RULES = """
 -keep class dev.glidesend.app.FastModeHost { *; }
 -keep class dev.glidesend.app.SaveFolder { *; }
 -keep class dev.glidesend.app.SaveFolder$Companion { *; }
+-keep class dev.glidesend.app.ImagePaste { *; }
 -keepclassmembers class * extends android.app.Activity {
     public void launchGlideSendMediaPicker();
     public void launchGlideSendFilePicker();
@@ -849,6 +850,26 @@ def patch_main_activity(main_kt_path: Path) -> None:
     main_kt_path.write_text(src, encoding="utf-8")
 
 
+WEBVIEW_MARKER = "ImagePaste.wrap"
+WEBVIEW_INPUT = """
+    // GlideSend: keyboards may paste pictures into the message field (ImagePaste.kt).
+    override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? =
+        dev.glidesend.app.ImagePaste.wrap(context, outAttrs, super.onCreateInputConnection(outAttrs))
+"""
+
+
+def patch_rust_webview(kt_path: Path) -> None:
+    """Lets the keyboard paste pictures: Wry's RustWebView asks ImagePaste for its input
+    connection. Wry writes RustWebView.kt during the Rust build, before this script runs."""
+    src = kt_path.read_text(encoding="utf-8")
+    if WEBVIEW_MARKER in src:
+        return
+    head = re.search(r"class RustWebView\([^)]*\)\s*:\s*WebView\(context\)\s*\{", src)
+    if head is None:
+        raise RuntimeError(f"RustWebView class not found in {kt_path}")
+    kt_path.write_text(src[: head.end()] + WEBVIEW_INPUT + src[head.end() :], encoding="utf-8")
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         print("Usage: patch_android_project.py <repo_root> <generated_src_main_or_gradle_dir>")
@@ -878,6 +899,12 @@ def main() -> None:
 
     for main_kt in list(src_main.rglob("MainActivity.kt")):
         patch_main_activity(main_kt)
+
+    webviews = list(src_main.rglob("RustWebView.kt"))
+    if not webviews:
+        raise FileNotFoundError(f"RustWebView.kt not found under {src_main} (build the Rust library first)")
+    for webview_kt in webviews:
+        patch_rust_webview(webview_kt)
 
     print(f"[OK] Patched Android src/main at {src_main}")
 

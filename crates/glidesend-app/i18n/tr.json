@@ -184,6 +184,7 @@
   "common.whats_new": "Yenilikler",
   "common.yesterday": "Dün",
   "composer.media": "Medya",
+  "composer.could_not_paste_the_picture": "Resim yapıştırılamadı",
   "composer.send": "Gönder",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend beklenmedik şekilde kapandı",
   "crash_dialog.show_the_log": "Günlüğü göster",

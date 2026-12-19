@@ -188,6 +188,7 @@
   "common.whats_new": "Шта је ново",
   "common.yesterday": "Јуче",
   "composer.media": "Медији",
+  "composer.could_not_paste_the_picture": "Слика није могла да се налепи",
   "composer.send": "Пошаљи",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend се неочекивано затворио",
   "crash_dialog.show_the_log": "Прикажи дневник",

@@ -192,6 +192,7 @@
   "common.whats_new": "Novinky",
   "common.yesterday": "Včera",
   "composer.media": "Média",
+  "composer.could_not_paste_the_picture": "Obrázek se nepodařilo vložit",
   "composer.send": "Odeslat",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend se neočekávaně zavřel",
   "crash_dialog.show_the_log": "Zobrazit protokol",

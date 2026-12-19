@@ -180,6 +180,7 @@
   "common.whats_new": "新功能",
   "common.yesterday": "昨天",
   "composer.media": "媒体",
+  "composer.could_not_paste_the_picture": "无法粘贴图片",
   "composer.send": "发送",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend 意外关闭",
   "crash_dialog.show_the_log": "查看日志",

@@ -184,6 +184,7 @@
   "common.whats_new": "Шинэ зүйлс",
   "common.yesterday": "Өчигдөр",
   "composer.media": "Медиа",
+  "composer.could_not_paste_the_picture": "Зургийг буулгаж чадсангүй",
   "composer.send": "Илгээх",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend гэнэт хаагдлаа",
   "crash_dialog.show_the_log": "Бүртгэл харуулах",

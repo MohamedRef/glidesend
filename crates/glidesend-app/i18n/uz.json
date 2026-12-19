@@ -184,6 +184,7 @@
   "common.whats_new": "Yangiliklar",
   "common.yesterday": "Kecha",
   "composer.media": "Media",
+  "composer.could_not_paste_the_picture": "Rasmni joylab bo‘lmadi",
   "composer.send": "Yuborish",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend kutilmaganda yopildi",
   "crash_dialog.show_the_log": "Jurnalni koʻrsatish",

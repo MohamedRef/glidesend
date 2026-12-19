@@ -184,6 +184,7 @@
   "common.whats_new": "Novetats",
   "common.yesterday": "Ahir",
   "composer.media": "Multimèdia",
+  "composer.could_not_paste_the_picture": "No s'ha pogut enganxar la imatge",
   "composer.send": "Envia",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend s’ha tancat inesperadament",
   "crash_dialog.show_the_log": "Mostra el registre",

@@ -184,6 +184,7 @@
   "common.whats_new": "Újdonságok",
   "common.yesterday": "Tegnap",
   "composer.media": "Média",
+  "composer.could_not_paste_the_picture": "Nem sikerült beilleszteni a képet",
   "composer.send": "Küldés",
   "crash_dialog.glidesend_closed_unexpectedly": "A GlideSend váratlanul bezárult",
   "crash_dialog.show_the_log": "Napló megjelenítése",

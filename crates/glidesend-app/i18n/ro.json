@@ -188,6 +188,7 @@
   "common.whats_new": "Noutăți",
   "common.yesterday": "Ieri",
   "composer.media": "Media",
+  "composer.could_not_paste_the_picture": "Imaginea nu a putut fi lipită",
   "composer.send": "Trimiteți",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend s-a închis neașteptat",
   "crash_dialog.show_the_log": "Afișați jurnalul",

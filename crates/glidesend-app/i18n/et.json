@@ -184,6 +184,7 @@
   "common.whats_new": "Mis on uut",
   "common.yesterday": "Eile",
   "composer.media": "Meedia",
+  "composer.could_not_paste_the_picture": "Pilti ei õnnestunud kleepida",
   "composer.send": "Saada",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend sulgus ootamatult",
   "crash_dialog.show_the_log": "Näita logi",

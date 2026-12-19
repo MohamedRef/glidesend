@@ -184,6 +184,7 @@
   "common.whats_new": "Какво ново",
   "common.yesterday": "Вчера",
   "composer.media": "Мултимедия",
+  "composer.could_not_paste_the_picture": "Снимката не можа да се постави",
   "composer.send": "Изпращане",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend се затвори неочаквано",
   "crash_dialog.show_the_log": "Показване на журнала",

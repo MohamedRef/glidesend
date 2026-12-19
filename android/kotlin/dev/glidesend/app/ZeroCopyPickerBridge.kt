@@ -434,7 +434,7 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
             }
         }
 
-        private fun ensureNativeLoaded() {
+        internal fun ensureNativeLoaded() {
             if (nativeLoaded) return
             for (candidate in listOf("glidesend_app", "dioxusmain", "main")) {
                 try {

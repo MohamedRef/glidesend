@@ -192,6 +192,7 @@
   "common.whats_new": "Novosti",
   "common.yesterday": "Včeraj",
   "composer.media": "Predstavnost",
+  "composer.could_not_paste_the_picture": "Slike ni bilo mogoče prilepiti",
   "composer.send": "Pošlji",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend se je nepričakovano zaprl",
   "crash_dialog.show_the_log": "Pokaži dnevnik",
