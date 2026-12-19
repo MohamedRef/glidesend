@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1 (2026-12-19)
+
+### Changed
+
+- **Attach before you send.** Pictures pasted into a chat and files picked there no longer go
+  at once. They wait above the message field, where the cross on each takes it out. Add more,
+  type a caption if you like, and Send sends them together, with your words right after them.
+
 ## 1.3.0 (2026-12-19)
 
 ### Added

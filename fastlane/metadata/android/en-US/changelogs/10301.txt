@@ -1,0 +1,1 @@
+• Pasted pictures and picked files now wait above the message field until you press Send. Add several, remove one with its cross, and type a caption: they go together, your words right after them.
