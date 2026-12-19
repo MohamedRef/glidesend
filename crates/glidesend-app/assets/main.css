@@ -5059,3 +5059,105 @@ button.part-row:disabled {
   color: inherit;
   border-radius: 3px;
 }
+
+/* A chat's Media and files page (chat_files.rs). */
+.files-tabs {
+  flex: none;
+  display: flex;
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+}
+
+.files-tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 48px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.files-tab.on {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.files-tab-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.chat-files-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 3px;
+  padding: 3px;
+}
+
+.media-tile {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--surface-container-high);
+}
+
+.media-open {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--on-surface-variant);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.media-locate {
+  position: absolute;
+  inset-block-end: 4px;
+  inset-inline-end: 4px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--on-surface);
+  cursor: pointer;
+}
+
+.files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+}
+
+.files-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.files-row > .file-line {
+  flex: 1;
+  min-width: 0;
+}
