@@ -184,6 +184,8 @@
   "common.whats_new": "Uutta",
   "common.yesterday": "Eilen",
   "composer.media": "Media",
+  "composer.remove": "Poista",
+  "composer.to_send_with_your_message": "Viestin mukana lähetettävät tiedostot",
   "composer.could_not_paste_the_picture": "Kuvaa ei voitu liittää",
   "composer.send": "Lähetä",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend sulkeutui odottamatta",

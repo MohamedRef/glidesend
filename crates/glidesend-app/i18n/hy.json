@@ -184,6 +184,8 @@
   "common.whats_new": "Ինչ նոր կա",
   "common.yesterday": "Երեկ",
   "composer.media": "Մեդիա",
+  "composer.remove": "Հեռացնել",
+  "composer.to_send_with_your_message": "Հաղորդագրության հետ ուղարկվող ֆայլեր",
   "composer.could_not_paste_the_picture": "Չհաջողվեց տեղադրել նկարը",
   "composer.send": "Ուղարկել",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend-ը անսպասելիորեն փակվեց",

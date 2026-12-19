@@ -184,6 +184,8 @@
   "common.whats_new": "নতুন কী আছে",
   "common.yesterday": "গতকাল",
   "composer.media": "মিডিয়া",
+  "composer.remove": "সরান",
+  "composer.to_send_with_your_message": "আপনার বার্তার সাথে পাঠানোর ফাইল",
   "composer.could_not_paste_the_picture": "ছবিটি পেস্ট করা গেল না",
   "composer.send": "পাঠান",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend হঠাৎ বন্ধ হয়ে গেছে",

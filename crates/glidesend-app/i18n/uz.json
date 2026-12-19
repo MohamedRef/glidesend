@@ -184,6 +184,8 @@
   "common.whats_new": "Yangiliklar",
   "common.yesterday": "Kecha",
   "composer.media": "Media",
+  "composer.remove": "Olib tashlash",
+  "composer.to_send_with_your_message": "Xabar bilan yuboriladigan fayllar",
   "composer.could_not_paste_the_picture": "Rasmni joylab bo‘lmadi",
   "composer.send": "Yuborish",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend kutilmaganda yopildi",

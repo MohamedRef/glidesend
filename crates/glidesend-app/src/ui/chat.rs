@@ -1487,8 +1487,8 @@ pub(super) enum Pick {
     Folder,
 }
 
-/// Picks files and sends them to `peer` at once. On Android the picker answers later, as one
-/// batch that `main` hands to the chat that opened it.
+/// Picks files for the chat with `peer`: they wait above its message field until Send. On
+/// Android the picker answers later, as one batch that `main` hands to the chat that opened it.
 pub(super) async fn pick_into_chat(mut app_state: Signal<AppState>, peer: String, what: Pick) {
     app_state.write().pick_target = Some(peer.clone());
     let files = match what {
@@ -1498,7 +1498,7 @@ pub(super) async fn pick_into_chat(mut app_state: Signal<AppState>, peer: String
     };
     if cfg!(not(target_os = "android")) {
         app_state.write().pick_target = None;
-        send_files(app_state, peer, files);
+        stage_files(app_state, peer, files);
     }
 }
 
@@ -1510,8 +1510,7 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
         (peer.clone(), peer.clone(), peer.clone(), peer.clone(), peer);
     let mut send_text = move |peer: String| {
         let text = draft.read().trim().to_string();
-        if !text.is_empty() {
-            send_files(app_state, peer, vec![QueuedFile::new(FileSource::from_text_message(text))]);
+        if send_draft(app_state, peer, &text) {
             draft.set(String::new());
             // The field is not bound to `draft` (a write-back erases keys typed meanwhile), so it
             // is emptied here; it keeps its focus and keyboard.
@@ -1520,7 +1519,9 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
             );
         }
     };
-    let has_text = !draft.read().trim().is_empty();
+    let staged: Vec<QueuedFile> = app_state.read().drafts.get(&p_send).cloned().unwrap_or_default();
+    let has_text = !draft.read().trim().is_empty() || !staged.is_empty();
+    let strip_peer = p_send.clone();
     // A picture pasted into the field (Ctrl+V, Cmd+V, the field's Paste) goes to the chat as a
     // file, as one picked with Media would; text pastes as text.
     let paste_peer = p_send.clone();
@@ -1534,6 +1535,9 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
         }
     });
     rsx! {
+        if !staged.is_empty() {
+            DraftStrip { app_state, peer: strip_peer, files: staged, lang }
+        }
         div { class: "composer",
             button {
                 class: "composer-btn",
@@ -1578,6 +1582,57 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
                 span { class: "flip-rtl",
                     Icon { name: Ic::Send }
                 }
+            }
+        }
+    }
+}
+
+/// What waits above the message field to go with Send: a tile for each picture or file, with a
+/// cross to take it out, and how many there are and their size.
+#[component]
+fn DraftStrip(app_state: Signal<AppState>, peer: String, files: Vec<QueuedFile>, lang: UiLang) -> Element {
+    const SHOWN: usize = 30;
+    let total: u64 = files.iter().map(|f| f.source.size()).sum();
+    let more = files.len().saturating_sub(SHOWN);
+    let count = files.len();
+    rsx! {
+        div { class: "draft-strip", role: "list", "aria-label": tr(lang, "composer.to_send_with_your_message"),
+            div { class: "draft-meta",
+                {lang.format("selection_card.count_file_s_size", &[("count", count.to_string()), ("size", format_size(total))])}
+            }
+            div { class: "draft-tiles",
+                for f in files.into_iter().take(SHOWN) {
+                    DraftTile { key: "{f.id}", app_state, peer: peer.clone(), f, lang }
+                }
+                if more > 0 {
+                    span { class: "thumb draft-more", "+{more}" }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn DraftTile(app_state: Signal<AppState>, peer: String, f: QueuedFile, lang: UiLang) -> Element {
+    // As a finished file of the chat, so the chat's own thumbnails show it.
+    let mut shown = TransferFile::from_queued(&f);
+    shown.finished = true;
+    shown.origin.clone_from(&f.origin);
+    let thumb = use_thumbnail(app_state, &shown);
+    let id = f.id.clone();
+    rsx! {
+        div { class: "thumb draft-tile", role: "listitem", title: "{thumb_title(&f)}",
+            if let Some(src) = thumb {
+                img { class: "file-thumb", src, alt: "", draggable: "false" }
+            } else {
+                Icon { name: icon_for_name(f.source.display_name()), size: 26 }
+            }
+            button {
+                class: "thumb-remove",
+                title: tr(lang, "composer.remove"),
+                "aria-label": tr(lang, "composer.remove"),
+                onclick: move |_| unstage_file(app_state, &peer, &id),
+                Icon { name: Ic::Close, size: 14 }
             }
         }
     }
@@ -1652,7 +1707,7 @@ async fn send_pasted(mut app_state: Signal<AppState>, peer: &str, pasted: Pasted
     match kept {
         Ok(Some(file)) => {
             tracing::info!("picture pasted into a chat");
-            send_files(app_state, peer.to_string(), vec![file]);
+            stage_files(app_state, peer.to_string(), vec![file]);
         }
         _ => {
             let lang = app_state.peek().lang;

@@ -180,6 +180,8 @@
   "common.whats_new": "Apa yang baharu",
   "common.yesterday": "Semalam",
   "composer.media": "Media",
+  "composer.remove": "Alih keluar",
+  "composer.to_send_with_your_message": "Fail untuk dihantar bersama mesej anda",
   "composer.could_not_paste_the_picture": "Gambar tidak dapat ditampal",
   "composer.send": "Hantar",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend tertutup secara tidak dijangka",

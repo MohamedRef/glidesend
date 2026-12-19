@@ -192,6 +192,8 @@
   "common.whats_new": "Novosti",
   "common.yesterday": "Včeraj",
   "composer.media": "Predstavnost",
+  "composer.remove": "Odstrani",
+  "composer.to_send_with_your_message": "Datoteke za pošiljanje s sporočilom",
   "composer.could_not_paste_the_picture": "Slike ni bilo mogoče prilepiti",
   "composer.send": "Pošlji",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend se je nepričakovano zaprl",

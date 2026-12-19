@@ -184,6 +184,8 @@
   "common.whats_new": "Neuigkeiten",
   "common.yesterday": "Gestern",
   "composer.media": "Medien",
+  "composer.remove": "Entfernen",
+  "composer.to_send_with_your_message": "Dateien, die mit deiner Nachricht gesendet werden",
   "composer.could_not_paste_the_picture": "Das Bild konnte nicht eingefügt werden",
   "composer.send": "Senden",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend wurde unerwartet beendet",

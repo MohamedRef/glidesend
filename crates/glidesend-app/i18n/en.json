@@ -182,6 +182,8 @@
   "common.whats_new": "What's new",
   "common.yesterday": "Yesterday",
   "composer.media": "Media",
+  "composer.remove": "Remove",
+  "composer.to_send_with_your_message": "Files to send with your message",
   "composer.could_not_paste_the_picture": "Could not paste the picture",
   "composer.send": "Send",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend closed unexpectedly",

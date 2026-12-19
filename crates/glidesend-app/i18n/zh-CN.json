@@ -180,6 +180,8 @@
   "common.whats_new": "新功能",
   "common.yesterday": "昨天",
   "composer.media": "媒体",
+  "composer.remove": "移除",
+  "composer.to_send_with_your_message": "随消息发送的文件",
   "composer.could_not_paste_the_picture": "无法粘贴图片",
   "composer.send": "发送",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend 意外关闭",

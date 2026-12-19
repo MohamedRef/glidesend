@@ -184,6 +184,8 @@
   "common.whats_new": "نیا کیا ہے",
   "common.yesterday": "کل",
   "composer.media": "میڈیا",
+  "composer.remove": "ہٹائیں",
+  "composer.to_send_with_your_message": "آپ کے پیغام کے ساتھ بھیجی جانے والی فائلیں",
   "composer.could_not_paste_the_picture": "تصویر چسپاں نہیں ہو سکی",
   "composer.send": "بھیجیں",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend اچانک بند ہو گیا",

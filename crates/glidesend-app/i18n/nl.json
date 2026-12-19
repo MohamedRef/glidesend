@@ -184,6 +184,8 @@
   "common.whats_new": "Wat is er nieuw",
   "common.yesterday": "Gisteren",
   "composer.media": "Media",
+  "composer.remove": "Verwijderen",
+  "composer.to_send_with_your_message": "Bestanden om met je bericht te versturen",
   "composer.could_not_paste_the_picture": "De afbeelding kon niet worden geplakt",
   "composer.send": "Verzenden",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend is onverwacht gestopt",

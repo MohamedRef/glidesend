@@ -188,6 +188,8 @@
   "common.whats_new": "מה חדש",
   "common.yesterday": "אתמול",
   "composer.media": "מדיה",
+  "composer.remove": "הסרה",
+  "composer.to_send_with_your_message": "קבצים שיישלחו עם ההודעה",
   "composer.could_not_paste_the_picture": "לא ניתן להדביק את התמונה",
   "composer.send": "שליחה",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend נסגרה באופן בלתי צפוי",

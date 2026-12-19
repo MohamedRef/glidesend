@@ -391,6 +391,33 @@ pub fn send_files(mut app_state: Signal<AppState>, peer: String, files: Vec<Queu
     start_next_send(app_state, &peer);
 }
 
+/// Adds pasted or picked files to the chat with `peer`, above its message field, to go when
+/// Send is pressed ([`send_draft`]).
+pub fn stage_files(mut app_state: Signal<AppState>, peer: String, files: Vec<QueuedFile>) {
+    app_state.write().stage(peer, files);
+}
+
+/// Takes one file back out of the chat's draft.
+pub fn unstage_file(mut app_state: Signal<AppState>, peer: &str, id: &str) {
+    app_state.write().unstage(peer, id);
+}
+
+/// Sends what the chat's message field holds: its files together, then its words as their
+/// caption (a message of its own, right after them, as LocalSend has no captions). False when
+/// there was nothing to send.
+pub fn send_draft(mut app_state: Signal<AppState>, peer: String, words: &str) -> bool {
+    let files = app_state.write().drafts.remove(&peer).unwrap_or_default();
+    let words = words.trim();
+    if files.is_empty() && words.is_empty() {
+        return false;
+    }
+    send_files(app_state, peer.clone(), files);
+    if !words.is_empty() {
+        send_files(app_state, peer, vec![QueuedFile::new(FileSource::from_text_message(words.to_string()))]);
+    }
+    true
+}
+
 fn alias_sender() -> &'static tokio::sync::watch::Sender<String> {
     static ALIAS: std::sync::OnceLock<tokio::sync::watch::Sender<String>> = std::sync::OnceLock::new();
     ALIAS.get_or_init(|| tokio::sync::watch::channel(String::new()).0)

@@ -180,6 +180,8 @@
   "common.whats_new": "ມີຫຍັງໃໝ່",
   "common.yesterday": "ມື້ວານນີ້",
   "composer.media": "ສື່",
+  "composer.remove": "ລຶບອອກ",
+  "composer.to_send_with_your_message": "ໄຟລ໌ທີ່ຈະສົ່ງພ້ອມຂໍ້ຄວາມ",
   "composer.could_not_paste_the_picture": "ບໍ່ສາມາດວາງຮູບໄດ້",
   "composer.send": "ສົ່ງ",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend ປິດຕົວແບບບໍ່ຄາດຄິດ",

@@ -184,6 +184,8 @@
   "common.whats_new": "Mis on uut",
   "common.yesterday": "Eile",
   "composer.media": "Meedia",
+  "composer.remove": "Eemalda",
+  "composer.to_send_with_your_message": "Sõnumiga saadetavad failid",
   "composer.could_not_paste_the_picture": "Pilti ei õnnestunud kleepida",
   "composer.send": "Saada",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend sulgus ootamatult",

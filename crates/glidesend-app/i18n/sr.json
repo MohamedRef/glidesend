@@ -188,6 +188,8 @@
   "common.whats_new": "Šta je novo",
   "common.yesterday": "Juče",
   "composer.media": "Mediji",
+  "composer.remove": "Ukloni",
+  "composer.to_send_with_your_message": "Datoteke za slanje uz poruku",
   "composer.could_not_paste_the_picture": "Slika nije mogla da se nalepi",
   "composer.send": "Pošalji",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend se neočekivano zatvorio",

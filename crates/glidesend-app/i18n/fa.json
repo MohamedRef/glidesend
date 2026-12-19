@@ -184,6 +184,8 @@
   "common.whats_new": "تازه\u200cها",
   "common.yesterday": "دیروز",
   "composer.media": "رسانه",
+  "composer.remove": "حذف",
+  "composer.to_send_with_your_message": "فایل‌هایی که با پیام شما ارسال می‌شوند",
   "composer.could_not_paste_the_picture": "چسباندن تصویر ممکن نشد",
   "composer.send": "ارسال",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend به\u200cطور ناگهانی بسته شد",
