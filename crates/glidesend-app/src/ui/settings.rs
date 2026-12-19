@@ -28,6 +28,7 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
     let quick_save = st.quick_save;
     let any_trusted = !st.trusted.is_empty();
     let save_to_gallery = st.save_to_gallery;
+    let sort_by_type = st.sort_by_type;
     let keep_history = st.keep_history;
     let notifications = st.notifications;
     let note_style = st.note_style;
@@ -245,6 +246,26 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                                 s.config_dir.clone()
                             };
                             save_pref(&dir, "save_to_gallery", if v { "on" } else { "off" });
+                        },
+                    }
+                }
+                if crate::platform::CAN_SORT_BY_TYPE {
+                    BooleanEntry {
+                        label: tr(lang, "settings_tab.sort_received_files_by_type"),
+                        description: if picked_folder {
+                            tr(lang, "settings_tab.files_stay_in_the_folder_you_picked")
+                        } else {
+                            tr(lang, "settings_tab.photos_videos_music_and_documents_go")
+                        },
+                        disabled: picked_folder,
+                        value: sort_by_type && !picked_folder,
+                        on_change: move |v: bool| {
+                            let dir = {
+                                let mut s = app_state.write();
+                                s.sort_by_type = v;
+                                s.config_dir.clone()
+                            };
+                            save_pref(&dir, "sort_by_type", if v { "on" } else { "off" });
                         },
                     }
                 }

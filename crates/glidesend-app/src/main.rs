@@ -666,17 +666,30 @@ fn App() -> Element {
             if let ServerEvent::FileCompleted { session_id, saved_path, .. } = &mut ev {
                 // Not into a folder the user picked (in Settings or for this request): the user
                 // chose where these go.
-                let to_gallery = {
+                let (to_gallery, sort_into) = {
                     let st = app_state.read();
                     let own_folder = st
                         .transfers
                         .iter()
                         .any(|t| t.session_id.as_deref() == Some(session_id.as_str()) && t.save_to.is_some());
-                    st.save_to_gallery && st.save_folder.is_none() && !own_folder
+                    let ours = st.save_folder.is_none() && !own_folder;
+                    (
+                        st.save_to_gallery && ours,
+                        (st.sort_by_type && ours).then(|| st.destination_dir.clone()),
+                    )
                 };
                 if CAN_SAVE_TO_GALLERY && to_gallery {
                     let from = saved_path.clone();
                     if let Ok(Some(moved)) = tokio::task::spawn_blocking(move || move_to_gallery(&from)).await
+                    {
+                        *saved_path = moved;
+                    }
+                }
+                // On a computer, into Pictures, Videos, Music or Documents (Settings, Receive).
+                if let Some(root) = sort_into {
+                    let from = saved_path.clone();
+                    if let Ok(Some(moved)) =
+                        tokio::task::spawn_blocking(move || crate::platform::sort_by_type(&from, &root)).await
                     {
                         *saved_path = moved;
                     }
@@ -1406,6 +1419,7 @@ fn bootstrap_initial_state() -> AppState {
         .and_then(|m| SendMode::parse(&m))
         .unwrap_or(SendMode::Single);
     state.save_to_gallery = load_pref(&state.config_dir, "save_to_gallery").as_deref() != Some("off");
+    state.sort_by_type = load_pref(&state.config_dir, "sort_by_type").as_deref() == Some("on");
     restore_save_folder(&mut state);
     state.keep_history = load_pref(&state.config_dir, "keep_history").as_deref() != Some("off");
     state.notifications = load_pref(&state.config_dir, "notifications").as_deref() != Some("off");

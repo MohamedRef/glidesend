@@ -2745,6 +2745,72 @@ pub fn move_to_gallery(file: &Path) -> Option<PathBuf> {
     Some(target)
 }
 
+/// Computers can put what arrives in the folder for its type; Android already sends photos
+/// and videos to the gallery, and its other files belong in Downloads, where its apps look.
+pub const CAN_SORT_BY_TYPE: bool = !cfg!(target_os = "android");
+
+/// The system folder a received file of each type goes to when sorting by type is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TypeFolder {
+    Pictures,
+    Videos,
+    Music,
+    Documents,
+}
+
+/// Which system folder a file of this name belongs in; `None` keeps it where it was saved
+/// (programs, archives and anything else).
+pub fn type_folder(name: &str) -> Option<TypeFolder> {
+    use crate::thumbs::{visual, Visual};
+    const MUSIC: [&str; 10] = ["mp3", "m4a", "aac", "flac", "wav", "ogg", "oga", "opus", "wma", "aiff"];
+    const DOCUMENTS: [&str; 20] = [
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "txt", "md", "csv",
+        "epub", "pages", "numbers", "key", "tex", "djvu",
+    ];
+    match visual(name) {
+        Some(Visual::Photo) => return Some(TypeFolder::Pictures),
+        Some(Visual::Video) => return Some(TypeFolder::Videos),
+        None => {}
+    }
+    let ext = Path::new(name).extension()?.to_str()?.to_ascii_lowercase();
+    if MUSIC.contains(&ext.as_str()) {
+        Some(TypeFolder::Music)
+    } else if DOCUMENTS.contains(&ext.as_str()) {
+        Some(TypeFolder::Documents)
+    } else {
+        None
+    }
+}
+
+/// Moves a file received straight into `root` (not one inside a received folder, which keeps
+/// its structure) into a GlideSend folder in the system folder for its type: Pictures, Videos,
+/// Music or Documents. `None` leaves it where it is: another type, a system without that
+/// folder, or a move that failed.
+pub fn sort_by_type(file: &Path, root: &Path) -> Option<PathBuf> {
+    if !CAN_SORT_BY_TYPE || file.parent()? != root {
+        return None;
+    }
+    let system = match type_folder(file.file_name()?.to_str()?)? {
+        TypeFolder::Pictures => dirs::picture_dir(),
+        TypeFolder::Videos => dirs::video_dir(),
+        TypeFolder::Music => dirs::audio_dir(),
+        TypeFolder::Documents => dirs::document_dir(),
+    }?;
+    move_into(file, &system.join("GlideSend"))
+}
+
+/// Moves `file` into `dir` under a name not yet taken there, copying when the two are on
+/// different drives.
+fn move_into(file: &Path, dir: &Path) -> Option<PathBuf> {
+    std::fs::create_dir_all(dir).ok()?;
+    let target = free_path(dir, file.file_name()?.to_str()?)?;
+    if std::fs::rename(file, &target).is_err() {
+        std::fs::copy(file, &target).ok()?;
+        let _ = std::fs::remove_file(file);
+    }
+    Some(target)
+}
+
 /// Photos and videos, by file name extension.
 pub fn is_media_file(path: &Path) -> bool {
     const MEDIA: [&str; 17] = [
@@ -2817,6 +2883,35 @@ mod tests {
             [("aa".to_string(), "Phone".to_string()), ("bb".to_string(), " Big\tTV\nroom ".to_string())];
         assert_eq!(super::share_target_lines(&targets), "aa\tPhone\nbb\tBig TV room");
         assert_eq!(super::share_target_lines(&[]), "");
+    }
+
+    #[test]
+    fn received_files_sort_into_the_folder_for_their_type() {
+        use super::{move_into, type_folder, TypeFolder};
+        assert_eq!(type_folder("IMG_1.JPG"), Some(TypeFolder::Pictures));
+        assert_eq!(type_folder("clip.mov"), Some(TypeFolder::Videos));
+        assert_eq!(type_folder("song.flac"), Some(TypeFolder::Music));
+        assert_eq!(type_folder("Lecture 3.PDF"), Some(TypeFolder::Documents));
+        assert_eq!(type_folder("setup.exe"), None);
+        assert_eq!(type_folder("notes"), None);
+
+        let tmp = std::env::temp_dir().join(format!("glidesend-sort-{}", std::process::id()));
+        let root = tmp.join("Downloads");
+        let to = tmp.join("Documents").join("GlideSend");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        std::fs::write(to.join("a.pdf"), b"old").unwrap();
+        std::fs::write(root.join("a.pdf"), b"new").unwrap();
+        let moved = move_into(&root.join("a.pdf"), &to).unwrap();
+        assert_eq!(moved, to.join("a (2).pdf"));
+        assert_eq!(std::fs::read(&moved).unwrap(), b"new");
+        assert!(!root.join("a.pdf").exists());
+
+        // A file inside a received folder keeps its place.
+        std::fs::create_dir_all(root.join("Trip")).unwrap();
+        std::fs::write(root.join("Trip").join("b.jpg"), b"x").unwrap();
+        assert_eq!(super::sort_by_type(&root.join("Trip").join("b.jpg"), &root), None);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
