@@ -1134,6 +1134,22 @@ impl AppState {
         hits
     }
 
+    /// The files of the chat with `peer` that arrived or went out whole, the newest first, each
+    /// with the message it came in and when: what the chat's Files page shows. Texts are left out.
+    pub fn chat_files(&self, peer: &str) -> Vec<(u64, u64, TransferFile)> {
+        self.transfers
+            .iter()
+            .rev()
+            .filter(|t| t.peer == peer && !t.status.is_active())
+            .flat_map(|t| {
+                t.files
+                    .iter()
+                    .filter(|f| f.text.is_none() && f.finished)
+                    .map(move |f| (t.id, t.created, f.clone()))
+            })
+            .collect()
+    }
+
     /// The messages in the chat with `peer` whose texts or file names hold `query`, oldest
     /// first, as the chat's own search steps through them. Empty for under two letters.
     pub fn chat_search(&self, peer: &str, query: &str) -> Vec<u64> {
@@ -2520,6 +2536,37 @@ mod tests {
 
         assert!(st.search("p").is_empty());
         assert!(st.search("nothing like it").is_empty());
+    }
+
+    /// The Files page lists the whole files of one chat, the newest first, without its texts,
+    /// its unfinished files or other chats' files.
+    #[test]
+    fn chat_files_lists_one_chats_finished_files_newest_first() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        let mut st = fresh_state();
+        let file = |name: &str, text: Option<&str>, finished: bool| TransferFile {
+            origin: None,
+            id: name.into(),
+            name: name.into(),
+            size: 1,
+            transferred: 1,
+            finished,
+            saved_path: None,
+            text: text.map(Into::into),
+        };
+        let mut add = |peer: &str, files: Vec<TransferFile>, status: TransferStatus| {
+            st.add_transfer(TransferDirection::Receiving, peer.into(), files, status)
+        };
+        let old = add("aa", vec![file("a.jpg", None, true), file("b.pdf", None, true)], TransferStatus::Done);
+        add("aa", vec![file("message.txt", Some("hi"), true)], TransferStatus::Done);
+        add("bb", vec![file("other.jpg", None, true)], TransferStatus::Done);
+        let cut =
+            add("aa", vec![file("c.mp4", None, true), file("d.zip", None, false)], TransferStatus::Cancelled);
+        add("aa", vec![file("e.png", None, false)], TransferStatus::Running);
+
+        let found: Vec<(u64, String)> =
+            st.chat_files("aa").into_iter().map(|(id, _, f)| (id, f.name)).collect();
+        assert_eq!(found, [(cut, "c.mp4".into()), (old, "a.jpg".into()), (old, "b.pdf".into())]);
     }
 
     /// The search inside one chat finds that chat's messages alone, oldest first, by their

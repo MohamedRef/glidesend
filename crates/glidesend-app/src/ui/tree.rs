@@ -543,7 +543,7 @@ pub(super) fn FileLine(
 
 /// The thumbnail of a finished photo or video, once made (see thumbs.rs); `None` until then, and
 /// for every other file.
-fn use_thumbnail(app_state: Signal<AppState>, f: &TransferFile) -> Option<String> {
+pub(super) fn use_thumbnail(app_state: Signal<AppState>, f: &TransferFile) -> Option<String> {
     let place = crate::thumbs::place(f);
     let name = f.name.clone();
     let mut wanted = use_signal(|| place.clone());

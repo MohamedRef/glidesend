@@ -175,6 +175,8 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
     // The search inside this chat: `Some` while its field is open; `found_at` is the match shown.
     let finding = use_signal(|| None::<String>);
     let found_at = use_signal(|| 0usize);
+    // The chat's Media and files page (chat_files.rs), in place of the chat while open.
+    let mut files_open = use_signal(|| false);
     let st = app_state.read();
     let lang = st.lang;
     let now = Instant::now();
@@ -248,6 +250,9 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
         (None, _) => tr(lang, "chat_view.not_seen_on_the_network_now").to_string(),
     };
     let can_clear = bubbles.iter().any(|b| !b.status.is_active());
+    let has_files = bubbles
+        .iter()
+        .any(|b| !b.status.is_active() && b.files.iter().any(|f| f.text.is_none() && f.finished));
     let clear_peer = peer.clone();
     let favorite = app_state.read().is_favorite(&peer);
     let fav_peer = peer.clone();
@@ -270,6 +275,14 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
     } else {
         tr(lang, "chat_view.off_you_copy_its_texts_yourself")
     };
+
+    if files_open() {
+        return rsx! {
+            div { class: "chat chat-files",
+                ChatFiles { app_state, peer: peer.clone(), open: files_open }
+            }
+        };
+    }
 
     rsx! {
         div { class: if picking { "chat picking" } else { "chat" },
@@ -354,6 +367,21 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                     if menu_open() {
                         div { class: "menu-scrim", "data-back": "2", onclick: move |_| menu_open.set(false) }
                         div { class: "menu chat-menu", role: "menu",
+                            if has_files {
+                                button {
+                                    class: "menu-item",
+                                    role: "menuitem",
+                                    "data-chat-files": "",
+                                    onclick: move |_| {
+                                        menu_open.set(false);
+                                        files_open.set(true);
+                                    },
+                                    span { class: "menu-icon",
+                                        Icon { name: Ic::Image, size: 22 }
+                                    }
+                                    span { class: "menu-title", {tr(lang, "chat_files.media_and_files")} }
+                                }
+                            }
                             if !pickable.is_empty() {
                                 button {
                                     class: "menu-item",

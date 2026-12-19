@@ -38,6 +38,7 @@ use glidesend_core::{
 };
 
 mod chat;
+mod chat_files;
 mod devices;
 mod dialogs;
 mod format;
@@ -49,6 +50,7 @@ mod settings;
 mod tour;
 mod tree;
 pub(crate) use chat::*;
+pub(crate) use chat_files::*;
 pub(crate) use devices::*;
 pub(crate) use dialogs::*;
 pub(crate) use format::*;
@@ -404,7 +406,7 @@ mod tests {
     use super::*;
 
     /// Every file of the interface, for the tests that read its markup.
-    const UI_FILES: [(&str, &str); 12] = [
+    const UI_FILES: [(&str, &str); 13] = [
         ("ui/mod.rs", include_str!("mod.rs")),
         ("ui/devices.rs", include_str!("devices.rs")),
         ("ui/network.rs", include_str!("network.rs")),
@@ -417,6 +419,7 @@ mod tests {
         ("ui/tour.rs", include_str!("tour.rs")),
         ("ui/dialogs.rs", include_str!("dialogs.rs")),
         ("ui/search.rs", include_str!("search.rs")),
+        ("ui/chat_files.rs", include_str!("chat_files.rs")),
     ];
 
     /// The whole interface as one text.
