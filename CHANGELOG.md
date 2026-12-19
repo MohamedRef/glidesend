@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.0 (2026-12-19)
+
+### Added
+
+- **Search inside a chat.** Tap the magnifier in a chat's top bar. Typing jumps to the newest
+  match and shows how many there are; the arrows, Enter and Shift+Enter step to older and newer
+  ones. The words found are highlighted, with the same Arabic spelling rules as the chats search.
+- **Media and files.** Open it from a chat's ⋮ menu: the chat's photos and videos in a grid and
+  its other files in a list, the newest first. Tap one to open it, or its chat button to go back
+  to its message.
+- **Paste pictures.** Paste a picture into the message field to send it: from the keyboard's
+  clipboard on Android, or with Ctrl+V or Cmd+V on a computer.
+- **Sort received files by type (computers).** Settings › Receive can move received photos,
+  videos, music and documents into a GlideSend folder in Pictures, Videos, Music or Documents.
+  It is off by default. A received folder keeps its structure, and a folder you picked wins.
+
 ## 1.2.0 (2026-12-17)
 
 ### Added
