@@ -760,6 +760,9 @@ pub struct AppState {
     pub send_mode: SendMode,
     /// Android: received photos and videos go to the gallery.
     pub save_to_gallery: bool,
+    /// Computers: received photos, videos, music and documents go to the system folder for
+    /// their type (`platform::sort_by_type`).
+    pub sort_by_type: bool,
     /// Whether finished transfers are kept between runs (LocalSend's "Save to history").
     pub keep_history: bool,
     /// "Receive via link": browsers on the network can send files from a page.
@@ -912,6 +915,7 @@ impl AppState {
             quick_save: QuickSave::Off,
             send_mode: SendMode::Single,
             save_to_gallery: true,
+            sort_by_type: false,
             keep_history: true,
             receive_link: false,
             notifications: true,
