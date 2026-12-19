@@ -184,6 +184,8 @@
   "common.whats_new": "Шинэ зүйлс",
   "common.yesterday": "Өчигдөр",
   "composer.media": "Медиа",
+  "composer.remove": "Хасах",
+  "composer.to_send_with_your_message": "Зурвастай хамт илгээх файлууд",
   "composer.could_not_paste_the_picture": "Зургийг буулгаж чадсангүй",
   "composer.send": "Илгээх",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend гэнэт хаагдлаа",

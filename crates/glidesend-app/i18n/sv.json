@@ -184,6 +184,8 @@
   "common.whats_new": "Nyheter",
   "common.yesterday": "Igår",
   "composer.media": "Media",
+  "composer.remove": "Ta bort",
+  "composer.to_send_with_your_message": "Filer att skicka med meddelandet",
   "composer.could_not_paste_the_picture": "Bilden kunde inte klistras in",
   "composer.send": "Skicka",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend stängdes oväntat",

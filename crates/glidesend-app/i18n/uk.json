@@ -192,6 +192,8 @@
   "common.whats_new": "Що нового",
   "common.yesterday": "Учора",
   "composer.media": "Медіа",
+  "composer.remove": "Прибрати",
+  "composer.to_send_with_your_message": "Файли для надсилання з повідомленням",
   "composer.could_not_paste_the_picture": "Не вдалося вставити зображення",
   "composer.send": "Надіслати",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend несподівано закрився",

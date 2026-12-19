@@ -184,6 +184,8 @@
   "common.whats_new": "പുതിയതെന്ത്",
   "common.yesterday": "ഇന്നലെ",
   "composer.media": "മീഡിയ",
+  "composer.remove": "നീക്കം ചെയ്യുക",
+  "composer.to_send_with_your_message": "സന്ദേശത്തോടൊപ്പം അയയ്ക്കേണ്ട ഫയലുകൾ",
   "composer.could_not_paste_the_picture": "ചിത്രം ഒട്ടിക്കാനായില്ല",
   "composer.send": "അയയ്ക്കൂ",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend അപ്രതീക്ഷിതമായി അടഞ്ഞു",

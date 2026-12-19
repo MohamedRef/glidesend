@@ -823,6 +823,10 @@ pub struct AppState {
     pub proof_asked: HashMap<String, Instant>,
     /// Files chosen before a device (shared from another app, or for a link share).
     pub queue: Vec<QueuedFile>,
+    /// What each chat's message field holds besides its words: pictures and files pasted or
+    /// picked there, sent together, with the words as their caption, when Send is pressed.
+    /// Kept per chat while the app runs, by the other device's key.
+    pub drafts: HashMap<String, Vec<QueuedFile>>,
     pub web_share_active: bool,
     /// All transfers, oldest first.
     pub transfers: Vec<Transfer>,
@@ -941,6 +945,7 @@ impl AppState {
             contacts: HashMap::new(),
             proven_once: HashSet::new(),
             queue: Vec::new(),
+            drafts: HashMap::new(),
             web_share_active: false,
             transfers: Vec::new(),
             next_transfer_id: 1,
@@ -1136,6 +1141,31 @@ impl AppState {
         }
         hits.truncate(SEARCH_HITS);
         hits
+    }
+
+    /// Adds `files` to the chat with `peer`, above its message field ([`AppState::drafts`]).
+    /// The same file twice (by where it was opened) is kept once.
+    pub fn stage(&mut self, peer: String, files: Vec<QueuedFile>) {
+        if files.is_empty() {
+            return;
+        }
+        let draft = self.drafts.entry(peer).or_default();
+        for file in files {
+            let twin = file.origin.is_some() && draft.iter().any(|d| d.origin == file.origin);
+            if !twin {
+                draft.push(file);
+            }
+        }
+    }
+
+    /// Takes the file `id` back out of the chat's draft.
+    pub fn unstage(&mut self, peer: &str, id: &str) {
+        if let Some(draft) = self.drafts.get_mut(peer) {
+            draft.retain(|f| f.id != id);
+            if draft.is_empty() {
+                self.drafts.remove(peer);
+            }
+        }
     }
 
     /// The files of the chat with `peer` that arrived or went out whole, the newest first, each
@@ -2571,6 +2601,37 @@ mod tests {
         let found: Vec<(u64, String)> =
             st.chat_files("aa").into_iter().map(|(id, _, f)| (id, f.name)).collect();
         assert_eq!(found, [(cut, "c.mp4".into()), (old, "a.jpg".into()), (old, "b.pdf".into())]);
+    }
+
+    /// Pasted and picked files wait per chat, in order, each once, until taken out or sent.
+    #[test]
+    fn drafts_keep_each_chats_files_once_in_order() {
+        use glidesend_core::model::{FileSource, QueuedFile};
+        let mut st = fresh_state();
+        let file = |path: &str| {
+            QueuedFile::new(FileSource::Path {
+                path: path.into(),
+                display_name: path.rsplit('/').next().unwrap().into(),
+                size: 1,
+                mime_type: String::new(),
+            })
+        };
+        let (a, b) = (file("/tmp/a.png"), file("/tmp/b.pdf"));
+        st.stage("aa".into(), vec![a.clone(), b.clone()]);
+        st.stage("aa".into(), vec![file("/tmp/a.png")]);
+        st.stage("bb".into(), vec![file("/tmp/c.jpg")]);
+        let names = |st: &super::AppState, peer: &str| -> Vec<String> {
+            st.drafts
+                .get(peer)
+                .map(|d| d.iter().map(|f| f.source.display_name().to_string()).collect())
+                .unwrap_or_default()
+        };
+        assert_eq!(names(&st, "aa"), ["a.png", "b.pdf"]);
+        assert_eq!(names(&st, "bb"), ["c.jpg"]);
+        st.unstage("aa", &a.id);
+        assert_eq!(names(&st, "aa"), ["b.pdf"]);
+        st.unstage("aa", &b.id);
+        assert!(!st.drafts.contains_key("aa"));
     }
 
     /// The search inside one chat finds that chat's messages alone, oldest first, by their

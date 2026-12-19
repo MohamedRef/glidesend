@@ -553,7 +553,8 @@ fn App() -> Element {
                     None
                 };
                 match (target, batch.to) {
-                    (Some(peer), _) => send_files(app_state, peer, batch.files),
+                    // Picked in a chat, or pasted there: above its message field, to go with Send.
+                    (Some(peer), _) => crate::actions::stage_files(app_state, peer, batch.files),
                     // Only a device GlideSend offered there: any app can name a shortcut in its
                     // share, and the person picked nothing else.
                     (None, Some(peer))

@@ -184,6 +184,8 @@
   "common.whats_new": "Ano'ng bago",
   "common.yesterday": "Kahapon",
   "composer.media": "Media",
+  "composer.remove": "Alisin",
+  "composer.to_send_with_your_message": "Mga file na ipapadala kasama ng mensahe mo",
   "composer.could_not_paste_the_picture": "Hindi ma-paste ang larawan",
   "composer.send": "Ipadala",
   "crash_dialog.glidesend_closed_unexpectedly": "Hindi inaasahang nagsara ang GlideSend",

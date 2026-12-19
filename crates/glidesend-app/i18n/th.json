@@ -180,6 +180,8 @@
   "common.whats_new": "มีอะไรใหม่",
   "common.yesterday": "เมื่อวาน",
   "composer.media": "สื่อ",
+  "composer.remove": "นำออก",
+  "composer.to_send_with_your_message": "ไฟล์ที่จะส่งพร้อมข้อความ",
   "composer.could_not_paste_the_picture": "วางรูปภาพไม่ได้",
   "composer.send": "ส่ง",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend ปิดโดยไม่คาดคิด",

@@ -196,6 +196,8 @@
   "common.whats_new": "Cad atá nua",
   "common.yesterday": "Inné",
   "composer.media": "Meáin",
+  "composer.remove": "Bain",
+  "composer.to_send_with_your_message": "Comhaid le seoladh le do theachtaireacht",
   "composer.could_not_paste_the_picture": "Níorbh fhéidir an pictiúr a ghreamú",
   "composer.send": "Seol",
   "crash_dialog.glidesend_closed_unexpectedly": "Dhún GlideSend gan choinne",

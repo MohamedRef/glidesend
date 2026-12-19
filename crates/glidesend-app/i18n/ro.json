@@ -188,6 +188,8 @@
   "common.whats_new": "Noutăți",
   "common.yesterday": "Ieri",
   "composer.media": "Media",
+  "composer.remove": "Elimină",
+  "composer.to_send_with_your_message": "Fișiere de trimis cu mesajul",
   "composer.could_not_paste_the_picture": "Imaginea nu a putut fi lipită",
   "composer.send": "Trimiteți",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend s-a închis neașteptat",

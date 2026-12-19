@@ -184,6 +184,8 @@
   "common.whats_new": "Novetats",
   "common.yesterday": "Ahir",
   "composer.media": "Multimèdia",
+  "composer.remove": "Treu",
+  "composer.to_send_with_your_message": "Fitxers per enviar amb el missatge",
   "composer.could_not_paste_the_picture": "No s'ha pogut enganxar la imatge",
   "composer.send": "Envia",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend s’ha tancat inesperadament",

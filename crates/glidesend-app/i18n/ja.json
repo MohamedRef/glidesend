@@ -180,6 +180,8 @@
   "common.whats_new": "新機能",
   "common.yesterday": "昨日",
   "composer.media": "メディア",
+  "composer.remove": "削除",
+  "composer.to_send_with_your_message": "メッセージと一緒に送るファイル",
   "composer.could_not_paste_the_picture": "画像を貼り付けられませんでした",
   "composer.send": "送信",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend が予期せず終了しました",

@@ -192,6 +192,8 @@
   "common.whats_new": "Novinky",
   "common.yesterday": "Včera",
   "composer.media": "Médiá",
+  "composer.remove": "Odstrániť",
+  "composer.to_send_with_your_message": "Súbory na odoslanie so správou",
   "composer.could_not_paste_the_picture": "Obrázok sa nepodarilo vložiť",
   "composer.send": "Odoslať",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend sa neočakávane zatvoril",

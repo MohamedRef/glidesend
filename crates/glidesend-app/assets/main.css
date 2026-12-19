@@ -2314,6 +2314,56 @@ button:disabled {
   background: var(--surface-container-low);
 }
 
+/* Pictures and files waiting above the message field, sent with it on Send. */
+.draft-strip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 2px;
+  border-top: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+}
+
+.draft-meta {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.draft-tiles {
+  display: flex;
+  gap: 10px;
+  padding-top: 4px;
+  padding-inline-end: 4px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+}
+
+.draft-strip + .composer {
+  border-top: none;
+}
+
+.thumb.draft-tile {
+  position: relative;
+}
+
+.thumb.draft-tile .file-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.thumb.draft-tile .thumb-remove {
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.thumb.draft-more {
+  font-weight: 600;
+}
+
 .composer-btn {
   flex: none;
   height: 42px;

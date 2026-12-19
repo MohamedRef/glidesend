@@ -184,6 +184,8 @@
   "common.whats_new": "අලුත් දේ",
   "common.yesterday": "ඊයේ",
   "composer.media": "මාධ්\u200dය",
+  "composer.remove": "ඉවත් කරන්න",
+  "composer.to_send_with_your_message": "ඔබේ පණිවිඩය සමඟ යැවිය යුතු ගොනු",
   "composer.could_not_paste_the_picture": "පින්තූරය ඇලවිය නොහැකි විය",
   "composer.send": "යවන්න",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend අනපේක්ෂිත ලෙස වැසුණි",

@@ -188,6 +188,8 @@
   "common.whats_new": "Novità",
   "common.yesterday": "Ieri",
   "composer.media": "Media",
+  "composer.remove": "Rimuovi",
+  "composer.to_send_with_your_message": "File da inviare con il messaggio",
   "composer.could_not_paste_the_picture": "Impossibile incollare l'immagine",
   "composer.send": "Invia",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend si è chiuso in modo imprevisto",

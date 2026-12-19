@@ -203,6 +203,8 @@
   "common.whats_new": "الجديد",
   "common.yesterday": "امبارح",
   "composer.media": "صور وفيديو",
+  "composer.remove": "شيل",
+  "composer.to_send_with_your_message": "ملفات هتتبعت مع رسالتك",
   "composer.could_not_paste_the_picture": "معرفتش ألزق الصورة",
   "composer.send": "إرسال",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend اتقفل فجأة",

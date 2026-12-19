@@ -184,6 +184,8 @@
   "common.whats_new": "Berrikuntzak",
   "common.yesterday": "Atzo",
   "composer.media": "Multimedia",
+  "composer.remove": "Kendu",
+  "composer.to_send_with_your_message": "Mezuarekin bidaltzeko fitxategiak",
   "composer.could_not_paste_the_picture": "Ezin izan da irudia itsatsi",
   "composer.send": "Bidali",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend ustekabean itxi da",

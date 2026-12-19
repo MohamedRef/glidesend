@@ -16,7 +16,8 @@ use std::time::{Duration, Instant};
 
 use crate::actions::{
     answer_request, answer_request_for, cancel_transfer, copy_arrived_texts, forward, save_auto_copy,
-    save_favorites, save_history, save_trusted, send_again, send_files, send_only, sync_quick_save,
+    save_favorites, save_history, save_trusted, send_again, send_draft, send_files, send_only, stage_files,
+    sync_quick_save, unstage_file,
 };
 use crate::fastmode::{on_fast_mode_network, FastInput, FastJoin, FastMode, JoinError, StopReason};
 use crate::fit;

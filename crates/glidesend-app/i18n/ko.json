@@ -180,6 +180,8 @@
   "common.whats_new": "새로운 기능",
   "common.yesterday": "어제",
   "composer.media": "미디어",
+  "composer.remove": "삭제",
+  "composer.to_send_with_your_message": "메시지와 함께 보낼 파일",
   "composer.could_not_paste_the_picture": "사진을 붙여 넣을 수 없습니다",
   "composer.send": "보내기",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend가 예기치 않게 종료되었습니다",

@@ -184,6 +184,8 @@
   "common.whats_new": "புதியவை",
   "common.yesterday": "நேற்று",
   "composer.media": "மீடியா",
+  "composer.remove": "அகற்று",
+  "composer.to_send_with_your_message": "உங்கள் செய்தியுடன் அனுப்ப வேண்டிய கோப்புகள்",
   "composer.could_not_paste_the_picture": "படத்தை ஒட்ட முடியவில்லை",
   "composer.send": "அனுப்பு",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend எதிர்பாராமல் மூடப்பட்டது",
