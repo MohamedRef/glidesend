@@ -1,0 +1,4 @@
+• Search inside a chat: tap the magnifier in the chat's top bar. The words found are highlighted and the arrows step through older and newer matches.
+• Media and files: open it from a chat's ⋮ menu to see its photos and videos in a grid and its other files in a list.
+• Paste a picture into the message field to send it.
+• Computers: Settings › Receive can sort received files into Pictures, Videos, Music and Documents.
