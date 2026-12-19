@@ -203,6 +203,7 @@
   "common.whats_new": "الجديد",
   "common.yesterday": "امبارح",
   "composer.media": "صور وفيديو",
+  "composer.could_not_paste_the_picture": "معرفتش ألزق الصورة",
   "composer.send": "إرسال",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend اتقفل فجأة",
   "crash_dialog.show_the_log": "اعرض السجل",

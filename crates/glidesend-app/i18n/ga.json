@@ -196,6 +196,7 @@
   "common.whats_new": "Cad atá nua",
   "common.yesterday": "Inné",
   "composer.media": "Meáin",
+  "composer.could_not_paste_the_picture": "Níorbh fhéidir an pictiúr a ghreamú",
   "composer.send": "Seol",
   "crash_dialog.glidesend_closed_unexpectedly": "Dhún GlideSend gan choinne",
   "crash_dialog.show_the_log": "Taispeáin an logchomhad",

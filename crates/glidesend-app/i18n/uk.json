@@ -192,6 +192,7 @@
   "common.whats_new": "Що нового",
   "common.yesterday": "Учора",
   "composer.media": "Медіа",
+  "composer.could_not_paste_the_picture": "Не вдалося вставити зображення",
   "composer.send": "Надіслати",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend несподівано закрився",
   "crash_dialog.show_the_log": "Показати журнал",

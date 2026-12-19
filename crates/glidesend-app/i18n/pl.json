@@ -192,6 +192,7 @@
   "common.whats_new": "Co nowego",
   "common.yesterday": "Wczoraj",
   "composer.media": "Multimedia",
+  "composer.could_not_paste_the_picture": "Nie udało się wkleić obrazu",
   "composer.send": "Wyślij",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend zamknął się nieoczekiwanie",
   "crash_dialog.show_the_log": "Pokaż dziennik",

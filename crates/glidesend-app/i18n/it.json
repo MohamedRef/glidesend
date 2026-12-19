@@ -188,6 +188,7 @@
   "common.whats_new": "Novità",
   "common.yesterday": "Ieri",
   "composer.media": "Media",
+  "composer.could_not_paste_the_picture": "Impossibile incollare l'immagine",
   "composer.send": "Invia",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend si è chiuso in modo imprevisto",
   "crash_dialog.show_the_log": "Mostra il log",

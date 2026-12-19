@@ -184,6 +184,7 @@
   "common.whats_new": "Novidades",
   "common.yesterday": "Ontem",
   "composer.media": "Mídia",
+  "composer.could_not_paste_the_picture": "Não foi possível colar a imagem",
   "composer.send": "Enviar",
   "crash_dialog.glidesend_closed_unexpectedly": "O GlideSend fechou inesperadamente",
   "crash_dialog.show_the_log": "Mostrar o registro",

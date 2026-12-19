@@ -1521,6 +1521,18 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
         }
     };
     let has_text = !draft.read().trim().is_empty();
+    // A picture pasted into the field (Ctrl+V, Cmd+V, the field's Paste) goes to the chat as a
+    // file, as one picked with Media would; text pastes as text.
+    let paste_peer = p_send.clone();
+    use_future(move || {
+        let peer = paste_peer.clone();
+        async move {
+            let mut pastes = document::eval(PASTE_LISTENER);
+            while let Ok(pasted) = pastes.recv::<PastedPicture>().await {
+                send_pasted(app_state, &peer, pasted).await;
+            }
+        }
+    });
     rsx! {
         div { class: "composer",
             button {
@@ -1567,6 +1579,85 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
                     Icon { name: Ic::Send }
                 }
             }
+        }
+    }
+}
+
+/// A picture the message field was given by a paste, as the page reads it. A paste with
+/// neither text nor a picture the page can read only asks Rust to look on the clipboard
+/// (`probe`).
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+struct PastedPicture {
+    name: String,
+    mime: String,
+    /// Its bytes, in base64.
+    data: String,
+    probe: bool,
+}
+
+/// Listens for pictures pasted into the message field and hands each to Rust. The field may
+/// not be on the page yet when this starts.
+const PASTE_LISTENER: &str = r#"
+let field = null;
+for (let n = 0; n < 50 && !field; n++) {
+    field = document.getElementById('composer-input');
+    if (!field) await new Promise((r) => setTimeout(r, 40));
+}
+if (field) {
+    // Only the newest listener: an older one answers a chat no longer open.
+    if (field.__offPaste) field.__offPaste();
+    const onPaste = async (e) => {
+        const items = e.clipboardData ? [...e.clipboardData.items] : [];
+        const pictures = items.filter((i) => i.kind === 'file' && i.type.startsWith('image/'))
+            .map((i) => i.getAsFile()).filter(Boolean);
+        if (!pictures.length) {
+            // WebKitGTK hands a page no pasted picture: Rust looks on the clipboard itself.
+            if (!(e.clipboardData && e.clipboardData.getData('text/plain'))) dioxus.send({ probe: true });
+            return;
+        }
+        e.preventDefault();
+        for (const file of pictures) {
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            let text = '';
+            for (let at = 0; at < bytes.length; at += 0x8000) {
+                text += String.fromCharCode.apply(null, bytes.subarray(at, at + 0x8000));
+            }
+            dioxus.send({ name: file.name || '', mime: file.type, data: btoa(text) });
+        }
+    };
+    field.addEventListener('paste', onPaste);
+    field.__offPaste = () => field.removeEventListener('paste', onPaste);
+}
+await new Promise(() => {});
+"#;
+
+/// Keeps a pasted picture and sends it to `peer`, off the UI thread.
+async fn send_pasted(mut app_state: Signal<AppState>, peer: &str, pasted: PastedPicture) {
+    use base64::Engine as _;
+    let (bytes, mime) = if pasted.probe {
+        match tokio::task::spawn_blocking(crate::platform::clipboard_picture).await {
+            Ok(Some(found)) => found,
+            _ => return,
+        }
+    } else {
+        let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(pasted.data.as_bytes()) else {
+            return;
+        };
+        (bytes, pasted.mime)
+    };
+    let dir = crate::paste::folder(&app_state.peek().config_dir);
+    let name = crate::paste::name_for(&pasted.name, &mime, crate::state::unix_now());
+    let kept = tokio::task::spawn_blocking(move || crate::paste::keep(&dir, &name, &mime, &bytes)).await;
+    match kept {
+        Ok(Some(file)) => {
+            tracing::info!("picture pasted into a chat");
+            send_files(app_state, peer.to_string(), vec![file]);
+        }
+        _ => {
+            let lang = app_state.peek().lang;
+            app_state.write().status_banner =
+                Some(tr(lang, "composer.could_not_paste_the_picture").to_string());
         }
     }
 }

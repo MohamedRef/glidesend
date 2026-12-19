@@ -184,6 +184,7 @@
   "common.whats_new": "নতুন কী আছে",
   "common.yesterday": "গতকাল",
   "composer.media": "মিডিয়া",
+  "composer.could_not_paste_the_picture": "ছবিটি পেস্ট করা গেল না",
   "composer.send": "পাঠান",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend হঠাৎ বন্ধ হয়ে গেছে",
   "crash_dialog.show_the_log": "লগ দেখান",

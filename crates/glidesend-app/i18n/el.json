@@ -184,6 +184,7 @@
   "common.whats_new": "Τι νέο υπάρχει",
   "common.yesterday": "Χθες",
   "composer.media": "Πολυμέσα",
+  "composer.could_not_paste_the_picture": "Δεν ήταν δυνατή η επικόλληση της εικόνας",
   "composer.send": "Αποστολή",
   "crash_dialog.glidesend_closed_unexpectedly": "Το GlideSend έκλεισε απροσδόκητα",
   "crash_dialog.show_the_log": "Εμφάνιση καταγραφής",

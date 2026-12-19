@@ -188,6 +188,7 @@
   "common.whats_new": "מה חדש",
   "common.yesterday": "אתמול",
   "composer.media": "מדיה",
+  "composer.could_not_paste_the_picture": "לא ניתן להדביק את התמונה",
   "composer.send": "שליחה",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend נסגרה באופן בלתי צפוי",
   "crash_dialog.show_the_log": "הצגת היומן",

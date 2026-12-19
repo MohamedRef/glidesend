@@ -184,6 +184,7 @@
   "common.whats_new": "Neuigkeiten",
   "common.yesterday": "Gestern",
   "composer.media": "Medien",
+  "composer.could_not_paste_the_picture": "Das Bild konnte nicht eingefügt werden",
   "composer.send": "Senden",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend wurde unerwartet beendet",
   "crash_dialog.show_the_log": "Protokoll anzeigen",

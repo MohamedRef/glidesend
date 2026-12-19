@@ -184,6 +184,7 @@
   "common.whats_new": "Эмне жаңылык",
   "common.yesterday": "Кечээ",
   "composer.media": "Медиа",
+  "composer.could_not_paste_the_picture": "Сүрөттү чаптоо мүмкүн болгон жок",
   "composer.send": "Жөнөтүү",
   "crash_dialog.glidesend_closed_unexpectedly": "GlideSend күтүлбөгөн жерден жабылды",
   "crash_dialog.show_the_log": "Журналды көрсөтүү",

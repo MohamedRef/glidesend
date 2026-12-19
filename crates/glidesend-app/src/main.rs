@@ -9,6 +9,7 @@ mod fit;
 mod icons;
 mod locale;
 mod notice;
+mod paste;
 mod platform;
 mod savefolder;
 mod scanner;
@@ -539,7 +540,18 @@ fn App() -> Element {
                     batch.files.extend(opened);
                     batch
                 };
-                let target = if batch.from_picker { app_state.write().pick_target.take() } else { None };
+                // A picture the keyboard pasted goes to the chat on screen.
+                let on_screen = {
+                    let st = app_state.peek();
+                    (st.tab == crate::state::ActiveTab::Devices).then(|| st.open_chat.clone()).flatten()
+                };
+                let target = if batch.from_picker {
+                    app_state.write().pick_target.take()
+                } else if batch.pasted {
+                    on_screen
+                } else {
+                    None
+                };
                 match (target, batch.to) {
                     (Some(peer), _) => send_files(app_state, peer, batch.files),
                     // Only a device GlideSend offered there: any app can name a shortcut in its
