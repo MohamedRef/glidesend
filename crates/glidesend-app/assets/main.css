@@ -5022,3 +5022,40 @@ button.part-row:disabled {
   outline-offset: 2px;
   transition: outline-color 0.6s;
 }
+
+/* The search inside a chat, in place of its top bar. */
+.chat-find-bar {
+  gap: 4px;
+}
+
+.chat-find-bar .search-field {
+  height: 40px;
+  padding-inline: 12px;
+  border-radius: 20px;
+  background: var(--surface-container-high);
+}
+
+.find-count {
+  flex: none;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The match the search inside a chat shows, marked until another is shown. */
+.bubble-row.found-now .bubble {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.chat-find-bar .icon-btn:disabled {
+  opacity: 0.38;
+}
+
+/* The words the search inside a chat found, in every text. */
+.find-mark {
+  background: color-mix(in srgb, var(--primary) 30%, transparent);
+  color: inherit;
+  border-radius: 3px;
+}

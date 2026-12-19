@@ -107,3 +107,139 @@ pub(super) fn show_focused_message(id: u64) {
         }}, 120);"
     ));
 }
+
+/// Opens the search inside a chat, empty.
+pub(super) fn open_chat_search(mut query: Signal<Option<String>>, mut at: Signal<usize>) {
+    query.set(Some(String::new()));
+    at.set(0);
+    // `autofocus` does not reach a field put in after the page loaded: the keys go to it here,
+    // once it is on screen.
+    let _ = document::eval(
+        "(function tryFocus(n) {
+            const field = document.getElementById('chat-find');
+            if (field) field.focus();
+            else if (n > 0) setTimeout(() => tryFocus(n - 1), 50);
+        })(20);",
+    );
+}
+
+/// The search inside one chat, in place of its top bar: the field, which match is shown out
+/// of how many, and the arrows to the older and newer ones. Typing shows the newest match;
+/// Enter goes to the older one, Shift+Enter to the newer one, Escape closes it.
+#[component]
+pub(super) fn ChatFindBar(
+    app_state: Signal<AppState>,
+    peer: String,
+    mut query: Signal<Option<String>>,
+    mut at: Signal<usize>,
+    found: Vec<u64>,
+) -> Element {
+    let lang = app_state.read().lang;
+    let typed = query().unwrap_or_default();
+    let asked = typed.trim().chars().count() >= 2;
+    let shown = at().min(found.len().saturating_sub(1));
+    let count = match (asked, found.len()) {
+        (false, _) => String::new(),
+        (true, 0) => tr(lang, "search.nothing_found").to_string(),
+        (true, total) => {
+            lang.format("search.n_of_total", &[("n", (shown + 1).to_string()), ("total", total.to_string())])
+        }
+    };
+    let older = found.clone();
+    let newer = found.clone();
+    let keys = found.clone();
+    let mut step = move |ids: &[u64], by: isize| {
+        if ids.is_empty() {
+            return;
+        }
+        let now = at().min(ids.len() - 1) as isize;
+        let next = (now + by).clamp(0, ids.len() as isize - 1) as usize;
+        at.set(next);
+        show_found_message(ids[next]);
+    };
+    let mut close = move || {
+        query.set(None);
+        clear_found_message();
+    };
+    rsx! {
+        div { class: "chat-bar chat-find-bar", role: "search",
+            button {
+                class: "icon-btn",
+                "data-back": "2",
+                "data-chat-search-close": "",
+                title: tr(lang, "search.close_search"),
+                onclick: move |_| close(),
+                Icon { name: Ic::Close }
+            }
+            input {
+                class: "search-field",
+                id: "chat-find",
+                r#type: "search",
+                autofocus: true,
+                dir: "auto",
+                placeholder: tr(lang, "search.search_in_chat"),
+                "aria-label": tr(lang, "search.search_in_chat"),
+                oninput: move |ev| {
+                    let text = ev.value();
+                    let ids = app_state.read().chat_search(&peer, &text);
+                    // The newest match first, as the chat opens on its newest messages.
+                    at.set(ids.len().saturating_sub(1));
+                    match ids.last() {
+                        Some(&id) => show_found_message(id),
+                        None => clear_found_message(),
+                    }
+                    query.set(Some(text));
+                },
+                onkeydown: move |ev| match ev.key() {
+                    Key::Enter => {
+                        ev.prevent_default();
+                        step(&keys, if ev.modifiers().shift() { 1 } else { -1 });
+                    }
+                    Key::Escape => close(),
+                    _ => {}
+                },
+            }
+            span { class: "find-count", "aria-live": "polite", "{count}" }
+            button {
+                class: "icon-btn",
+                "data-find-older": "",
+                disabled: found.is_empty() || shown == 0,
+                title: tr(lang, "search.older_match"),
+                "aria-label": tr(lang, "search.older_match"),
+                onclick: move |_| step(&older, -1),
+                Icon { name: Ic::Up }
+            }
+            button {
+                class: "icon-btn",
+                "data-find-newer": "",
+                disabled: found.is_empty() || shown + 1 >= found.len(),
+                title: tr(lang, "search.newer_match"),
+                "aria-label": tr(lang, "search.newer_match"),
+                onclick: move |_| step(&newer, 1),
+                Icon { name: Ic::Down }
+            }
+        }
+    }
+}
+
+/// Scrolls the chat to the match the search inside it shows, and keeps that message marked
+/// until another match is shown or the search closes. The words found are lit as the chat
+/// draws its texts (`mark_matches`).
+fn show_found_message(id: u64) {
+    let _ = document::eval(&format!(
+        "setTimeout(() => {{
+            for (const el of document.querySelectorAll('.bubble-row.found-now')) el.classList.remove('found-now');
+            const row = document.querySelector('[data-msg=\"{id}\"]');
+            if (!row) return;
+            row.classList.add('found-now');
+            row.scrollIntoView({{ block: 'center', behavior: 'smooth' }});
+        }}, 30);"
+    ));
+}
+
+/// Takes the mark off the message the search inside a chat showed.
+fn clear_found_message() {
+    let _ = document::eval(
+        "for (const el of document.querySelectorAll('.bubble-row.found-now')) el.classList.remove('found-now');",
+    );
+}
