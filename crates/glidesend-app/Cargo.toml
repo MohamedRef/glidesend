@@ -123,3 +123,7 @@ jni = "0.21"
 ndk-context = "0.1"
 
 [dev-dependencies]
+
+# The send shortcut's key is checked the way the desktop's hotkey service reads it.
+[target.'cfg(not(target_os = "android"))'.dev-dependencies]
+global-hotkey = "0.7"

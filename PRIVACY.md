@@ -44,6 +44,9 @@ The microphone is used only while you record a voice message in a chat (the micr
 next to the message field). The recording is sent to that device alone, and kept in GlideSend's
 private folder (the 300 newest) so the chat can play it again.
 
+The send shortcut (Settings › Send, computers) is off. With a device picked there, GlideSend
+reads the clipboard only when you press the shortcut, and sends what it holds to that device.
+
 Settings › Advanced › Developer options has extra logs, all off unless you turn them on: a
 battery log (how long the app was on and off screen and how much work it did in the
 background), and the detail of sending and receiving or of finding devices, added to the

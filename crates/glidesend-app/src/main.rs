@@ -15,6 +15,7 @@ mod paste;
 mod platform;
 mod savefolder;
 mod scanner;
+mod shortcut;
 mod smaller;
 mod state;
 mod thumbs;
@@ -760,8 +761,31 @@ fn App() -> Element {
         app_state.write().opening = false;
     });
 
+    // Settings → Send → Send shortcut: the key is held only while a device is picked there.
+    #[cfg(feature = "desktop")]
+    let shortcut_peer = app_state.read().shortcut_peer.clone().filter(|_| crate::shortcut::available());
+    #[cfg(not(feature = "desktop"))]
+    let shortcut_peer: Option<String> = None;
+
     rsx! {
         AppShell { app_state }
+        if let Some(peer) = shortcut_peer {
+            ShortcutHolder { key: "{peer}", app_state, peer }
+        }
+    }
+}
+
+/// Holds the send shortcut ([`crate::shortcut`]) on computers; nothing elsewhere.
+#[component]
+fn ShortcutHolder(app_state: Signal<AppState>, peer: String) -> Element {
+    #[cfg(feature = "desktop")]
+    {
+        rsx! { crate::shortcut::SendShortcut { app_state, peer } }
+    }
+    #[cfg(not(feature = "desktop"))]
+    {
+        let _ = (app_state, peer);
+        rsx! {}
     }
 }
 
@@ -1445,6 +1469,7 @@ fn bootstrap_initial_state() -> AppState {
     state.save_to_gallery = load_pref(&state.config_dir, "save_to_gallery").as_deref() != Some("off");
     state.sort_by_type = load_pref(&state.config_dir, "sort_by_type").as_deref() == Some("on");
     state.smaller_photos = load_pref(&state.config_dir, "smaller_photos").as_deref() == Some("on");
+    state.shortcut_peer = load_pref(&state.config_dir, "shortcut_peer");
     restore_save_folder(&mut state);
     state.keep_history = load_pref(&state.config_dir, "keep_history").as_deref() != Some("off");
     state.notifications = load_pref(&state.config_dir, "notifications").as_deref() != Some("off");
