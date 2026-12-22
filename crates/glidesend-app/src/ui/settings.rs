@@ -282,6 +282,7 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         st.keep_history = v;
                         save_pref(&st.config_dir, "keep_history", if v { "on" } else { "off" });
                         save_history(&st);
+                        crate::drafts::set_keep(v);
                     },
                 }
                 SettingsEntry {

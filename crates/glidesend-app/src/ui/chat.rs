@@ -1504,10 +1504,24 @@ pub(super) async fn pick_into_chat(mut app_state: Signal<AppState>, peer: String
 
 #[component]
 pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
-    let mut draft = use_signal(String::new);
+    // The words left in this chat's field, even when the app closed ([`crate::drafts`]).
+    let kept_peer = peer.clone();
+    let mut draft = use_signal(move || crate::drafts::words(&kept_peer));
+    // The field is not bound to `draft` (see `send_text`), so the kept words are put in once.
+    use_effect(move || {
+        let words = draft.peek().clone();
+        if !words.is_empty() {
+            let words = serde_json::to_string(&words).unwrap_or_default();
+            let _ = document::eval(&format!(
+                "for (let n = 0; n < 50; n++) {{ const field = document.getElementById('composer-input'); \
+                 if (field) {{ if (!field.value) field.value = {words}; break; }} \
+                 await new Promise((r) => setTimeout(r, 40)); }}"
+            ));
+        }
+    });
     let lang = app_state.read().lang;
-    let (p_media, p_files, p_folder, p_enter, p_send) =
-        (peer.clone(), peer.clone(), peer.clone(), peer.clone(), peer);
+    let (p_media, p_files, p_folder, p_enter, p_send, p_input) =
+        (peer.clone(), peer.clone(), peer.clone(), peer.clone(), peer.clone(), peer);
     let mut send_text = move |peer: String| {
         let text = draft.read().trim().to_string();
         if send_draft(app_state, peer, &text) {
@@ -1567,7 +1581,10 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
                 class: "composer-input",
                 dir: "auto",
                 placeholder: tr(lang, "common.type_a_message_or_a_link"),
-                oninput: move |ev| draft.set(ev.value()),
+                oninput: move |ev| {
+                    crate::drafts::set_words(&p_input, &ev.value());
+                    draft.set(ev.value());
+                },
                 onkeydown: move |ev| {
                     if ev.key() == Key::Enter {
                         send_text(p_enter.clone());
