@@ -2415,6 +2415,63 @@ button:disabled {
   color: var(--on-primary);
 }
 
+/* A voice message being recorded: in place of the field, its clock and Delete and Send. */
+.composer.recording {
+  gap: 10px;
+}
+
+.rec-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--outline);
+}
+
+.rec-dot.live {
+  background: var(--error);
+  animation: rec-blink 1.2s ease-in-out infinite;
+}
+
+@keyframes rec-blink {
+  50% { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rec-dot.live { animation: none; }
+}
+
+.rec-clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  direction: ltr;
+}
+
+.rec-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A voice message or other audio file in a chat: Play, then the player under its name. */
+.file-icon.voice-play {
+  border: none;
+  cursor: pointer;
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: 50%;
+}
+
+.voice-player {
+  display: block;
+  width: min(260px, 100%);
+  height: 36px;
+  margin-top: 6px;
+}
+
 @media (max-width: 699px) {
   .composer-label {
     display: none;

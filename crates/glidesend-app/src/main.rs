@@ -21,6 +21,7 @@ mod thumbs;
 mod trash;
 mod ui;
 mod update;
+mod voice;
 mod whatsnew;
 
 use dioxus::prelude::*;
@@ -195,6 +196,9 @@ fn App() -> Element {
     let mut app_state = use_signal(bootstrap_initial_state);
     use_future(move || ui::scheduled_updates(app_state));
     use_future(move || crate::clipsync::watch(app_state));
+    // Voice messages: WebKitGTK gives the page the microphone only while one is recorded.
+    #[cfg(all(target_os = "linux", feature = "desktop"))]
+    use_hook(crate::platform::allow_microphone);
     use_future(move || crate::actions::resume_broken_sends(app_state));
     // The pictures and files that waited above a chat's message field when the app closed.
     use_future(move || crate::actions::restore_drafts(app_state, crate::drafts::saved()));
