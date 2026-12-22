@@ -126,6 +126,39 @@ pub fn history() -> WhatsNew {
     }
 }
 
+/// Where GlideSend's code and releases are.
+pub const REPO: &str = "https://github.com/MohamedRef/glidesend";
+
+/// Versions before 1.0.0 that have a tag (and a release page) on GitHub; from 1.0.0 on, each has.
+const OLD_TAGS: [u32; 8] = [555, 549, 542, 536, 533, 529, 525, 521];
+
+fn tagged(code: u32) -> bool {
+    code >= 10_000 || OLD_TAGS.contains(&code)
+}
+
+/// A release's pages on GitHub: its release page, its code, and what changed in the code since
+/// the tagged release before it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReleaseLinks {
+    pub release: String,
+    pub source: String,
+    pub changes: Option<String>,
+}
+
+/// The links of `note`, when it has a tag; `notes` are all the releases, newest first.
+pub fn links(note: &ReleaseNote, notes: &[ReleaseNote]) -> Option<ReleaseLinks> {
+    if !tagged(note.code) {
+        return None;
+    }
+    let tag = format!("v{}", version_name(note.code));
+    let before = notes.iter().filter(|n| n.code < note.code && tagged(n.code)).map(|n| n.code).max();
+    Some(ReleaseLinks {
+        release: format!("{REPO}/releases/tag/{tag}"),
+        source: format!("{REPO}/tree/{tag}"),
+        changes: before.map(|b| format!("{REPO}/compare/v{}...{tag}", version_name(b))),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,5 +257,21 @@ mod tests {
         mark_seen(&dir);
         assert_eq!(at_start(&dir), None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn links_name_the_tag_and_the_tagged_release_before() {
+        let all: Vec<ReleaseNote> = [10301, 10300, 556, 555, 554].into_iter().map(note).collect();
+        let newest = links(&all[0], &all).unwrap();
+        assert_eq!(newest.release, format!("{REPO}/releases/tag/v1.3.1"));
+        assert_eq!(newest.source, format!("{REPO}/tree/v1.3.1"));
+        assert_eq!(newest.changes.as_deref(), Some(&*format!("{REPO}/compare/v1.3.0...v1.3.1")));
+        // 0.5.56 has no tag; 1.3.0 compares with 0.5.55, the tagged one before it.
+        assert!(links(&all[2], &all).is_none());
+        assert_eq!(
+            links(&all[1], &all).unwrap().changes.as_deref(),
+            Some(&*format!("{REPO}/compare/v0.5.55...v1.3.0"))
+        );
+        assert_eq!(links(&all[3], &all).unwrap().changes, None);
     }
 }
