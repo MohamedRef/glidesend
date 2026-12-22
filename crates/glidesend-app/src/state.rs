@@ -775,6 +775,9 @@ pub struct AppState {
     pub sort_by_type: bool,
     /// Settings → Send → Smaller photos: photos go as smaller JPEGs ([`crate::smaller`]).
     pub smaller_photos: bool,
+    /// Computers: the device the send shortcut sends what was copied to ([`crate::shortcut`]);
+    /// `None` while it is off.
+    pub shortcut_peer: Option<String>,
     /// Whether finished transfers are kept between runs (LocalSend's "Save to history").
     pub keep_history: bool,
     /// "Receive via link": browsers on the network can send files from a page.
@@ -936,6 +939,7 @@ impl AppState {
             save_to_gallery: true,
             sort_by_type: false,
             smaller_photos: false,
+            shortcut_peer: None,
             keep_history: true,
             receive_link: false,
             notifications: true,
