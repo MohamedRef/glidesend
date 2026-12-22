@@ -178,8 +178,11 @@ pub enum UploadProgressEvent {
     },
     WaitingForReceiverApproval,
     /// The receiver answered: these files will be sent; any others it chose not to take.
+    /// `resumable`: it is a GlideSend receiver, which keeps what arrived of a file when the
+    /// transfer breaks, so a later try goes on from there without asking again.
     ReceiverAccepted {
         file_ids: Vec<String>,
+        resumable: bool,
     },
     FileStarted {
         file_id: String,
@@ -601,7 +604,10 @@ impl GlideSendClient {
         );
         if let Some(tx) = &progress_tx {
             let file_ids = accepted_files.iter().map(|(qf, _)| qf.id.clone()).collect();
-            let _ = tx.send(UploadProgressEvent::ReceiverAccepted { file_ids });
+            let _ = tx.send(UploadProgressEvent::ReceiverAccepted {
+                file_ids,
+                resumable: prep_data.glidesend_ranges,
+            });
         }
 
         let cap = if prep_data.glidesend_ranges { MAX_GLIDESEND_CONNECTIONS } else { MAX_PARALLEL_UPLOADS };

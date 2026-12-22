@@ -21,6 +21,7 @@
   "actions.files_moved_to_the_recycle_bin": "وراح {files} لسلة المهملات.",
   "actions.files_moved_to_the_trash": "وراح {files} لسلة المهملات.",
   "actions.files_no_longer_here": "الملفات دي مابقتش على الجهاز",
+  "actions.goes_on_by_itself_when_alias_is_back": "هيكمّل لوحده لما {alias} يبقى متاح",
   "actions.message_deleted": "اتمسحت الرسالة.",
   "actions.message_deleted_then": "اتمسحت الرسالة،",
   "actions.messages_deleted": {
