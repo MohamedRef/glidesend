@@ -22,6 +22,46 @@ pub enum ActiveTab {
     Settings,
 }
 
+/// A page of Settings. Settings opens on the list of them; each opens on its own, and Back goes
+/// to the list again. Wide windows show the list and the page side by side.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsPage {
+    Appearance,
+    Notifications,
+    Receive,
+    Send,
+    Device,
+    Updates,
+    Advanced,
+    About,
+}
+
+impl SettingsPage {
+    pub const ALL: [SettingsPage; 8] = [
+        SettingsPage::Appearance,
+        SettingsPage::Notifications,
+        SettingsPage::Receive,
+        SettingsPage::Send,
+        SettingsPage::Device,
+        SettingsPage::Updates,
+        SettingsPage::Advanced,
+        SettingsPage::About,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SettingsPage::Appearance => "appearance",
+            SettingsPage::Notifications => "notifications",
+            SettingsPage::Receive => "receive",
+            SettingsPage::Send => "send",
+            SettingsPage::Device => "device",
+            SettingsPage::Updates => "updates",
+            SettingsPage::Advanced => "advanced",
+            SettingsPage::About => "about",
+        }
+    }
+}
+
 /// The language picked in Settings. `System` follows the device locale.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LangChoice {
@@ -778,6 +818,8 @@ pub struct AppState {
     /// Computers: the device the send shortcut sends what was copied to ([`crate::shortcut`]);
     /// `None` while it is off.
     pub shortcut_peer: Option<String>,
+    /// The page of Settings open, if any (None: the list of pages).
+    pub settings_page: Option<SettingsPage>,
     /// Whether finished transfers are kept between runs (LocalSend's "Save to history").
     pub keep_history: bool,
     /// "Receive via link": browsers on the network can send files from a page.
@@ -940,6 +982,7 @@ impl AppState {
             sort_by_type: false,
             smaller_photos: false,
             shortcut_peer: None,
+            settings_page: None,
             keep_history: true,
             receive_link: false,
             notifications: true,

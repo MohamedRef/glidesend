@@ -233,8 +233,7 @@ fn NavItem(
             onclick: move |_| app_state.write().tab = tab,
             span { class: "nav-pill",
                 Icon { name: icon }
-                if tab == ActiveTab::Settings && !active && matches!(app_state.read().update.as_ref(),
-                    Some(crate::update::View::Available(_) | crate::update::View::Ready { .. } | crate::update::View::Downloading { .. } | crate::update::View::Paused { .. })) {
+                if tab == ActiveTab::Settings && !active && settings::update_waiting(app_state.read().update.as_ref()) {
                     span { class: "update-dot", "aria-label": tr(app_state.read().lang, "settings_tab.updates") }
                 }
             }

@@ -1417,6 +1417,11 @@ button:disabled {
   .send-chip.text-chip {
     display: none;
   }
+
+  /* Four choices left (Text hidden) go in one row rather than three and a lone one. */
+  .send-bar:has(> .send-chip:nth-child(5):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .me-sub {
@@ -2573,7 +2578,123 @@ button:disabled {
 /* ---------- Settings ---------- */
 
 .settings {
-  padding: 40px 15px;
+  padding: 24px 15px 40px;
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+/* Settings opens on a search field and the list of its pages. A page opens on its own, with Back
+   to the list; a wide window shows the list and the page side by side. */
+.settings-title { text-align: center; margin-bottom: 18px; }
+.settings-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding-inline: 16px 4px;
+  margin-bottom: 14px;
+  border-radius: 24px;
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+}
+.settings-search:focus-within { outline: 2px solid var(--primary); }
+.settings-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--on-surface);
+  font: inherit;
+  font-size: 1rem;
+}
+.settings-search input::-webkit-search-cancel-button { display: none; }
+.settings-search-clear { width: 40px; height: 40px; flex: none; }
+.settings-pages { display: flex; flex-direction: column; padding: 6px; margin-bottom: 15px; }
+.settings-page-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.settings-page-row:hover { background: var(--surface-container-high); }
+.settings-page-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.settings-page-icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.settings-page-icon .update-dot { top: 0; inset-inline-end: 0; }
+.settings-page-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.settings-page-name { font-size: 1rem; font-weight: 500; }
+.settings-page-go { display: flex; color: var(--on-surface-variant); }
+.settings-page-head { display: flex; align-items: center; gap: 6px; min-height: 48px; margin-bottom: 14px; }
+.settings-page-head .title-large { flex: 1; min-width: 0; }
+.settings-section-title { margin-bottom: 12px; }
+.settings-hit { display: contents; }
+.settings-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 4px 8px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.settings-results .settings-section:not(:has(.settings-entry, .settings-hit)),
+.settings-group:not(:has(.settings-entry, .settings-hit)),
+.settings-results:has(.settings-entry, .settings-hit) .settings-empty { display: none; }
+.settings-empty { padding: 32px 0; text-align: center; }
+/* Inside Settings the entries are lighter: switches stand alone, fields and lists are rounder. */
+.settings .settings-section { padding: 8px 18px; }
+.settings .settings-section-title { padding-top: 10px; margin-bottom: 4px; }
+.settings .settings-entry { min-height: 60px; padding-block: 8px; gap: 16px; }
+.settings .settings-entry-control:has(> .switch-box) { width: auto; }
+.settings .switch-box { background: none; justify-content: flex-end; }
+.settings .dropdown, .settings .filled-field, .settings .value-box { height: 44px; border-radius: 12px; }
+.settings .settings-entry .body-small { margin-top: 2px; line-height: 1.35; }
+/* On its own page the update card needs no second "Updates" over it. */
+.settings .settings-page .update-card { border: 0; }
+.settings-page .update-heading .title-medium { display: none; }
+.settings-page .update-heading { justify-content: flex-end; }
+.settings[data-open="1"] .settings-nav,
+.settings[data-open="0"] .settings-page { display: none; }
+@media (min-width: 1000px) {
+  .settings {
+    display: grid;
+    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .settings[data-open] .settings-nav, .settings[data-open] .settings-page { display: block; }
+  .settings-nav { position: sticky; top: 0; }
+  .settings-title { text-align: start; padding-inline: 8px; }
+  .settings-back { display: none; }
+  .settings-page-head { padding-inline: 8px; }
+  .settings-page-row.current { background: var(--secondary-container); }
+  .settings-page-row.current .settings-page-icon { background: var(--primary); color: var(--on-primary); }
+  .settings-page-row.current .settings-page-go { visibility: hidden; }
 }
 
 .settings-section {
