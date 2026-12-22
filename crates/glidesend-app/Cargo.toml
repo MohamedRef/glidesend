@@ -58,6 +58,9 @@ libc = "0.2"
 # Notifications with Accept and Decline on Linux (the desktop's notification service, over D-Bus).
 [target.'cfg(target_os = "linux")'.dependencies]
 notify-rust = "~4.12"
+# Voice messages on Linux: the microphone for the page (WebKitGTK's media stream and its
+# permission request), through the same webkit2gtk wry uses.
+webkit2gtk = { version = "2.0", features = ["v2_40"] }
 
 # Notifications with Accept and Decline on Windows (toasts).
 [target.'cfg(windows)'.dependencies]

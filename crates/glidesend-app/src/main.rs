@@ -16,11 +16,13 @@ mod platform;
 mod savefolder;
 mod scanner;
 mod shortcut;
+mod smaller;
 mod state;
 mod thumbs;
 mod trash;
 mod ui;
 mod update;
+mod voice;
 mod whatsnew;
 
 use dioxus::prelude::*;
@@ -195,6 +197,9 @@ fn App() -> Element {
     let mut app_state = use_signal(bootstrap_initial_state);
     use_future(move || ui::scheduled_updates(app_state));
     use_future(move || crate::clipsync::watch(app_state));
+    // Voice messages: WebKitGTK gives the page the microphone only while one is recorded.
+    #[cfg(all(target_os = "linux", feature = "desktop"))]
+    use_hook(crate::platform::allow_microphone);
     use_future(move || crate::actions::resume_broken_sends(app_state));
     // The pictures and files that waited above a chat's message field when the app closed.
     use_future(move || crate::actions::restore_drafts(app_state, crate::drafts::saved()));
@@ -1463,6 +1468,7 @@ fn bootstrap_initial_state() -> AppState {
         .unwrap_or(SendMode::Single);
     state.save_to_gallery = load_pref(&state.config_dir, "save_to_gallery").as_deref() != Some("off");
     state.sort_by_type = load_pref(&state.config_dir, "sort_by_type").as_deref() == Some("on");
+    state.smaller_photos = load_pref(&state.config_dir, "smaller_photos").as_deref() == Some("on");
     state.shortcut_peer = load_pref(&state.config_dir, "shortcut_peer");
     restore_save_folder(&mut state);
     state.keep_history = load_pref(&state.config_dir, "keep_history").as_deref() != Some("off");

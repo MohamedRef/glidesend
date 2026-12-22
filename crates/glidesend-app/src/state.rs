@@ -374,6 +374,8 @@ pub struct Transfer {
     pub broke_at: Option<Instant>,
     /// How many times it went on by itself since it last broke while the user was watching.
     pub auto_tries: u32,
+    /// Its photos go as smaller copies ([`crate::smaller`]), made when it starts; cleared then.
+    pub smaller_photos: bool,
 }
 
 /// Where a received text is on its way to the clipboard, for a device whose texts are copied
@@ -771,6 +773,8 @@ pub struct AppState {
     /// Computers: received photos, videos, music and documents go to the system folder for
     /// their type (`platform::sort_by_type`).
     pub sort_by_type: bool,
+    /// Settings → Send → Smaller photos: photos go as smaller JPEGs ([`crate::smaller`]).
+    pub smaller_photos: bool,
     /// Computers: the device the send shortcut sends what was copied to ([`crate::shortcut`]);
     /// `None` while it is off.
     pub shortcut_peer: Option<String>,
@@ -934,6 +938,7 @@ impl AppState {
             send_mode: SendMode::Single,
             save_to_gallery: true,
             sort_by_type: false,
+            smaller_photos: false,
             shortcut_peer: None,
             keep_history: true,
             receive_link: false,
@@ -1037,6 +1042,7 @@ impl AppState {
             resumable: false,
             broke_at: None,
             auto_tries: 0,
+            smaller_photos: false,
         });
         id
     }

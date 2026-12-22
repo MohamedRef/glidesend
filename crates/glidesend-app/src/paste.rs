@@ -62,7 +62,7 @@ pub fn as_file(path: PathBuf, mime: &str) -> QueuedFile {
 }
 
 /// Leaves the `keep` newest files in `dir`.
-fn prune(dir: &Path, keep: usize) {
+pub(crate) fn prune(dir: &Path, keep: usize) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
