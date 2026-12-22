@@ -1,0 +1,286 @@
+//! Settings → Send → Smaller photos (off by default): each photo goes out as a JPEG at most
+//! [`LONGEST`] pixels on its longer side, the way chat apps send them. Turned upright as the
+//! camera noted, and without the camera's other notes (where it was taken).
+//!
+//! The smaller copy is made just before the send starts, once, and kept in the private folder's
+//! `smaller/` so the chat's thumbnail, a Retry and a send that goes on later read the same bytes.
+//! Copies older than [`KEPT_DAYS`] go.
+//!
+//! What each platform shrinks:
+//! - **Android:** every photo the phone opens (HEIC too), with its own decoders (`Thumbnails.kt`).
+//! - **Computers:** JPEG, WebP, BMP and TIFF, decoded here; on a Mac HEIC too, through `sips`.
+//!
+//! PNG and GIF go as they are (screenshots, drawings and moving pictures lose more than they
+//! gain as a JPEG), and so does a photo the smaller copy would not make at least a tenth smaller.
+
+use std::path::{Path, PathBuf};
+
+use glidesend_core::{FileSource, QueuedFile};
+
+/// The longer side of a smaller photo, in pixels.
+pub const LONGEST: u32 = 2048;
+
+/// JPEG quality of a smaller photo (the phone's decoders on Android use their own 80).
+const QUALITY: u8 = 82;
+
+/// Smaller copies kept this long, then removed.
+const KEPT_DAYS: u64 = 30;
+
+/// Whether a file of this name is a photo made smaller on this platform.
+pub fn shrinks(name: &str) -> bool {
+    let Some(ext) = Path::new(name).extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    let ext = ext.to_ascii_lowercase();
+    if matches!(ext.as_str(), "jpg" | "jpeg" | "jfif" | "webp" | "bmp" | "tif" | "tiff") {
+        return true;
+    }
+    cfg!(any(target_os = "android", target_os = "macos")) && matches!(ext.as_str(), "heic" | "heif")
+}
+
+/// The name of the smaller copy: the same name ending in `.jpg`.
+pub fn jpeg_name(name: &str) -> String {
+    let path = Path::new(name);
+    match path.extension().and_then(|e| e.to_str()) {
+        Some(ext) if matches!(ext.to_ascii_lowercase().as_str(), "jpg" | "jpeg") => name.to_string(),
+        Some(ext) => format!("{}.jpg", &name[..name.len() - ext.len() - 1]),
+        None => format!("{name}.jpg"),
+    }
+}
+
+/// Puts a smaller copy in place of each photo in `files` that gets one, keeping its id; the rest
+/// stay as they are. `dir` is the app's private folder.
+pub async fn shrink(files: Vec<QueuedFile>, dir: PathBuf) -> Vec<QueuedFile> {
+    let as_they_are = files.clone();
+    let work = tokio::task::spawn_blocking(move || {
+        prune(&dir.join("smaller"));
+        files.into_iter().map(|q| smaller_file(q, &dir)).collect()
+    });
+    work.await.unwrap_or_else(|e| {
+        tracing::warn!("smaller photos: {e}");
+        as_they_are
+    })
+}
+
+fn smaller_file(q: QueuedFile, dir: &Path) -> QueuedFile {
+    let name = q.source.display_name().to_string();
+    if !shrinks(&name) {
+        return q;
+    }
+    let size = q.source.size();
+    let Some(bytes) = smaller_bytes(&q.source) else {
+        tracing::info!("smaller photos: {name} goes as it is (not decoded here)");
+        return q;
+    };
+    // Not worth what it loses.
+    if bytes.len() as u64 >= size / 10 * 9 {
+        return q;
+    }
+    let folder = dir.join("smaller");
+    let path = folder.join(format!("{}.jpg", uuid::Uuid::new_v4()));
+    if let Err(e) = std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&path, &bytes)) {
+        tracing::warn!("smaller photos: could not keep a copy: {e}");
+        return q;
+    }
+    tracing::info!("smaller photos: {name} {size} -> {} bytes", bytes.len());
+    let source = FileSource::Path {
+        path: path.clone(),
+        display_name: jpeg_name(&name),
+        size: bytes.len() as u64,
+        mime_type: "image/jpeg".to_string(),
+    };
+    QueuedFile { id: q.id, source, sha256: None, origin: Some(path.to_string_lossy().into_owned()) }
+}
+
+/// The photo in `source` as a smaller JPEG; `None` when it cannot be decoded here.
+fn smaller_bytes(source: &FileSource) -> Option<Vec<u8>> {
+    match source {
+        FileSource::Path { path, display_name, .. } => {
+            from_file(std::fs::File::open(path).ok()?, path, display_name)
+        }
+        #[cfg(unix)]
+        FileSource::AndroidFd { fd, display_name, .. } => {
+            let file = std::fs::File::from(fd.try_clone().ok()?);
+            from_file(file, Path::new(""), display_name)
+        }
+        FileSource::Bytes { data, .. } => photo(std::io::Cursor::new(data.as_ref())),
+    }
+}
+
+#[cfg(target_os = "android")]
+fn from_file(file: std::fs::File, _path: &Path, _name: &str) -> Option<Vec<u8>> {
+    crate::platform::android_thumbnail(file, false, LONGEST)
+}
+
+#[cfg(not(target_os = "android"))]
+fn from_file(file: std::fs::File, path: &Path, name: &str) -> Option<Vec<u8>> {
+    let heic = name.to_ascii_lowercase().ends_with(".heic") || name.to_ascii_lowercase().ends_with(".heif");
+    if heic {
+        drop(file);
+        return mac_heic(path);
+    }
+    photo(std::io::BufReader::new(file))
+}
+
+/// A HEIC photo made smaller by the Mac's own `sips`.
+#[cfg(not(target_os = "android"))]
+fn mac_heic(path: &Path) -> Option<Vec<u8>> {
+    if !cfg!(target_os = "macos") || path.as_os_str().is_empty() {
+        return None;
+    }
+    let out = std::env::temp_dir().join(format!("glidesend-smaller-{}.jpg", uuid::Uuid::new_v4()));
+    let made = std::process::Command::new("sips")
+        .args([
+            "-s",
+            "format",
+            "jpeg",
+            "-s",
+            "formatOptions",
+            &QUALITY.to_string(),
+            "-Z",
+            &LONGEST.to_string(),
+        ])
+        .arg(path)
+        .arg("--out")
+        .arg(&out)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .ok()?
+        .success();
+    let bytes = if made { std::fs::read(&out).ok() } else { None };
+    let _ = std::fs::remove_file(&out);
+    bytes
+}
+
+/// A photo in one of the common formats, at most [`LONGEST`] on its longer side (never made
+/// larger), turned as the camera noted, as a JPEG.
+pub fn photo<R: std::io::BufRead + std::io::Seek>(reader: R) -> Option<Vec<u8>> {
+    use image::ImageDecoder as _;
+    let mut reader = image::ImageReader::new(reader).with_guessed_format().ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(768 * 1024 * 1024);
+    limits.max_image_width = Some(20_000);
+    limits.max_image_height = Some(20_000);
+    reader.limits(limits);
+    let mut decoder = reader.into_decoder().ok()?;
+    let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut picture = image::DynamicImage::from_decoder(decoder).ok()?;
+    if picture.width().max(picture.height()) > LONGEST {
+        picture = picture.resize(LONGEST, LONGEST, image::imageops::FilterType::Triangle);
+    }
+    picture.apply_orientation(orientation);
+    let mut out = Vec::new();
+    let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, QUALITY);
+    picture.to_rgb8().write_with_encoder(encoder).ok()?;
+    Some(out)
+}
+
+/// Removes the smaller copies older than [`KEPT_DAYS`].
+fn prune(folder: &Path) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    let limit = std::time::Duration::from_secs(KEPT_DAYS * 24 * 3600);
+    for entry in entries.flatten() {
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > limit);
+        if old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("glidesend-smaller-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn photos_but_not_screenshots_or_gifs_are_made_smaller() {
+        assert!(shrinks("IMG_1.JPG"));
+        assert!(shrinks("a.webp"));
+        assert!(!shrinks("shot.png"));
+        assert!(!shrinks("fun.gif"));
+        assert!(!shrinks("notes.txt"));
+        assert_eq!(shrinks("IMG_2.HEIC"), cfg!(any(target_os = "android", target_os = "macos")));
+        assert_eq!(jpeg_name("IMG_2.HEIC"), "IMG_2.jpg");
+        assert_eq!(jpeg_name("صورة.jpeg"), "صورة.jpeg");
+        assert_eq!(jpeg_name("scan.tiff"), "scan.jpg");
+    }
+
+    fn big_photo(w: u32, h: u32) -> Vec<u8> {
+        // Noise, so the JPEG is about as large as a camera's.
+        let mut seed = 7u32;
+        let picture = image::RgbImage::from_fn(w, h, |_, _| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            let v = (seed >> 16) as u8;
+            image::Rgb([v, v / 2, 255 - v])
+        });
+        let mut out = Vec::new();
+        let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 95);
+        picture.write_with_encoder(encoder).unwrap();
+        out
+    }
+
+    #[tokio::test]
+    async fn a_big_photo_goes_as_a_smaller_jpeg_kept_in_the_private_folder() {
+        let dir = scratch();
+        let original = dir.as_path().join("IMG_9.jpeg");
+        std::fs::write(&original, big_photo(4000, 3000)).unwrap();
+        let size = std::fs::metadata(&original).unwrap().len();
+        let photo = QueuedFile::new(FileSource::Path {
+            path: original.clone(),
+            display_name: "IMG_9.jpeg".into(),
+            size,
+            mime_type: "image/jpeg".into(),
+        });
+        let words = QueuedFile::new(FileSource::from_text_message("hi"));
+        let (photo_id, words_id) = (photo.id.clone(), words.id.clone());
+
+        let out = shrink(vec![photo, words], dir.as_path().to_path_buf()).await;
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].id, photo_id);
+        assert_eq!(out[1].id, words_id);
+        assert_eq!(out[1].source.display_name(), "message.txt");
+        let FileSource::Path { path, size: small, display_name, .. } = &out[0].source else {
+            panic!("a smaller copy on disk");
+        };
+        assert_eq!(display_name, "IMG_9.jpeg");
+        assert!(path.starts_with(dir.as_path().join("smaller")));
+        assert_eq!(out[0].origin.as_deref(), Some(path.to_string_lossy().as_ref()));
+        assert!(*small < size / 2, "{small} of {size}");
+        let made = image::open(path).unwrap();
+        assert_eq!((made.width(), made.height()), (LONGEST, 1536));
+        // The original is untouched.
+        assert_eq!(std::fs::metadata(&original).unwrap().len(), size);
+    }
+
+    #[tokio::test]
+    async fn a_photo_already_small_goes_as_it_is() {
+        let dir = scratch();
+        let original = dir.as_path().join("small.jpg");
+        let mut out = Vec::new();
+        image::RgbImage::from_pixel(300, 200, image::Rgb([10, 200, 30]))
+            .write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 60))
+            .unwrap();
+        std::fs::write(&original, &out).unwrap();
+        let photo = QueuedFile::new(FileSource::Path {
+            path: original.clone(),
+            display_name: "small.jpg".into(),
+            size: out.len() as u64,
+            mime_type: "image/jpeg".into(),
+        });
+        let kept = shrink(vec![photo.clone()], dir.as_path().to_path_buf()).await;
+        assert_eq!(kept[0].source, photo.source);
+    }
+}

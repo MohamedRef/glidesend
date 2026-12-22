@@ -374,6 +374,8 @@ pub struct Transfer {
     pub broke_at: Option<Instant>,
     /// How many times it went on by itself since it last broke while the user was watching.
     pub auto_tries: u32,
+    /// Its photos go as smaller copies ([`crate::smaller`]), made when it starts; cleared then.
+    pub smaller_photos: bool,
 }
 
 /// Where a received text is on its way to the clipboard, for a device whose texts are copied
@@ -771,6 +773,8 @@ pub struct AppState {
     /// Computers: received photos, videos, music and documents go to the system folder for
     /// their type (`platform::sort_by_type`).
     pub sort_by_type: bool,
+    /// Settings → Send → Smaller photos: photos go as smaller JPEGs ([`crate::smaller`]).
+    pub smaller_photos: bool,
     /// Whether finished transfers are kept between runs (LocalSend's "Save to history").
     pub keep_history: bool,
     /// "Receive via link": browsers on the network can send files from a page.
@@ -931,6 +935,7 @@ impl AppState {
             send_mode: SendMode::Single,
             save_to_gallery: true,
             sort_by_type: false,
+            smaller_photos: false,
             keep_history: true,
             receive_link: false,
             notifications: true,
@@ -1033,6 +1038,7 @@ impl AppState {
             resumable: false,
             broke_at: None,
             auto_tries: 0,
+            smaller_photos: false,
         });
         id
     }
