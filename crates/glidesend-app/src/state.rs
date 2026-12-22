@@ -367,6 +367,13 @@ pub struct Transfer {
     pub shown_at: Option<Instant>,
     /// A received text on its way to the clipboard (see [`AppState::copies_texts`]).
     pub clip: Clip,
+    /// A send whose receiver keeps what arrived when a transfer breaks (GlideSend).
+    pub resumable: bool,
+    /// When a send to such a receiver broke on the network: it goes on by itself once the device
+    /// can be reached again ([`crate::actions::resume_broken_sends`]).
+    pub broke_at: Option<Instant>,
+    /// How many times it went on by itself since it last broke while the user was watching.
+    pub auto_tries: u32,
 }
 
 /// Where a received text is on its way to the clipboard, for a device whose texts are copied
@@ -544,7 +551,8 @@ impl Transfer {
                     f.size = total_bytes;
                 }
             }
-            UploadProgressEvent::ReceiverAccepted { file_ids } => {
+            UploadProgressEvent::ReceiverAccepted { file_ids, resumable } => {
+                self.resumable = resumable;
                 // The receiver took only some files: the others leave this send. Files that
                 // arrived on an earlier try were not asked about again and stay.
                 let before = self.files.len();
@@ -1022,6 +1030,9 @@ impl AppState {
             save_to: None,
             shown_at: None,
             clip: Clip::None,
+            resumable: false,
+            broke_at: None,
+            auto_tries: 0,
         });
         id
     }
@@ -2264,7 +2275,10 @@ mod tests {
         let t0 = Instant::now();
         assert_eq!(t.begin_try().len(), 3);
         t.status = TransferStatus::Asking;
-        t.apply_upload_event(UploadProgressEvent::ReceiverAccepted { file_ids: ids.clone() }, t0);
+        t.apply_upload_event(
+            UploadProgressEvent::ReceiverAccepted { file_ids: ids.clone(), resumable: false },
+            t0,
+        );
         t.apply_upload_event(
             UploadProgressEvent::FileStarted {
                 file_id: ids[0].clone(),
@@ -2289,7 +2303,10 @@ mod tests {
 
         // The receiver was asked about the two files left; the first stays in the bubble.
         t.status = TransferStatus::Asking;
-        t.apply_upload_event(UploadProgressEvent::ReceiverAccepted { file_ids: left.clone() }, t0);
+        t.apply_upload_event(
+            UploadProgressEvent::ReceiverAccepted { file_ids: left.clone(), resumable: false },
+            t0,
+        );
         assert_eq!(t.files.len(), 3);
         assert_eq!(t.skipped, 0);
         t.apply_upload_event(
@@ -2315,7 +2332,10 @@ mod tests {
 
         // The receiver takes only the second file this time; the third, declined, is not sent
         // on the next retry.
-        t.apply_upload_event(UploadProgressEvent::ReceiverAccepted { file_ids: vec![ids[1].clone()] }, t0);
+        t.apply_upload_event(
+            UploadProgressEvent::ReceiverAccepted { file_ids: vec![ids[1].clone()], resumable: false },
+            t0,
+        );
         t.status = TransferStatus::Failed;
         t.status = TransferStatus::Queued;
         let next: Vec<String> = t.begin_try().into_iter().map(|q| q.id).collect();

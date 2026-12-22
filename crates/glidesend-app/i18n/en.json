@@ -15,6 +15,7 @@
   "actions.files_moved_to_the_recycle_bin": "{files} moved to the Recycle Bin.",
   "actions.files_moved_to_the_trash": "{files} moved to the Trash.",
   "actions.files_no_longer_here": "These files are no longer on this device",
+  "actions.goes_on_by_itself_when_alias_is_back": "Goes on by itself when {alias} can be reached",
   "actions.message_deleted": "Message deleted.",
   "actions.message_deleted_then": "Message deleted.",
   "actions.messages_deleted": {

@@ -300,7 +300,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                         UploadProgressEvent::WaitingForReceiverApproval => {
                             println!("[WAIT] Waiting for the receiver to accept...");
                         }
-                        UploadProgressEvent::ReceiverAccepted { file_ids } => taken = Some(file_ids),
+                        UploadProgressEvent::ReceiverAccepted { file_ids, .. } => taken = Some(file_ids),
                         UploadProgressEvent::FileResumed { from_bytes, .. } => {
                             kept += from_bytes;
                             println!(

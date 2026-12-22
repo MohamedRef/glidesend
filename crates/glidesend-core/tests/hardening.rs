@@ -786,7 +786,7 @@ async fn receiver_can_take_some_of_the_files() {
     assert!(!dest.join("skip.txt").exists(), "a file the receiver left out was saved");
     let mut told = None;
     while let Ok(event) = progress.try_recv() {
-        if let UploadProgressEvent::ReceiverAccepted { file_ids } = event {
+        if let UploadProgressEvent::ReceiverAccepted { file_ids, .. } = event {
             told = Some(file_ids);
         }
     }

@@ -599,6 +599,7 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                 t.pin_required = false;
                 t.started = None;
                 t.finished = None;
+                t.broke_at = None;
                 let left = t.begin_try();
                 Some((self_info, tuning, identity, device, left, t.pin.take(), cancel, peer_key))
             }
@@ -679,7 +680,17 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                     }
                     Err(err) => {
                         t.status = TransferStatus::Failed;
-                        t.error = Some(describe_error(lang, &err));
+                        let mut error = describe_error(lang, &err);
+                        // A GlideSend receiver keeps what arrived: the send goes on by itself.
+                        if t.resumable && broke_on_the_way(&err) && t.auto_tries < AUTO_RESUMES {
+                            t.broke_at = Some(now);
+                            error.push_str(" · ");
+                            error.push_str(&lang.format(
+                                "actions.goes_on_by_itself_when_alias_is_back",
+                                &[("alias", alias.to_string())],
+                            ));
+                        }
+                        t.error = Some(error);
                     }
                 }
                 if t.status != TransferStatus::Done {
@@ -821,8 +832,78 @@ pub fn cancel_transfer(mut app_state: Signal<AppState>, id: u64) {
     }
 }
 
+/// How many times a broken send goes on by itself before it waits for Retry.
+const AUTO_RESUMES: u32 = 6;
+
+/// How long a receiver keeps what arrived of a broken transfer (see the server): a broken send
+/// goes on by itself only within it.
+const KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(55 * 60);
+
+/// Whether a send broke because the connection did (Wi-Fi lost, device asleep or gone, link
+/// cut), not because the other device said no.
+fn broke_on_the_way(err: &GlideSendError) -> bool {
+    match err {
+        GlideSendError::Io(_) | GlideSendError::Stalled(_) => true,
+        GlideSendError::Http(err) => !err.is_status() && !err.is_builder() && !err.is_redirect(),
+        _ => false,
+    }
+}
+
+/// How long after breaking a send waits before going on by itself, by how many times it has.
+fn resume_wait(tries: u32) -> std::time::Duration {
+    std::time::Duration::from_secs(match tries {
+        0 => 3,
+        1 => 10,
+        2 => 30,
+        3 => 60,
+        _ => 180,
+    })
+}
+
+/// The broken sends to GlideSend devices that can go on now: the device is on the network
+/// again, the wait for this try is over, and the receiver still keeps what arrived.
+pub fn sends_to_resume(st: &AppState, now: Instant) -> Vec<u64> {
+    st.transfers
+        .iter()
+        .filter(|t| t.direction == TransferDirection::Sending && t.status == TransferStatus::Failed)
+        .filter(|t| t.cancel.is_none() && !t.sources.is_empty() && st.peers.contains_key(&t.peer))
+        .filter(|t| {
+            t.broke_at.is_some_and(|at| {
+                let since = now.saturating_duration_since(at);
+                since >= resume_wait(t.auto_tries) && since < KEPT_FOR
+            })
+        })
+        .map(|t| t.id)
+        .collect()
+}
+
+/// Lets each broken send to a GlideSend device go on by itself from where it stopped, once
+/// the device can be reached again, up to [`AUTO_RESUMES`] times; then Retry is left to the
+/// user. Runs while the app does.
+pub async fn resume_broken_sends(mut app_state: Signal<AppState>) {
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        let ids = sends_to_resume(&app_state.peek(), Instant::now());
+        for id in ids {
+            if let Some(t) = app_state.write().transfer_mut(id) {
+                t.auto_tries += 1;
+            }
+            tracing::info!("a broken send goes on by itself");
+            resume_send(app_state, id, None);
+        }
+    }
+}
+
 /// Sends a failed, refused or cancelled send again, with `pin` when the receiver wants one.
+/// Tapped by the user: it may go on by itself again as often as when it was new.
 pub fn send_again(mut app_state: Signal<AppState>, id: u64, pin: Option<String>) {
+    if let Some(t) = app_state.write().transfer_mut(id) {
+        t.auto_tries = 0;
+    }
+    resume_send(app_state, id, pin);
+}
+
+fn resume_send(mut app_state: Signal<AppState>, id: u64, pin: Option<String>) {
     let peer = {
         let mut st = app_state.write();
         let Some(t) = st.transfer_mut(id) else {
@@ -995,6 +1076,58 @@ fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_broken_send_goes_on_by_itself_when_the_device_is_back() {
+        use glidesend_core::model::{PeerDevice, ProtocolType, RegisterDto};
+        use std::net::{IpAddr, Ipv4Addr};
+        use std::time::Duration;
+        let me = RegisterDto {
+            alias: "me".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "mine".into(),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let mut st = AppState::new("cfg".into(), me, Vec::new(), "dl".into());
+        let file = QueuedFile::new(FileSource::from_text_message("big"));
+        let id = st.add_transfer(
+            TransferDirection::Sending,
+            "tab".into(),
+            vec![TransferFile::from_queued(&file)],
+            TransferStatus::Failed,
+        );
+        let t0 = Instant::now();
+        {
+            let t = st.transfer_mut(id).unwrap();
+            t.sources = vec![file];
+            t.broke_at = Some(t0);
+        }
+        let later = |secs| t0 + Duration::from_secs(secs);
+        assert!(sends_to_resume(&st, later(5)).is_empty(), "the device is not on the network");
+        st.found(PeerDevice {
+            alias: "Tab".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "tab".into(),
+            ip: IpAddr::V4(Ipv4Addr::new(192, 168, 1, 9)),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        });
+        assert!(sends_to_resume(&st, later(1)).is_empty(), "waits a moment first");
+        assert_eq!(sends_to_resume(&st, later(5)), vec![id]);
+        st.transfer_mut(id).unwrap().auto_tries = 3;
+        assert!(sends_to_resume(&st, later(30)).is_empty(), "waits longer after each try");
+        assert_eq!(sends_to_resume(&st, later(61)), vec![id]);
+        assert!(sends_to_resume(&st, later(60 * 60)).is_empty(), "the receiver no longer keeps it");
+        st.transfer_mut(id).unwrap().broke_at = None;
+        assert!(sends_to_resume(&st, later(5)).is_empty(), "declined, cancelled or not GlideSend");
+    }
 
     #[tokio::test]
     async fn an_unreachable_device_gets_plain_words() {
