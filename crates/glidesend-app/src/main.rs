@@ -4,6 +4,7 @@ mod battery;
 #[cfg(debug_assertions)]
 mod devpage;
 mod diag;
+mod drafts;
 mod fastmode;
 mod fit;
 mod icons;
@@ -191,6 +192,8 @@ fn pick_receive_port(preferred: u16) -> u16 {
 fn App() -> Element {
     let mut app_state = use_signal(bootstrap_initial_state);
     use_future(move || ui::scheduled_updates(app_state));
+    // The pictures and files that waited above a chat's message field when the app closed.
+    use_future(move || crate::actions::restore_drafts(app_state, crate::drafts::saved()));
     #[cfg(feature = "desktop")]
     crate::background::use_background(app_state);
     #[cfg(debug_assertions)]
@@ -1468,6 +1471,7 @@ fn bootstrap_initial_state() -> AppState {
     if state.keep_history {
         crate::actions::load_history(&mut state);
     }
+    crate::drafts::init(&state.config_dir, state.keep_history);
     state
 }
 

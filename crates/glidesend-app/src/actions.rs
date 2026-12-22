@@ -394,12 +394,39 @@ pub fn send_files(mut app_state: Signal<AppState>, peer: String, files: Vec<Queu
 /// Adds pasted or picked files to the chat with `peer`, above its message field, to go when
 /// Send is pressed ([`send_draft`]).
 pub fn stage_files(mut app_state: Signal<AppState>, peer: String, files: Vec<QueuedFile>) {
-    app_state.write().stage(peer, files);
+    let mut st = app_state.write();
+    st.stage(peer.clone(), files);
+    crate::drafts::set_files(&peer, st.drafts.get(&peer).map(Vec::as_slice).unwrap_or_default());
 }
 
 /// Takes one file back out of the chat's draft.
 pub fn unstage_file(mut app_state: Signal<AppState>, peer: &str, id: &str) {
-    app_state.write().unstage(peer, id);
+    let mut st = app_state.write();
+    st.unstage(peer, id);
+    crate::drafts::set_files(peer, st.drafts.get(peer).map(Vec::as_slice).unwrap_or_default());
+}
+
+/// Puts back the files that waited above each chat's message field when the app last closed
+/// ([`crate::drafts`]), each opened again where it was picked or pasted. One no longer there is
+/// left out.
+pub async fn restore_drafts(
+    app_state: Signal<AppState>,
+    saved: std::collections::BTreeMap<String, crate::drafts::Draft>,
+) {
+    let folders = app_state.peek().save_folders();
+    for (peer, draft) in saved {
+        if draft.files.is_empty() {
+            continue;
+        }
+        let mut files = Vec::new();
+        for kept in draft.files {
+            match kept_source(&kept.origin, kept.name, &folders).await {
+                Ok(source) => files.push(QueuedFile::new(source).with_origin(kept.origin)),
+                Err(e) => tracing::info!("a file of a kept draft is no longer there: {e}"),
+            }
+        }
+        stage_files(app_state, peer, files);
+    }
 }
 
 /// Sends what the chat's message field holds: its files together, then its words as their
@@ -411,6 +438,7 @@ pub fn send_draft(mut app_state: Signal<AppState>, peer: String, words: &str) ->
     if files.is_empty() && words.is_empty() {
         return false;
     }
+    crate::drafts::clear(&peer);
     send_files(app_state, peer.clone(), files);
     if !words.is_empty() {
         send_files(app_state, peer, vec![QueuedFile::new(FileSource::from_text_message(words.to_string()))]);
