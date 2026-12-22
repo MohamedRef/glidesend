@@ -803,6 +803,9 @@ pub struct AppState {
     pub trusted: HashSet<String>,
     /// The devices whose texts go to the clipboard as they arrive (each chat's menu).
     pub auto_copy: HashSet<String>,
+    /// The devices that text copied here goes to, as a message, while they are on the network
+    /// (each chat's menu, Sync clipboard). Off for every device until turned on.
+    pub clip_sync: HashSet<String>,
     pub tuning: TransferTuningConfig,
     /// Devices found on the network now, by fingerprint.
     pub peers: HashMap<String, PeerDevice>,
@@ -937,6 +940,7 @@ impl AppState {
             pinned: Vec::new(),
             trusted: HashSet::new(),
             auto_copy: HashSet::new(),
+            clip_sync: HashSet::new(),
             tuning: TransferTuningConfig::default(),
             peers: HashMap::new(),
             heard: HashMap::new(),
@@ -1609,6 +1613,45 @@ impl AppState {
         true
     }
 
+    /// Whether text copied here goes to this device.
+    pub fn syncs_clipboard(&self, key: &str) -> bool {
+        self.clip_sync.contains(key)
+    }
+
+    /// Syncs the clipboard with a device, or stops; returns whether it syncs now. Turned on, the
+    /// device's texts are copied here as they arrive too.
+    pub fn toggle_clip_sync(&mut self, key: &str) -> bool {
+        if self.clip_sync.remove(key) {
+            return false;
+        }
+        self.clip_sync.insert(key.to_string());
+        self.auto_copy.insert(key.to_string());
+        true
+    }
+
+    /// The devices on the network now that text copied here goes to.
+    pub fn clip_sync_targets(&self) -> Vec<String> {
+        let mut keys: Vec<String> =
+            self.clip_sync.iter().filter(|k| self.peers.contains_key(*k)).cloned().collect();
+        keys.sort();
+        keys
+    }
+
+    /// The devices text copied here goes to, as saved between runs.
+    pub fn clip_sync_json(&self) -> String {
+        let mut list: Vec<&String> = self.clip_sync.iter().collect();
+        list.sort();
+        serde_json::to_string(&list).unwrap_or_default()
+    }
+
+    /// Restores what `clip_sync_json` saved. Unreadable files are ignored.
+    pub fn load_clip_sync(&mut self, json: &str) {
+        let Ok(list) = serde_json::from_str::<Vec<String>>(json) else {
+            return;
+        };
+        self.clip_sync.extend(list.into_iter().filter(|k| !k.trim().is_empty()));
+    }
+
     /// The devices whose texts are copied, as saved between runs.
     pub fn auto_copy_json(&self) -> String {
         let mut list: Vec<&String> = self.auto_copy.iter().collect();
@@ -2010,6 +2053,7 @@ impl AppState {
             self.clear_chat(key);
             self.pinned.retain(|k| k != key);
             self.auto_copy.remove(key);
+            self.clip_sync.remove(key);
             if !self.peers.contains_key(key) && !self.contacts.contains_key(key) {
                 gone += 1;
                 if self.open_chat.as_deref() == Some(key.as_str()) {

@@ -1197,6 +1197,7 @@ pub(super) fn delete_picked(
         st.delete_chats(keys);
         crate::actions::save_history(&st);
         save_auto_copy(&st);
+        crate::actions::save_clip_sync(&st);
         save_pref(&st.config_dir, "pinned", &st.pinned.join(" "));
         (list, folders, lang)
     };

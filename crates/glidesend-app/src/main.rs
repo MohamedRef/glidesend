@@ -1,6 +1,7 @@
 mod actions;
 mod background;
 mod battery;
+mod clipsync;
 #[cfg(debug_assertions)]
 mod devpage;
 mod diag;
@@ -193,6 +194,7 @@ fn App() -> Element {
     let mut app_state = use_signal(bootstrap_initial_state);
     use_future(move || ui::scheduled_updates(app_state));
     // The pictures and files that waited above a chat's message field when the app closed.
+    use_future(move || crate::clipsync::watch(app_state));
     use_future(move || crate::actions::restore_drafts(app_state, crate::drafts::saved()));
     #[cfg(feature = "desktop")]
     crate::background::use_background(app_state);
