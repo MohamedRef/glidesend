@@ -5,7 +5,16 @@ set -euo pipefail
 image="${1:?Usage: linux-smoke-test.sh path/to/glidesend-version-linux-arch.AppImage}"
 base="${image%.AppImage}"
 stage="$(mktemp -d)"
-trap 'rm -rf "$stage"' EXIT
+# The app's WebKit helpers can still be writing their caches into the stage for a moment after
+# the app itself is gone ("Directory not empty"): try again before giving up.
+clean_stage() {
+  for _ in 1 2 3 4 5; do
+    rm -rf "$stage" 2>/dev/null && return 0
+    sleep 1
+  done
+  rm -rf "$stage"
+}
+trap clean_stage EXIT
 
 (cd "$(dirname "$base")" && sha256sum --check "$(basename "$base").sha256")
 dpkg-deb -x "$base.deb" "$stage/deb"
