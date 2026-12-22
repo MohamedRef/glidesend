@@ -15,6 +15,7 @@ mod paste;
 mod platform;
 mod savefolder;
 mod scanner;
+mod smaller;
 mod state;
 mod thumbs;
 mod trash;
@@ -1439,6 +1440,7 @@ fn bootstrap_initial_state() -> AppState {
         .unwrap_or(SendMode::Single);
     state.save_to_gallery = load_pref(&state.config_dir, "save_to_gallery").as_deref() != Some("off");
     state.sort_by_type = load_pref(&state.config_dir, "sort_by_type").as_deref() == Some("on");
+    state.smaller_photos = load_pref(&state.config_dir, "smaller_photos").as_deref() == Some("on");
     restore_save_folder(&mut state);
     state.keep_history = load_pref(&state.config_dir, "keep_history").as_deref() != Some("off");
     state.notifications = load_pref(&state.config_dir, "notifications").as_deref() != Some("off");

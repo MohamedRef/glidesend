@@ -36,6 +36,10 @@ Clipboard sync is off for every device. Turned on in a chat's menu, text you cop
 device is sent to that device as a message, only while it is on the same network, and nothing
 is sent anywhere else. On Android the clipboard is read only while GlideSend is on screen.
 
+Smaller photos (Settings › Send) is off. Turned on, each photo is sent as a new, smaller JPEG
+made on this device, without the camera's notes such as where it was taken. The copy is kept in
+GlideSend's private folder for 30 days, so the chat can show it and a broken send can go on.
+
 Settings › Advanced › Developer options has extra logs, all off unless you turn them on: a
 battery log (how long the app was on and off screen and how much work it did in the
 background), and the detail of sending and receiving or of finding devices, added to the
