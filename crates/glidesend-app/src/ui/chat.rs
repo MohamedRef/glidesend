@@ -276,6 +276,19 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
         tr(lang, "chat_view.off_you_copy_its_texts_yourself")
     };
 
+    let syncs = app_state.read().syncs_clipboard(&peer);
+    let sync_peer = peer.clone();
+    let sync_hint = if !syncs {
+        tr(lang, "chat_view.sync_clipboard_off").to_string()
+    } else if cfg!(target_os = "android") {
+        lang.format(
+            "chat_view.sync_clipboard_on_android",
+            &[("alias", app_state.read().alias_of(&peer).to_string())],
+        )
+    } else {
+        lang.format("chat_view.sync_clipboard_on", &[("alias", app_state.read().alias_of(&peer).to_string())])
+    };
+
     if files_open() {
         return rsx! {
             div { class: "chat chat-files",
@@ -434,6 +447,25 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                                 }
                                 span {
                                     class: if copies { "switch on" } else { "switch" },
+                                    "aria-hidden": "true",
+                                    span { class: "switch-thumb" }
+                                }
+                            }
+                            button {
+                                class: "menu-item menu-toggle",
+                                role: "menuitemcheckbox",
+                                "aria-checked": if syncs { "true" } else { "false" },
+                                "data-clip-sync": "1",
+                                onclick: move |_| toggle_clip_sync(app_state, &sync_peer),
+                                span { class: if syncs { "menu-icon on" } else { "menu-icon" },
+                                    Icon { name: Ic::Sync, size: 22 }
+                                }
+                                span { class: "menu-text",
+                                    span { class: "menu-title", {tr(lang, "chat_view.sync_clipboard")} }
+                                    span { class: "menu-hint", "{sync_hint}" }
+                                }
+                                span {
+                                    class: if syncs { "switch on" } else { "switch" },
                                     "aria-hidden": "true",
                                     span { class: "switch-thumb" }
                                 }
@@ -1922,6 +1954,22 @@ pub(super) fn toggle_auto_copy(mut app_state: Signal<AppState>, key: &str) {
         } else {
             "toggle_auto_copy.texts_from_alias_are_no_longer"
         };
+        st.status_banner = Some(lang.format(key, &[("alias", alias.to_string())]));
+    }
+    copy_arrived_texts(app_state);
+}
+
+/// Sends text copied here to a device and copies its texts here, or stops sending
+/// ([`crate::clipsync`]).
+pub(super) fn toggle_clip_sync(mut app_state: Signal<AppState>, key: &str) {
+    {
+        let mut st = app_state.write();
+        let lang = st.lang;
+        let alias = st.alias_of(key);
+        let on = st.toggle_clip_sync(key);
+        crate::actions::save_clip_sync(&st);
+        save_auto_copy(&st);
+        let key = if on { "toggle_clip_sync.now_on" } else { "toggle_clip_sync.now_off" };
         st.status_banner = Some(lang.format(key, &[("alias", alias.to_string())]));
     }
     copy_arrived_texts(app_state);

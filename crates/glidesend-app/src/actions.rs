@@ -105,6 +105,19 @@ pub fn load_favorites(st: &mut AppState) {
     if let Ok(json) = std::fs::read_to_string(st.config_dir.join("auto-copy.json")) {
         st.load_auto_copy(&json);
     }
+    if let Ok(json) = std::fs::read_to_string(st.config_dir.join("clipboard-sync.json")) {
+        st.load_clip_sync(&json);
+    }
+}
+
+/// Saves the devices text copied here goes to.
+pub fn save_clip_sync(st: &AppState) {
+    let dir = &st.config_dir;
+    let _ = std::fs::create_dir_all(dir);
+    let tmp = dir.join("clipboard-sync.json.tmp");
+    if std::fs::write(&tmp, st.clip_sync_json()).is_ok() {
+        let _ = std::fs::rename(&tmp, dir.join("clipboard-sync.json"));
+    }
 }
 
 /// Saves the devices whose texts are copied as they arrive.
@@ -204,12 +217,19 @@ async fn saved_source(
 fn copy_to_clipboard(job: &ClipJob, folders: &[crate::savefolder::Picked]) -> bool {
     use std::io::Read;
     match job {
-        ClipJob::Text(text) => crate::platform::copy_any_text(text),
+        ClipJob::Text(text) => {
+            crate::clipsync::arrived(text);
+            crate::platform::copy_any_text(text)
+        }
         ClipJob::File(path) => match crate::savefolder::open_saved(path, folders).and_then(|mut file| {
             let mut bytes = Vec::new();
             file.read_to_end(&mut bytes).map(|_| bytes)
         }) {
-            Ok(bytes) => crate::platform::copy_any_text(&String::from_utf8_lossy(&bytes)),
+            Ok(bytes) => {
+                let text = String::from_utf8_lossy(&bytes);
+                crate::clipsync::arrived(&text);
+                crate::platform::copy_any_text(&text)
+            }
             Err(err) => {
                 tracing::warn!("could not read the text to copy at {}: {err}", path.display());
                 false
