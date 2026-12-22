@@ -1,54 +1,454 @@
 //! Settings, What's new, battery help, updates, the crash note and the log.
 
 use super::*;
+use crate::state::SettingsPage;
 
+/// What the search in Settings looks for, in lower case. Inside it, an entry that does not
+/// hold those words in its name or its line hides, and so does a card left with none.
+#[derive(Clone, PartialEq)]
+pub(super) struct SettingsFilter(pub String);
+
+/// Whether an entry named by `words` shows under the search in Settings, if any.
+fn matches_filter(words: &[&str]) -> bool {
+    match try_consume_context::<SettingsFilter>() {
+        Some(SettingsFilter(query)) if !query.is_empty() => {
+            words.iter().any(|w| w.to_lowercase().contains(&query))
+        }
+        _ => true,
+    }
+}
+
+/// A page's name in Settings.
+pub(super) fn page_title(page: SettingsPage, lang: UiLang) -> &'static str {
+    match page {
+        SettingsPage::Appearance => tr(lang, "settings_tab.appearance"),
+        SettingsPage::Notifications => tr(lang, "settings_tab.notifications"),
+        SettingsPage::Receive => tr(lang, "settings_tab.receive"),
+        SettingsPage::Send => tr(lang, "settings_tab.send"),
+        SettingsPage::Device => tr(lang, "settings_tab.this_device"),
+        SettingsPage::Updates => tr(lang, "settings_tab.updates"),
+        SettingsPage::Advanced => tr(lang, "settings_tab.advanced"),
+        SettingsPage::About => tr(lang, "settings_tab.about"),
+    }
+}
+
+fn page_icon(page: SettingsPage) -> Ic {
+    match page {
+        SettingsPage::Appearance => Ic::Palette,
+        SettingsPage::Notifications => Ic::Bell,
+        SettingsPage::Receive => Ic::Download,
+        SettingsPage::Send => Ic::Send,
+        SettingsPage::Device if cfg!(any(target_os = "android", target_os = "ios")) => Ic::Mobile,
+        SettingsPage::Device => Ic::Desktop,
+        SettingsPage::Updates => Ic::Update,
+        SettingsPage::Advanced => Ic::Tune,
+        SettingsPage::About => Ic::Info,
+    }
+}
+
+/// The line under a page's name in the list: what is on it.
+fn page_about(page: SettingsPage, lang: UiLang) -> &'static str {
+    match page {
+        SettingsPage::Appearance => tr(lang, "settings_tab.appearance_about"),
+        SettingsPage::Notifications if crate::background::AVAILABLE => {
+            tr(lang, "settings_tab.notifications_about_computer")
+        }
+        SettingsPage::Notifications => tr(lang, "settings_tab.notifications_about"),
+        SettingsPage::Receive => tr(lang, "settings_tab.receive_about"),
+        SettingsPage::Send => tr(lang, "settings_tab.send_about"),
+        SettingsPage::Device => tr(lang, "settings_tab.this_device_about"),
+        SettingsPage::Updates => tr(lang, "settings_tab.updates_about"),
+        SettingsPage::Advanced => tr(lang, "settings_tab.advanced_about"),
+        SettingsPage::About => "",
+    }
+}
+
+/// Whether an update waits for the person: found, coming down or ready to install.
+pub(super) fn update_waiting(view: Option<&crate::update::View>) -> bool {
+    use crate::update::View;
+    matches!(
+        view,
+        Some(View::Available(_) | View::Ready { .. } | View::Downloading { .. } | View::Paused { .. })
+    )
+}
+
+/// The pages this copy shows: Updates only where GlideSend updates itself (not from a store).
+fn shown_pages() -> Vec<SettingsPage> {
+    SettingsPage::ALL
+        .into_iter()
+        .filter(|p| *p != SettingsPage::Updates || crate::update::offered())
+        .collect()
+}
+
+/// Settings: a search field and the list of pages; a page opens on its own (beside the list in a
+/// wide window). While the search holds words, every page's matching entries show together.
 #[component]
 pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
-    // The field holds a typed name; the device's own name shows as its placeholder.
-    let (initial_alias, own_name) = {
+    let mut query = use_signal(String::new);
+    let (lang, open) = {
         let st = app_state.read();
-        let typed =
-            if st.self_info.alias != st.own_name { st.self_info.alias.clone() } else { String::new() };
-        (typed, st.own_name.clone())
+        (st.lang, st.settings_page)
     };
-    let initial_pin = app_state.read().receive_pin.clone().unwrap_or_default();
-    // Computers: keep running with the window closed, and start at login (background.rs).
-    let mut keep_running = use_signal(|| crate::background::keep_running(&app_state.peek().config_dir));
-    let mut start_at_login = use_signal(|| crate::background::start_at_login(&app_state.peek().config_dir));
-    let mut alias_draft = use_signal(move || initial_alias);
-    let mut pin_draft = use_signal(move || initial_pin);
+    let pages = shown_pages();
+    let shown = open.filter(|p| pages.contains(p)).unwrap_or(SettingsPage::Appearance);
+    let words = query.read().trim().to_lowercase();
+    let searching = !words.is_empty();
+    let open_now = open.is_some() && !searching;
 
+    rsx! {
+        div { class: "tab list-view settings", "data-open": if open_now { "1" } else { "0" },
+            div { class: "settings-nav",
+                div { class: "title-large settings-title", {tr(lang, "common.settings")} }
+                div { class: "settings-search",
+                    Icon { name: Ic::Search, size: 20 }
+                    input {
+                        r#type: "search",
+                        "data-settings-search": "1",
+                        placeholder: tr(lang, "settings_tab.search_settings"),
+                        "aria-label": tr(lang, "settings_tab.search_settings"),
+                        value: "{query}",
+                        oninput: move |ev| query.set(ev.value()),
+                    }
+                    if !query.read().is_empty() {
+                        button {
+                            class: "icon-btn settings-search-clear",
+                            title: tr(lang, "search.close_search"),
+                            "aria-label": tr(lang, "search.close_search"),
+                            "data-back": "1",
+                            onclick: move |_| query.set(String::new()),
+                            Icon { name: Ic::Close, size: 20 }
+                        }
+                    }
+                }
+                if !searching {
+                    nav { class: "card settings-pages",
+                        for page in pages.clone() {
+                            SettingsPageRow { key: "{page.as_str()}", app_state, page, current: page == shown }
+                        }
+                    }
+                }
+            }
+            if searching {
+                div { class: "settings-results", role: "region", "aria-label": tr(lang, "settings_tab.search_settings"),
+                    for page in pages {
+                        {
+                            let title = page_title(page, lang);
+                            // A page named by the words shows whole.
+                            let filter = if title.to_lowercase().contains(&words) { String::new() } else { words.clone() };
+                            rsx! {
+                                div { key: "{page.as_str()}-{filter}", class: "settings-group",
+                                    button { class: "settings-group-title",
+                                        onclick: move |_| {
+                                            query.set(String::new());
+                                            app_state.write().settings_page = Some(page);
+                                        },
+                                        Icon { name: page_icon(page), size: 18 }
+                                        span { "{title}" }
+                                    }
+                                    FilteredPage { app_state, page, filter }
+                                }
+                            }
+                        }
+                    }
+                    div { class: "settings-empty muted", role: "status", {tr(lang, "search.nothing_found")} }
+                }
+            } else {
+                div { class: "settings-page", key: "{shown.as_str()}", "data-page": shown.as_str(),
+                    div { class: "settings-page-head",
+                        button {
+                            class: "icon-btn settings-back",
+                            "data-back": if open_now { "1" } else { "" },
+                            title: tr(lang, "chat_view.back"),
+                            "aria-label": tr(lang, "chat_view.back"),
+                            onclick: move |_| app_state.write().settings_page = None,
+                            span { class: "flip-rtl", Icon { name: Ic::Back } }
+                        }
+                        div { class: "title-large", {page_title(shown, lang)} }
+                    }
+                    SettingsPageBody { app_state, page: shown }
+                }
+            }
+        }
+    }
+}
+
+/// One page in the list of Settings: its icon, name and what is on it.
+#[component]
+fn SettingsPageRow(mut app_state: Signal<AppState>, page: SettingsPage, current: bool) -> Element {
+    let (lang, waiting) = {
+        let st = app_state.read();
+        (st.lang, page == SettingsPage::Updates && update_waiting(st.update.as_ref()))
+    };
+    let about = match page {
+        SettingsPage::About => format!("GlideSend {APP_VERSION}"),
+        SettingsPage::Device => app_state.read().self_info.alias.clone(),
+        SettingsPage::Updates if waiting => tr(lang, "settings_tab.a_new_version_is_waiting").to_string(),
+        _ => page_about(page, lang).to_string(),
+    };
+    rsx! {
+        button {
+            class: if current { "settings-page-row current" } else { "settings-page-row" },
+            "data-settings-page": page.as_str(),
+            "aria-current": if current { "page" } else { "false" },
+            onclick: move |_| app_state.write().settings_page = Some(page),
+            span { class: "settings-page-icon",
+                Icon { name: page_icon(page), size: 22 }
+                if waiting {
+                    span { class: "update-dot" }
+                }
+            }
+            span { class: "settings-page-text",
+                span { class: "settings-page-name", {page_title(page, lang)} }
+                span { class: "body-small muted", "{about}" }
+            }
+            span { class: "settings-page-go flip-rtl", Icon { name: Ic::ChevronForward, size: 20 } }
+        }
+    }
+}
+
+/// A page under the search: only its entries that hold `filter` (all of them when it is empty).
+#[component]
+fn FilteredPage(app_state: Signal<AppState>, page: SettingsPage, filter: String) -> Element {
+    use_context_provider(|| SettingsFilter(filter.clone()));
+    rsx! {
+        SettingsPageBody { app_state, page }
+    }
+}
+
+#[component]
+fn SettingsPageBody(app_state: Signal<AppState>, page: SettingsPage) -> Element {
+    match page {
+        SettingsPage::Appearance => rsx! { AppearancePage { app_state } },
+        SettingsPage::Notifications => rsx! { NotificationsPage { app_state } },
+        SettingsPage::Receive => rsx! { ReceivePage { app_state } },
+        SettingsPage::Send => rsx! { SendPage { app_state } },
+        SettingsPage::Device => rsx! { DevicePage { app_state } },
+        SettingsPage::Updates => rsx! {
+            Searchable {
+                words: vec![
+                    tr(app_state.read().lang, "settings_tab.updates").to_string(),
+                    tr(app_state.read().lang, "updates.automatic").to_string(),
+                    tr(app_state.read().lang, "settings_tab.check_now").to_string(),
+                ],
+                UpdatePanel { app_state }
+            }
+        },
+        SettingsPage::Advanced => rsx! { AdvancedPage { app_state } },
+        SettingsPage::About => rsx! { AboutPage { app_state } },
+    }
+}
+
+/// Shows its children only when `words` match the search in Settings (see [`SettingsFilter`]).
+#[component]
+pub(super) fn Searchable(words: Vec<String>, children: Element) -> Element {
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    if !matches_filter(&words) {
+        return rsx! {};
+    }
+    rsx! {
+        div { class: "settings-hit", {children} }
+    }
+}
+
+#[component]
+fn AppearancePage(mut app_state: Signal<AppState>) -> Element {
     let st = app_state.read();
     let lang = st.lang;
     let lang_choice = st.lang_choice;
     let theme = st.theme;
     let accent = st.accent;
-    let checksum_on = st.is_checksum_enabled();
-    let parallel = st.tuning.parallel_files;
+    drop(st);
+    rsx! {
+        SettingsSection {
+            SettingsEntry { label: tr(lang, "settings_tab.brightness"),
+                select {
+                    class: "dropdown",
+                    value: theme.as_str(),
+                    onchange: move |ev| {
+                        if let Some(next) = UiTheme::parse(&ev.value()) {
+                            let mut s = app_state.write();
+                            s.theme = next;
+                            save_pref(&s.config_dir, "theme", next.as_str());
+                        }
+                    },
+                    option { value: "system", selected: theme == UiTheme::System, {tr(lang, "settings_tab.system")} }
+                    option { value: "light", selected: theme == UiTheme::Light, {tr(lang, "settings_tab.light")} }
+                    option { value: "dark", selected: theme == UiTheme::Dark, {tr(lang, "settings_tab.dark")} }
+                }
+            }
+            // The app's color, and the app icon's with it.
+            SettingsEntry {
+                label: tr(lang, "settings_tab.color"),
+                description: if cfg!(target_os = "android") {
+                    Some(tr(lang, "settings_tab.color_icon_note"))
+                } else if cfg!(target_os = "macos") {
+                    Some(tr(lang, "settings_tab.color_dock_note"))
+                } else {
+                    None
+                },
+                select {
+                    class: "dropdown",
+                    value: accent.as_str(),
+                    onchange: move |ev| {
+                        if let Some(next) = UiAccent::parse(&ev.value()) {
+                            let mut s = app_state.write();
+                            if s.accent != next {
+                                s.accent = next;
+                                save_pref(&s.config_dir, "accent", next.as_str());
+                                crate::platform::show_app_color(next);
+                            }
+                        }
+                    },
+                    for choice in UiAccent::ALL {
+                        option { value: choice.as_str(), selected: accent == choice, {accent_label(lang, choice)} }
+                    }
+                }
+            }
+            SettingsEntry { label: tr(lang, "settings_tab.language"),
+                select {
+                    class: "dropdown",
+                    value: lang_choice.as_str(),
+                    onchange: move |ev| {
+                        if let Some(next) = LangChoice::parse(&ev.value()) {
+                            let mut s = app_state.write();
+                            s.lang_choice = next;
+                            s.refresh_lang();
+                            save_pref(&s.config_dir, "lang", next.as_str());
+                        }
+                    },
+                    option { value: "system", selected: lang_choice == LangChoice::System, {tr(lang, "settings_tab.system")} }
+                    for locale in &crate::locale::LANGUAGES {
+                        option {
+                            key: "{locale.tag}",
+                            value: locale.tag,
+                            // Without it the list shows its first entry (System) each time Settings opens.
+                            selected: lang_choice.as_str() == locale.tag,
+                            {locale.name}
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn NotificationsPage(mut app_state: Signal<AppState>) -> Element {
+    // Computers: keep running with the window closed, and start at login (background.rs).
+    let mut keep_running = use_signal(|| crate::background::keep_running(&app_state.peek().config_dir));
+    let mut start_at_login = use_signal(|| crate::background::start_at_login(&app_state.peek().config_dir));
+    let st = app_state.read();
+    let lang = st.lang;
+    let notifications = st.notifications;
+    let note_style = st.note_style;
+    let note_popup = st.note_popup;
+    drop(st);
+    rsx! {
+        SettingsSection {
+            BooleanEntry {
+                label: tr(lang, "settings_tab.notifications"),
+                description: tr(lang, "settings_tab.while_glidesend_is_in_the_background"),
+                value: notifications,
+                on_change: move |v: bool| {
+                    let mut st = app_state.write();
+                    st.notifications = v;
+                    if !v {
+                        st.alerts.clear();
+                    }
+                    save_pref(&st.config_dir, "notifications", if v { "on" } else { "off" });
+                    drop(st);
+                    if v {
+                        crate::platform::prepare_notifications();
+                    }
+                },
+            }
+            if notifications {
+                SettingsEntry {
+                    label: tr(lang, "settings_tab.notification_style"),
+                    description: note_style_hint(note_style, lang),
+                    select {
+                        class: "dropdown",
+                        "data-note-style": "",
+                        value: note_style.as_str(),
+                        onchange: move |ev| {
+                            if let Some(next) = NoteStyle::parse(&ev.value()) {
+                                let mut s = app_state.write();
+                                s.note_style = next;
+                                save_pref(&s.config_dir, "note_style", next.as_str());
+                            }
+                        },
+                        for style in NoteStyle::ALL {
+                            option { value: style.as_str(), selected: style == note_style, {note_style_name(style, lang)} }
+                        }
+                    }
+                }
+                BooleanEntry {
+                    label: tr(lang, "settings_tab.pop_up_with_sound"),
+                    description: tr(lang, "settings_tab.off_they_go_quietly_to_the"),
+                    value: note_popup,
+                    on_change: move |v: bool| {
+                        let mut st = app_state.write();
+                        st.note_popup = v;
+                        save_pref(&st.config_dir, "note_popup", if v { "on" } else { "off" });
+                    },
+                }
+            }
+        }
+        if crate::background::AVAILABLE {
+            SettingsSection { title: tr(lang, "settings_tab.in_the_background"),
+                BooleanEntry {
+                    label: tr(lang, "settings_tab.keep_running_in_the_background"),
+                    description: tr(lang, "settings_tab.receives_with_the_window_closed"),
+                    value: keep_running(),
+                    on_change: move |v: bool| {
+                        let dir = app_state.peek().config_dir.clone();
+                        // Keep both switches on if the system refuses to remove the login entry.
+                        if !v && start_at_login() {
+                            if !crate::background::set_start_at_login(&dir, false) {
+                                app_state.write().status_banner =
+                                    Some(tr(lang, "settings_tab.could_not_change_start_at_login").to_string());
+                                return;
+                            }
+                            start_at_login.set(false);
+                        }
+                        crate::background::set_keep_running(&dir, v);
+                        keep_running.set(v);
+                    },
+                }
+                BooleanEntry {
+                    label: tr(lang, "settings_tab.start_when_you_log_in"),
+                    description: tr(lang, "settings_tab.opens_in_the_background_ready"),
+                    value: start_at_login(),
+                    on_change: move |v: bool| {
+                        let dir = app_state.peek().config_dir.clone();
+                        if crate::background::set_start_at_login(&dir, v) {
+                            start_at_login.set(v);
+                            if v {
+                                keep_running.set(true);
+                            }
+                        } else {
+                            app_state.write().status_banner =
+                                Some(tr(lang, "settings_tab.could_not_change_start_at_login").to_string());
+                        }
+                    },
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn ReceivePage(mut app_state: Signal<AppState>) -> Element {
+    let initial_pin = app_state.read().receive_pin.clone().unwrap_or_default();
+    let mut pin_draft = use_signal(move || initial_pin);
+    let st = app_state.read();
+    let lang = st.lang;
     let quick_save = st.quick_save;
     let any_trusted = !st.trusted.is_empty();
     let save_to_gallery = st.save_to_gallery;
     let sort_by_type = st.sort_by_type;
-    let smaller_photos = st.smaller_photos;
-    let shortcut_peer = st.shortcut_peer.clone().unwrap_or_default();
-    // The devices the send shortcut can send to: those here now and those met before.
-    let mut shortcut_devices: Vec<(String, String)> =
-        st.peers.keys().chain(st.contacts.keys()).map(|key| (key.clone(), st.alias_of(key))).collect();
-    shortcut_devices.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then(a.0.cmp(&b.0)));
-    shortcut_devices.dedup_by(|a, b| a.0 == b.0);
-    if !shortcut_peer.is_empty() && !shortcut_devices.iter().any(|(k, _)| *k == shortcut_peer) {
-        shortcut_devices.push((shortcut_peer.clone(), st.alias_of(&shortcut_peer)));
-    }
-    let keep_history = st.keep_history;
-    let notifications = st.notifications;
-    let note_style = st.note_style;
-    let note_popup = st.note_popup;
     let receive_link = st.receive_link;
-    let developer = st.developer;
-    let device_type = st.self_info.device_type;
-    let device_model_now = st.self_info.device_model.clone().unwrap_or_default();
-    let https = st.is_https();
-    let port = st.self_info.port;
+    let keep_history = st.keep_history;
     let dest = st.destination_dir.clone();
     let picked_folder = st.save_folder.is_some();
     drop(st);
@@ -59,267 +459,68 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
         .unwrap_or_else(|| dest.display().to_string());
     let dest_full = dest.display().to_string();
     let dest_label = if picked_folder { dest_name } else { tr(lang, "common.downloads").to_string() };
-
     rsx! {
-        div { class: "tab list-view settings",
-            div { class: "title-large center", {tr(lang, "common.settings")} }
-            div { style: "height: 30px;" }
-
-            if crate::update::offered() {
-                UpdatePanel { app_state }
-            }
-
-            SettingsSection { title: tr(lang, "settings_tab.general"),
-                SettingsEntry { label: tr(lang, "settings_tab.brightness"),
-                    select {
-                        class: "dropdown",
-                        value: theme.as_str(),
-                        onchange: move |ev| {
-                            if let Some(next) = UiTheme::parse(&ev.value()) {
-                                let mut s = app_state.write();
-                                s.theme = next;
-                                save_pref(&s.config_dir, "theme", next.as_str());
-                            }
-                        },
-                        option { value: "system", selected: theme == UiTheme::System, {tr(lang, "settings_tab.system")} }
-                        option { value: "light", selected: theme == UiTheme::Light, {tr(lang, "settings_tab.light")} }
-                        option { value: "dark", selected: theme == UiTheme::Dark, {tr(lang, "settings_tab.dark")} }
-                    }
-                }
-                // The app's color, and the app icon's with it.
-                SettingsEntry {
-                    label: tr(lang, "settings_tab.color"),
-                    description: if cfg!(target_os = "android") {
-                        Some(tr(lang, "settings_tab.color_icon_note"))
-                    } else if cfg!(target_os = "macos") {
-                        Some(tr(lang, "settings_tab.color_dock_note"))
-                    } else {
-                        None
-                    },
-                    select {
-                        class: "dropdown",
-                        value: accent.as_str(),
-                        onchange: move |ev| {
-                            if let Some(next) = UiAccent::parse(&ev.value()) {
-                                let mut s = app_state.write();
-                                if s.accent != next {
-                                    s.accent = next;
-                                    save_pref(&s.config_dir, "accent", next.as_str());
-                                    crate::platform::show_app_color(next);
-                                }
-                            }
-                        },
-                        for choice in UiAccent::ALL {
-                            option { value: choice.as_str(), selected: accent == choice, {accent_label(lang, choice)} }
-                        }
-                    }
-                }
-                SettingsEntry { label: tr(lang, "settings_tab.language"),
-                    select {
-                        class: "dropdown",
-                        value: lang_choice.as_str(),
-                        onchange: move |ev| {
-                            if let Some(next) = LangChoice::parse(&ev.value()) {
-                                let mut s = app_state.write();
-                                s.lang_choice = next;
-                                s.refresh_lang();
-                                save_pref(&s.config_dir, "lang", next.as_str());
-                            }
-                        },
-                        option { value: "system", selected: lang_choice == LangChoice::System, {tr(lang, "settings_tab.system")} }
-                        for locale in &crate::locale::LANGUAGES {
-                            option {
-                                key: "{locale.tag}",
-                                value: locale.tag,
-                                // Without it the list shows its first entry (System) each time Settings opens.
-                                selected: lang_choice.as_str() == locale.tag,
-                                {locale.name}
-                            }
-                        }
-                    }
-                }
-                BooleanEntry {
-                    label: tr(lang, "settings_tab.notifications"),
-                    description: tr(lang, "settings_tab.while_glidesend_is_in_the_background"),
-                    value: notifications,
-                    on_change: move |v: bool| {
-                        let mut st = app_state.write();
-                        st.notifications = v;
-                        if !v {
-                            st.alerts.clear();
-                        }
-                        save_pref(&st.config_dir, "notifications", if v { "on" } else { "off" });
-                        drop(st);
-                        if v {
-                            crate::platform::prepare_notifications();
+        SettingsSection {
+            SettingsEntry {
+                label: tr(lang, "common.quick_save"),
+                description: quick_save_hint(quick_save, any_trusted, lang),
+                select {
+                    class: "dropdown",
+                    value: quick_save.as_str(),
+                    onchange: move |ev| {
+                        if let Some(next) = QuickSave::parse(&ev.value()) {
+                            set_quick_save(app_state, next);
                         }
                     },
-                }
-                if notifications {
-                    SettingsEntry {
-                        label: tr(lang, "settings_tab.notification_style"),
-                        description: note_style_hint(note_style, lang),
-                        select {
-                            class: "dropdown",
-                            "data-note-style": "",
-                            value: note_style.as_str(),
-                            onchange: move |ev| {
-                                if let Some(next) = NoteStyle::parse(&ev.value()) {
-                                    let mut s = app_state.write();
-                                    s.note_style = next;
-                                    save_pref(&s.config_dir, "note_style", next.as_str());
-                                }
-                            },
-                            for style in NoteStyle::ALL {
-                                option { value: style.as_str(), selected: style == note_style, {note_style_name(style, lang)} }
-                            }
-                        }
-                    }
-                    BooleanEntry {
-                        label: tr(lang, "settings_tab.pop_up_with_sound"),
-                        description: tr(lang, "settings_tab.off_they_go_quietly_to_the"),
-                        value: note_popup,
-                        on_change: move |v: bool| {
-                            let mut st = app_state.write();
-                            st.note_popup = v;
-                            save_pref(&st.config_dir, "note_popup", if v { "on" } else { "off" });
-                        },
-                    }
-                }
-                if crate::background::AVAILABLE {
-                    BooleanEntry {
-                        label: tr(lang, "settings_tab.keep_running_in_the_background"),
-                        description: tr(lang, "settings_tab.receives_with_the_window_closed"),
-                        value: keep_running(),
-                        on_change: move |v: bool| {
-                            let dir = app_state.peek().config_dir.clone();
-                            // Keep both switches on if the system refuses to remove the login entry.
-                            if !v && start_at_login() {
-                                if !crate::background::set_start_at_login(&dir, false) {
-                                    app_state.write().status_banner =
-                                        Some(tr(lang, "settings_tab.could_not_change_start_at_login").to_string());
-                                    return;
-                                }
-                                start_at_login.set(false);
-                            }
-                            crate::background::set_keep_running(&dir, v);
-                            keep_running.set(v);
-                        },
-                    }
-                    BooleanEntry {
-                        label: tr(lang, "settings_tab.start_when_you_log_in"),
-                        description: tr(lang, "settings_tab.opens_in_the_background_ready"),
-                        value: start_at_login(),
-                        on_change: move |v: bool| {
-                            let dir = app_state.peek().config_dir.clone();
-                            if crate::background::set_start_at_login(&dir, v) {
-                                start_at_login.set(v);
-                                if v {
-                                    keep_running.set(true);
-                                }
-                            } else {
-                                app_state.write().status_banner =
-                                    Some(tr(lang, "settings_tab.could_not_change_start_at_login").to_string());
-                            }
-                        },
-                    }
+                    option { value: "off", selected: quick_save == QuickSave::Off, {tr(lang, "settings_tab.off")} }
+                    option { value: "favorites", selected: quick_save == QuickSave::Favorites, {tr(lang, "common.favorites")} }
+                    option { value: "on", selected: quick_save == QuickSave::On, {tr(lang, "settings_tab.on")} }
                 }
             }
-
-            SettingsSection { title: tr(lang, "settings_tab.receive"),
-                SettingsEntry {
-                    label: tr(lang, "common.quick_save"),
-                    description: quick_save_hint(quick_save, any_trusted, lang),
-                    select {
-                        class: "dropdown",
-                        value: quick_save.as_str(),
-                        onchange: move |ev| {
-                            if let Some(next) = QuickSave::parse(&ev.value()) {
-                                set_quick_save(app_state, next);
-                            }
-                        },
-                        option { value: "off", selected: quick_save == QuickSave::Off, {tr(lang, "settings_tab.off")} }
-                        option { value: "favorites", selected: quick_save == QuickSave::Favorites, {tr(lang, "common.favorites")} }
-                        option { value: "on", selected: quick_save == QuickSave::On, {tr(lang, "settings_tab.on")} }
-                    }
-                }
-                if CAN_SAVE_TO_GALLERY {
-                    BooleanEntry {
-                        label: tr(lang, "settings_tab.save_media_to_gallery"),
-                        description: picked_folder.then(|| tr(lang, "settings_tab.photos_and_videos_stay_in_the")),
-                        disabled: picked_folder,
-                        value: save_to_gallery && !picked_folder,
-                        on_change: move |v: bool| {
-                            let dir = {
-                                let mut s = app_state.write();
-                                s.save_to_gallery = v;
-                                s.config_dir.clone()
-                            };
-                            save_pref(&dir, "save_to_gallery", if v { "on" } else { "off" });
-                        },
-                    }
-                }
-                if crate::platform::CAN_SORT_BY_TYPE {
-                    BooleanEntry {
-                        label: tr(lang, "settings_tab.sort_received_files_by_type"),
-                        description: if picked_folder {
-                            tr(lang, "settings_tab.files_stay_in_the_folder_you_picked")
-                        } else {
-                            tr(lang, "settings_tab.photos_videos_music_and_documents_go")
-                        },
-                        disabled: picked_folder,
-                        value: sort_by_type && !picked_folder,
-                        on_change: move |v: bool| {
-                            let dir = {
-                                let mut s = app_state.write();
-                                s.sort_by_type = v;
-                                s.config_dir.clone()
-                            };
-                            save_pref(&dir, "sort_by_type", if v { "on" } else { "off" });
-                        },
-                    }
-                }
-                BooleanEntry {
-                    label: tr(lang, "common.receive_via_link"),
-                    value: receive_link,
-                    on_change: move |v: bool| set_receive_link(app_state, v),
-                }
-                BooleanEntry {
-                    label: tr(lang, "settings_tab.save_to_history"),
-                    value: keep_history,
-                    on_change: move |v: bool| {
-                        let mut st = app_state.write();
-                        st.keep_history = v;
-                        save_pref(&st.config_dir, "keep_history", if v { "on" } else { "off" });
-                        save_history(&st);
-                        crate::drafts::set_keep(v);
+            SettingsEntry {
+                label: "PIN",
+                description: tr(lang, "settings_tab.empty_no_pin"),
+                input {
+                    class: "filled-field center",
+                    r#type: "password",
+                    initial_value: "{pin_draft}",
+                    oninput: move |ev| pin_draft.set(ev.value()),
+                    onchange: move |_| {
+                        let val = pin_draft.read().trim().to_string();
+                        let opt = if val.is_empty() { None } else { Some(val) };
+                        let srv = {
+                            let mut s = app_state.write();
+                            s.receive_pin = opt.clone();
+                            save_pref(&s.config_dir, "receive_pin", opt.as_deref().unwrap_or(""));
+                            s.server_handle.clone()
+                        };
+                        if let Some(server) = srv {
+                            crate::actions::spawn_detached(async move {
+                                server.update_pin(opt).await;
+                            });
+                        }
                     },
                 }
-                SettingsEntry {
-                    label: "PIN",
-                    description: tr(lang, "settings_tab.empty_no_pin"),
-                    input {
-                        class: "filled-field center",
-                        r#type: "password",
-                        initial_value: "{pin_draft}",
-                        oninput: move |ev| pin_draft.set(ev.value()),
-                        onchange: move |_| {
-                            let val = pin_draft.read().trim().to_string();
-                            let opt = if val.is_empty() { None } else { Some(val) };
-                            let srv = {
-                                let mut s = app_state.write();
-                                s.receive_pin = opt.clone();
-                                save_pref(&s.config_dir, "receive_pin", opt.as_deref().unwrap_or(""));
-                                s.server_handle.clone()
-                            };
-                            if let Some(server) = srv {
-                                crate::actions::spawn_detached(async move {
-                                    server.update_pin(opt).await;
-                                });
-                            }
-                        },
-                    }
-                }
+            }
+            BooleanEntry {
+                label: tr(lang, "common.receive_via_link"),
+                value: receive_link,
+                on_change: move |v: bool| set_receive_link(app_state, v),
+            }
+            BooleanEntry {
+                label: tr(lang, "settings_tab.save_to_history"),
+                value: keep_history,
+                on_change: move |v: bool| {
+                    let mut st = app_state.write();
+                    st.keep_history = v;
+                    save_pref(&st.config_dir, "keep_history", if v { "on" } else { "off" });
+                    save_history(&st);
+                    crate::drafts::set_keep(v);
+                },
+            }
+        }
+        SettingsSection { title: tr(lang, "settings_tab.where_files_go"),
+            Searchable { words: vec![tr(lang, "settings_tab.save_to").to_string(), dest_full.clone()],
                 div { class: "settings-entry",
                     div { class: "settings-entry-text",
                         div { {tr(lang, "settings_tab.save_to")} }
@@ -347,15 +548,74 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                     }
                 }
             }
+            if CAN_SAVE_TO_GALLERY {
+                BooleanEntry {
+                    label: tr(lang, "settings_tab.save_media_to_gallery"),
+                    description: picked_folder.then(|| tr(lang, "settings_tab.photos_and_videos_stay_in_the")),
+                    disabled: picked_folder,
+                    value: save_to_gallery && !picked_folder,
+                    on_change: move |v: bool| {
+                        let dir = {
+                            let mut s = app_state.write();
+                            s.save_to_gallery = v;
+                            s.config_dir.clone()
+                        };
+                        save_pref(&dir, "save_to_gallery", if v { "on" } else { "off" });
+                    },
+                }
+            }
+            if crate::platform::CAN_SORT_BY_TYPE {
+                BooleanEntry {
+                    label: tr(lang, "settings_tab.sort_received_files_by_type"),
+                    description: if picked_folder {
+                        tr(lang, "settings_tab.files_stay_in_the_folder_you_picked")
+                    } else {
+                        tr(lang, "settings_tab.photos_videos_music_and_documents_go")
+                    },
+                    disabled: picked_folder,
+                    value: sort_by_type && !picked_folder,
+                    on_change: move |v: bool| {
+                        let dir = {
+                            let mut s = app_state.write();
+                            s.sort_by_type = v;
+                            s.config_dir.clone()
+                        };
+                        save_pref(&dir, "sort_by_type", if v { "on" } else { "off" });
+                    },
+                }
+            }
+        }
+    }
+}
 
-            SettingsSection { title: tr(lang, "settings_tab.send"),
-                if crate::shortcut::available() {
-                    // As a SettingsEntry, with the key in its description.
+#[component]
+fn SendPage(mut app_state: Signal<AppState>) -> Element {
+    let st = app_state.read();
+    let lang = st.lang;
+    let checksum_on = st.is_checksum_enabled();
+    let parallel = st.tuning.parallel_files;
+    let smaller_photos = st.smaller_photos;
+    let shortcut_peer = st.shortcut_peer.clone().unwrap_or_default();
+    // The devices the send shortcut can send to: those here now and those met before.
+    let mut shortcut_devices: Vec<(String, String)> =
+        st.peers.keys().chain(st.contacts.keys()).map(|key| (key.clone(), st.alias_of(key))).collect();
+    shortcut_devices.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then(a.0.cmp(&b.0)));
+    shortcut_devices.dedup_by(|a, b| a.0 == b.0);
+    if !shortcut_peer.is_empty() && !shortcut_devices.iter().any(|(k, _)| *k == shortcut_peer) {
+        shortcut_devices.push((shortcut_peer.clone(), st.alias_of(&shortcut_peer)));
+    }
+    drop(st);
+    let shortcut_about =
+        lang.format("settings_tab.send_shortcut_about", &[("key", crate::shortcut::label().to_string())]);
+    rsx! {
+        SettingsSection {
+            if crate::shortcut::available() {
+                Searchable { words: vec![tr(lang, "settings_tab.send_shortcut").to_string(), shortcut_about.clone()],
                     div { class: "settings-entry",
                         div { class: "settings-entry-text",
                             div { {tr(lang, "settings_tab.send_shortcut")} }
                             div { class: "body-small muted",
-                                {lang.format("settings_tab.send_shortcut_about", &[("key", crate::shortcut::label().to_string())])}
+                                "{shortcut_about}"
                             }
                         }
                         div { class: "settings-entry-control",
@@ -376,189 +636,225 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                         }
                     }
                 }
-                BooleanEntry {
-                    label: tr(lang, "settings_tab.smaller_photos"),
-                    description: tr(lang, "settings_tab.smaller_photos_about"),
-                    value: smaller_photos,
-                    on_change: move |v: bool| {
-                        let dir = {
-                            let mut s = app_state.write();
-                            s.smaller_photos = v;
-                            s.config_dir.clone()
-                        };
-                        save_pref(&dir, "smaller_photos", if v { "on" } else { "off" });
-                    },
-                }
-                BooleanEntry {
-                    label: tr(lang, "settings_tab.create_checksums"),
-                    value: checksum_on,
-                    on_change: move |v: bool| {
-                        let mut st = app_state.write();
-                        st.tuning.checksum_mode = if v { ChecksumMode::VerifyIntegrity } else { ChecksumMode::Disabled };
-                        save_pref(&st.config_dir, "checksums", if v { "on" } else { "off" });
-                    },
-                }
-                SettingsEntry {
-                    label: tr(lang, "settings_tab.parallel_uploads"),
-                    description: tr(lang, "settings_tab.how_many_files_go_out_at"),
-                    select {
-                        class: "dropdown",
-                        value: "{parallel}",
-                        onchange: move |ev| {
-                            if let Ok(n) = ev.value().parse::<usize>() {
-                                let mut st = app_state.write();
-                                st.tuning.parallel_files = n.clamp(1, 6);
-                                save_pref(&st.config_dir, "parallel_uploads", &st.tuning.parallel_files.to_string());
-                            }
-                        },
-                        for n in [1usize, 2, 4, 6] {
-                            option { value: "{n}", selected: n == parallel, "{n}" }
-                        }
-                    }
-                }
             }
-
-            SettingsSection { title: tr(lang, "settings_tab.network"),
-                SettingsEntry { label: tr(lang, "settings_tab.alias"),
-                    // Empty goes back to the device's own name, shown as the placeholder.
-                    input {
-                        class: "filled-field center",
-                        initial_value: "{alias_draft}",
-                        placeholder: "{own_name}",
-                        maxlength: "64",
-                        oninput: move |ev| alias_draft.set(ev.value()),
-                        onchange: move |_| crate::actions::set_alias(app_state, &alias_draft.read()),
-                    }
-                }
-                SettingsEntry { label: tr(lang, "settings_tab.device_type"),
-                    select {
-                        class: "dropdown",
-                        onchange: move |ev| {
-                            if let Some(next) = crate::parse_device_type(&ev.value()) {
-                                set_device(app_state, Some(next), None);
-                            }
-                        },
-                        for (value, kind, key) in [
-                            ("mobile", DeviceType::Mobile, "device_info_dialog.mobile"),
-                            ("desktop", DeviceType::Desktop, "device_info_dialog.desktop"),
-                            ("web", DeviceType::Web, "device_info_dialog.web"),
-                            ("headless", DeviceType::Headless, "device_info_dialog.headless"),
-                            ("server", DeviceType::Server, "device_info_dialog.server"),
-                        ] {
-                            option { key: "{value}", value, selected: device_type == Some(kind), {tr(lang, key)} }
-                        }
-                    }
-                }
-                SettingsEntry { label: tr(lang, "settings_tab.device_model"),
-                    input {
-                        class: "filled-field center",
-                        initial_value: "{device_model_now}",
-                        onchange: move |ev| set_device(app_state, None, Some(ev.value())),
-                    }
-                }
-                SettingsEntry { label: tr(lang, "settings_tab.port"),
-                    div { class: "value-box", "{port}" }
-                }
-                BooleanEntry { label: tr(lang, "settings_tab.encryption"), value: https, disabled: true, on_change: move |_| {} }
+            BooleanEntry {
+                label: tr(lang, "settings_tab.smaller_photos"),
+                description: tr(lang, "settings_tab.smaller_photos_about"),
+                value: smaller_photos,
+                on_change: move |v: bool| {
+                    let dir = {
+                        let mut s = app_state.write();
+                        s.smaller_photos = v;
+                        s.config_dir.clone()
+                    };
+                    save_pref(&dir, "smaller_photos", if v { "on" } else { "off" });
+                },
             }
-
-            SettingsSection { title: tr(lang, "settings_tab.advanced"),
-                SettingsEntry {
-                    label: tr(lang, "common.log"),
-                    description: tr(lang, "settings_tab.everything_glidesend_did_to_find_what"),
-                    button {
-                        class: "text-btn",
-                        "data-diag": "1",
-                        onclick: move |_| app_state.write().diag_open = true,
-                        {tr(lang, "settings_tab.show")}
-                    }
-                }
-                BooleanEntry {
-                    label: tr(lang, "settings_tab.developer_options"),
-                    description: tr(lang, "settings_tab.extra_logs_for_tracking_down_a"),
-                    value: developer,
-                    on_change: move |on: bool| {
-                        let mut st = app_state.write();
-                        st.developer = on;
-                        save_pref(&st.config_dir, "developer", if on { "on" } else { "off" });
-                        // Off, every extra log stops; on again, the ones chosen before come back.
-                        let chosen = crate::platform::load_pref(&st.config_dir, "extra_logs").unwrap_or_default();
-                        crate::diag::set_extras(&if on { crate::diag::parse_extras(&chosen) } else { Vec::new() });
-                        tracing::info!("developer options {}", if on { "on" } else { "off" });
-                    },
-                }
-                if developer {
-                    for (extra, label, note) in [
-                        (crate::diag::Extra::Battery, "settings_tab.battery_use", "settings_tab.time_on_and_off_screen_cpu"),
-                        (crate::diag::Extra::Transfers, "settings_tab.sending_and_receiving", "settings_tab.every_request_answer_and_file_with"),
-                        (crate::diag::Extra::Devices, "settings_tab.finding_devices", "settings_tab.every_announcement_scan_and_check_with"),
-                    ] {
-                        BooleanEntry {
-                            key: "{extra.as_str()}",
-                            label: tr(lang, label),
-                            description: tr(lang, note),
-                            value: crate::diag::extra_on(extra),
-                            on_change: move |on: bool| {
-                                let st = app_state.write();
-                                let mut chosen: Vec<_> = crate::diag::Extra::ALL
-                                    .into_iter()
-                                    .filter(|e| *e != extra && crate::diag::extra_on(*e))
-                                    .collect();
-                                if on {
-                                    chosen.push(extra);
-                                }
-                                crate::diag::set_extras(&chosen);
-                                save_pref(&st.config_dir, "extra_logs", &crate::diag::extras_text());
-                                tracing::info!("extra log {}: {}", extra.as_str(), if on { "on" } else { "off" });
-                            },
-                        }
-                    }
-                    if crate::diag::extra_on(crate::diag::Extra::Battery) {
-                        SettingsEntry { label: tr(lang, "common.battery_log"),
-                            button {
-                                class: "text-btn",
-                                "data-battery": "1",
-                                onclick: move |_| app_state.write().battery_open = true,
-                                {tr(lang, "settings_tab.show")}
-                            }
-                        }
-                    }
-                }
+            BooleanEntry {
+                label: tr(lang, "settings_tab.create_checksums"),
+                value: checksum_on,
+                on_change: move |v: bool| {
+                    let mut st = app_state.write();
+                    st.tuning.checksum_mode = if v { ChecksumMode::VerifyIntegrity } else { ChecksumMode::Disabled };
+                    save_pref(&st.config_dir, "checksums", if v { "on" } else { "off" });
+                },
             }
-
-            SettingsSection { title: tr(lang, "settings_tab.other"),
-                SettingsEntry { label: tr(lang, "common.whats_new"),
-                    button {
-                        class: "text-btn",
-                        "data-whats-new": "1",
-                        onclick: move |_| app_state.write().whats_new = Some(crate::whatsnew::history()),
-                        {tr(lang, "settings_tab.show")}
-                    }
-                }
-                SettingsEntry { label: tr(lang, "settings_tab.walkthrough"),
-                    button {
-                        class: "text-btn",
-                        onclick: move |_| {
+            SettingsEntry {
+                label: tr(lang, "settings_tab.parallel_uploads"),
+                description: tr(lang, "settings_tab.how_many_files_go_out_at"),
+                select {
+                    class: "dropdown",
+                    value: "{parallel}",
+                    onchange: move |ev| {
+                        if let Ok(n) = ev.value().parse::<usize>() {
                             let mut st = app_state.write();
-                            st.tab = ActiveTab::Devices;
-                            st.open_chat = None;
-                            st.tour = Some(0);
-                        },
-                        {tr(lang, "settings_tab.show")}
+                            st.tuning.parallel_files = n.clamp(1, 6);
+                            save_pref(&st.config_dir, "parallel_uploads", &st.tuning.parallel_files.to_string());
+                        }
+                    },
+                    for n in [1usize, 2, 4, 6] {
+                        option { value: "{n}", selected: n == parallel, "{n}" }
                     }
                 }
-                AboutEntry { app_state }
             }
         }
     }
 }
 
 #[component]
-pub(super) fn SettingsSection(title: &'static str, children: Element) -> Element {
+fn DevicePage(mut app_state: Signal<AppState>) -> Element {
+    // The field holds a typed name; the device's own name shows as its placeholder.
+    let (initial_alias, own_name) = {
+        let st = app_state.read();
+        let typed =
+            if st.self_info.alias != st.own_name { st.self_info.alias.clone() } else { String::new() };
+        (typed, st.own_name.clone())
+    };
+    let mut alias_draft = use_signal(move || initial_alias);
+    let st = app_state.read();
+    let lang = st.lang;
+    let device_type = st.self_info.device_type;
+    let device_model_now = st.self_info.device_model.clone().unwrap_or_default();
+    let https = st.is_https();
+    let port = st.self_info.port;
+    drop(st);
+    rsx! {
+        SettingsSection {
+            SettingsEntry { label: tr(lang, "settings_tab.alias"),
+                // Empty goes back to the device's own name, shown as the placeholder.
+                input {
+                    class: "filled-field center",
+                    initial_value: "{alias_draft}",
+                    placeholder: "{own_name}",
+                    maxlength: "64",
+                    oninput: move |ev| alias_draft.set(ev.value()),
+                    onchange: move |_| crate::actions::set_alias(app_state, &alias_draft.read()),
+                }
+            }
+            SettingsEntry { label: tr(lang, "settings_tab.device_type"),
+                select {
+                    class: "dropdown",
+                    onchange: move |ev| {
+                        if let Some(next) = crate::parse_device_type(&ev.value()) {
+                            set_device(app_state, Some(next), None);
+                        }
+                    },
+                    for (value, kind, key) in [
+                        ("mobile", DeviceType::Mobile, "device_info_dialog.mobile"),
+                        ("desktop", DeviceType::Desktop, "device_info_dialog.desktop"),
+                        ("web", DeviceType::Web, "device_info_dialog.web"),
+                        ("headless", DeviceType::Headless, "device_info_dialog.headless"),
+                        ("server", DeviceType::Server, "device_info_dialog.server"),
+                    ] {
+                        option { key: "{value}", value, selected: device_type == Some(kind), {tr(lang, key)} }
+                    }
+                }
+            }
+            SettingsEntry { label: tr(lang, "settings_tab.device_model"),
+                input {
+                    class: "filled-field center",
+                    initial_value: "{device_model_now}",
+                    onchange: move |ev| set_device(app_state, None, Some(ev.value())),
+                }
+            }
+            SettingsEntry { label: tr(lang, "settings_tab.port"),
+                div { class: "value-box", "{port}" }
+            }
+            BooleanEntry { label: tr(lang, "settings_tab.encryption"), value: https, disabled: true, on_change: move |_| {} }
+        }
+    }
+}
+
+#[component]
+fn AdvancedPage(mut app_state: Signal<AppState>) -> Element {
+    let st = app_state.read();
+    let lang = st.lang;
+    let developer = st.developer;
+    drop(st);
+    rsx! {
+        SettingsSection {
+            SettingsEntry {
+                label: tr(lang, "common.log"),
+                description: tr(lang, "settings_tab.everything_glidesend_did_to_find_what"),
+                button {
+                    class: "text-btn",
+                    "data-diag": "1",
+                    onclick: move |_| app_state.write().diag_open = true,
+                    {tr(lang, "settings_tab.show")}
+                }
+            }
+            BooleanEntry {
+                label: tr(lang, "settings_tab.developer_options"),
+                description: tr(lang, "settings_tab.extra_logs_for_tracking_down_a"),
+                value: developer,
+                on_change: move |on: bool| {
+                    let mut st = app_state.write();
+                    st.developer = on;
+                    save_pref(&st.config_dir, "developer", if on { "on" } else { "off" });
+                    // Off, every extra log stops; on again, the ones chosen before come back.
+                    let chosen = crate::platform::load_pref(&st.config_dir, "extra_logs").unwrap_or_default();
+                    crate::diag::set_extras(&if on { crate::diag::parse_extras(&chosen) } else { Vec::new() });
+                    tracing::info!("developer options {}", if on { "on" } else { "off" });
+                },
+            }
+            if developer {
+                for (extra, label, note) in [
+                    (crate::diag::Extra::Battery, "settings_tab.battery_use", "settings_tab.time_on_and_off_screen_cpu"),
+                    (crate::diag::Extra::Transfers, "settings_tab.sending_and_receiving", "settings_tab.every_request_answer_and_file_with"),
+                    (crate::diag::Extra::Devices, "settings_tab.finding_devices", "settings_tab.every_announcement_scan_and_check_with"),
+                ] {
+                    BooleanEntry {
+                        key: "{extra.as_str()}",
+                        label: tr(lang, label),
+                        description: tr(lang, note),
+                        value: crate::diag::extra_on(extra),
+                        on_change: move |on: bool| {
+                            let st = app_state.write();
+                            let mut chosen: Vec<_> = crate::diag::Extra::ALL
+                                .into_iter()
+                                .filter(|e| *e != extra && crate::diag::extra_on(*e))
+                                .collect();
+                            if on {
+                                chosen.push(extra);
+                            }
+                            crate::diag::set_extras(&chosen);
+                            save_pref(&st.config_dir, "extra_logs", &crate::diag::extras_text());
+                            tracing::info!("extra log {}: {}", extra.as_str(), if on { "on" } else { "off" });
+                        },
+                    }
+                }
+                if crate::diag::extra_on(crate::diag::Extra::Battery) {
+                    SettingsEntry { label: tr(lang, "common.battery_log"),
+                        button {
+                            class: "text-btn",
+                            "data-battery": "1",
+                            onclick: move |_| app_state.write().battery_open = true,
+                            {tr(lang, "settings_tab.show")}
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn AboutPage(mut app_state: Signal<AppState>) -> Element {
+    let lang = app_state.read().lang;
+    rsx! {
+        SettingsSection {
+            AboutEntry { app_state }
+            SettingsEntry { label: tr(lang, "common.whats_new"),
+                button {
+                    class: "text-btn",
+                    "data-whats-new": "1",
+                    onclick: move |_| app_state.write().whats_new = Some(crate::whatsnew::history()),
+                    {tr(lang, "settings_tab.show")}
+                }
+            }
+            SettingsEntry { label: tr(lang, "settings_tab.walkthrough"),
+                button {
+                    class: "text-btn",
+                    onclick: move |_| {
+                        let mut st = app_state.write();
+                        st.tab = ActiveTab::Devices;
+                        st.open_chat = None;
+                        st.tour = Some(0);
+                    },
+                    {tr(lang, "settings_tab.show")}
+                }
+            }
+        }
+    }
+}
+
+#[component]
+pub(super) fn SettingsSection(#[props(default)] title: Option<&'static str>, children: Element) -> Element {
     rsx! {
         div { class: "card settings-section",
-            div { class: "title-medium", "{title}" }
-            div { style: "height: 10px;" }
+            if let Some(title) = title {
+                div { class: "title-medium settings-section-title", "{title}" }
+            }
             {children}
         }
     }
@@ -579,6 +875,9 @@ pub(super) fn accent_label(lang: UiLang, accent: UiAccent) -> &'static str {
 pub(super) fn AboutEntry(mut app_state: Signal<AppState>) -> Element {
     let lang = app_state.read().lang;
     let mut press = use_signal(|| 0u64);
+    if !matches_filter(&[tr(lang, "settings_tab.about"), "GlideSend", APP_VERSION]) {
+        return rsx! {};
+    }
     rsx! {
         div {
             class: "settings-entry about-entry",
@@ -622,6 +921,9 @@ pub(super) fn SettingsEntry(
     description: Option<&'static str>,
     children: Element,
 ) -> Element {
+    if !matches_filter(&[label, description.unwrap_or_default()]) {
+        return rsx! {};
+    }
     rsx! {
         div { class: "settings-entry",
             div { class: "settings-entry-text",

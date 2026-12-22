@@ -1002,7 +1002,8 @@ pub(super) fn BubbleView(
         TransferStatus::Cancelled => b.moved > 0 && b.sending,
         _ => false,
     };
-    let show_bar = !is_text && (running || b.status == TransferStatus::Done || stopped);
+    // A finished transfer needs no full bar: its files carry their checks, the line its size.
+    let show_bar = !is_text && (running || stopped);
     let summary_line = match b.status {
         _ if stopped => Some(format!("{pct:.0}% · {} / {}", format_size(b.moved), format_size(b.total))),
         TransferStatus::Running => {
