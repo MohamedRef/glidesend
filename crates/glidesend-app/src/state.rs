@@ -771,6 +771,9 @@ pub struct AppState {
     /// Computers: received photos, videos, music and documents go to the system folder for
     /// their type (`platform::sort_by_type`).
     pub sort_by_type: bool,
+    /// Computers: the device the send shortcut sends what was copied to ([`crate::shortcut`]);
+    /// `None` while it is off.
+    pub shortcut_peer: Option<String>,
     /// Whether finished transfers are kept between runs (LocalSend's "Save to history").
     pub keep_history: bool,
     /// "Receive via link": browsers on the network can send files from a page.
@@ -931,6 +934,7 @@ impl AppState {
             send_mode: SendMode::Single,
             save_to_gallery: true,
             sort_by_type: false,
+            shortcut_peer: None,
             keep_history: true,
             receive_link: false,
             notifications: true,

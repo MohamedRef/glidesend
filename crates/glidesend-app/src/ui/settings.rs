@@ -29,6 +29,15 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
     let any_trusted = !st.trusted.is_empty();
     let save_to_gallery = st.save_to_gallery;
     let sort_by_type = st.sort_by_type;
+    let shortcut_peer = st.shortcut_peer.clone().unwrap_or_default();
+    // The devices the send shortcut can send to: those here now and those met before.
+    let mut shortcut_devices: Vec<(String, String)> =
+        st.peers.keys().chain(st.contacts.keys()).map(|key| (key.clone(), st.alias_of(key))).collect();
+    shortcut_devices.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then(a.0.cmp(&b.0)));
+    shortcut_devices.dedup_by(|a, b| a.0 == b.0);
+    if !shortcut_peer.is_empty() && !shortcut_devices.iter().any(|(k, _)| *k == shortcut_peer) {
+        shortcut_devices.push((shortcut_peer.clone(), st.alias_of(&shortcut_peer)));
+    }
     let keep_history = st.keep_history;
     let notifications = st.notifications;
     let note_style = st.note_style;
@@ -339,6 +348,33 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
             }
 
             SettingsSection { title: tr(lang, "settings_tab.send"),
+                if crate::shortcut::available() {
+                    // As a SettingsEntry, with the key in its description.
+                    div { class: "settings-entry",
+                        div { class: "settings-entry-text",
+                            div { {tr(lang, "settings_tab.send_shortcut")} }
+                            div { class: "body-small muted",
+                                {lang.format("settings_tab.send_shortcut_about", &[("key", crate::shortcut::label().to_string())])}
+                            }
+                        }
+                        div { class: "settings-entry-control",
+                        select {
+                            class: "dropdown",
+                            value: "{shortcut_peer}",
+                            onchange: move |ev| {
+                                let picked = ev.value();
+                                let mut st = app_state.write();
+                                st.shortcut_peer = (!picked.is_empty()).then(|| picked.clone());
+                                save_pref(&st.config_dir, "shortcut_peer", &picked);
+                            },
+                            option { value: "", selected: shortcut_peer.is_empty(), {tr(lang, "settings_tab.off")} }
+                            for (key , alias) in shortcut_devices {
+                                option { value: "{key}", selected: key == shortcut_peer, "{alias}" }
+                            }
+                        }
+                        }
+                    }
+                }
                 BooleanEntry {
                     label: tr(lang, "settings_tab.create_checksums"),
                     value: checksum_on,
