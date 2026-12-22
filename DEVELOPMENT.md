@@ -176,7 +176,7 @@ mimalloc (inside the noise).
 cargo test --locked --workspace -- --test-threads=1
 cargo clippy -p glidesend-core -p glidesend-cli -p glidesend-app --all-targets -- -D warnings
 cargo fmt --all -- --check
-./scripts/interop_test.sh        # Linux; on macOS, adapt `script -q -f -c` to BSD `script -q /dev/null cmd`
+./scripts/interop_test.sh        # official LocalSend CLI <-> GlideSend, both ways (CI job localsend-interop); Linux
 python3 scripts/bench/make_data.py && python3 scripts/bench/bench.py <glidesend-cli> <localsend-cli> <label> big,small ss-ss,ls-ls 3
 ```
 `bench.py` and `setup_wifi_sim.sh` are **Linux-only** (they use `/proc`, GNU `script` and network

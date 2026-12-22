@@ -162,6 +162,32 @@ jobs:
       - name: Test the Rust workspace including short video previews
         run: cargo test --locked --workspace --target $env:DX_TARGET --no-fail-fast -- --include-ignored --test-threads=1
 
+  # GlideSend and the official LocalSend, both ways: LocalSend's own command-line app (built from
+  # its source at a pinned release) sends files and a text to GlideSend's CLI, and takes files
+  # from it. Raise LOCALSEND_REF when LocalSend releases; a failure means GlideSend no longer
+  # talks to LocalSend as it did.
+  localsend-interop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LOCALSEND_REF: v1.19.1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: localsend/localsend
+          ref: ${{ env.LOCALSEND_REF }}
+          path: localsend
+          persist-credentials: false
+      - name: Build LocalSend's command-line app
+        working-directory: localsend
+        # Its rust-toolchain.toml picks its own Rust version.
+        run: cargo build --locked --release --package localsend-cli
+      - name: Build GlideSend's command-line app
+        run: cargo build --locked --package glidesend-cli
+      - name: Send between GlideSend and LocalSend both ways
+        run: scripts/interop_test.sh localsend/target/release/localsend-cli target/debug/glidesend-cli
+
   android:
     strategy:
       fail-fast: false
@@ -274,7 +300,7 @@ jobs:
   # A version tag publishes the release; a run started by hand stops short of that and keeps the
   # signed files as an artifact to look at.
   release:
-    needs: [linux, windows, windows-tests, android, macos]
+    needs: [linux, windows, windows-tests, localsend-interop, android, macos]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'chore(release)'))
     runs-on: ubuntu-24.04
     permissions:
