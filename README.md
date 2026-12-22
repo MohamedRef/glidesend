@@ -204,7 +204,7 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 | A 32-bit ARM (armeabi-v7a) APK for older phones: built, not yet tried on a 32-bit phone | 🚧 |
 | Windows 10 and 11 (32-bit and 64-bit) and Linux, tested on real machines | 🚧 |
 | Releases on GitHub and Obtainium | ✅ |
-| F-Droid and IzzyOnDroid | 🚧 |
+| F-Droid | 🚧 |
 | Sending over a USB cable, with no tethering ([the idea](docs/IDEAS.md)) | ⬜ |
 | An iPhone and iPad app | 🚫 the LocalSend app covers them |
 | Cloud relay, accounts, ads | 🚫 a local, private app |
