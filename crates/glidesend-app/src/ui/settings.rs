@@ -57,7 +57,8 @@ fn page_about(page: SettingsPage, lang: UiLang) -> &'static str {
         SettingsPage::Receive => tr(lang, "settings_tab.receive_about"),
         SettingsPage::Send => tr(lang, "settings_tab.send_about"),
         SettingsPage::Device => tr(lang, "settings_tab.this_device_about"),
-        SettingsPage::Updates => tr(lang, "settings_tab.updates_about"),
+        SettingsPage::Updates if crate::update::offered() => tr(lang, "settings_tab.updates_about"),
+        SettingsPage::Updates => tr(lang, "updates.what_changed_in_each_version"),
         SettingsPage::Advanced => tr(lang, "settings_tab.advanced_about"),
         SettingsPage::About => "",
     }
@@ -224,13 +225,23 @@ fn SettingsPageBody(app_state: Signal<AppState>, page: SettingsPage) -> Element 
         SettingsPage::Send => rsx! { SendPage { app_state } },
         SettingsPage::Device => rsx! { DevicePage { app_state } },
         SettingsPage::Updates => rsx! {
+            if crate::update::offered() {
+                Searchable {
+                    words: vec![
+                        tr(app_state.read().lang, "settings_tab.updates").to_string(),
+                        tr(app_state.read().lang, "updates.automatic").to_string(),
+                        tr(app_state.read().lang, "settings_tab.check_now").to_string(),
+                    ],
+                    UpdatePanel { app_state }
+                }
+            }
             Searchable {
                 words: vec![
-                    tr(app_state.read().lang, "settings_tab.updates").to_string(),
-                    tr(app_state.read().lang, "updates.automatic").to_string(),
-                    tr(app_state.read().lang, "settings_tab.check_now").to_string(),
+                    tr(app_state.read().lang, "updates.version_history").to_string(),
+                    tr(app_state.read().lang, "common.whats_new").to_string(),
+                    "GitHub".to_string(),
                 ],
-                UpdatePanel { app_state }
+                VersionHistory { app_state }
             }
         },
         SettingsPage::Advanced => rsx! { AdvancedPage { app_state } },
@@ -247,6 +258,109 @@ pub(super) fn Searchable(words: Vec<String>, children: Element) -> Element {
     }
     rsx! {
         div { class: "settings-hit", {children} }
+    }
+}
+
+/// Every release on a timeline, newest first: its version, when it came out, its changes, and
+/// links to its release page, its code and what changed in the code on GitHub. The newest is
+/// open; the others open on a tap.
+#[component]
+fn VersionHistory(app_state: Signal<AppState>) -> Element {
+    let mut toggled = use_signal(HashSet::<u32>::new);
+    let mut all = use_signal(|| false);
+    let lang = app_state.read().lang;
+    let today = local_day(crate::state::unix_now());
+    let notes = crate::whatsnew::history().notes;
+    let count = notes.len();
+    const FIRST: usize = 8;
+    let shown = if all() { count } else { count.min(FIRST) };
+    let flipped = toggled.read().clone();
+    rsx! {
+        div { class: "card settings-section version-history", "data-version-history": "1",
+            div { class: "title-medium settings-section-title", {tr(lang, "updates.version_history")} }
+            ol { class: "timeline",
+                for (i , note) in notes.iter().take(shown).enumerate() {
+                    {
+                        let code = note.code;
+                        let open = (i == 0) != flipped.contains(&code);
+                        let installed = note.version == APP_VERSION;
+                        let changes = note.changes(lang);
+                        let date = note
+                            .ymd()
+                            .and_then(|(y, m, d)| {
+                                let secs = u64::try_from(days_from_civil(y, m, d)).ok()? * 86_400 + 43_200;
+                                Some(day_label(local_day(secs)?, today?, lang))
+                            })
+                            .unwrap_or_default();
+                        let links = crate::whatsnew::links(note, &notes);
+                        rsx! {
+                            li { key: "{code}", class: if open { "timeline-item open" } else { "timeline-item" },
+                                span { class: if installed { "timeline-node current" } else { "timeline-node" } }
+                                button {
+                                    class: "timeline-head",
+                                    "aria-expanded": if open { "true" } else { "false" },
+                                    onclick: move |_| {
+                                        let mut set = toggled.write();
+                                        if !set.remove(&code) {
+                                            set.insert(code);
+                                        }
+                                    },
+                                    span { class: "timeline-title",
+                                        span { class: "timeline-version", dir: "ltr", "{note.version}" }
+                                        if installed {
+                                            span { class: "timeline-badge", {tr(lang, "updates.installed")} }
+                                        }
+                                    }
+                                    if !date.is_empty() {
+                                        span { class: "body-small muted", "{date}" }
+                                    }
+                                }
+                                if open {
+                                    ul { class: "timeline-changes",
+                                        for change in changes {
+                                            li { "{change}" }
+                                        }
+                                    }
+                                    if let Some(links) = links {
+                                        div { class: "timeline-links",
+                                            button { class: "link-chip", "data-release-page": "{note.version}",
+                                                onclick: { let url = links.release.clone(); move |_| { crate::platform::open_link(&url); } },
+                                                Icon { name: Ic::Link, size: 16 }
+                                                {tr(lang, "updates.release_page")}
+                                            }
+                                            button { class: "link-chip", "data-source": "{note.version}",
+                                                onclick: { let url = links.source.clone(); move |_| { crate::platform::open_link(&url); } },
+                                                Icon { name: Ic::Terminal, size: 16 }
+                                                {tr(lang, "updates.source_code")}
+                                            }
+                                            if let Some(changes) = links.changes {
+                                                button { class: "link-chip", "data-code-changes": "{note.version}",
+                                                    onclick: { let url = changes.clone(); move |_| { crate::platform::open_link(&url); } },
+                                                    Icon { name: Ic::Sync, size: 16 }
+                                                    {tr(lang, "updates.code_changes")}
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if count > FIRST {
+                button { class: "text-btn timeline-more", onclick: move |_| all.toggle(),
+                    if all() {
+                        {tr(lang, "updates.show_fewer")}
+                    } else {
+                        {lang.format("updates.show_all_n", &[("count", count.to_string())])}
+                    }
+                }
+            }
+            button { class: "text-btn timeline-all", onclick: { let url = crate::whatsnew::REPO.to_string() + "/releases"; move |_| { crate::platform::open_link(&url); } },
+                {tr(lang, "updates.all_releases_on_github")}
+            }
+        }
     }
 }
 
