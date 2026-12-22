@@ -2271,6 +2271,65 @@ pub async fn ask_camera() -> bool {
     true
 }
 
+/// Asks for the microphone before a voice message is recorded: on Android the app asks for the
+/// Microphone permission itself (wry would take a dismissed prompt for yes, as with the camera).
+/// Elsewhere the WebView or the system asks when the page starts recording.
+pub async fn ask_microphone() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_void_method("askGlideSendMic");
+        for _ in 0..1200 {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            match call_activity_returning_string("glideSendMicAnswer").as_deref() {
+                Some("asking") => {}
+                Some("granted") => return true,
+                _ => return false,
+            }
+        }
+        false
+    }
+    #[cfg(not(target_os = "android"))]
+    true
+}
+
+/// Whether GlideSend is recording a voice message: on Linux the page gets the microphone only
+/// then ([`allow_microphone`]).
+static MIC_WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Says whether a voice message is being recorded (see [`MIC_WANTED`]).
+pub fn want_microphone(on: bool) {
+    MIC_WANTED.store(on, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Linux: turns on WebKitGTK's media stream for the page and answers its microphone requests:
+/// yes while GlideSend is recording a voice message, no otherwise (and no to the camera and the
+/// screen, which the page never asks for). Without this WebKitGTK refuses every request.
+#[cfg(all(target_os = "linux", feature = "desktop"))]
+pub fn allow_microphone() {
+    use dioxus::desktop::wry::WebViewExtUnix as _;
+    use webkit2gtk::glib::object::Cast as _;
+    use webkit2gtk::{
+        PermissionRequestExt as _, SettingsExt as _, UserMediaPermissionRequest,
+        UserMediaPermissionRequestExt as _, WebViewExt as _,
+    };
+    let view = dioxus::desktop::window().webview.webview();
+    if let Some(settings) = view.settings() {
+        settings.set_enable_media_stream(true);
+    }
+    view.connect_permission_request(|_, request| {
+        let Some(media) = request.downcast_ref::<UserMediaPermissionRequest>() else {
+            return false;
+        };
+        let audio_only = media.is_for_audio_device() && !media.is_for_video_device();
+        if audio_only && MIC_WANTED.load(std::sync::atomic::Ordering::SeqCst) {
+            request.allow();
+        } else {
+            request.deny();
+        }
+        true
+    });
+}
+
 /// Opens GlideSend's page in Android's settings (App info), where its permissions are allowed.
 pub fn open_app_settings() -> bool {
     #[cfg(target_os = "android")]

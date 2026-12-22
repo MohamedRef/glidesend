@@ -692,8 +692,8 @@ mod tests {
 
     /// An animation that never ends keeps the WebView drawing every frame: the main card's halo
     /// cost the tablet about 80% of a core while nothing happened. Only animations that stop with
-    /// what they show may run without end: the refresh button while a scan runs, and the
-    /// scanner's sweep while the camera is open.
+    /// what they show may run without end: the refresh button while a scan runs, the scanner's
+    /// sweep while the camera is open, and the red dot while a voice message is recorded.
     #[test]
     fn nothing_animates_without_end_while_idle() {
         let css = include_str!("../../assets/main.css");
@@ -706,6 +706,7 @@ mod tests {
             endless,
             [
                 "animation: spin 1s linear infinite;",
+                "animation: rec-blink 1.2s ease-in-out infinite;",
                 "animation: scan-sweep 1.7s ease-in-out infinite alternate;"
             ],
             "a new endless animation; make it end, or tie it to something that does"

@@ -160,7 +160,7 @@ fn prune(dir: &Path, keep: usize) {
 
 /// Opens the file at `place`: a path (through the folder picked on Android when it is in one),
 /// or an item Android keeps open to the app.
-fn open(place: &str, folders: &[crate::savefolder::Picked]) -> Option<std::fs::File> {
+pub(crate) fn open(place: &str, folders: &[crate::savefolder::Picked]) -> Option<std::fs::File> {
     #[cfg(unix)]
     if place.starts_with("content://") {
         let (fd, _, _) = crate::platform::open_kept_item(place)?;

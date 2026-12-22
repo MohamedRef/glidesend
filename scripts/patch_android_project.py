@@ -13,6 +13,8 @@ Automatically patches Dioxus's generated Android Gradle project (`MainActivity.k
 - The Camera permission for scanning a code in the app, asked for by the app itself
   (`askGlideSendCamera` / `glideSendCameraAnswer`) before the page opens the camera, because
   wry takes a dismissed prompt for yes; a camera is not required to install the app
+- The Microphone permission for voice messages in a chat, asked for the same way
+  (`askGlideSendMic` / `glideSendMicAnswer`); a microphone is not required to install the app
 - `compileSdk` raised to 35 when dx generates less: `Service.onTimeout(startId, fgsType)`, which
   the transfer service overrides for Android 15's `dataSync` limit, exists from API 35 on. The target SDK is unchanged.
 - Saving received files to a folder the user picks (`SaveFolder`): `pickGlideSendSaveFolder` /
@@ -84,6 +86,8 @@ PROGUARD_RULES = """
     public void setGlideSendShareTargets(java.lang.String);
     public void askGlideSendCamera();
     public java.lang.String glideSendCameraAnswer();
+    public void askGlideSendMic();
+    public java.lang.String glideSendMicAnswer();
     public void shareGlideSendApp(java.lang.String, java.lang.String);
     public void shareGlideSendLog(java.lang.String, java.lang.String);
     public java.lang.String glideSendAppShareAnswer();
@@ -125,6 +129,9 @@ PERMISSIONS = [
     "android.permission.CHANGE_WIFI_STATE",
     # Fast Mode: scanning another phone's code in the app.
     "android.permission.CAMERA",
+    # Voice messages in a chat (wry's page asks for both when it records).
+    "android.permission.RECORD_AUDIO",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
     # Settings › Other › Updates: handing a downloaded update to the system installer.
     "android.permission.REQUEST_INSTALL_PACKAGES",
 ]
@@ -132,6 +139,7 @@ PERMISSIONS = [
 # The Camera permission implies a required camera (and autofocus); the app installs without one.
 CAMERA_FEATURES = """    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 """
 
 # Fast Mode permissions that need attributes. Android 13+ asks for "Nearby devices", declared as
@@ -644,11 +652,31 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     fun glideSendCameraAnswer(): String = glideSendCameraAnswer
 
+    // Voice messages (Rust, voice.rs): the Microphone permission, asked as the camera's is.
+    @Volatile private var glideSendMicAnswer = ""
+
+    fun askGlideSendMic() {
+        glideSendMicAnswer = "asking"
+        runOnUiThread {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                glideSendMicAnswer = "granted"
+            } else {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 53319)
+            }
+        }
+    }
+
+    fun glideSendMicAnswer(): String = glideSendMicAnswer
+
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 53318) {
             glideSendCameraAnswer =
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "granted" else "refused"
+        }
+        if (requestCode == 53319) {
+            glideSendMicAnswer =
                 if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "granted" else "refused"
         }
     }
