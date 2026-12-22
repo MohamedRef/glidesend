@@ -584,6 +584,8 @@
   "settings_tab.finding_devices": "البحث عن الأجهزة",
   "settings_tab.indigo": "نيلي",
   "settings_tab.sending_and_receiving": "الإرسال والاستقبال",
+  "settings_tab.smaller_photos": "صور أصغر",
+  "settings_tab.smaller_photos_about": "الصور بتتبعت JPEG بحد أقصى 2048 بكسل زي تطبيقات الشات، ومن غير المكان اللي اتصورت فيه. صور PNG وGIF بتتبعت زي ما هي.",
   "settings_tab.teal": "تركوازي",
   "settings_tab.coral": "مرجاني",
   "settings_tab.color_icon_note": "تأخذ أيقونة التطبيق هذا اللون أيضًا بعد خروجك من التطبيق. قد تزيل بعض الشاشات الرئيسية اختصارها عندها؛ أضِفه مرة أخرى من قائمة التطبيقات.",

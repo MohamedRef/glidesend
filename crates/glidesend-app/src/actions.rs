@@ -402,9 +402,11 @@ pub fn send_files(mut app_state: Signal<AppState>, peer: String, files: Vec<Queu
                 q.origin.clone_from(&f.origin);
             }
         }
+        let smaller = st.smaller_photos && list.iter().any(|f| crate::smaller::shrinks(&f.name));
         let id = st.add_transfer(TransferDirection::Sending, peer.clone(), list, TransferStatus::Queued);
         if let Some(t) = st.transfer_mut(id) {
             t.sources = files;
+            t.smaller_photos = smaller;
         }
         sync_transfer_service(&st);
     }
@@ -571,7 +573,38 @@ pub fn start_next_send(mut app_state: Signal<AppState>, peer: &str) {
     }
 }
 
+/// Puts the smaller copies of a send's photos in place of them, once, before it first goes
+/// (Settings → Send → Smaller photos). The chat then shows their names and sizes.
+async fn make_photos_smaller(mut app_state: Signal<AppState>, id: u64) {
+    let (sources, dir) = {
+        let mut st = app_state.write();
+        let dir = st.config_dir.clone();
+        let Some(t) = st.transfer_mut(id).filter(|t| t.smaller_photos) else {
+            return;
+        };
+        t.smaller_photos = false;
+        (t.sources.clone(), dir)
+    };
+    let made = crate::smaller::shrink(sources, dir).await;
+    let mut st = app_state.write();
+    let Some(t) = st.transfer_mut(id) else {
+        return;
+    };
+    for q in made {
+        let Some(f) = t.files.iter_mut().find(|f| f.id == q.id) else {
+            continue;
+        };
+        f.name = q.source.display_name().to_string();
+        f.size = q.source.size();
+        f.origin.clone_from(&q.origin);
+        if let Some(s) = t.sources.iter_mut().find(|s| s.id == q.id) {
+            *s = q;
+        }
+    }
+}
+
 async fn run_send(mut app_state: Signal<AppState>, id: u64) {
+    make_photos_smaller(app_state, id).await;
     let prepared = {
         let mut st = app_state.write();
         let lang = st.lang;

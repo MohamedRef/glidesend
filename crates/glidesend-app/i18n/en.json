@@ -541,6 +541,8 @@
   "settings_tab.finding_devices": "Finding devices",
   "settings_tab.indigo": "Indigo",
   "settings_tab.sending_and_receiving": "Sending and receiving",
+  "settings_tab.smaller_photos": "Smaller photos",
+  "settings_tab.smaller_photos_about": "Photos go as JPEGs of at most 2048 pixels, the way chat apps send them, and without where they were taken. PNG and GIF go as they are.",
   "settings_tab.teal": "Teal",
   "settings_tab.coral": "Coral",
   "settings_tab.color_icon_note": "The app icon takes this color too, once you leave the app. Some home screens drop its shortcut then; add it again from the app list.",

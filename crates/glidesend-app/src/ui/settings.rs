@@ -29,6 +29,7 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
     let any_trusted = !st.trusted.is_empty();
     let save_to_gallery = st.save_to_gallery;
     let sort_by_type = st.sort_by_type;
+    let smaller_photos = st.smaller_photos;
     let keep_history = st.keep_history;
     let notifications = st.notifications;
     let note_style = st.note_style;
@@ -339,6 +340,19 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
             }
 
             SettingsSection { title: tr(lang, "settings_tab.send"),
+                BooleanEntry {
+                    label: tr(lang, "settings_tab.smaller_photos"),
+                    description: tr(lang, "settings_tab.smaller_photos_about"),
+                    value: smaller_photos,
+                    on_change: move |v: bool| {
+                        let dir = {
+                            let mut s = app_state.write();
+                            s.smaller_photos = v;
+                            s.config_dir.clone()
+                        };
+                        save_pref(&dir, "smaller_photos", if v { "on" } else { "off" });
+                    },
+                }
                 BooleanEntry {
                     label: tr(lang, "settings_tab.create_checksums"),
                     value: checksum_on,
