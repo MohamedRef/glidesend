@@ -40,6 +40,10 @@ Smaller photos (Settings › Send) is off. Turned on, each photo is sent as a ne
 made on this device, without the camera's notes such as where it was taken. The copy is kept in
 GlideSend's private folder for 30 days, so the chat can show it and a broken send can go on.
 
+The microphone is used only while you record a voice message in a chat (the microphone button
+next to the message field). The recording is sent to that device alone, and kept in GlideSend's
+private folder (the 300 newest) so the chat can play it again.
+
 Settings › Advanced › Developer options has extra logs, all off unless you turn them on: a
 battery log (how long the app was on and off screen and how much work it did in the
 background), and the detail of sending and receiving or of finding devices, added to the

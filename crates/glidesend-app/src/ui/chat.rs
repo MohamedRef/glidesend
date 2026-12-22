@@ -1580,6 +1580,76 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
             }
         }
     });
+    // A voice message being recorded: the page's recorder, and since when it records.
+    let recording = use_signal(|| None::<(document::Eval, Option<Instant>)>);
+    let mut tick = use_signal(|| 0u64);
+    let voice_peer = p_send.clone();
+    let start_voice = move |_| {
+        if recording.peek().is_some() {
+            return;
+        }
+        let peer = voice_peer.clone();
+        spawn(async move {
+            record_voice(app_state, peer, recording).await;
+        });
+    };
+    // The clock while it records, and the stop at the longest a voice message may be.
+    use_future(move || async move {
+        loop {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            let since = recording.peek().as_ref().and_then(|(_, since)| *since);
+            if let Some(since) = since {
+                tick.set(since.elapsed().as_secs());
+                if since.elapsed().as_secs() >= crate::voice::LONGEST_SECS {
+                    if let Some((eval, _)) = recording.peek().as_ref() {
+                        let _ = eval.send("stop");
+                    }
+                }
+            }
+        }
+    });
+    // Leaving the chat while recording drops the recording and lets the microphone go.
+    use_drop(move || {
+        if let Some((eval, _)) = recording.peek().as_ref() {
+            let _ = eval.send("cancel");
+        }
+    });
+    let voice_now = recording.read().as_ref().map(|(_, since)| since.is_some());
+    if let Some(live) = voice_now {
+        let secs = tick();
+        let clock = format!("{}:{:02}", secs / 60, secs % 60);
+        let stop = move |order: &'static str| {
+            if let Some((eval, _)) = recording.peek().as_ref() {
+                let _ = eval.send(order);
+            }
+        };
+        return rsx! {
+            div { class: "composer recording", role: "status",
+                button {
+                    class: "composer-btn",
+                    title: tr(lang, "composer.delete_the_recording"),
+                    "aria-label": tr(lang, "composer.delete_the_recording"),
+                    onclick: move |_| stop("cancel"),
+                    Icon { name: Ic::Delete }
+                }
+                span { class: if live { "rec-dot live" } else { "rec-dot" }, "aria-hidden": "true" }
+                span { class: "rec-clock", "{clock}" }
+                span { class: "rec-label",
+                    if live { {tr(lang, "composer.recording")} } else { {tr(lang, "composer.starting_the_microphone")} }
+                }
+                button {
+                    class: "send-btn ready",
+                    title: tr(lang, "composer.send_the_voice_message"),
+                    "aria-label": tr(lang, "composer.send_the_voice_message"),
+                    disabled: !live,
+                    onclick: move |_| stop("stop"),
+                    span { class: "flip-rtl",
+                        Icon { name: Ic::Send }
+                    }
+                }
+            }
+        };
+    }
     rsx! {
         if !staged.is_empty() {
             DraftStrip { app_state, peer: strip_peer, files: staged, lang }
@@ -1623,16 +1693,95 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
                     }
                 },
             }
-            button {
-                class: if has_text { "send-btn ready" } else { "send-btn" },
-                title: tr(lang, "composer.send"),
-                disabled: !has_text,
-                onclick: move |_| send_text(p_send.clone()),
-                span { class: "flip-rtl",
-                    Icon { name: Ic::Send }
+            if has_text {
+                button {
+                    class: "send-btn ready",
+                    title: tr(lang, "composer.send"),
+                    onclick: move |_| send_text(p_send.clone()),
+                    span { class: "flip-rtl",
+                        Icon { name: Ic::Send }
+                    }
+                }
+            } else {
+                button {
+                    class: "send-btn ready mic-btn",
+                    title: tr(lang, "composer.record_a_voice_message"),
+                    "aria-label": tr(lang, "composer.record_a_voice_message"),
+                    onclick: start_voice,
+                    Icon { name: Ic::Mic }
                 }
             }
         }
+    }
+}
+
+/// Records a voice message in the chat with `peer` and sends it once Send is pressed. While it
+/// runs, `recording` holds the page's recorder (and, once the microphone is on, since when).
+async fn record_voice(
+    mut app_state: Signal<AppState>,
+    peer: String,
+    mut recording: Signal<Option<(document::Eval, Option<Instant>)>>,
+) {
+    let lang = app_state.peek().lang;
+    if !crate::platform::ask_microphone().await {
+        app_state.write().status_banner =
+            Some(tr(lang, "composer.glidesend_may_not_use_the_microphone").to_string());
+        return;
+    }
+    crate::platform::want_microphone(true);
+    let mut page = document::eval(crate::voice::RECORDER);
+    recording.set(Some((page, None)));
+    let mut said_wrong = None;
+    while let Ok(said) = page.recv::<crate::voice::Said>().await {
+        match said.event.as_str() {
+            "recording" => {
+                if let Some((_, since)) = recording.write().as_mut() {
+                    *since = Some(Instant::now());
+                }
+            }
+            "done" => {
+                use base64::Engine as _;
+                recording.set(None);
+                crate::platform::want_microphone(false);
+                let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(said.data.as_bytes()) else {
+                    said_wrong = Some("decode".to_string());
+                    break;
+                };
+                let dir = crate::voice::folder(&app_state.peek().config_dir);
+                let name = crate::voice::name_for(&said.mime, crate::state::unix_now());
+                let mime = said.mime.clone();
+                let kept =
+                    tokio::task::spawn_blocking(move || crate::voice::keep(&dir, &name, &mime, &bytes)).await;
+                match kept {
+                    Ok(Some(file)) => {
+                        tracing::info!(
+                            "voice message recorded: {} ({} bytes)",
+                            said.mime,
+                            file.source.size()
+                        );
+                        send_files(app_state, peer.clone(), vec![file]);
+                    }
+                    _ => said_wrong = Some("keep".to_string()),
+                }
+                break;
+            }
+            "failed" => {
+                said_wrong = Some(said.reason);
+                break;
+            }
+            _ => break,
+        }
+    }
+    recording.set(None);
+    crate::platform::want_microphone(false);
+    if let Some(reason) = said_wrong {
+        tracing::warn!("voice message not recorded: {reason}");
+        let key = match reason.as_str() {
+            "NotAllowedError" | "SecurityError" => "composer.glidesend_may_not_use_the_microphone",
+            "NotFoundError" | "OverconstrainedError" => "composer.no_microphone_found",
+            _ => "composer.could_not_record_the_voice_message",
+        };
+        app_state.write().status_banner = Some(tr(lang, key).to_string());
     }
 }
 

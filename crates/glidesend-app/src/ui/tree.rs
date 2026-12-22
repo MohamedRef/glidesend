@@ -484,6 +484,15 @@ pub(super) fn FileLine(
     let shown_name = label.unwrap_or_else(|| f.name.clone());
     let thumb = use_thumbnail(app_state, &f);
     let video = crate::thumbs::visual(&f.name) == Some(crate::thumbs::Visual::Video);
+    // A voice message or other audio file plays here: read once the play button is pressed.
+    let voice_place = crate::voice::playable(&f.name)
+        .then(|| f.finished && f.text.is_none() && f.size <= crate::voice::MOST_PLAYED)
+        .filter(|ok| *ok)
+        .and_then(|_| {
+            f.saved_path.as_ref().map(|p| p.to_string_lossy().into_owned()).or_else(|| f.origin.clone())
+        });
+    let mut voice_src = use_signal(|| None::<String>);
+    let voice_name = f.name.clone();
     rsx! {
         div {
             class,
@@ -499,7 +508,28 @@ pub(super) fn FileLine(
                     open_files(app_state, &saved, lang);
                 }
             },
-            if let Some(src) = thumb {
+            if let (Some(place), None) = (voice_place.clone(), voice_src()) {
+                button {
+                    class: "file-icon voice-play",
+                    title: tr(lang, "file_line.play"),
+                    "aria-label": tr(lang, "file_line.play"),
+                    onclick: move |ev| {
+                        ev.stop_propagation();
+                        let (place, name) = (place.clone(), voice_name.clone());
+                        spawn(async move {
+                            let folders = app_state.peek().save_folders();
+                            match crate::voice::data_url(place, name, folders).await {
+                                Some(url) => voice_src.set(Some(url)),
+                                None => {
+                                    app_state.write().status_banner =
+                                        Some(tr(lang, "file_line.could_not_play_it").to_string());
+                                }
+                            }
+                        });
+                    },
+                    Icon { name: Ic::Play, size: 22 }
+                }
+            } else if let Some(src) = thumb {
                 span { class: "file-icon has-thumb",
                     img {
                         class: "file-thumb",
@@ -521,6 +551,15 @@ pub(super) fn FileLine(
             span { class: "file-body",
                 span { class: "file-name", "{shown_name}" }
                 span { class: "file-size", "{format_size(f.size)}" }
+                if let Some(src) = voice_src() {
+                    audio {
+                        class: "voice-player",
+                        controls: true,
+                        autoplay: true,
+                        src,
+                        onclick: move |ev| ev.stop_propagation(),
+                    }
+                }
                 if running && !f.finished {
                     span { class: "progress-bar thin", "aria-hidden": "true",
                         span { class: "progress-bar-fill", style: "width: {pct:.1}%;" }

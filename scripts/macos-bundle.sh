@@ -31,7 +31,7 @@ if [[ ! -d "$APP" ]]; then
   exit 1
 fi
 
-echo "[2/5] Info.plist: build number, NSLocalNetworkUsageDescription, Open With..."
+echo "[2/5] Info.plist: build number, NSLocalNetworkUsageDescription, NSMicrophoneUsageDescription, Open With..."
 PLIST="$APP/Contents/Info.plist"
 VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")"
 if [[ ! "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || (( BASH_REMATCH[2] > 99 || BASH_REMATCH[3] > 99 )); then
@@ -43,6 +43,8 @@ BUILD=$((BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3]))
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$PLIST"
 /usr/libexec/PlistBuddy -c "Delete :NSLocalNetworkUsageDescription" "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string GlideSend finds nearby devices and sends and receives files over your local network." "$PLIST"
+/usr/libexec/PlistBuddy -c "Delete :NSMicrophoneUsageDescription" "$PLIST" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string GlideSend uses the microphone only while you record a voice message in a chat, and sends it only to that device." "$PLIST"
 # Open With: any file or folder, never as the default app for it. Finder leaves out an app that
 # claims only the broad types (public.item, public.content, and public.data for files it
 # knows), so the families of files are named one by one; public.data covers the rest.
