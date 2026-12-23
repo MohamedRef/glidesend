@@ -1,0 +1,6 @@
+• Voice messages: record, send and play them in a chat.
+• A send that breaks off goes on by itself when the GlideSend device is back.
+• Optional: clipboard sync, smaller photos and, on computers, a send shortcut.
+• Tap a received photo to open it. Messages can have several lines, and unsent ones are kept.
+• Settings has pages and search, with a version history under Updates.
+• Received files keep their original dates.
