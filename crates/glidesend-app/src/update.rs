@@ -11,7 +11,7 @@
 //!   has quit, and opens it.
 //! - Windows (portable ZIP) and Linux (portable tarball) put the new files in place of their own.
 //!   A running program's files can be renamed but not overwritten on Windows, so each file that is
-//!   replaced first becomes `<name>.old`, deleted at the next start ([`remove_old_files`]). An
+//!   replaced is first put aside, and deleted at the next start ([`remove_old_files`]). An
 //!   AppImage replaces itself. The new GlideSend starts, waits for this one to end
 //!   ([`wait_for_earlier`]), and this one quits.
 //! - Linux installed from a .deb or .rpm downloads that package and opens it in the system's
@@ -659,37 +659,91 @@ fn unpack(archive: &Path) -> Result<PathBuf, Failure> {
     }
 }
 
-/// `<name>.old`, where a replaced file waits to be deleted.
-fn old_name(path: &Path) -> PathBuf {
+/// What an update calls a file it replaces until the next start, and a new one until its turn.
+/// Names of its own: `<name>.old` may be a file of the user's.
+const REPLACED: &str = ".glidesend-old";
+const STAGED: &str = ".glidesend-new";
+/// The files put aside, one path a line within the app's folder. The folder may be shared with
+/// other programs (`~/.local`), so it is not searched for them.
+const REPLACED_LIST: &str = ".glidesend-replaced";
+
+fn with_ending(path: &Path, ending: &str) -> PathBuf {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".old");
+    name.push(ending);
     path.with_file_name(name)
 }
 
-/// Every file under `from` goes to the same place under `to`; a file already there is renamed
-/// to `<name>.old` first, since a running program's files cannot be overwritten on Windows.
+/// Every file under `from` goes to the same place under `to`; a file already there is put aside
+/// first, since a running program's files cannot be overwritten on Windows. All of the new files
+/// are copied beside their places before the first one changes, and if one then cannot take its
+/// place, those that did go back: the app is the old one or the new one, never half of each.
 pub fn put_in_place(from: &Path, to: &Path) -> Result<(), Failure> {
     writable(to)?;
-    let mut files = Vec::new();
-    collect_files(from, &mut files).map_err(|_| Failure::Damaged)?;
-    for source in files {
-        let Ok(relative) = source.strip_prefix(from) else {
-            continue;
-        };
-        let target = to.join(relative);
-        if let Some(folder) = target.parent() {
-            std::fs::create_dir_all(folder).map_err(|_| Failure::CannotReplace)?;
+    let mut sources = Vec::new();
+    collect_files(from, &mut sources).map_err(|_| Failure::Damaged)?;
+    let files: Vec<PathBuf> =
+        sources.iter().filter_map(|s| s.strip_prefix(from).ok().map(Path::to_path_buf)).collect();
+    let staged = files.iter().try_for_each(|file| {
+        let place = with_ending(&to.join(file), STAGED);
+        if let Some(folder) = place.parent() {
+            std::fs::create_dir_all(folder)?;
         }
-        if target.exists() {
-            let old = old_name(&target);
-            let _ = std::fs::remove_file(&old);
-            std::fs::rename(&target, &old).map_err(|_| Failure::CannotReplace)?;
+        let source = from.join(file);
+        // On another drive it cannot be renamed.
+        std::fs::rename(&source, &place).or_else(|_| std::fs::copy(&source, &place).map(|_| ()))
+    });
+    let drop_staged = || {
+        for file in &files {
+            let _ = std::fs::remove_file(with_ending(&to.join(file), STAGED));
         }
-        if std::fs::rename(&source, &target).is_err() {
-            std::fs::copy(&source, &target).map_err(|_| Failure::CannotReplace)?;
+    };
+    if staged.is_err() {
+        drop_staged();
+        return Err(Failure::CannotReplace);
+    }
+    note_replaced(to, &files);
+    let mut changed: Vec<(PathBuf, bool)> = Vec::new();
+    for file in &files {
+        let target = to.join(file);
+        let replaces = target.exists();
+        let aside = with_ending(&target, REPLACED);
+        if replaces {
+            let _ = std::fs::remove_file(&aside);
+            if std::fs::rename(&target, &aside).is_err() {
+                put_back(&changed);
+                drop_staged();
+                return Err(Failure::CannotReplace);
+            }
+        }
+        changed.push((target.clone(), replaces));
+        if std::fs::rename(with_ending(&target, STAGED), &target).is_err() {
+            put_back(&changed);
+            drop_staged();
+            return Err(Failure::CannotReplace);
         }
     }
     Ok(())
+}
+
+/// Undoes what [`put_in_place`] changed: new files go, the ones they replaced come back.
+fn put_back(changed: &[(PathBuf, bool)]) {
+    for (target, replaced) in changed.iter().rev() {
+        let _ = std::fs::remove_file(target);
+        if *replaced {
+            let _ = std::fs::rename(with_ending(target, REPLACED), target);
+        }
+    }
+}
+
+/// Adds `files` to the list of what an update puts aside in `root`.
+fn note_replaced(root: &Path, files: &[PathBuf]) {
+    let list = root.join(REPLACED_LIST);
+    let mut text = std::fs::read_to_string(&list).unwrap_or_default();
+    for file in files {
+        text.push_str(&file.to_string_lossy());
+        text.push('\n');
+    }
+    let _ = std::fs::write(list, text);
 }
 
 fn collect_files(dir: &Path, into: &mut Vec<PathBuf>) -> std::io::Result<()> {
@@ -705,25 +759,41 @@ fn collect_files(dir: &Path, into: &mut Vec<PathBuf>) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Deletes the `<name>.old` files an update left in the app's folder, whose new file is in place.
+/// Deletes the files an update put aside in the app's folder, whose new file is in place.
 /// Called at every start; a file still in use stays for the next one.
 pub fn remove_old_files() {
-    let root = match this_install() {
-        Install::WindowsPortable(dir) | Install::LinuxPortable(dir) => dir,
-        _ => return,
-    };
-    let mut files = Vec::new();
-    if collect_files(&root, &mut files).is_err() {
-        return;
+    if let Install::WindowsPortable(dir) | Install::LinuxPortable(dir) = this_install() {
+        remove_replaced(&dir);
     }
-    for file in files {
-        let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        if let Some(base) = name.strip_suffix(".old") {
-            if file.with_file_name(base).exists() {
-                let _ = std::fs::remove_file(&file);
-            }
+}
+
+fn remove_replaced(root: &Path) {
+    // Versions up to 1.3.1 called them `<name>.old`. Of those only GlideSend's own programs are
+    // known to be left by an update.
+    for own in ["glidesend-app.exe", "glidesend-cli.exe", "bin/glidesend-app", "bin/glidesend-cli"] {
+        let program = root.join(own);
+        if program.exists() {
+            let _ = std::fs::remove_file(with_ending(&program, ".old"));
         }
     }
+    let list = root.join(REPLACED_LIST);
+    let Ok(text) = std::fs::read_to_string(&list) else {
+        return;
+    };
+    let mut left = String::new();
+    for line in text.lines() {
+        let file = Path::new(line);
+        if !file.components().all(|c| matches!(c, std::path::Component::Normal(_))) {
+            continue;
+        }
+        let target = root.join(file);
+        let aside = with_ending(&target, REPLACED);
+        if aside.exists() && !(target.exists() && std::fs::remove_file(&aside).is_ok()) {
+            left.push_str(line);
+            left.push('\n');
+        }
+    }
+    let _ = if left.is_empty() { std::fs::remove_file(&list) } else { std::fs::write(&list, left) };
 }
 
 /// The new AppImage in place of the running one: written beside it, then renamed over it.
@@ -981,7 +1051,7 @@ mod tests {
         );
     }
 
-    /// Files already there are kept aside as `.old` and removed once the new one is in place.
+    /// Files already there are kept aside and removed at the next start; the user's own stay.
     #[test]
     fn new_files_take_the_place_of_the_old() {
         let base = std::env::temp_dir().join(format!("gs_update_{}", std::process::id()));
@@ -994,11 +1064,53 @@ mod tests {
         std::fs::write(from.join("share").join("icon.png"), "icon").unwrap();
         std::fs::write(to.join("glidesend-app.exe"), "old").unwrap();
         std::fs::write(to.join("notes.txt"), "mine").unwrap();
+        std::fs::write(to.join("notes.txt.old"), "mine too").unwrap();
         put_in_place(&from, &to).unwrap();
         assert_eq!(std::fs::read_to_string(to.join("glidesend-app.exe")).unwrap(), "new");
-        assert_eq!(std::fs::read_to_string(to.join("glidesend-app.exe.old")).unwrap(), "old");
+        let aside = to.join("glidesend-app.exe.glidesend-old");
+        assert_eq!(std::fs::read_to_string(&aside).unwrap(), "old");
         assert_eq!(std::fs::read_to_string(to.join("share").join("icon.png")).unwrap(), "icon");
         assert_eq!(std::fs::read_to_string(to.join("notes.txt")).unwrap(), "mine");
+
+        remove_replaced(&to);
+        assert!(!aside.exists() && !to.join(REPLACED_LIST).exists());
+        assert_eq!(std::fs::read_to_string(to.join("glidesend-app.exe")).unwrap(), "new");
+        assert_eq!(std::fs::read_to_string(to.join("notes.txt.old")).unwrap(), "mine too");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// An update that cannot finish leaves the app as it was, and another try works.
+    #[test]
+    fn an_update_that_fails_halfway_puts_the_old_files_back() {
+        let base = std::env::temp_dir().join(format!("gs_update_half_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (from, to) = (base.join("new"), base.join("app"));
+        let new_files = || {
+            std::fs::create_dir_all(&from).unwrap();
+            for name in ["a", "b", "c"] {
+                std::fs::write(from.join(name), "new").unwrap();
+            }
+        };
+        new_files();
+        std::fs::create_dir_all(&to).unwrap();
+        std::fs::write(to.join("a"), "old").unwrap();
+        std::fs::write(to.join("c"), "old").unwrap();
+        // "b" cannot be put aside: a folder with something in it has that name.
+        std::fs::write(to.join("b"), "old").unwrap();
+        let blocker = to.join("b.glidesend-old");
+        std::fs::create_dir_all(blocker.join("x")).unwrap();
+        assert_eq!(put_in_place(&from, &to), Err(Failure::CannotReplace));
+        for name in ["a", "b", "c"] {
+            assert_eq!(std::fs::read_to_string(to.join(name)).unwrap(), "old", "{name}");
+            assert!(!to.join(format!("{name}.glidesend-new")).exists(), "{name}");
+        }
+
+        std::fs::remove_dir_all(blocker).unwrap();
+        new_files();
+        put_in_place(&from, &to).unwrap();
+        for name in ["a", "b", "c"] {
+            assert_eq!(std::fs::read_to_string(to.join(name)).unwrap(), "new", "{name}");
+        }
         let _ = std::fs::remove_dir_all(&base);
     }
 

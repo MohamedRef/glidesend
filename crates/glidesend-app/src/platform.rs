@@ -233,6 +233,11 @@ pub static NOTICE_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
 pub static PROVE_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
     std::sync::LazyLock::new(tokio::sync::Notify::new);
 
+/// This device joined a network: discovery starts again there, as it listens only on the
+/// networks it had when it started (main.rs).
+pub static NETWORK_JOINED: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
 /// The same for the Dock progress bar's loop on a Mac.
 pub static DOCK_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
     std::sync::LazyLock::new(tokio::sync::Notify::new);

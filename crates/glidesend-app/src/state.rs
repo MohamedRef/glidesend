@@ -1928,18 +1928,24 @@ impl AppState {
         self.trusted.extend(list.into_iter().filter(|k| !k.trim().is_empty()));
     }
 
-    /// The finished transfers and the devices they were with, as saved between runs.
+    /// The transfers and the devices they were with, as saved between runs. One still on its way
+    /// is kept as not delivered: that is what it is if the app ends now, and it is saved again
+    /// once it is over. A request nobody answered yet is left out.
     pub fn history_json(&self) -> String {
         let now = Instant::now();
-        let finished: Vec<&Transfer> = self.transfers.iter().filter(|t| !t.status.is_active()).collect();
-        let keep = &finished[finished.len().saturating_sub(HISTORY_LIMIT)..];
+        let kept: Vec<&Transfer> = self
+            .transfers
+            .iter()
+            .filter(|t| t.direction == TransferDirection::Sending || t.status != TransferStatus::Asking)
+            .collect();
+        let keep = &kept[kept.len().saturating_sub(HISTORY_LIMIT)..];
         let transfers: Vec<StoredTransfer> = keep
             .iter()
             .map(|t| StoredTransfer {
                 direction: t.direction,
                 peer: t.peer.clone(),
                 files: t.files.clone(),
-                status: t.status,
+                status: if t.status.is_active() { TransferStatus::Failed } else { t.status },
                 error: t.error.clone(),
                 created: t.created,
                 speed: t.speed(now).map(|s| s as u64),

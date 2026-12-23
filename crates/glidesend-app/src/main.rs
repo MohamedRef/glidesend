@@ -445,6 +445,9 @@ fn App() -> Element {
             crate::actions::check_devices_now(app_state);
             // A scan already running covers the old network only: start_network_scan then
             // runs another one after it.
+            if joined {
+                crate::platform::NETWORK_JOINED.notify_one();
+            }
             if joined && app_state.peek().tls_identity.is_some() {
                 crate::ui::start_network_scan(app_state);
             }
@@ -848,6 +851,8 @@ async fn run_receiving(
         if discovering.as_ref().map(|(announcing, _)| *announcing) != Some(on) {
             if let Some((_, Some(task))) = discovering.take() {
                 task.abort();
+                // Its socket is closed before the next one opens.
+                let _ = task.await;
             }
             discovering = Some((on, start_discovery(app_state, &me, on, &tuning, &identity, &disc_tx)));
         }
@@ -855,6 +860,19 @@ async fn run_receiving(
             changed = wanted.changed() => {
                 if changed.is_err() {
                     return;
+                }
+            }
+            // Multicast is joined network by network as discovery starts, and with no network
+            // it cannot start at all: on a new one it starts again.
+            () = crate::platform::NETWORK_JOINED.notified() => {
+                tracing::info!("a new network: discovery starts again");
+                if let Some((announcing, task)) = discovering.take() {
+                    if let Some(task) = task {
+                        task.abort();
+                        let _ = task.await;
+                    }
+                    let task = start_discovery(app_state, &me, announcing, &tuning, &identity, &disc_tx);
+                    discovering = Some((announcing, task));
                 }
             }
             Some(err) = err_rx.recv() => {

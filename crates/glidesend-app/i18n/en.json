@@ -36,6 +36,7 @@
   "actions.the_other_device_is_busy_with": "The other device is busy with another transfer. Try again in a moment.",
   "actions.the_receiver_does_not_have_enough": "The receiver does not have enough free storage.",
   "actions.this_devices_address_is_unknown": "This device's address is unknown.",
+  "actions.too_many_files_for_one_send": "There are too many files for one send. Send them in smaller groups.",
   "actions.too_many_wrong_pins_wait_a": "Too many wrong PINs. Wait a little and try again.",
   "address_dialog.contacting_the_device": "Contacting the device…",
   "address_dialog.manual_sending": "Manual sending",

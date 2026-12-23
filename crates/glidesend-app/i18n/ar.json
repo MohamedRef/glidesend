@@ -51,6 +51,7 @@
   "actions.the_other_device_is_busy_with": "الجهاز التاني مشغول بنقل تاني. جرب كمان شوية.",
   "actions.the_receiver_does_not_have_enough": "مفيش مساحة كفاية على الجهاز التاني.",
   "actions.this_devices_address_is_unknown": "الجهاز ده مش معروف عنوانه.",
+  "actions.too_many_files_for_one_send": "الملفات كتير على مرة واحدة. ابعتها على مجموعات أصغر.",
   "actions.too_many_wrong_pins_wait_a": "محاولات PIN غلط كتير. استنى شوية وجرب تاني.",
   "address_dialog.contacting_the_device": "بيتواصل مع الجهاز…",
   "address_dialog.manual_sending": "إرسال يدوي",

@@ -1,5 +1,5 @@
 use axum::body::Body;
-use axum::extract::{Extension, Query, Request, State};
+use axum::extract::{DefaultBodyLimit, Extension, Query, Request, State};
 use axum::http::{header, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
@@ -1527,6 +1527,11 @@ pub(crate) fn short_id(id: &str) -> &str {
     id.char_indices().nth(8).map_or(id, |(at, _)| &id[..at])
 }
 
+/// The longest list of files a sender may announce, in bytes: about 40,000 files. The usual
+/// limit of 2 MB turned folders of about 10,000 files away. It is read before anything is asked,
+/// so it stays small enough for a phone.
+const MAX_FILE_LIST: usize = 10 * 1024 * 1024;
+
 fn build_router(shared: Arc<SharedServerState>) -> Router {
     Router::new()
         .route("/", get(handle_web_portal))
@@ -1535,7 +1540,10 @@ fn build_router(shared: Arc<SharedServerState>) -> Router {
         .route("/api/localsend/v1/info", get(handle_info))
         .route("/api/localsend/v2/register", post(handle_register))
         .route("/api/localsend/v1/register", post(handle_register))
-        .route("/api/localsend/v2/prepare-upload", post(handle_prepare_upload))
+        .route(
+            "/api/localsend/v2/prepare-upload",
+            post(handle_prepare_upload).layer(DefaultBodyLimit::max(MAX_FILE_LIST)),
+        )
         .route("/api/localsend/v2/upload", post(handle_upload))
         .route("/api/localsend/v2/cancel", post(handle_cancel))
         .route("/api/localsend/v2/prepare-download", post(handle_prepare_download))

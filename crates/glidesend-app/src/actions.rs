@@ -409,6 +409,8 @@ pub fn send_files(mut app_state: Signal<AppState>, peer: String, files: Vec<Queu
             t.smaller_photos = smaller;
         }
         sync_transfer_service(&st);
+        // Kept from now on, so a message still waiting is not lost when the app ends.
+        save_history(&st);
     }
     start_next_send(app_state, &peer);
 }
@@ -460,11 +462,12 @@ pub fn send_draft(mut app_state: Signal<AppState>, peer: String, words: &str) ->
     if files.is_empty() && words.is_empty() {
         return false;
     }
-    crate::drafts::clear(&peer);
     send_files(app_state, peer.clone(), files);
     if !words.is_empty() {
-        send_files(app_state, peer, vec![QueuedFile::new(FileSource::from_text_message(words.to_string()))]);
+        let words = QueuedFile::new(FileSource::from_text_message(words.to_string()));
+        send_files(app_state, peer.clone(), vec![words]);
     }
+    crate::drafts::clear(&peer);
     true
 }
 
@@ -1124,6 +1127,7 @@ fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
         GlideSendError::SessionBusy => text(lang, "actions.the_other_device_is_busy_with"),
         GlideSendError::InsufficientStorage(_) => text(lang, "actions.the_receiver_does_not_have_enough"),
         GlideSendError::TooManyPinAttempts => text(lang, "actions.too_many_wrong_pins_wait_a"),
+        GlideSendError::TooManyFiles => text(lang, "actions.too_many_files_for_one_send"),
         GlideSendError::Stalled(_) => text(lang, "actions.the_connection_was_lost_nothing_could"),
         // The device did not answer at all: closed app, other network, or an old address.
         err if unreachable(err) => format!(

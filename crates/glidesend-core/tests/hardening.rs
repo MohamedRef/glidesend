@@ -206,6 +206,40 @@ async fn files_larger_than_free_space_are_refused() {
     assert_eq!(prepare(port, 10, None).await.status(), 200, "server still accepts normal files");
 }
 
+/// The list of a folder with a great many files is taken; one past the limit is turned away with
+/// an answer the sender can explain.
+#[tokio::test]
+async fn long_lists_of_files_are_taken_up_to_a_limit() {
+    let (_srv, port, _) = start(tmpdir("list"), None, ProtocolType::Http).await;
+    let ask = |count: usize| async move {
+        let files = (0..count)
+            .map(|n| {
+                let id = format!("{n:0>36}");
+                let file = FileDto {
+                    id: id.clone(),
+                    file_name: format!("{}/{n}.bin", "folder name ".repeat(10)),
+                    size: 1,
+                    file_type: "application/octet-stream".into(),
+                    sha256: None,
+                    preview: None,
+                    modified: None,
+                };
+                (id, file)
+            })
+            .collect();
+        let body = PrepareUploadRequestDto { info: reg("sender", 1, ProtocolType::Http, "x"), files };
+        http()
+            .post(format!("http://127.0.0.1:{port}/api/localsend/v2/prepare-upload"))
+            .json(&body)
+            .send()
+            .await
+            .unwrap()
+            .status()
+    };
+    assert_eq!(ask(50_000).await, 413, "about 14 MB");
+    assert_eq!(ask(20_000).await, 200, "about 5.5 MB");
+}
+
 /// The sender turns 507 into `InsufficientStorage` without reading the file.
 #[cfg(unix)]
 #[tokio::test]

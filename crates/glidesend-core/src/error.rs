@@ -44,6 +44,9 @@ pub enum GlideSendError {
     #[error("Receiver does not have enough free storage for these files (HTTP 507)")]
     InsufficientStorage(Option<u64>),
 
+    #[error("The list of files is longer than the receiver takes (HTTP 413)")]
+    TooManyFiles,
+
     #[error("SHA-256 checksum mismatch reported by receiver (HTTP 422)")]
     ChecksumMismatch,
 
