@@ -4,5 +4,6 @@
     <string name="received_channel_description">"Päringud, failid ja tekstid, mis saabuvad, kui GlideSend on taustal"</string>
     <string name="quiet_channel">"Vaikselt vastu võetud"</string>
     <string name="quiet_channel_description">"Näita saabuvat ilma heli ja hüpikaknata"</string>
+    <string name="reply_not_sent">"Saatmata. Puuduta, et avada vestlus ja see saata."</string>
     <string name="tile_receive">Vastuvõtt</string>
 </resources>

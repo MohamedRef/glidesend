@@ -4,5 +4,6 @@
     <string name="received_channel_description">"Запити, файли й тексти, які надходять, поки GlideSend працює у фоні"</string>
     <string name="quiet_channel">"Отримано без звуку"</string>
     <string name="quiet_channel_description">"Показувати вхідні без звуку та спливаючих вікон"</string>
+    <string name="reply_not_sent">"Не надіслано. Торкніться, щоб відкрити чат і надіслати."</string>
     <string name="tile_receive">Отримання</string>
 </resources>

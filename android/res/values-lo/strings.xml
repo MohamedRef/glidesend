@@ -4,5 +4,6 @@
     <string name="received_channel_description">"ຄຳຂໍ, ໄຟລ໌ ແລະ ຂໍ້ຄວາມທີ່ເຂົ້າມາໃນຂະນະທີ່ GlideSend ເຮັດວຽກໃນພື້ນຫຼັງ"</string>
     <string name="quiet_channel">"ລາຍການທີ່ໄດ້ຮັບແບບງຽບ"</string>
     <string name="quiet_channel_description">"ສະແດງລາຍການທີ່ເຂົ້າມາໂດຍບໍ່ມີສຽງ ແລະ ບໍ່ສະແດງຂຶ້ນມາເທິງໜ້າຈໍ"</string>
+    <string name="reply_not_sent">"ບໍ່ໄດ້ສົ່ງ. ແຕະເພື່ອເປີດແຊັດ ແລະ ສົ່ງ."</string>
     <string name="tile_receive">ຮັບ</string>
 </resources>

@@ -4,5 +4,6 @@
     <string name="received_channel_description">"GlideSend പശ്ചാത്തലത്തിലായിരിക്കുമ്പോൾ വരുന്ന അഭ്യർത്ഥനകൾ, ഫയലുകൾ, ടെക്‌സ്റ്റുകൾ"</string>
     <string name="quiet_channel">"നിശബ്‌ദമായി ലഭിച്ചവ"</string>
     <string name="quiet_channel_description">"വരുന്നവ ശബ്‌ദമില്ലാതെയും സ്‌ക്രീനിൽ തെളിയാതെയും കാണിക്കുന്നു"</string>
+    <string name="reply_not_sent">"അയച്ചില്ല. ചാറ്റ് തുറന്ന് അയയ്ക്കാൻ ടാപ്പ് ചെയ്യുക."</string>
     <string name="tile_receive">സ്വീകരിക്കൽ</string>
 </resources>

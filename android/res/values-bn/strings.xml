@@ -4,5 +4,6 @@
     <string name="received_channel_description">"GlideSend ব্যাকগ্রাউন্ডে থাকার সময় আসা অনুরোধ, ফাইল ও টেক্সট"</string>
     <string name="quiet_channel">"নিঃশব্দে প্রাপ্ত"</string>
     <string name="quiet_channel_description">"আসা আইটেম শব্দ বা পপ-আপ ছাড়া দেখান"</string>
+    <string name="reply_not_sent">"পাঠানো হয়নি। চ্যাট খুলে পাঠাতে ট্যাপ করুন।"</string>
     <string name="tile_receive">গ্রহণ</string>
 </resources>

@@ -4,5 +4,6 @@
     <string name="received_channel_description">"Požadavky, soubory a texty, které přijdou, když GlideSend běží na pozadí"</string>
     <string name="quiet_channel">"Přijaté potichu"</string>
     <string name="quiet_channel_description">"Zobrazovat příchozí položky bez zvuku a vyskakovacího okna"</string>
+    <string name="reply_not_sent">"Neodesláno. Klepnutím otevřete chat a odešlete."</string>
     <string name="tile_receive">Příjem</string>
 </resources>

@@ -4,5 +4,6 @@
     <string name="received_channel_description">"Förfrågningar, filer och texter som kommer in medan GlideSend körs i bakgrunden"</string>
     <string name="quiet_channel">"Mottaget tyst"</string>
     <string name="quiet_channel_description">"Visa inkommande objekt utan ljud eller popup"</string>
+    <string name="reply_not_sent">"Inte skickat. Tryck för att öppna chatten och skicka det."</string>
     <string name="tile_receive">Mottagning</string>
 </resources>

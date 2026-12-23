@@ -4,5 +4,6 @@
     <string name="received_channel_description">"Iarratais, comhaid agus téacsanna a thagann isteach fad atá GlideSend sa chúlra"</string>
     <string name="quiet_channel">"Faighte go ciúin"</string>
     <string name="quiet_channel_description">"Taispeáin míreanna isteach gan fuaim ná preabfhuinneog"</string>
+    <string name="reply_not_sent">"Níor seoladh é. Tapáil chun an comhrá a oscailt agus é a sheoladh."</string>
     <string name="tile_receive">Glacadh</string>
 </resources>

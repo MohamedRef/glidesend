@@ -4,5 +4,6 @@
     <string name="received_channel_description">"בקשות, קבצים וטקסטים שמגיעים כש-GlideSend פועלת ברקע"</string>
     <string name="quiet_channel">"פריטים שהתקבלו בשקט"</string>
     <string name="quiet_channel_description">"הצגת פריטים נכנסים בלי צליל ובלי חלון קופץ"</string>
+    <string name="reply_not_sent">"לא נשלח. יש להקיש כדי לפתוח את הצ\'אט ולשלוח."</string>
     <string name="tile_receive">קבלה</string>
 </resources>

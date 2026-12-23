@@ -4,5 +4,6 @@
     <string name="received_channel_description">"Požiadavky, súbory a texty, ktoré prídu, keď GlideSend beží na pozadí"</string>
     <string name="quiet_channel">"Prijaté potichu"</string>
     <string name="quiet_channel_description">"Zobrazovať prichádzajúce položky bez zvuku a vyskakovacieho okna"</string>
+    <string name="reply_not_sent">"Neodoslané. Klepnutím otvoríte čet a odošlete."</string>
     <string name="tile_receive">Príjem</string>
 </resources>
