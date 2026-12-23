@@ -96,6 +96,7 @@ async fn prepare(port: u16, size: u64, pin: Option<&str>) -> reqwest::Response {
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         },
     );
     let q = pin.map(|p| format!("?pin={p}")).unwrap_or_default();
@@ -223,6 +224,7 @@ async fn long_lists_of_files_are_taken_up_to_a_limit() {
                     sha256: None,
                     preview: None,
                     modified: None,
+                    metadata: None,
                 };
                 (id, file)
             })
@@ -506,6 +508,7 @@ async fn prompt_is_withdrawn_when_its_sender_disconnects() {
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         },
     );
     let body =
@@ -592,6 +595,7 @@ async fn two_devices_send_at_the_same_time() {
                     sha256: None,
                     preview: None,
                     modified: None,
+                    metadata: None,
                 },
             );
             let info = reg(alias, 1, ProtocolType::Http, alias);
@@ -730,6 +734,7 @@ async fn favorites_skip_the_question_only_with_their_certificate() {
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         },
     );
     let claim =
@@ -979,6 +984,7 @@ async fn a_message_comes_with_its_request_and_nothing_is_saved() {
             sha256: None,
             preview: preview.then(|| body.to_string()),
             modified: None,
+            metadata: None,
         };
         (id.to_string(), file)
     }
@@ -1170,6 +1176,7 @@ async fn one_address_has_one_request_waiting_and_messages_are_capped() {
             sha256: None,
             preview: Some("x".repeat(MAX_PREVIEW_BYTES + 1)),
             modified: None,
+            metadata: None,
         },
     );
     let long = http()

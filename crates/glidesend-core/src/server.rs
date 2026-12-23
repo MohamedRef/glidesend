@@ -2130,7 +2130,7 @@ async fn handle_upload(
         }
     }
 
-    finalize_received_file(&shared, &session_id, &file_id, &folder, &temp_path, &file_dto.file_name).await
+    finalize_received_file(&shared, &session_id, &file_id, &folder, &temp_path, &file_dto).await
 }
 
 /// Gives a fully received temp file its final name, reports it and ends the session after its
@@ -2141,16 +2141,16 @@ async fn finalize_received_file(
     file_id: &str,
     folder: &Folder,
     temp_path: &Path,
-    file_name: &str,
+    file: &FileDto,
 ) -> Response {
     // Pick the final name and rename in one blocking step. The lock keeps two uploads from
     // choosing the same "name (1).ext".
     let rename_shared = shared.clone();
-    let (rename_folder, rename_temp, rename_name) =
-        (folder.clone(), temp_path.to_path_buf(), file_name.to_string());
+    let (rename_folder, rename_temp, rename_name, changed) =
+        (folder.clone(), temp_path.to_path_buf(), file.file_name.clone(), file.last_changed());
     let renamed = tokio::task::spawn_blocking(move || -> std::io::Result<PathBuf> {
         let _guard = rename_shared.rename_lock.lock().unwrap_or_else(|p| p.into_inner());
-        rename_folder.finish(&rename_temp, &rename_name)
+        rename_folder.finish(&rename_temp, &rename_name, changed)
     })
     .await;
     let final_path = match renamed {
@@ -2399,8 +2399,7 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         // Every writer has finished, so this handle is the last one open on the file.
         Some(parted) => {
             drop(parted.file);
-            finalize_received_file(shared, &session_id, &file_id, &folder, &temp_path, &file_dto.file_name)
-                .await
+            finalize_received_file(shared, &session_id, &file_id, &folder, &temp_path, &file_dto).await
         }
         None => StatusCode::OK.into_response(),
     }
@@ -2735,6 +2734,7 @@ mod admission_tests {
                         sha256: None,
                         preview: None,
                         modified: None,
+                        metadata: None,
                     };
                     (dto.id.clone(), dto)
                 })

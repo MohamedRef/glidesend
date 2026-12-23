@@ -30,6 +30,10 @@ pub trait DocumentFolder: Send + Sync + fmt::Debug {
     fn open(&self, path: &Path) -> io::Result<File> {
         File::open(path)
     }
+    /// Dates the file at `path`. A folder that cannot leaves the date as it is.
+    fn set_modified(&self, _path: &Path, _changed: SystemTime) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
     /// The files directly in the folder, with when each last changed.
     fn files(&self) -> io::Result<Vec<(PathBuf, SystemTime)>>;
     /// Free bytes on the drive holding the folder, when known.
@@ -79,7 +83,23 @@ impl Folder {
 
     /// Gives the received file at `temp` its name: `file_name` as the sender sent it, with the
     /// folders in it, kept inside this folder and under a free name. Returns where it ended.
-    pub fn finish(&self, temp: &Path, file_name: &str) -> io::Result<PathBuf> {
+    /// `changed` dates it like the sender's file. That comes last: temp files left behind are
+    /// told by their age, and the note that it came from the network dates the file on Windows.
+    pub fn finish(&self, temp: &Path, file_name: &str, changed: Option<SystemTime>) -> io::Result<PathBuf> {
+        let ended = self.name(temp, file_name)?;
+        if let Some(changed) = changed {
+            let dated = match &self.documents {
+                Some(documents) => documents.set_modified(&ended, changed),
+                None => set_modified(&ended, changed),
+            };
+            if let Err(err) = dated {
+                tracing::debug!("the date of {} was not kept: {err}", ended.display());
+            }
+        }
+        Ok(ended)
+    }
+
+    fn name(&self, temp: &Path, file_name: &str) -> io::Result<PathBuf> {
         match &self.documents {
             Some(documents) => {
                 let wanted = self.dir.join(crate::sanitize::sanitize_relative_path(file_name));
@@ -127,6 +147,11 @@ impl Folder {
     pub fn same_as(&self, other: &Folder) -> bool {
         self.dir == other.dir && self.documents.is_some() == other.documents.is_some()
     }
+}
+
+/// Dates the file at `path`.
+pub fn set_modified(path: &Path, changed: SystemTime) -> io::Result<()> {
+    std::fs::OpenOptions::new().write(true).open(path)?.set_modified(changed)
 }
 
 /// Free bytes on the filesystem holding `dir` (or its nearest existing parent).

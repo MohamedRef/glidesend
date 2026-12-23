@@ -195,6 +195,10 @@ impl DocumentFolder for Documents {
         Ok(unsafe { std::fs::File::from_raw_fd(fd) })
     }
 
+    fn set_modified(&self, path: &Path, changed: std::time::SystemTime) -> std::io::Result<()> {
+        self.open(path)?.set_modified(changed)
+    }
+
     fn files(&self) -> std::io::Result<Vec<(PathBuf, std::time::SystemTime)>> {
         let listed = self.call("glideSendDocList", &[], "list the files")?;
         Ok(listed

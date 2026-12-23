@@ -81,10 +81,15 @@ fn smaller_file(q: QueuedFile, dir: &Path) -> QueuedFile {
         return q;
     }
     let folder = dir.join("smaller");
-    let path = folder.join(format!("{}.jpg", uuid::Uuid::new_v4()));
+    // Named after when it was made ([`prune`]), as its date is the photo's own.
+    let path = folder.join(format!("{}-{}.jpg", crate::state::unix_now(), uuid::Uuid::new_v4()));
     if let Err(e) = std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&path, &bytes)) {
         tracing::warn!("smaller photos: could not keep a copy: {e}");
         return q;
+    }
+    if let Some(ms) = q.source.modified() {
+        let changed = std::time::UNIX_EPOCH + std::time::Duration::from_millis(ms);
+        let _ = glidesend_core::folder::set_modified(&path, changed);
     }
     tracing::info!("smaller photos: {name} {size} -> {} bytes", bytes.len());
     let source = FileSource::Path {
@@ -187,12 +192,15 @@ fn prune(folder: &Path) {
     };
     let limit = std::time::Duration::from_secs(KEPT_DAYS * 24 * 3600);
     for entry in entries.flatten() {
-        let old = entry
-            .metadata()
-            .and_then(|m| m.modified())
-            .ok()
-            .and_then(|t| t.elapsed().ok())
-            .is_some_and(|age| age > limit);
+        let name = entry.file_name();
+        // Copies made by 1.3.1 and earlier have no time in their name, and their own date.
+        let made = match name.to_str().and_then(|n| n.split_once('-')).map(|(at, _)| at.parse::<u64>()) {
+            Some(Ok(at)) if at > 1_000_000_000 => {
+                Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(at))
+            }
+            _ => entry.metadata().and_then(|m| m.modified()).ok(),
+        };
+        let old = made.and_then(|t| t.elapsed().ok()).is_some_and(|age| age > limit);
         if old {
             let _ = std::fs::remove_file(entry.path());
         }
@@ -241,6 +249,8 @@ mod tests {
         let dir = scratch();
         let original = dir.as_path().join("IMG_9.jpeg");
         std::fs::write(&original, big_photo(4000, 3000)).unwrap();
+        let taken = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+        glidesend_core::folder::set_modified(&original, taken).unwrap();
         let size = std::fs::metadata(&original).unwrap().len();
         let photo = QueuedFile::new(FileSource::Path {
             path: original.clone(),
@@ -265,6 +275,10 @@ mod tests {
         assert!(*small < size / 2, "{small} of {size}");
         let made = image::open(path).unwrap();
         assert_eq!((made.width(), made.height()), (LONGEST, 1536));
+        assert_eq!(std::fs::metadata(path).unwrap().modified().unwrap(), taken);
+        // An old photo's copy is as new as any other: it is not cleared away.
+        prune(path.parent().unwrap());
+        assert!(path.exists());
         // The original is untouched.
         assert_eq!(std::fs::metadata(&original).unwrap().len(), size);
     }

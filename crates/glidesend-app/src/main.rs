@@ -1587,6 +1587,7 @@ mod tests {
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         };
         handle_server_event(
             &mut st,
@@ -1658,6 +1659,7 @@ mod tests {
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         };
         handle_server_event(
             &mut st,
@@ -1716,6 +1718,7 @@ mod tests {
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         };
         let (notes, movie) = (file("a", "notes.pdf", 100), file("b", "movie.mp4", 1000));
         let started =
@@ -1828,6 +1831,7 @@ mod tests {
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         };
         for session in ["s1", "s2"] {
             handle_server_event(

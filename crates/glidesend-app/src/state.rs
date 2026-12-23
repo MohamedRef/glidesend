@@ -3156,6 +3156,7 @@ mod tests {
                 sha256: None,
                 preview: preview.map(str::to_string),
                 modified: None,
+                metadata: None,
             })
         };
         let mut st = fresh_state();

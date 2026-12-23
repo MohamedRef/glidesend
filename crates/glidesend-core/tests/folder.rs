@@ -99,6 +99,10 @@ impl DocumentFolder for Provider {
         std::fs::remove_file(self.backing(path)?)
     }
 
+    fn set_modified(&self, path: &Path, changed: SystemTime) -> std::io::Result<()> {
+        std::fs::OpenOptions::new().write(true).open(self.backing(path)?)?.set_modified(changed)
+    }
+
     fn files(&self) -> std::io::Result<Vec<(PathBuf, SystemTime)>> {
         self.note("list", Path::new(TREE));
         let mut found = Vec::new();
@@ -343,4 +347,57 @@ async fn a_file_that_cannot_be_named_fails_the_send() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     let left: Vec<_> = std::fs::read_dir(&provider.store).unwrap().flatten().map(|e| e.file_name()).collect();
     assert!(left.is_empty(), "left behind: {left:?}");
+}
+
+/// A received file is dated like the sender's, whole or in parts, on disk or through a document
+/// provider; a date from LocalSend counts too, and one that cannot be true does not.
+#[tokio::test]
+async fn received_files_keep_their_date() {
+    let ms = 1_600_000_000_123;
+    let date = SystemTime::UNIX_EPOCH + Duration::from_millis(ms);
+    let src = std::env::temp_dir().join(format!("ss_dates_src_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&src).unwrap();
+    let mut queued = Vec::new();
+    for (name, size) in [("note.txt", 100), ("movie.bin", 40 * MIB)] {
+        let path = src.join(name);
+        std::fs::write(&path, bytes(size, 3)).unwrap();
+        std::fs::OpenOptions::new().write(true).open(&path).unwrap().set_modified(date).unwrap();
+        queued.push(QueuedFile::new(FileSource::from_path(path).await.unwrap()));
+    }
+
+    let provider = Provider::new("dates", None);
+    let on_disk = src.join("received");
+    let folders = [
+        (Folder::on_disk(&on_disk), on_disk.clone()),
+        (Folder { dir: TREE.into(), documents: Some(provider.clone()) }, provider.store.clone()),
+    ];
+    for (folder, real) in folders {
+        let (_server, port) = receive_into(folder).await;
+        let target = PeerDevice::from_register(device("phone", port), IpAddr::V4(Ipv4Addr::LOCALHOST));
+        let client = GlideSendClient::with_http(TransferTuningConfig::default(), None).unwrap();
+        let again: Vec<QueuedFile> = queued.iter().map(QueuedFile::again).collect();
+        let cancel = Arc::new(AtomicBool::new(false));
+        client.send_files(&device("mac", 1), &target, again, None, cancel, None).await.unwrap();
+        for name in ["note.txt", "movie.bin"] {
+            assert_eq!(std::fs::metadata(real.join(name)).unwrap().modified().unwrap(), date, "{name}");
+        }
+    }
+
+    let from = |json: &str| {
+        let text = format!(
+            r#"{{"id":"a","fileName":"a.bin","size":1,"fileType":"application/octet-stream"{json}}}"#
+        );
+        serde_json::from_str::<glidesend_core::FileDto>(&text).unwrap().last_changed()
+    };
+    assert_eq!(
+        from(r#","metadata":{"modified":"2020-09-13T12:26:40.123Z","accessed":"2020-09-13T12:26:40Z"}"#),
+        Some(date)
+    );
+    assert_eq!(from(r#","metadata":{"modified":"soon"}"#), None);
+    assert_eq!(from(r#","metadata":null"#), None);
+    assert_eq!(from(r#","glidesendModified":5"#), None);
+    let sent = serde_json::to_string(&queued[0].to_dto()).unwrap();
+    assert!(sent.contains(r#""metadata":{"modified":"2020-09-13T12:26:40.123Z"}"#), "{sent}");
+    let _ = std::fs::remove_dir_all(&src);
+    let _ = std::fs::remove_dir_all(&provider.store);
 }
