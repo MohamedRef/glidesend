@@ -250,6 +250,7 @@ fn App() -> Element {
         loop {
             let peer = taps.borrow_and_update().clone();
             if let Some(peer) = peer {
+                crate::platform::unsent_replies_to_drafts();
                 crate::ui::open_chat(app_state, peer);
                 // Reply tapped on Windows or Linux: the message field takes the keys once the chat
                 // is on screen.

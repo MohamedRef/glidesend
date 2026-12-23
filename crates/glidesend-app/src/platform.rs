@@ -747,6 +747,21 @@ fn request_chat(peer: String) {
     }
 }
 
+/// Replies typed under a notification of an earlier run of the app, which could not send them:
+/// each waits for its chat to open and goes into the message field there.
+static UNSENT_REPLIES: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+/// Puts the replies that could not be sent into the drafts of their chats, after any words
+/// already there.
+pub fn unsent_replies_to_drafts() {
+    let waiting = std::mem::take(&mut *UNSENT_REPLIES.lock().unwrap_or_else(|p| p.into_inner()));
+    for (peer, text) in waiting {
+        let before = crate::drafts::words(&peer);
+        let words = if before.trim().is_empty() { text } else { format!("{before}\n{text}") };
+        crate::drafts::set_words(&peer, &words);
+    }
+}
+
 /// Reply tapped where a notification has no text field (Windows, Linux): the chat opens, and its
 /// message field takes the keys (`take_compose_request`).
 static COMPOSE_ON_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -1976,12 +1991,15 @@ mod win_clipboard {
         fn EmptyClipboard() -> i32;
         fn SetClipboardData(format: u32, data: *mut c_void) -> *mut c_void;
         fn GetClipboardData(format: u32) -> *mut c_void;
+        fn IsClipboardFormatAvailable(format: u32) -> i32;
+        fn RegisterClipboardFormatW(name: *const u16) -> u32;
     }
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GlobalAlloc(flags: u32, bytes: usize) -> *mut c_void;
         fn GlobalLock(mem: *mut c_void) -> *mut c_void;
         fn GlobalUnlock(mem: *mut c_void) -> i32;
+        fn GlobalSize(mem: *mut c_void) -> usize;
         fn GlobalFree(mem: *mut c_void) -> *mut c_void;
     }
 
@@ -2037,6 +2055,45 @@ mod win_clipboard {
         true
     }
 
+    /// The formats Windows documents for keeping a copy out of the clipboard history and other
+    /// clipboard watchers: the first by being there at all, the others by holding 0.
+    pub fn is_secret() -> bool {
+        let format = |name: &str| {
+            let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+            // SAFETY: `wide` is a NUL-terminated UTF-16 name.
+            unsafe { RegisterClipboardFormatW(wide.as_ptr()) }
+        };
+        let Some(_open) = Open::new() else {
+            return false;
+        };
+        // SAFETY: asks about a registered format; the clipboard is open.
+        let there = |format: u32| format != 0 && unsafe { IsClipboardFormatAvailable(format) } != 0;
+        if there(format("ExcludeClipboardContentFromMonitorProcessing")) {
+            return true;
+        }
+        ["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"].iter().any(|name| {
+            let format = format(name);
+            if !there(format) {
+                return false;
+            }
+            // SAFETY: the clipboard is open and keeps the handle; a DWORD is read while it is
+            // locked, only when it is that long.
+            unsafe {
+                let mem = GetClipboardData(format);
+                if mem.is_null() || GlobalSize(mem) < 4 {
+                    return false;
+                }
+                let at = GlobalLock(mem).cast::<u32>();
+                if at.is_null() {
+                    return false;
+                }
+                let allowed = at.read_unaligned();
+                GlobalUnlock(mem);
+                allowed == 0
+            }
+        })
+    }
+
     pub fn get() -> Option<String> {
         let _open = Open::new()?;
         // SAFETY: the clipboard is open; the handle stays the clipboard's; the text is read up
@@ -2090,6 +2147,66 @@ pub fn clipboard_text() -> Option<String> {
             (out.status.success() && !text.trim().is_empty()).then_some(text)
         })
     }
+}
+
+/// Whether what is on the clipboard was marked as secret or not to be kept, as password managers
+/// do when they copy a password. Each system has its own mark; an app that sets none cannot be
+/// told apart.
+pub fn clipboard_is_secret() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        android_clipboard_is_secret().unwrap_or(false)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        mac_clipboard_is_secret()
+    }
+    #[cfg(windows)]
+    {
+        win_clipboard::is_secret()
+    }
+    // KeePassXC, KDE's own apps and others follow KDE's hint.
+    #[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
+    {
+        let tools: [(&str, &[&str]); 2] =
+            [("wl-paste", &["--list-types"]), ("xclip", &["-selection", "clipboard", "-t", "TARGETS", "-o"])];
+        tools
+            .iter()
+            .find_map(|(tool, args)| {
+                let out = std::process::Command::new(tool).args(*args).output().ok()?;
+                out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+            })
+            .is_some_and(|types| types.lines().any(|t| t.trim() == "x-kde-passwordManagerHint"))
+    }
+}
+
+/// The marks of nspasteboard.org, which password managers on the Mac follow.
+#[cfg(target_os = "macos")]
+fn mac_clipboard_is_secret() -> bool {
+    use objc2::rc::{autoreleasepool, Retained};
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    use objc2_foundation::NSString;
+    const MARKS: [&str; 2] = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"];
+    autoreleasepool(|_| {
+        // SAFETY: `generalPasteboard` and `types` take nothing and return an object or nil;
+        // `types` is an NSArray of NSString, which `containsObject:` may be asked about.
+        unsafe {
+            let board: Option<Retained<AnyObject>> = msg_send![class!(NSPasteboard), generalPasteboard];
+            let Some(board) = board else {
+                return false;
+            };
+            let types: Option<Retained<AnyObject>> = msg_send![&*board, types];
+            let Some(types) = types else {
+                return false;
+            };
+            MARKS.iter().any(|mark| {
+                let mark = NSString::from_str(mark);
+                let held: bool = msg_send![&*types, containsObject: &*mark];
+                held
+            })
+        }
+    })
 }
 
 /// A picture on the system clipboard, as its file bytes and MIME type: where the WebView does
@@ -2246,6 +2363,34 @@ fn android_copy_text(text: &str) -> Option<()> {
             &[JValue::Object(&clip)],
         )?;
         Ok(())
+    })
+}
+
+/// `ClipDescription.EXTRA_IS_SENSITIVE`, which password managers set (Android 13 names it; the
+/// mark works before). The description alone is read, so Android shows no "pasted" note for it.
+#[cfg(target_os = "android")]
+fn android_clipboard_is_secret() -> Option<bool> {
+    use jni::objects::JValue;
+    with_activity(|env, activity| {
+        let manager = clipboard_manager(env, activity)?;
+        let about = env
+            .call_method(&manager, "getPrimaryClipDescription", "()Landroid/content/ClipDescription;", &[])?
+            .l()?;
+        if about.is_null() {
+            return Ok(false);
+        }
+        let extras = env.call_method(&about, "getExtras", "()Landroid/os/PersistableBundle;", &[])?.l()?;
+        if extras.is_null() {
+            return Ok(false);
+        }
+        let mark = env.new_string("android.content.extra.IS_SENSITIVE")?;
+        env.call_method(
+            &extras,
+            "getBoolean",
+            "(Ljava/lang/String;Z)Z",
+            &[JValue::Object(&mark), JValue::Bool(0)],
+        )?
+        .z()
     })
 }
 
@@ -2615,6 +2760,27 @@ pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeReply<'local>(
         (Ok(peer), Ok(text)) => {
             tracing::info!("notification: a reply typed there");
             reply_from_notice(peer, text);
+        }
+        _ => clear_java_exception(&env),
+    }
+}
+
+/// A reply typed under a notification while GlideSend was not running, given back as the app
+/// opens from the note that said so.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeUnsentReply<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    peer: jni::objects::JString<'local>,
+    text: jni::objects::JString<'local>,
+) {
+    let peer = env.get_string(&peer).map(String::from);
+    let text = env.get_string(&text).map(String::from);
+    match (peer, text) {
+        (Ok(peer), Ok(text)) => {
+            tracing::info!("notification: a reply that was not sent goes to its chat");
+            UNSENT_REPLIES.lock().unwrap_or_else(|p| p.into_inner()).push((peer, text));
         }
         _ => clear_java_exception(&env),
     }

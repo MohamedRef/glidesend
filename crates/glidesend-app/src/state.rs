@@ -2127,6 +2127,7 @@ impl AppState {
             self.pinned.retain(|k| k != key);
             self.auto_copy.remove(key);
             self.clip_sync.remove(key);
+            self.drafts.remove(key);
             if !self.peers.contains_key(key) && !self.contacts.contains_key(key) {
                 gone += 1;
                 if self.open_chat.as_deref() == Some(key.as_str()) {
@@ -3006,7 +3007,10 @@ mod tests {
         assert!(st.toggle_favorite("cc"));
         st.found(device("TV", "dd", 11));
         st.open_chat = Some("bb".into());
+        let words = glidesend_core::FileSource::from_text_message("not sent yet");
+        st.stage("bb".into(), vec![glidesend_core::QueuedFile::new(words)]);
         let gone = st.delete_chats(&keys(&["bb", "cc", "dd"]));
+        assert!(st.drafts.is_empty(), "what waited to be sent there went with its chat");
         assert_eq!(gone, 1);
         assert!(st.device("bb").is_none() && st.open_chat.is_none());
         assert!(st.device("cc").is_some() && st.device("dd").is_some());

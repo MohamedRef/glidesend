@@ -642,7 +642,10 @@ button:disabled {
 .app.opening .selection-card,
 .app.opening .request-banner,
 .app.opening .scrim,
-.app.opening .dialog {
+.app.opening /* An open window takes the keys (AppShell); the window itself shows no ring. */
+.scrim > [tabindex="-1"]:focus { outline: none; }
+
+.dialog {
   animation-duration: 0s;
   animation-delay: 0s;
 }

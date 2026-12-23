@@ -223,6 +223,9 @@ pub(super) fn TreeLine(
                     class,
                     style: indent,
                     title: "{path}",
+                    role: row_role(left_out.is_some(), openable || on_fold.is_some()),
+                    tabindex: (left_out.is_some() || openable || on_fold.is_some()).then_some("0"),
+                    "aria-checked": left_out.is_some().then_some(if out { "false" } else { "true" }),
                     onclick: move |_| {
                         if let Some(mut set) = left_out {
                             let mut set = set.write();
@@ -286,6 +289,17 @@ pub(super) fn TreeLine(
             }
             {body}
         }
+    }
+}
+
+/// What a file's or folder's row is to a screen reader and the keyboard: a tick box while files
+/// are chosen, a button where a tap opens or folds it. It holds buttons and players of its own, so
+/// it cannot be a `button`; AppShell presses it with Enter and Space.
+fn row_role(choosing: bool, pressed: bool) -> Option<&'static str> {
+    match (choosing, pressed) {
+        (true, _) => Some("checkbox"),
+        (false, true) => Some("button"),
+        (false, false) => None,
     }
 }
 
@@ -498,6 +512,9 @@ pub(super) fn FileLine(
             class,
             style,
             title: "{f.name}",
+            role: row_role(left_out.is_some(), openable),
+            tabindex: (left_out.is_some() || openable).then_some("0"),
+            "aria-checked": left_out.is_some().then_some(if out { "false" } else { "true" }),
             onclick: move |_| {
                 if let Some(mut set) = left_out {
                     let mut set = set.write();

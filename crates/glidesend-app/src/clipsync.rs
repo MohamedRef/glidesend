@@ -5,7 +5,8 @@
 //! On a computer the clipboard is looked at every [`EVERY`] while sync is on with any device.
 //! Android lets an app read the clipboard only while it is on screen, so there text copied in
 //! another app goes when GlideSend is opened again. Only text is synced, up to [`MOST_BYTES`].
-//! A text that came from another device is never sent back.
+//! A text that came from another device is never sent back, and neither is one a password manager
+//! marked as secret ([`crate::platform::clipboard_is_secret`]).
 
 use crate::state::AppState;
 use dioxus::prelude::*;
@@ -88,6 +89,16 @@ pub async fn watch(app_state: Signal<AppState>) {
         let Some(text) = watch.look(now) else {
             continue;
         };
+        // Read again after the mark, so that the mark and the text are of the same copy.
+        let copied = text.clone();
+        let open = tokio::task::spawn_blocking(move || {
+            !crate::platform::clipboard_is_secret()
+                && crate::platform::clipboard_text().as_deref() == Some(copied.as_str())
+        });
+        if !open.await.unwrap_or(false) {
+            tracing::info!("copied text not synced: marked as secret, or gone again");
+            continue;
+        }
         let targets = app_state.peek().clip_sync_targets();
         if !targets.is_empty() {
             tracing::info!("copied text synced to {} device(s)", targets.len());

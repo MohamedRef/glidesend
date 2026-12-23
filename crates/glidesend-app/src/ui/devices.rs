@@ -865,6 +865,7 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                     onclick: move |_| {
                         picked.set(None);
                         search.set(Some(String::new()));
+                        focus_field("chat-search");
                     },
                     Icon { name: Ic::Search, size: 18 }
                 }
@@ -1212,6 +1213,9 @@ pub(super) fn delete_picked(
         let list = if files { received_in(&st, keys).0 } else { Vec::new() };
         let folders = st.save_folders();
         st.delete_chats(keys);
+        for key in keys {
+            crate::drafts::clear(key);
+        }
         crate::actions::save_history(&st);
         save_auto_copy(&st);
         crate::actions::save_clip_sync(&st);

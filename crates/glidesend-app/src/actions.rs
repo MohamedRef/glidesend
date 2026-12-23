@@ -697,6 +697,7 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
     {
         let mut st = app_state.write();
         let lang = st.lang;
+        let receiving = st.receiving;
         let mut wants_pin = false;
         let mut unanswered = None;
         let mine = |t: &crate::state::Transfer| t.cancel.as_ref().is_some_and(|c| Arc::ptr_eq(c, &this_try));
@@ -746,10 +747,13 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                         if t.resumable && broke_on_the_way(&err) && t.auto_tries < AUTO_RESUMES {
                             t.broke_at = Some(now);
                             error.push_str(" · ");
-                            error.push_str(&lang.format(
-                                "actions.goes_on_by_itself_when_alias_is_back",
-                                &[("alias", alias.to_string())],
-                            ));
+                            // Android stops GlideSend in the background while Receive is off.
+                            let text = if cfg!(target_os = "android") && !receiving {
+                                "actions.goes_on_by_itself_while_glidesend_is_open"
+                            } else {
+                                "actions.goes_on_by_itself_when_alias_is_back"
+                            };
+                            error.push_str(&lang.format(text, &[("alias", alias.to_string())]));
                         }
                         t.error = Some(error);
                     }
