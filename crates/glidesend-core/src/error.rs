@@ -29,6 +29,11 @@ pub enum GlideSendError {
     #[error("No data could be sent for {0:?}; the connection was lost")]
     Stalled(std::time::Duration),
 
+    /// The receiver ended the transfer because nothing came for too long, or this device is
+    /// back at another address. Nobody there cancelled, so the send may go on.
+    #[error("The transfer broke off")]
+    BrokeOff,
+
     #[error("Receiver is busy with another transfer session (HTTP 409)")]
     SessionBusy,
 

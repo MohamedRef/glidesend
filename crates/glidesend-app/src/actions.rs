@@ -575,21 +575,25 @@ pub fn start_next_send(mut app_state: Signal<AppState>, peer: &str) {
 
 /// Puts the smaller copies of a send's photos in place of them, once, before it first goes
 /// (Settings → Send → Smaller photos). The chat then shows their names and sizes.
-async fn make_photos_smaller(mut app_state: Signal<AppState>, id: u64) {
+async fn make_photos_smaller(mut app_state: Signal<AppState>, id: u64, cancel: &Arc<AtomicBool>) {
     let (sources, dir) = {
         let mut st = app_state.write();
         let dir = st.config_dir.clone();
         let Some(t) = st.transfer_mut(id).filter(|t| t.smaller_photos) else {
             return;
         };
-        t.smaller_photos = false;
         (t.sources.clone(), dir)
     };
-    let made = crate::smaller::shrink(sources, dir).await;
+    let made = crate::smaller::shrink(sources, dir, cancel.clone()).await;
+    // Cancelled part way: a Retry makes them again.
+    if cancel.load(Ordering::Acquire) {
+        return;
+    }
     let mut st = app_state.write();
     let Some(t) = st.transfer_mut(id) else {
         return;
     };
+    t.smaller_photos = false;
     for q in made {
         let Some(f) = t.files.iter_mut().find(|f| f.id == q.id) else {
             continue;
@@ -604,7 +608,29 @@ async fn make_photos_smaller(mut app_state: Signal<AppState>, id: u64) {
 }
 
 async fn run_send(mut app_state: Signal<AppState>, id: u64) {
-    make_photos_smaller(app_state, id).await;
+    // There from the start, so Cancel also stops a send whose photos are still being made
+    // smaller, and another try waits until this one has ended.
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut st = app_state.write();
+        let Some(t) = st.transfer_mut(id) else {
+            return;
+        };
+        t.cancel = Some(cancel.clone());
+    }
+    make_photos_smaller(app_state, id, &cancel).await;
+    if cancel.load(Ordering::Acquire) {
+        let peer = {
+            let mut st = app_state.write();
+            let Some(t) = st.transfer_mut(id) else {
+                return;
+            };
+            t.cancel = None;
+            t.peer.clone()
+        };
+        start_next_send(app_state, &peer);
+        return;
+    }
     let prepared = {
         let mut st = app_state.write();
         let lang = st.lang;
@@ -621,11 +647,10 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
             None => {
                 t.status = TransferStatus::Failed;
                 t.error = Some(text(lang, "actions.this_devices_address_is_unknown"));
+                t.cancel = None;
                 None
             }
             Some(device) => {
-                let cancel = Arc::new(AtomicBool::new(false));
-                t.cancel = Some(cancel.clone());
                 t.error = None;
                 // The room the receiver had last time is no longer known.
                 t.room = None;
@@ -634,11 +659,11 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                 t.finished = None;
                 t.broke_at = None;
                 let left = t.begin_try();
-                Some((self_info, tuning, identity, device, left, t.pin.take(), cancel, peer_key))
+                Some((self_info, tuning, identity, device, left, t.pin.take(), peer_key))
             }
         }
     };
-    let Some((self_info, tuning, identity, device, files, pin, cancel, peer_key)) = prepared else {
+    let Some((self_info, tuning, identity, device, files, pin, peer_key)) = prepared else {
         let st = app_state.read();
         sync_transfer_service(&st);
         save_history(&st);
@@ -876,7 +901,7 @@ const KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(55 * 60);
 /// cut), not because the other device said no.
 fn broke_on_the_way(err: &GlideSendError) -> bool {
     match err {
-        GlideSendError::Io(_) | GlideSendError::Stalled(_) => true,
+        GlideSendError::Io(_) | GlideSendError::Stalled(_) | GlideSendError::BrokeOff => true,
         GlideSendError::Http(err) => !err.is_status() && !err.is_builder() && !err.is_redirect(),
         _ => false,
     }
@@ -1101,7 +1126,9 @@ fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
         GlideSendError::Stalled(_) => text(lang, "actions.the_connection_was_lost_nothing_could"),
         // The device did not answer at all: closed app, other network, or an old address.
         err if unreachable(err) => text(lang, "actions.couldnt_reach_the_device_make_sure"),
-        GlideSendError::Http(_) => text(lang, "actions.the_connection_to_the_device_broke"),
+        GlideSendError::Http(_) | GlideSendError::BrokeOff => {
+            text(lang, "actions.the_connection_to_the_device_broke")
+        }
         other => lang.format("actions.not_delivered_detail", &[("detail", other.to_string())]),
     }
 }

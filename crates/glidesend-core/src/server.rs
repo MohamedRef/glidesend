@@ -66,6 +66,10 @@ const HEADER_READ_TIMEOUT: Duration = Duration::from_secs(120);
 /// Header on the 403 for a request nobody answered in time, so a GlideSend sender says "did
 /// not answer" instead of "declined". LocalSend ignores it.
 pub const NO_ANSWER_HEADER: &str = "x-glidesend-no-answer";
+/// Header on a 403 to an upload whose transfer broke off here (nothing came for too long, or
+/// the sender is back at another address), which a sender may go on with. A 403 without it
+/// means that someone here cancelled.
+pub const BROKE_OFF_HEADER: &str = "x-glidesend-broke-off";
 /// Header on a 507 (not enough space): the bytes this receiver can take, so a GlideSend sender
 /// can say how much fits. LocalSend ignores it.
 pub const ROOM_HEADER: &str = "x-glidesend-room";
@@ -98,8 +102,8 @@ pub enum ServerEvent {
         proven: bool,
         files: Vec<FileDto>,
         decision_tx: oneshot::Sender<IncomingSessionDecision>,
-        /// The earlier session this one goes on from: it broke, and some of these files are
-        /// kept from it (see `SessionStopped`). The app shows both as one transfer.
+        /// The earlier session this one goes on from: it broke before all of its files
+        /// had come (see `SessionStopped`). The app shows both as one transfer.
         continues: Option<String>,
         /// Bytes this device can take for the request now: free space less what other
         /// transfers still need and a safety margin. `None` where it cannot be told. When the
@@ -129,9 +133,9 @@ pub enum ServerEvent {
     SessionCancelled {
         session_id: String,
     },
-    /// A transfer the sender broke off (it ended it, sent a new one or went quiet) whose
-    /// unfinished files are kept for an hour, so that its sender can go on from where it
-    /// stopped; a session that does says so in `continues`.
+    /// A transfer the sender broke off (it ended it, sent a new one or went quiet). What came of
+    /// its files is kept for an hour, so that its sender can go on from where it stopped; a
+    /// session that does says so in `continues`.
     SessionStopped {
         session_id: String,
     },
@@ -586,15 +590,34 @@ async fn already_received(req: Request) -> Response {
     }
 }
 
-/// A transfer that was accepted here and broke off with unfinished files kept. Its sender
-/// going on with it is not asked about again, as long as it sends nothing this transfer did
-/// not have.
+/// A transfer that was accepted here and broke off before all of its files had come. Its sender
+/// going on with it is not asked about again, once, as long as it sends nothing this transfer
+/// did not have.
 struct StoppedTransfer {
-    owner: String,
+    /// The sender's fingerprint (lowercase hex). Without a proven one, nobody goes on with it.
+    owner: Option<String>,
     session_id: String,
+    /// Where its files went.
+    folder: Folder,
     /// Name and size of every file that was accepted.
     files: Vec<(String, u64)>,
+    /// Those of `files` that had not come whole.
+    unfinished: Vec<(String, u64)>,
     stopped_at: Instant,
+}
+
+impl StoppedTransfer {
+    /// Whether `owner` sending `files` goes on with this transfer: nothing it did not have, and
+    /// something it still lacks. Files that had come are allowed, as the answer to one may have
+    /// been lost with the connection.
+    fn goes_on_with(&self, owner: &str, files: &HashMap<String, FileDto>, now: Instant) -> bool {
+        let among =
+            |list: &[(String, u64)], f: &FileDto| list.iter().any(|(n, s)| *n == f.file_name && *s == f.size);
+        self.owner.as_deref() == Some(owner)
+            && now.saturating_duration_since(self.stopped_at) < KEEP_UNFINISHED_FOR
+            && files.values().all(|f| among(&self.files, f))
+            && files.values().any(|f| among(&self.unfinished, f))
+    }
 }
 
 impl SharedServerState {
@@ -1111,11 +1134,53 @@ impl GlideSendServer {
 async fn close_sessions(shared: &Arc<SharedServerState>, ids: &[String], unfinished: Unfinished) {
     let taken: Vec<ActiveUploadSession> = {
         let mut guard = shared.sessions.write().await;
-        ids.iter().filter_map(|id| guard.remove(id)).collect()
+        ids.iter().filter_map(|id| take_session(shared, &mut guard, id, unfinished)).collect()
     };
     for session in taken {
         close_session(shared, session, unfinished).await;
     }
+}
+
+/// Takes a session out to close it. One that broke off is noted while the sessions are still
+/// locked, so an upload that finds it gone always learns why (see `session_over`).
+fn take_session(
+    shared: &SharedServerState,
+    sessions: &mut HashMap<String, ActiveUploadSession>,
+    id: &str,
+    unfinished: Unfinished,
+) -> Option<ActiveUploadSession> {
+    let session = sessions.remove(id)?;
+    if unfinished == Unfinished::Keep && !session.tokens.is_empty() {
+        let named = |f: &FileDto| (f.file_name.clone(), f.size);
+        note_stopped(
+            shared,
+            StoppedTransfer {
+                owner: session.owner.clone(),
+                session_id: session.session_id.clone(),
+                folder: session.folder.clone(),
+                files: session.files.values().map(named).collect(),
+                // A file's token goes once it has come.
+                unfinished: session.tokens.keys().filter_map(|id| session.files.get(id)).map(named).collect(),
+                stopped_at: Instant::now(),
+            },
+        );
+    }
+    Some(session)
+}
+
+/// The answer to an upload whose session is not open: 403, saying whether it broke off (the
+/// sender may go on) or was cancelled here.
+fn session_over(shared: &SharedServerState, session_id: &str) -> Response {
+    let stopped = shared.stopped.lock().unwrap_or_else(|p| p.into_inner());
+    if stopped.iter().any(|t| t.session_id == session_id) {
+        broke_off()
+    } else {
+        StatusCode::FORBIDDEN.into_response()
+    }
+}
+
+fn broke_off() -> Response {
+    (StatusCode::FORBIDDEN, [(BROKE_OFF_HEADER, "1")]).into_response()
 }
 
 /// Whether a device may open a new session, given the sessions already open.
@@ -1176,7 +1241,10 @@ async fn make_room_for_session(
         let mut guard = shared.sessions.write().await;
         match admit_session(&guard, peer_ip, owner, Instant::now()) {
             Admission::Busy => return false,
-            Admission::Open { replace } => replace.iter().filter_map(|id| guard.remove(id)).collect(),
+            Admission::Open { replace } => replace
+                .iter()
+                .filter_map(|id| take_session(shared, &mut guard, id, Unfinished::Keep))
+                .collect(),
         }
     };
     for session in taken {
@@ -1223,17 +1291,6 @@ async fn close_session(
                 kept_at: Instant::now(),
             });
         }
-        if !keep.is_empty() {
-            note_stopped(
-                shared,
-                StoppedTransfer {
-                    owner: owner.clone(),
-                    session_id: session.session_id.clone(),
-                    files: session.files.values().map(|f| (f.file_name.clone(), f.size)).collect(),
-                    stopped_at: Instant::now(),
-                },
-            );
-        }
         keep_unfinished(shared, keep).await;
     }
     for part_path in session.in_flight_temp_paths.into_values() {
@@ -1241,11 +1298,13 @@ async fn close_session(
             remove_in(&session.folder, part_path).await;
         }
     }
+    // A proven sender may go on with what broke off, also when no file was half way.
+    let goes_on = unfinished == Unfinished::Keep && session.owner.is_some() && !session.tokens.is_empty();
     let session_id = session.session_id;
-    let _ = shared.event_tx.send(if kept.is_empty() {
-        ServerEvent::SessionCancelled { session_id }
-    } else {
+    let _ = shared.event_tx.send(if goes_on {
         ServerEvent::SessionStopped { session_id }
+    } else {
+        ServerEvent::SessionCancelled { session_id }
     });
 }
 
@@ -1268,28 +1327,28 @@ fn accepted_before(
     files: &HashMap<String, FileDto>,
     now: Instant,
 ) -> bool {
-    stopped.iter().any(|t| {
-        t.owner == owner
-            && t.session_id == session_id
-            && now.saturating_duration_since(t.stopped_at) < KEEP_UNFINISHED_FOR
-            && files
-                .values()
-                .all(|f| t.files.iter().any(|(name, size)| *name == f.file_name && *size == f.size))
-    })
+    stopped.iter().any(|t| t.session_id == session_id && t.goes_on_with(owner, files, now))
 }
 
-/// The session whose kept unfinished files a request from `owner` for `files` would go on
-/// from, the latest if several.
+/// The session a request from `owner` for `files` would go on from, the latest if several: one
+/// whose kept unfinished files it takes up, else one that broke off between files.
 fn continued_session(
     shared: &SharedServerState,
     owner: &str,
     files: &HashMap<String, FileDto>,
 ) -> Option<String> {
-    let kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
-    kept.iter()
-        .rev()
-        .find(|k| files.values().any(|f| f.sha256.is_none() && k.is_for(owner, f)))
-        .map(|k| k.session_id.clone())
+    let from_kept = {
+        let kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
+        kept.iter()
+            .rev()
+            .find(|k| files.values().any(|f| f.sha256.is_none() && k.is_for(owner, f)))
+            .map(|k| k.session_id.clone())
+    };
+    from_kept.or_else(|| {
+        let now = Instant::now();
+        let stopped = shared.stopped.lock().unwrap_or_else(|p| p.into_inner());
+        stopped.iter().rev().find(|t| t.goes_on_with(owner, files, now)).map(|t| t.session_id.clone())
+    })
 }
 
 /// Keeps `files` for their senders to continue. A file kept earlier with the same sender, name
@@ -1654,8 +1713,8 @@ async fn handle_prepare_upload(
     let chosen =
         shared.folder_for.lock().unwrap_or_else(|p| p.into_inner()).remove(&session_id).map(|(f, _)| f);
     let earlier = continues.as_deref().and_then(|old| {
-        let kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
-        kept.iter().find(|f| f.session_id == old).map(|f| f.folder.clone())
+        let stopped = shared.stopped.lock().unwrap_or_else(|p| p.into_inner());
+        stopped.iter().find(|t| t.session_id == old).map(|t| t.folder.clone())
     });
     let folder = match chosen.or(earlier) {
         Some(folder) => folder,
@@ -1745,8 +1804,15 @@ async fn handle_prepare_upload(
                 .await;
             return not_started(StatusCode::CONFLICT);
         }
-        Admission::Open { replace } => replace.iter().filter_map(|id| session_guard.remove(id)).collect(),
+        Admission::Open { replace } => replace
+            .iter()
+            .filter_map(|id| take_session(&shared, &mut session_guard, id, Unfinished::Keep))
+            .collect(),
     };
+    // Gone on with now: the next request with the same files is asked about as usual.
+    if let Some(old) = continues.as_deref() {
+        shared.stopped.lock().unwrap_or_else(|p| p.into_inner()).retain(|t| t.session_id != old);
+    }
     let mut started_files: Vec<FileDto> = accepted_files.values().cloned().collect();
     started_files.sort_by(|a, b| a.file_name.cmp(&b.file_name));
     shared.reaper_wake.notify_one();
@@ -1852,6 +1918,7 @@ async fn cleanup_failed_upload_part(
 async fn handle_upload(
     State(shared): State<Arc<SharedServerState>>,
     Extension(PeerIp(peer_ip)): Extension<PeerIp>,
+    Extension(PeerCert(cert_fp)): Extension<PeerCert>,
     Query(query): Query<UploadQuery>,
     req: Request,
 ) -> Response {
@@ -1866,9 +1933,18 @@ async fn handle_upload(
     let (file_dto, cancel_flag, cancel_notify) = {
         let mut guard = shared.sessions.write().await;
         let Some(session) = guard.get_mut(&session_id) else {
-            return StatusCode::FORBIDDEN.into_response();
+            return session_over(&shared, &session_id);
         };
-        if session.peer_ip != peer_ip || session.cancelled.load(Ordering::Acquire) {
+        if session.peer_ip != peer_ip {
+            // The same device at a new address (another Wi-Fi, a new lease): it may go on, in a
+            // new session. Anyone else is just refused.
+            let same_device = match (&cert_fp, &session.owner) {
+                (Some(fp), Some(owner)) => fp.eq_ignore_ascii_case(owner),
+                _ => false,
+            };
+            return if same_device { broke_off() } else { StatusCode::FORBIDDEN.into_response() };
+        }
+        if session.cancelled.load(Ordering::Acquire) {
             return StatusCode::FORBIDDEN.into_response();
         }
         if session.failed.contains(&file_id) {
@@ -1919,7 +1995,7 @@ async fn handle_upload(
     let (folder, temp_path) = {
         let mut guard = shared.sessions.write().await;
         let Some(session) = guard.get_mut(&session_id) else {
-            return StatusCode::FORBIDDEN.into_response();
+            return session_over(&shared, &session_id);
         };
         if session.cancelled.load(Ordering::Acquire) {
             return StatusCode::FORBIDDEN.into_response();
@@ -2021,7 +2097,11 @@ async fn handle_upload(
     if let Some(status) = failure {
         writer.abort().await;
         cleanup_failed_upload_part(&shared, &session_id, &file_id, &folder, &temp_path).await;
-        return status.into_response();
+        return if status == StatusCode::FORBIDDEN {
+            session_over(&shared, &session_id)
+        } else {
+            status.into_response()
+        };
     }
 
     if writer.finish().await.is_err() {
@@ -2031,7 +2111,7 @@ async fn handle_upload(
 
     if cancel_flag.load(Ordering::Acquire) {
         cleanup_failed_upload_part(&shared, &session_id, &file_id, &folder, &temp_path).await;
-        return StatusCode::FORBIDDEN.into_response();
+        return session_over(&shared, &session_id);
     }
 
     if let (Some(expected_hex), Some(h)) = (file_dto.sha256.as_deref(), hasher) {
@@ -2139,7 +2219,7 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
     let (file, progress, folder, temp_path, written) = {
         let mut guard = shared.sessions.write().await;
         let Some(session) = guard.get_mut(&session_id) else {
-            return StatusCode::FORBIDDEN.into_response();
+            return session_over(shared, &session_id);
         };
         if session.cancelled.load(Ordering::Acquire) {
             return StatusCode::FORBIDDEN.into_response();
@@ -2277,7 +2357,7 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
     let completed = {
         let mut guard = shared.sessions.write().await;
         let Some(session) = guard.get_mut(&session_id) else {
-            return StatusCode::FORBIDDEN.into_response();
+            return session_over(shared, &session_id);
         };
         let Some(parted) = session.parted.get_mut(&file_id) else {
             return StatusCode::FORBIDDEN.into_response();
@@ -2303,7 +2383,7 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
     };
 
     if cancel_flag.load(Ordering::Acquire) {
-        return StatusCode::FORBIDDEN.into_response();
+        return session_over(shared, &session_id);
     }
     match completed {
         // Every writer has finished, so this handle is the last one open on the file.
@@ -2625,9 +2705,11 @@ mod admission_tests {
     fn only_the_same_files_of_the_same_device_go_on_without_asking() {
         let now = Instant::now();
         let stopped = vec![StoppedTransfer {
-            owner: "aa".into(),
+            owner: Some("aa".into()),
             session_id: "s1".into(),
+            folder: Folder::on_disk("/x"),
             files: vec![("movie.mp4".into(), 1000), ("notes.pdf".into(), 100)],
+            unfinished: vec![("movie.mp4".into(), 1000)],
             stopped_at: now,
         }];
         let request = |files: &[(&str, u64)]| -> HashMap<String, FileDto> {
@@ -2666,6 +2748,8 @@ mod admission_tests {
             now
         ));
         assert!(!accepted_before(&stopped, "aa", "s1", &request(&[("movie.mp4", 999)]), now));
+        // Only a file that had come: sent anew, not gone on with.
+        assert!(!accepted_before(&stopped, "aa", "s1", &request(&[("notes.pdf", 100)]), now));
         // Another device, another transfer, or later than the files are kept.
         assert!(!accepted_before(&stopped, "bb", "s1", &rest, now));
         assert!(!accepted_before(&stopped, "aa", "s2", &rest, now));
