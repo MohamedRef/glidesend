@@ -2148,14 +2148,16 @@ async fn finalize_received_file(
     let final_path = match renamed {
         Ok(Ok(p)) => p,
         _ => {
-            // The bytes are all here but cannot be kept: final for this file.
+            // The bytes are all here but cannot be kept: final for this file. Unless the
+            // transfer was just cancelled, which deletes what is not saved yet.
             remove_in(folder, temp_path.to_path_buf()).await;
             let mut guard = shared.sessions.write().await;
-            if let Some(session) = guard.get_mut(session_id) {
-                session.in_flight_temp_paths.remove(file_id);
-                session.tokens.remove(file_id);
-                session.failed.insert(file_id.to_string());
-            }
+            let Some(session) = guard.get_mut(session_id) else {
+                return session_over(shared, session_id);
+            };
+            session.in_flight_temp_paths.remove(file_id);
+            session.tokens.remove(file_id);
+            session.failed.insert(file_id.to_string());
             return StatusCode::GONE.into_response();
         }
     };
