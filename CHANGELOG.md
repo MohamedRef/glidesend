@@ -1,5 +1,57 @@
 # Changelog
 
+## 1.4.0 (2026-12-23)
+
+### Added
+
+- **Voice messages.** When the message field is empty, a microphone takes the place of Send. Record,
+  then send or delete. Voice messages and audio files play in the chat. A recording can be up to
+  15 minutes long.
+- **Broken sends go on by themselves.** When the connection to a GlideSend device breaks, the send
+  continues from where it stopped once the device can be reached again. A send that was declined or
+  cancelled does not.
+- **Clipboard sync.** Turn on Sync clipboard in a chat's ⋮ menu to send the text you copy to that
+  device. Turn it on on both devices to sync both ways. It is off by default, and leaves out
+  passwords that a password manager marked as secret. On Android, GlideSend reads the clipboard only
+  while it is on screen.
+- **Send shortcut (computers).** Choose a device in Settings › Send, then press Ctrl+Alt+G on Linux,
+  Ctrl+Alt+Shift+G on Windows or ⌥⌘G on a Mac to send what you copied last: files, a picture or
+  text. It is off by default and not available on Linux with Wayland.
+- **Smaller photos.** Settings › Send can send photos as smaller JPEGs, at most 2048 pixels on the
+  longer side and without the place they were taken. It is off by default, and your originals are
+  not changed.
+- **Version history.** Settings › Updates lists every release with its changes, and links to GitHub.
+
+### Changed
+
+- **Settings** opens as a list of pages with a search field. Wide windows show the list and the open
+  page side by side.
+- **Tap a received photo, video or document** to open the file itself. Another button opens its folder.
+- **Messages can have several lines.** On computers, Enter sends and Shift+Enter starts a line. On
+  phones, Enter starts a line.
+- **Unsent messages are kept.** Words you typed and files waiting in a chat are still there after
+  GlideSend closes, unless Save to history is off.
+- **Received files keep the date of the sender's file,** so they may not appear first in a folder
+  sorted by date.
+- Lists of up to 10 MB, about 40,000 files, can be sent at once. A longer list gets a clear message.
+
+### Fixed
+
+- Cancel works while photos are being made smaller. A broken connection is no longer shown as declined.
+- Devices are found again after this device joins another network.
+- The device list says when Receive is off and lets you turn it on. A wrong PIN is named as such.
+- Enter presses the button that has the focus, so on Decline it declines. Windows and file lists can
+  be used from the keyboard.
+- A notification reply that could not be sent is kept. Messages still waiting when GlideSend closes
+  are kept as not sent.
+- If an update in place cannot finish, the previous files are put back.
+
+### Known limits
+
+- These changes passed automated tests on computers. They have not been tried on a phone, and the
+  send shortcut has not been tried on Windows or a Mac.
+- On Windows and Linux, HEIC photos are sent as they are, even with Smaller photos on.
+
 ## 1.3.1 (2026-12-19)
 
 ### Changed
