@@ -702,7 +702,7 @@ impl GlideSendClient {
                     match job {
                         UploadJob::Whole { qf, token, .. } => {
                             upload_single_file_with_retry(
-                                &client, &base, &sid, &qf, &token, io_chunk, cancel, prog, &pulse,
+                                &client, &base, &sid, &qf, &token, io_chunk, cancel, prog, &pulse, ranged,
                             )
                             .await
                         }
@@ -761,13 +761,37 @@ enum UploadJob {
     Part { file: Arc<PartedUpload>, offset: u64, length: u64 },
 }
 
-/// Uploads bytes `offset..offset + length` of a file as one request. Progress is reported for
-/// the whole file, summed over its parts; the part that finishes last reports the file done.
+/// What a refused upload (403) means: the transfer broke off, or someone cancelled it there.
+fn refused(resp: &reqwest::Response) -> GlideSendError {
+    if resp.headers().contains_key(crate::server::BROKE_OFF_HEADER) {
+        GlideSendError::BrokeOff
+    } else {
+        GlideSendError::Rejected
+    }
+}
+
+/// How long a GlideSend receiver has to say what became of an upload whose connection broke.
+const FATE_WAIT: Duration = Duration::from_secs(5);
+
+/// An upload to a GlideSend receiver ended without an answer. A receiver that cancels answers
+/// and hangs up at once, and the answer can be lost while the file is still going out, which
+/// looks like a lost connection. An upload request without a body asks again: the receiver
+/// looks at the session first. `Ok` when the file had come whole, else why it did not.
+async fn upload_fate(client: &Client, url: &str, broke: GlideSendError) -> Result<(), GlideSendError> {
+    match client.post(url).timeout(FATE_WAIT).header(reqwest::header::CONTENT_LENGTH, 0).send().await {
+        Ok(resp) if resp.status().is_success() => Ok(()),
+        Ok(resp) if resp.status() == StatusCode::FORBIDDEN => Err(refused(&resp)),
+        _ => Err(broke),
+    }
+}
+
 /// The receiver got all of a file but could not save it under its name (410 Gone).
 fn not_saved(name: &str) -> GlideSendError {
     GlideSendError::Protocol(format!("the other device could not save {name}"))
 }
 
+/// Uploads bytes `offset..offset + length` of a file as one request. Progress is reported for
+/// the whole file, summed over its parts; the part that finishes last reports the file done.
 #[allow(clippy::too_many_arguments)]
 async fn upload_file_part(
     client: &Client,
@@ -863,7 +887,7 @@ async fn upload_file_part(
                 }
                 return Ok(());
             }
-            Ok(resp) if resp.status() == StatusCode::FORBIDDEN => return Err(GlideSendError::Rejected),
+            Ok(resp) if resp.status() == StatusCode::FORBIDDEN => return Err(refused(&resp)),
             Ok(resp) if resp.status() == StatusCode::GONE => return Err(not_saved(qf.source.display_name())),
             Ok(resp) => {
                 let status = resp.status();
@@ -871,7 +895,11 @@ async fn upload_file_part(
                     "upload of part {offset}+{length} of {} failed with HTTP {status}",
                     qf.source.display_name()
                 ));
-                if status != StatusCode::CONFLICT && !status.is_server_error() {
+                // 408: nothing came for a while, so the receiver stopped waiting for this part.
+                let again = status == StatusCode::CONFLICT
+                    || status == StatusCode::REQUEST_TIMEOUT
+                    || status.is_server_error();
+                if !again {
                     return Err(failure);
                 }
                 failure
@@ -905,6 +933,7 @@ async fn upload_single_file_with_retry(
     cancel_flag: Arc<AtomicBool>,
     progress_tx: Option<mpsc::UnboundedSender<UploadProgressEvent>>,
     pulse: &Arc<Pulse>,
+    to_glidesend: bool,
 ) -> Result<(), GlideSendError> {
     let enc_sid = utf8_percent_encode(session_id, NON_ALPHANUMERIC);
     let enc_fid = utf8_percent_encode(&qf.id, NON_ALPHANUMERIC);
@@ -972,7 +1001,14 @@ async fn upload_single_file_with_retry(
                     crate::server::short_id(session_id),
                     qf.source.display_name()
                 );
-                return Err(err.into());
+                if !to_glidesend {
+                    return Err(err.into());
+                }
+                upload_fate(client, &url, err.into()).await?;
+                if let Some(tx) = &progress_tx {
+                    let _ = tx.send(UploadProgressEvent::FileFinished { file_id: qf.id.clone() });
+                }
+                return Ok(());
             }
         };
         tracing::debug!(
@@ -994,7 +1030,9 @@ async fn upload_single_file_with_retry(
                 continue;
             }
             StatusCode::UNPROCESSABLE_ENTITY => return Err(GlideSendError::ChecksumMismatch),
-            StatusCode::FORBIDDEN => return Err(GlideSendError::Rejected),
+            StatusCode::FORBIDDEN => return Err(refused(&resp)),
+            // Nothing came for a while, so the receiver stopped waiting.
+            StatusCode::REQUEST_TIMEOUT => return Err(GlideSendError::BrokeOff),
             StatusCode::GONE => return Err(not_saved(qf.source.display_name())),
             s => {
                 return Err(GlideSendError::Protocol(format!(

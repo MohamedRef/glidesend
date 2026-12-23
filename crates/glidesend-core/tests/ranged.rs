@@ -76,6 +76,11 @@ async fn receiver(dir: &Path, protocol: ProtocolType) -> Receiver {
 /// A receiver that accepts every request on its own (`quick_save`), or asks about each one,
 /// which the test then accepts (and notes as `Seen::Asked`).
 async fn receiver_that(dir: &Path, protocol: ProtocolType, quick_save: bool) -> Receiver {
+    receiver_waiting(dir, protocol, quick_save, Duration::from_secs(60)).await
+}
+
+/// The same, ending a transfer that nothing comes for in `idle`.
+async fn receiver_waiting(dir: &Path, protocol: ProtocolType, quick_save: bool, idle: Duration) -> Receiver {
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let tls = (protocol == ProtocolType::Https).then(|| generate_tls_identity("receiver").unwrap());
     let fingerprint = tls.as_ref().map(|t| t.fingerprint.clone()).unwrap_or_else(|| "plain".into());
@@ -115,7 +120,7 @@ async fn receiver_that(dir: &Path, protocol: ProtocolType, quick_save: bool) -> 
             auto_accept: quick_save,
             tuning: TransferTuningConfig::default(),
             tls_identity: tls,
-            session_idle_timeout: Duration::from_secs(60),
+            session_idle_timeout: idle,
         },
         events,
     );
@@ -898,4 +903,163 @@ async fn a_changed_file_starts_over() {
         "the saved file is not the changed one"
     );
     assert!(working.sent.load(Ordering::SeqCst) >= size, "not all of the changed file crossed");
+}
+
+/// Sends `paths` together to `to`.
+async fn send_batch(
+    client: &GlideSendClient,
+    me: &glidesend_core::TlsIdentity,
+    to: &PeerDevice,
+    paths: &[PathBuf],
+) -> Result<(), glidesend_core::error::GlideSendError> {
+    let mut queued = Vec::new();
+    for path in paths {
+        queued.push(QueuedFile::new(FileSource::from_path(path.clone()).await.unwrap()));
+    }
+    let info = device("sender", 1, ProtocolType::Https, &me.fingerprint);
+    let send = client.send_files(&info, to, queued, None, Arc::new(AtomicBool::new(false)), None);
+    tokio::time::timeout(Duration::from_secs(90), send).await.expect("the transfer hung")
+}
+
+fn photos(dir: &Path, count: usize, size: usize) -> Vec<PathBuf> {
+    (0..count)
+        .map(|i| {
+            let path = dir.join(format!("photo{i:03}.jpg"));
+            std::fs::write(&path, pattern(size, i as u32)).unwrap();
+            path
+        })
+        .collect()
+}
+
+/// The receiver asks before each transfer. A batch of photos, each too small to go in parts,
+/// is accepted and its link ends. The photos left then go on without a second question, in the
+/// same transfer; after that the same photos are asked about again.
+#[tokio::test]
+async fn a_broken_batch_of_small_files_goes_on_without_asking_once() {
+    let (dest, src) = (scratch_dir("batch_dest"), scratch_dir("batch_src"));
+    let rx = receiver_that(&dest, ProtocolType::Https, false).await;
+    let paths = photos(&src, 30, 2 * MIB);
+    let me = generate_tls_identity("sender").unwrap();
+    let client = GlideSendClient::new(TransferTuningConfig::default(), Some(me.clone())).unwrap();
+
+    let broken = link_to(rx.port, Some(25 * MIB)).await;
+    let outcome = send_batch(&client, &me, &over_https(&rx, broken.port), &paths).await;
+    assert!(outcome.is_err(), "the send went through a link that ended");
+    tokio::time::sleep(Duration::from_millis(2200)).await;
+    let left: Vec<PathBuf> =
+        paths.iter().filter(|p| !dest.join(p.file_name().unwrap()).exists()).cloned().collect();
+    assert!(!left.is_empty() && left.len() < paths.len(), "{} of {} left", left.len(), paths.len());
+    let direct = over_https(&rx, rx.port);
+    send_batch(&client, &me, &direct, &left).await.expect("the second send failed");
+    for path in &paths {
+        let name = path.file_name().unwrap();
+        assert!(std::fs::read(dest.join(name)).unwrap() == std::fs::read(path).unwrap(), "{name:?} differs");
+    }
+    send_batch(&client, &me, &direct, &left).await.expect("the third send failed");
+
+    let sessions = rx.sessions.lock().unwrap().clone();
+    let asked = sessions.iter().filter(|s| matches!(s, Seen::Asked { .. })).count();
+    assert_eq!(asked, 2, "sessions: {sessions:?}");
+    let Some(Seen::Started { id: first, .. }) = sessions.get(1) else {
+        panic!("sessions: {sessions:?}");
+    };
+    assert_eq!(sessions[2], Seen::Stopped(first.clone()));
+    assert!(
+        matches!(&sessions[3], Seen::Started { continues: Some(c), .. } if c == first),
+        "sessions: {sessions:?}"
+    );
+}
+
+/// Someone cancels on the receiving side while small files are arriving. The sender hears that
+/// it was cancelled, never that the connection broke, which it would go on from by itself.
+#[tokio::test]
+async fn a_cancel_on_the_receiving_side_is_never_taken_for_a_lost_connection() {
+    let (dest, src) = (scratch_dir("cancel_dest"), scratch_dir("cancel_src"));
+    let rx = receiver(&dest, ProtocolType::Https).await;
+    let paths = photos(&src, 24, 12 * MIB);
+    let me = generate_tls_identity("sender").unwrap();
+    let client = GlideSendClient::new(TransferTuningConfig::default(), Some(me.clone())).unwrap();
+    let to = over_https(&rx, rx.port);
+    let mut cut = 0;
+    for round in 0..10u64 {
+        let server = rx._server.clone();
+        let started = rx.sessions.lock().unwrap().len();
+        let sessions = rx.sessions.clone();
+        let canceller = tokio::spawn(async move {
+            while sessions.lock().unwrap().len() == started {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            tokio::time::sleep(Duration::from_millis(20 + 15 * round)).await;
+            server.cancel_active_session().await;
+        });
+        let outcome = send_batch(&client, &me, &to, &paths).await;
+        canceller.await.unwrap();
+        match outcome {
+            Ok(()) => {}
+            Err(glidesend_core::error::GlideSendError::Rejected) => cut += 1,
+            Err(err) => panic!("round {round}: {err:?}"),
+        }
+    }
+    assert!(cut > 0, "no round was cancelled midway");
+    let _ = (std::fs::remove_dir_all(&dest), std::fs::remove_dir_all(&src));
+}
+
+/// The network freezes without closing anything for longer than the receiver waits. The sender
+/// hears that the transfer broke off, not that it was declined, and it can go on from there.
+#[tokio::test]
+async fn a_transfer_the_receiver_gave_up_waiting_for_broke_off() {
+    let (dest, src) = (scratch_dir("frozen_dest"), scratch_dir("frozen_src"));
+    let rx = receiver_waiting(&dest, ProtocolType::Https, true, Duration::from_secs(2)).await;
+    let me = generate_tls_identity("sender").unwrap();
+    let client = GlideSendClient::new(TransferTuningConfig::default(), Some(me.clone())).unwrap();
+    let movie = src.join("movie.bin");
+    std::fs::write(&movie, pattern(200 * MIB, 5)).unwrap();
+
+    for paths in [vec![movie], photos(&src, 60, 3 * MIB)] {
+        let port = freezing_link(rx.port, 30 * MIB, Duration::from_secs(5)).await;
+        let outcome = send_batch(&client, &me, &over_https(&rx, port), &paths).await;
+        assert!(
+            matches!(outcome, Err(glidesend_core::error::GlideSendError::BrokeOff)),
+            "outcome: {outcome:?}"
+        );
+        assert!(matches!(rx.sessions.lock().unwrap().last(), Some(Seen::Stopped(_))));
+    }
+    let _ = (std::fs::remove_dir_all(&dest), std::fs::remove_dir_all(&src));
+}
+
+/// A relay that passes everything on, except that once `after` bytes went through it passes on
+/// nothing for `pause`, with every connection left open.
+async fn freezing_link(receiver_port: u16, after: usize, pause: Duration) -> u16 {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let sent = Arc::new(AtomicUsize::new(0));
+    let frozen_until = Arc::new(std::sync::OnceLock::<tokio::time::Instant>::new());
+    tokio::spawn(async move {
+        while let Ok((inbound, _)) = listener.accept().await {
+            let (sent, frozen_until) = (sent.clone(), frozen_until.clone());
+            tokio::spawn(async move {
+                let Ok(outbound) = tokio::net::TcpStream::connect(("127.0.0.1", receiver_port)).await else {
+                    return;
+                };
+                let (mut from_sender, mut to_sender) = inbound.into_split();
+                let (mut from_receiver, mut to_receiver) = outbound.into_split();
+                tokio::spawn(async move {
+                    let _ = tokio::io::copy(&mut from_receiver, &mut to_sender).await;
+                });
+                let mut buf = vec![0u8; 64 * 1024];
+                while let Ok(n @ 1..) = from_sender.read(&mut buf).await {
+                    if sent.fetch_add(n, Ordering::SeqCst) + n >= after {
+                        tokio::time::sleep_until(
+                            *frozen_until.get_or_init(|| tokio::time::Instant::now() + pause),
+                        )
+                        .await;
+                    }
+                    if to_receiver.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    port
 }

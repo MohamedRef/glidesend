@@ -14,6 +14,8 @@
 //! gain as a JPEG), and so does a photo the smaller copy would not make at least a tenth smaller.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use glidesend_core::{FileSource, QueuedFile};
 
@@ -49,12 +51,14 @@ pub fn jpeg_name(name: &str) -> String {
 }
 
 /// Puts a smaller copy in place of each photo in `files` that gets one, keeping its id; the rest
-/// stay as they are. `dir` is the app's private folder.
-pub async fn shrink(files: Vec<QueuedFile>, dir: PathBuf) -> Vec<QueuedFile> {
+/// stay as they are. `dir` is the app's private folder. Once `cancel` is set, no other photo is
+/// started and the rest stay as they are.
+pub async fn shrink(files: Vec<QueuedFile>, dir: PathBuf, cancel: Arc<AtomicBool>) -> Vec<QueuedFile> {
     let as_they_are = files.clone();
     let work = tokio::task::spawn_blocking(move || {
         prune(&dir.join("smaller"));
-        files.into_iter().map(|q| smaller_file(q, &dir)).collect()
+        let one = |q| if cancel.load(Ordering::Acquire) { q } else { smaller_file(q, &dir) };
+        files.into_iter().map(one).collect()
     });
     work.await.unwrap_or_else(|e| {
         tracing::warn!("smaller photos: {e}");
@@ -247,7 +251,7 @@ mod tests {
         let words = QueuedFile::new(FileSource::from_text_message("hi"));
         let (photo_id, words_id) = (photo.id.clone(), words.id.clone());
 
-        let out = shrink(vec![photo, words], dir.as_path().to_path_buf()).await;
+        let out = shrink(vec![photo, words], dir.as_path().to_path_buf(), going()).await;
         assert_eq!(out.len(), 2);
         assert_eq!(out[0].id, photo_id);
         assert_eq!(out[1].id, words_id);
@@ -265,6 +269,22 @@ mod tests {
         assert_eq!(std::fs::metadata(&original).unwrap().len(), size);
     }
 
+    fn going() -> Arc<AtomicBool> {
+        Arc::new(AtomicBool::new(false))
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_send_makes_no_more_photos_smaller() {
+        let dir = scratch();
+        let original = dir.as_path().join("IMG_1.jpg");
+        std::fs::write(&original, big_photo(1200, 900)).unwrap();
+        let photo = QueuedFile::new(FileSource::from_path(original).await.unwrap());
+        let cancelled = Arc::new(AtomicBool::new(true));
+        let out = shrink(vec![photo.clone()], dir.as_path().to_path_buf(), cancelled).await;
+        assert_eq!(out[0].source, photo.source);
+        assert!(!dir.as_path().join("smaller").exists());
+    }
+
     #[tokio::test]
     async fn a_photo_already_small_goes_as_it_is() {
         let dir = scratch();
@@ -280,7 +300,7 @@ mod tests {
             size: out.len() as u64,
             mime_type: "image/jpeg".into(),
         });
-        let kept = shrink(vec![photo.clone()], dir.as_path().to_path_buf()).await;
+        let kept = shrink(vec![photo.clone()], dir.as_path().to_path_buf(), going()).await;
         assert_eq!(kept[0].source, photo.source);
     }
 }
