@@ -4,5 +4,6 @@
     <string name="received_channel_description">"GlideSend arxa fonda olanda gələn sorğular, fayllar və mətnlər"</string>
     <string name="quiet_channel">"Səssiz qəbul edilənlər"</string>
     <string name="quiet_channel_description">"Gələnləri səs və açılan pəncərə olmadan göstərir"</string>
+    <string name="reply_not_sent">"Göndərilmədi. Söhbəti açıb göndərmək üçün toxunun."</string>
     <string name="tile_receive">Qəbul</string>
 </resources>

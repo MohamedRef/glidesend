@@ -4,5 +4,6 @@
     <string name="received_channel_description">"GlideSend کے پس منظر میں ہونے پر آنے والی درخواستیں، فائلیں اور متن"</string>
     <string name="quiet_channel">"خاموشی سے موصول شدہ"</string>
     <string name="quiet_channel_description">"آنے والی چیزیں آواز یا پاپ اپ کے بغیر دکھائیں"</string>
+    <string name="reply_not_sent">"نہیں بھیجا گیا۔ چیٹ کھول کر بھیجنے کے لیے ٹیپ کریں۔"</string>
     <string name="tile_receive">وصول کریں</string>
 </resources>

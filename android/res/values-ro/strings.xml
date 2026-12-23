@@ -4,5 +4,6 @@
     <string name="received_channel_description">"Solicitări, fișiere și texte care sosesc în timp ce GlideSend rulează în fundal"</string>
     <string name="quiet_channel">"Primite discret"</string>
     <string name="quiet_channel_description">"Afișează elementele primite fără sunet sau fereastră pop-up"</string>
+    <string name="reply_not_sent">"Netrimis. Atingeți pentru a deschide conversația și a trimite."</string>
     <string name="tile_receive">Primire</string>
 </resources>

@@ -96,6 +96,7 @@ async fn prepare(port: u16, size: u64, pin: Option<&str>) -> reqwest::Response {
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         },
     );
     let q = pin.map(|p| format!("?pin={p}")).unwrap_or_default();
@@ -204,6 +205,63 @@ async fn files_larger_than_free_space_are_refused() {
     let r = prepare(port, 1u64 << 60, None).await; // 1 EiB
     assert_eq!(r.status(), 507);
     assert_eq!(prepare(port, 10, None).await.status(), 200, "server still accepts normal files");
+}
+
+/// The list of a folder with a great many files is taken; one past the limit is turned away with
+/// an answer the sender can explain.
+#[tokio::test]
+async fn long_lists_of_files_are_taken_up_to_a_limit() {
+    let (_srv, port, _) = start(tmpdir("list"), None, ProtocolType::Http).await;
+    let ask = |count: usize| async move {
+        let files = (0..count)
+            .map(|n| {
+                let id = format!("{n:0>36}");
+                let file = FileDto {
+                    id: id.clone(),
+                    file_name: format!("{}/{n}.bin", "folder name ".repeat(10)),
+                    size: 1,
+                    file_type: "application/octet-stream".into(),
+                    sha256: None,
+                    preview: None,
+                    modified: None,
+                    metadata: None,
+                };
+                (id, file)
+            })
+            .collect();
+        let body = PrepareUploadRequestDto { info: reg("sender", 1, ProtocolType::Http, "x"), files };
+        http()
+            .post(format!("http://127.0.0.1:{port}/api/localsend/v2/prepare-upload"))
+            .json(&body)
+            .send()
+            .await
+            .unwrap()
+            .status()
+    };
+    assert_eq!(ask(50_000).await, 413, "about 14 MB");
+    assert_eq!(ask(20_000).await, 200, "about 5.5 MB");
+}
+
+/// The whole of a list that is too long is taken before it is refused: a sender still writing when
+/// the connection closes sees a lost connection, not the answer.
+#[tokio::test]
+async fn a_list_that_is_too_long_is_read_to_its_end_before_it_is_refused() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let (_srv, port, _) = start(tmpdir("list-end"), None, ProtocolType::Http).await;
+    let mut conn = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let size = 12 * 1024 * 1024;
+    let head = format!(
+        "POST /api/localsend/v2/prepare-upload HTTP/1.1\r\nhost: x\r\n\
+         content-type: application/json\r\ncontent-length: {size}\r\n\r\n"
+    );
+    conn.write_all(head.as_bytes()).await.unwrap();
+    conn.write_all(&vec![b' '; size - 1]).await.unwrap();
+    let mut answer = [0u8; 12];
+    let early = tokio::time::timeout(Duration::from_millis(500), conn.read(&mut answer)).await;
+    assert!(early.is_err(), "refused before the list had ended");
+    conn.write_all(b" ").await.unwrap();
+    conn.read_exact(&mut answer).await.unwrap();
+    assert_eq!(&answer, b"HTTP/1.1 413");
 }
 
 /// The sender turns 507 into `InsufficientStorage` without reading the file.
@@ -472,6 +530,7 @@ async fn prompt_is_withdrawn_when_its_sender_disconnects() {
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         },
     );
     let body =
@@ -558,6 +617,7 @@ async fn two_devices_send_at_the_same_time() {
                     sha256: None,
                     preview: None,
                     modified: None,
+                    metadata: None,
                 },
             );
             let info = reg(alias, 1, ProtocolType::Http, alias);
@@ -696,6 +756,7 @@ async fn favorites_skip_the_question_only_with_their_certificate() {
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         },
     );
     let claim =
@@ -945,6 +1006,7 @@ async fn a_message_comes_with_its_request_and_nothing_is_saved() {
             sha256: None,
             preview: preview.then(|| body.to_string()),
             modified: None,
+            metadata: None,
         };
         (id.to_string(), file)
     }
@@ -1136,6 +1198,7 @@ async fn one_address_has_one_request_waiting_and_messages_are_capped() {
             sha256: None,
             preview: Some("x".repeat(MAX_PREVIEW_BYTES + 1)),
             modified: None,
+            metadata: None,
         },
     );
     let long = http()

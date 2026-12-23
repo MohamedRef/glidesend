@@ -618,11 +618,13 @@ fn ReceivePage(mut app_state: Signal<AppState>) -> Element {
             }
             BooleanEntry {
                 label: tr(lang, "common.receive_via_link"),
+                description: tr(lang, "settings_tab.receive_via_link_about"),
                 value: receive_link,
                 on_change: move |v: bool| set_receive_link(app_state, v),
             }
             BooleanEntry {
                 label: tr(lang, "settings_tab.save_to_history"),
+                description: tr(lang, "settings_tab.save_to_history_about"),
                 value: keep_history,
                 on_change: move |v: bool| {
                     let mut st = app_state.write();

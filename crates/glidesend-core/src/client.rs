@@ -572,6 +572,7 @@ impl GlideSendClient {
             StatusCode::FORBIDDEN => return Err(GlideSendError::Rejected),
             StatusCode::CONFLICT => return Err(GlideSendError::SessionBusy),
             StatusCode::TOO_MANY_REQUESTS => return Err(GlideSendError::TooManyPinAttempts),
+            StatusCode::PAYLOAD_TOO_LARGE => return Err(GlideSendError::TooManyFiles),
             StatusCode::INSUFFICIENT_STORAGE => {
                 let room = prep_resp
                     .headers()

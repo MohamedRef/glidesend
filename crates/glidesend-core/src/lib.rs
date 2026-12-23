@@ -14,6 +14,7 @@
 
 pub mod client;
 pub mod crypto;
+mod dates;
 pub mod discovery;
 pub mod error;
 pub mod folder;
@@ -33,7 +34,8 @@ pub use discovery::{
 pub use error::GlideSendError;
 pub use folder::{DocumentFolder, Folder};
 pub use model::{
-    ChecksumMode, DeviceType, FileDto, FileSource, InfoResponseDto, PeerDevice, PrepareUploadRequestDto,
-    PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
+    ChecksumMode, DeviceType, FileDto, FileMetadata, FileSource, InfoResponseDto, PeerDevice,
+    PrepareUploadRequestDto, PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto,
+    TransferTuningConfig,
 };
 pub use server::{GlideSendServer, IncomingSessionDecision, ServerConfig, ServerEvent};

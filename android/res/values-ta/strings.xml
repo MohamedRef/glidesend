@@ -4,5 +4,6 @@
     <string name="received_channel_description">"GlideSend பின்னணியில் இருக்கும்போது வரும் கோரிக்கைகள், கோப்புகள், உரைகள்"</string>
     <string name="quiet_channel">"அமைதியாகப் பெறப்பட்டவை"</string>
     <string name="quiet_channel_description">"வருபவற்றை ஒலியோ பாப்-அப்போ இல்லாமல் காட்டும்"</string>
+    <string name="reply_not_sent">"அனுப்பப்படவில்லை. அரட்டையைத் திறந்து அனுப்ப தட்டவும்."</string>
     <string name="tile_receive">பெறுதல்</string>
 </resources>

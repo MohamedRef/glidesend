@@ -796,7 +796,7 @@ mod tests {
     }
 
     #[test]
-    fn history_keeps_finished_transfers_and_their_devices() {
+    fn history_keeps_transfers_and_their_devices() {
         let mut st = state(UiLang::En);
         let mut done = file("a.jpg", 10, 10);
         done.saved_path = Some(PathBuf::from("/d/a.jpg"));
@@ -817,7 +817,13 @@ mod tests {
         let mut back = state(UiLang::En);
         back.contacts.clear();
         back.load_history(&json);
-        assert_eq!(back.transfers.len(), 1, "only finished transfers are kept");
+        assert_eq!(back.transfers.len(), 2);
+        let cut = &back.transfers[1];
+        assert_eq!(
+            (cut.direction, cut.status, cut.peer.as_str()),
+            (TransferDirection::Sending, TransferStatus::Failed, "galaxy"),
+            "one still on its way is kept as not delivered"
+        );
         let t = &back.transfers[0];
         assert_eq!(
             (t.direction, t.status, t.peer.as_str()),
@@ -829,9 +835,9 @@ mod tests {
         assert_eq!(t.moved_bytes(), 10);
         assert_eq!(t.created, st.transfer(id).unwrap().created);
         assert_eq!(back.alias_of("mac"), "Mac");
-        assert!(!back.contacts.contains_key("galaxy"), "a device with nothing finished is not kept");
+        assert!(back.contacts.contains_key("galaxy"), "its device is kept with it");
         back.load_history("not json");
-        assert_eq!(back.transfers.len(), 1);
+        assert_eq!(back.transfers.len(), 2);
     }
 
     #[test]

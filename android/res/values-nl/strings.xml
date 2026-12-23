@@ -4,5 +4,6 @@
     <string name="received_channel_description">"Verzoeken, bestanden en teksten die binnenkomen terwijl GlideSend op de achtergrond draait"</string>
     <string name="quiet_channel">"Stil ontvangen"</string>
     <string name="quiet_channel_description">"Binnenkomende items tonen zonder geluid of pop-up"</string>
+    <string name="reply_not_sent">"Niet verzonden. Tik om de chat te openen en het te versturen."</string>
     <string name="tile_receive">Ontvangen</string>
 </resources>

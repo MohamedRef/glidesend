@@ -34,7 +34,9 @@ saved to the destination remain there.
 
 Clipboard sync is off for every device. Turned on in a chat's menu, text you copy on this
 device is sent to that device as a message, only while it is on the same network, and nothing
-is sent anywhere else. On Android the clipboard is read only while GlideSend is on screen.
+is sent anywhere else. On Android the clipboard is read only while GlideSend is on screen. A
+password that a password manager marked as secret when copying it is not sent; one copied from an
+app that sets no such mark is a text like any other.
 
 Smaller photos (Settings › Send) is off. Turned on, each photo is sent as a new, smaller JPEG
 made on this device, without the camera's notes such as where it was taken. The copy is kept in

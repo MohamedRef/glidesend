@@ -1,6 +1,7 @@
 use axum::body::Body;
-use axum::extract::{Extension, Query, Request, State};
+use axum::extract::{DefaultBodyLimit, Extension, Query, Request, State};
 use axum::http::{header, StatusCode};
+use axum::middleware::{from_fn, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -1527,6 +1528,45 @@ pub(crate) fn short_id(id: &str) -> &str {
     id.char_indices().nth(8).map_or(id, |(at, _)| &id[..at])
 }
 
+/// The longest list of files a sender may announce, in bytes: about 40,000 files. The usual
+/// limit of 2 MB turned folders of about 10,000 files away. It is read before anything is asked,
+/// so it stays small enough for a phone.
+const MAX_FILE_LIST: usize = 10 * 1024 * 1024;
+/// How much of a list past [`MAX_FILE_LIST`] is still read, and dropped, before it is refused.
+const MAX_DROPPED_LIST: usize = 100 * 1024 * 1024;
+/// How long reading the rest of such a list may take.
+const DROP_LIST_FOR: Duration = Duration::from_secs(30);
+
+/// Reads the list of files a sender announces, and refuses one past [`MAX_FILE_LIST`] with a 413.
+/// The rest of a refused list is read and dropped first: closing the connection on a sender that
+/// is still writing makes it see a lost connection (always on Windows) instead of the answer.
+async fn limit_file_list(req: Request, next: Next) -> Response {
+    let (parts, body) = req.into_parts();
+    let mut body = body.into_data_stream();
+    let mut list = Vec::new();
+    while let Some(chunk) = body.next().await {
+        let Ok(chunk) = chunk else {
+            return StatusCode::BAD_REQUEST.into_response();
+        };
+        if list.len() + chunk.len() > MAX_FILE_LIST {
+            drop(list);
+            let rest = async {
+                let mut dropped = 0;
+                while let Some(Ok(chunk)) = body.next().await {
+                    dropped += chunk.len();
+                    if dropped > MAX_DROPPED_LIST {
+                        break;
+                    }
+                }
+            };
+            let _ = tokio::time::timeout(DROP_LIST_FOR, rest).await;
+            return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+        }
+        list.extend_from_slice(&chunk);
+    }
+    next.run(Request::from_parts(parts, Body::from(list))).await
+}
+
 fn build_router(shared: Arc<SharedServerState>) -> Router {
     Router::new()
         .route("/", get(handle_web_portal))
@@ -1535,7 +1575,12 @@ fn build_router(shared: Arc<SharedServerState>) -> Router {
         .route("/api/localsend/v1/info", get(handle_info))
         .route("/api/localsend/v2/register", post(handle_register))
         .route("/api/localsend/v1/register", post(handle_register))
-        .route("/api/localsend/v2/prepare-upload", post(handle_prepare_upload))
+        .route(
+            "/api/localsend/v2/prepare-upload",
+            post(handle_prepare_upload)
+                .layer(DefaultBodyLimit::max(MAX_FILE_LIST))
+                .layer(from_fn(limit_file_list)),
+        )
         .route("/api/localsend/v2/upload", post(handle_upload))
         .route("/api/localsend/v2/cancel", post(handle_cancel))
         .route("/api/localsend/v2/prepare-download", post(handle_prepare_download))
@@ -2122,7 +2167,7 @@ async fn handle_upload(
         }
     }
 
-    finalize_received_file(&shared, &session_id, &file_id, &folder, &temp_path, &file_dto.file_name).await
+    finalize_received_file(&shared, &session_id, &file_id, &folder, &temp_path, &file_dto).await
 }
 
 /// Gives a fully received temp file its final name, reports it and ends the session after its
@@ -2133,16 +2178,16 @@ async fn finalize_received_file(
     file_id: &str,
     folder: &Folder,
     temp_path: &Path,
-    file_name: &str,
+    file: &FileDto,
 ) -> Response {
     // Pick the final name and rename in one blocking step. The lock keeps two uploads from
     // choosing the same "name (1).ext".
     let rename_shared = shared.clone();
-    let (rename_folder, rename_temp, rename_name) =
-        (folder.clone(), temp_path.to_path_buf(), file_name.to_string());
+    let (rename_folder, rename_temp, rename_name, changed) =
+        (folder.clone(), temp_path.to_path_buf(), file.file_name.clone(), file.last_changed());
     let renamed = tokio::task::spawn_blocking(move || -> std::io::Result<PathBuf> {
         let _guard = rename_shared.rename_lock.lock().unwrap_or_else(|p| p.into_inner());
-        rename_folder.finish(&rename_temp, &rename_name)
+        rename_folder.finish(&rename_temp, &rename_name, changed)
     })
     .await;
     let final_path = match renamed {
@@ -2391,8 +2436,7 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         // Every writer has finished, so this handle is the last one open on the file.
         Some(parted) => {
             drop(parted.file);
-            finalize_received_file(shared, &session_id, &file_id, &folder, &temp_path, &file_dto.file_name)
-                .await
+            finalize_received_file(shared, &session_id, &file_id, &folder, &temp_path, &file_dto).await
         }
         None => StatusCode::OK.into_response(),
     }
@@ -2727,6 +2771,7 @@ mod admission_tests {
                         sha256: None,
                         preview: None,
                         modified: None,
+                        metadata: None,
                     };
                     (dto.id.clone(), dto)
                 })

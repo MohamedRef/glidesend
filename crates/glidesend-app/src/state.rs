@@ -899,6 +899,8 @@ pub struct AppState {
     pub pick_target: Option<String>,
     /// The send that waits for the user to type the receiver's PIN.
     pub pin_for: Option<u64>,
+    /// The send whose last PIN the receiver refused: the window that asks again says so.
+    pub wrong_pin_for: Option<u64>,
     /// Why receiving is off (for example the port could not be opened).
     pub server_error: Option<String>,
     /// Why multicast discovery is off; the network scan still finds devices.
@@ -1017,6 +1019,7 @@ impl AppState {
             focus_message: None,
             pick_target: None,
             pin_for: None,
+            wrong_pin_for: None,
             server_error: None,
             discovery_error: None,
             status_banner: None,
@@ -1925,18 +1928,24 @@ impl AppState {
         self.trusted.extend(list.into_iter().filter(|k| !k.trim().is_empty()));
     }
 
-    /// The finished transfers and the devices they were with, as saved between runs.
+    /// The transfers and the devices they were with, as saved between runs. One still on its way
+    /// is kept as not delivered: that is what it is if the app ends now, and it is saved again
+    /// once it is over. A request nobody answered yet is left out.
     pub fn history_json(&self) -> String {
         let now = Instant::now();
-        let finished: Vec<&Transfer> = self.transfers.iter().filter(|t| !t.status.is_active()).collect();
-        let keep = &finished[finished.len().saturating_sub(HISTORY_LIMIT)..];
+        let kept: Vec<&Transfer> = self
+            .transfers
+            .iter()
+            .filter(|t| t.direction == TransferDirection::Sending || t.status != TransferStatus::Asking)
+            .collect();
+        let keep = &kept[kept.len().saturating_sub(HISTORY_LIMIT)..];
         let transfers: Vec<StoredTransfer> = keep
             .iter()
             .map(|t| StoredTransfer {
                 direction: t.direction,
                 peer: t.peer.clone(),
                 files: t.files.clone(),
-                status: t.status,
+                status: if t.status.is_active() { TransferStatus::Failed } else { t.status },
                 error: t.error.clone(),
                 created: t.created,
                 speed: t.speed(now).map(|s| s as u64),
@@ -2118,6 +2127,7 @@ impl AppState {
             self.pinned.retain(|k| k != key);
             self.auto_copy.remove(key);
             self.clip_sync.remove(key);
+            self.drafts.remove(key);
             if !self.peers.contains_key(key) && !self.contacts.contains_key(key) {
                 gone += 1;
                 if self.open_chat.as_deref() == Some(key.as_str()) {
@@ -2997,7 +3007,10 @@ mod tests {
         assert!(st.toggle_favorite("cc"));
         st.found(device("TV", "dd", 11));
         st.open_chat = Some("bb".into());
+        let words = glidesend_core::FileSource::from_text_message("not sent yet");
+        st.stage("bb".into(), vec![glidesend_core::QueuedFile::new(words)]);
         let gone = st.delete_chats(&keys(&["bb", "cc", "dd"]));
+        assert!(st.drafts.is_empty(), "what waited to be sent there went with its chat");
         assert_eq!(gone, 1);
         assert!(st.device("bb").is_none() && st.open_chat.is_none());
         assert!(st.device("cc").is_some() && st.device("dd").is_some());
@@ -3147,6 +3160,7 @@ mod tests {
                 sha256: None,
                 preview: preview.map(str::to_string),
                 modified: None,
+                metadata: None,
             })
         };
         let mut st = fresh_state();

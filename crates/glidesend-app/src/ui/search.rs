@@ -20,6 +20,11 @@ pub(super) fn SearchBar(app_state: Signal<AppState>, mut query: Signal<Option<St
                 placeholder: tr(lang, "search.search_chats"),
                 "aria-label": tr(lang, "search.search_chats"),
                 oninput: move |ev| query.set(Some(ev.value())),
+                onkeydown: move |ev| {
+                    if ev.key() == Key::Escape {
+                        query.set(None);
+                    }
+                },
             }
             button {
                 class: "icon-btn",
@@ -112,15 +117,19 @@ pub(super) fn show_focused_message(id: u64) {
 pub(super) fn open_chat_search(mut query: Signal<Option<String>>, mut at: Signal<usize>) {
     query.set(Some(String::new()));
     at.set(0);
-    // `autofocus` does not reach a field put in after the page loaded: the keys go to it here,
-    // once it is on screen.
-    let _ = document::eval(
-        "(function tryFocus(n) {
-            const field = document.getElementById('chat-find');
+    focus_field("chat-find");
+}
+
+/// Gives the keys to the field `id` once it is on screen: `autofocus` does not reach a field put
+/// in after the page loaded.
+pub(super) fn focus_field(id: &str) {
+    let _ = document::eval(&format!(
+        "(function tryFocus(n) {{
+            const field = document.getElementById('{id}');
             if (field) field.focus();
             else if (n > 0) setTimeout(() => tryFocus(n - 1), 50);
-        })(20);",
-    );
+        }})(20);"
+    ));
 }
 
 /// The search inside one chat, in place of its top bar: the field, which match is shown out

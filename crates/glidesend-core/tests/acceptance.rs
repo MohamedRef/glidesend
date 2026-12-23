@@ -116,6 +116,7 @@ async fn prepare(port: u16, file_id: &str, file_name: &str, size: u64) -> reqwes
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         },
     );
     http()

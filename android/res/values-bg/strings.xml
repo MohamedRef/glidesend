@@ -4,5 +4,6 @@
     <string name="received_channel_description">"Заявки, файлове и текстове, които пристигат, докато GlideSend е във фонов режим"</string>
     <string name="quiet_channel">"Получени тихо"</string>
     <string name="quiet_channel_description">"Показване на входящите без звук и изскачащ прозорец"</string>
+    <string name="reply_not_sent">"Не е изпратено. Докоснете, за да отворите чата и да го изпратите."</string>
     <string name="tile_receive">Получаване</string>
 </resources>

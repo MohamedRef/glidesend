@@ -212,6 +212,28 @@ pub struct FileDto {
     /// LocalSend ignores it.
     #[serde(rename = "glidesendModified", default, skip_serializing_if = "Option::is_none")]
     pub modified: Option<u64>,
+    /// The same date as LocalSend writes and reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<FileMetadata>,
+}
+
+impl FileDto {
+    /// When the sender's file last changed, for the received one; `None` when it did not say or
+    /// said something that cannot be true.
+    pub fn last_changed(&self) -> Option<std::time::SystemTime> {
+        let said = self.modified.or_else(|| {
+            self.metadata.as_ref().and_then(|m| m.modified.as_deref()).and_then(crate::dates::from_iso)
+        })?;
+        crate::dates::plausible(said, std::time::SystemTime::now())
+    }
+}
+
+/// LocalSend's extra facts about a file. Only the date is used.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileMetadata {
+    /// ISO 8601, in UTC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -513,6 +535,7 @@ impl QueuedFile {
             }
             _ => None,
         };
+        let modified = self.source.modified();
         FileDto {
             id: self.id.clone(),
             file_name: self.source.display_name().to_string(),
@@ -520,7 +543,8 @@ impl QueuedFile {
             file_type: self.source.mime_type().to_string(),
             sha256: self.sha256.clone(),
             preview,
-            modified: self.source.modified(),
+            modified,
+            metadata: modified.map(|ms| FileMetadata { modified: Some(crate::dates::to_iso(ms)) }),
         }
     }
 }

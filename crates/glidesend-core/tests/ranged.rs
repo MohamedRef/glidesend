@@ -483,6 +483,7 @@ async fn receiver_checks_every_range() {
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         },
     );
     let prepared: serde_json::Value = http
@@ -767,6 +768,7 @@ async fn only_the_sender_that_stopped_can_go_on_and_localsend_sees_nothing_new()
             sha256: None,
             preview: None,
             modified: None,
+            metadata: None,
         },
     );
     let base = format!("https://127.0.0.1:{}/api/localsend/v2", rx.port);

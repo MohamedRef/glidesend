@@ -86,17 +86,69 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
     use_effect(install_back);
 
     // Desktop keys, as in LocalSend 1.19: Enter accepts the request on screen, Escape closes
-    // an open dialog or else declines it. In the walkthrough Enter goes on and Escape skips it. Typing in a field is left alone.
+    // an open dialog or else declines it. In the walkthrough Enter goes on and Escape skips it.
+    // Typing in a field is left alone, and Enter on a button presses that button: on Decline it
+    // must not accept. Rows made of a plain box (a file) are pressed with Enter or Space.
+    //
+    // An open window takes the keys: its first field, else the window itself. Tab stays inside
+    // it, Escape closes it from a field too, and what had the keys before gets them back.
     use_effect(|| {
         if !cfg!(any(target_os = "android", target_os = "ios")) {
             let _ = document::eval(
-                "if (!window.__ssKeys) { window.__ssKeys = true; document.addEventListener('keydown', (e) => {
-                    if (e.target.closest && e.target.closest('input, textarea, select')) return;
+                "if (!window.__ssKeys) { window.__ssKeys = true;
+                const topWindow = () => Array.from(document.querySelectorAll('.scrim')).pop() || null;
+                const closer = (shown) => (shown.matches('[data-back]') ? shown : shown.querySelector('[data-back]')) || shown;
+                const keepInside = (e, shown) => {
+                    const stops = Array.from(shown.querySelectorAll('button, input, textarea, select, a[href], [tabindex=\"0\"]'))
+                        .filter((el) => !el.disabled && el.offsetParent !== null);
+                    const [first, last] = [stops[0], stops[stops.length - 1]];
+                    if (!first) { e.preventDefault(); return; }
+                    const now = document.activeElement;
+                    const inside = stops.includes(now);
+                    if (e.shiftKey ? (!inside || now === first) : (!inside || now === last)) {
+                        (e.shiftKey ? last : first).focus(); e.preventDefault();
+                    }
+                };
+                let shownNow = null, before = null;
+                new MutationObserver(() => {
+                    const shown = topWindow();
+                    if (shown === shownNow) return;
+                    if (!shownNow) before = document.activeElement;
+                    shownNow = shown;
+                    if (!shown) {
+                        const lost = !document.activeElement || document.activeElement === document.body;
+                        if (lost && before && before.isConnected) before.focus({ preventScroll: true });
+                        before = null;
+                        return;
+                    }
+                    const box = shown.firstElementChild;
+                    if (!box) return;
+                    if (!box.hasAttribute('role')) box.setAttribute('role', 'dialog');
+                    box.setAttribute('aria-modal', 'true');
+                    if (shown.contains(document.activeElement)) return;
+                    const field = box.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea');
+                    if (!field) box.tabIndex = -1;
+                    (field || box).focus({ preventScroll: true });
+                }).observe(document.body, { childList: true, subtree: true });
+                document.addEventListener('keydown', (e) => {
+                    const at = e.target.closest ? e.target : document.body;
+                    const shown = topWindow();
+                    if (e.key === 'Tab' && shown) { keepInside(e, shown); return; }
+                    if (at.closest('input, textarea, select')) {
+                        if (e.key === 'Escape' && !e.isComposing && shown && shown.contains(at) && !at.closest('select')) {
+                            closer(shown).click(); e.preventDefault();
+                        }
+                        return;
+                    }
+                    if ((e.key === 'Enter' || e.key === ' ') && at.matches('div[role=button], div[role=checkbox]')) {
+                        at.click(); e.preventDefault(); return;
+                    }
                     if (e.key === 'Escape') {
-                        const scrim = document.querySelector('.scrim, .menu-scrim, [data-tour-skip]');
+                        const scrim = shown ? closer(shown) : document.querySelector('.menu-scrim, [data-tour-skip]');
                         const target = scrim || document.querySelector('[data-pick-close]') || document.querySelector('[data-decline]');
                         if (target) { target.click(); e.preventDefault(); }
                     } else if (e.key === 'Enter' && !document.querySelector('.scrim')) {
+                        if (at.closest('button, a, summary, [role=button], [tabindex]')) return;
                         const accept = document.querySelector('[data-tour-next]') || document.querySelector('[data-accept]:not([disabled])');
                         if (accept) { accept.click(); e.preventDefault(); }
                     }

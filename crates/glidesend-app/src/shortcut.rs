@@ -19,13 +19,17 @@ use glidesend_core::model::{FileSource, QueuedFile};
 
 use crate::state::AppState;
 
-/// The key, as the system's hotkey service reads it: Ctrl+Alt+G, or ⌥⌘G on a Mac.
-pub const KEY: &str = "CmdOrCtrl+Alt+KeyG";
+/// The key, as the system's hotkey service reads it: Ctrl+Alt+G, or ⌥⌘G on a Mac. On Windows
+/// Ctrl+Alt is AltGr, which types a letter or a bracket with G on several keyboards, so Shift is
+/// part of it there.
+pub const KEY: &str = if cfg!(windows) { "CmdOrCtrl+Alt+Shift+KeyG" } else { "CmdOrCtrl+Alt+KeyG" };
 
 /// [`KEY`] as people read it on this platform.
 pub fn label() -> &'static str {
     if cfg!(target_os = "macos") {
         "⌥⌘G"
+    } else if cfg!(windows) {
+        "Ctrl+Alt+Shift+G"
     } else {
         "Ctrl+Alt+G"
     }

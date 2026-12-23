@@ -358,7 +358,18 @@ pub(super) fn TroubleshootDialog(app_state: Signal<AppState>, mut open: Signal<b
     let lang = st.lang;
     let port = st.self_info.port;
     let addresses: Vec<String> = st.local_ips.iter().map(|ip| format!("{ip}:{port}")).collect();
+    let receiving = st.receiving;
     drop(st);
+    // Receive is off on a new install, and a device with it off cannot be seen.
+    let hint = |title: &str| match title {
+        "troubleshoot_dialog.other_device_hidden_title" => {
+            Some(tr(lang, "device_list.turn_on_receive_there"))
+        }
+        "troubleshoot_dialog.this_device_hidden_title" if !receiving => {
+            Some(tr(lang, "device_list.receive_is_off_so_others_cannot"))
+        }
+        _ => None,
+    };
     let tips: [(&str, &str); 4] = [
         ("troubleshoot_dialog.other_device_hidden_title", "troubleshoot_dialog.other_device_hidden_body"),
         ("troubleshoot_dialog.this_device_hidden_title", "troubleshoot_dialog.this_device_hidden_body"),
@@ -373,6 +384,9 @@ pub(super) fn TroubleshootDialog(app_state: Signal<AppState>, mut open: Signal<b
                     for (title, body) in tips {
                         div { key: "{title}", class: "tip",
                             div { class: "tip-title", {tr(lang, title)} }
+                            if let Some(hint) = hint(title) {
+                                div { class: "tip-body strong", {hint} }
+                            }
                             div { class: "tip-body", {tr(lang, body)} }
                         }
                     }
@@ -519,19 +533,39 @@ pub(super) fn PinDialog(mut app_state: Signal<AppState>) -> Element {
         return rsx! {};
     };
     let peer_alias = st.transfer(id).map(|t| st.alias_of(&t.peer)).unwrap_or_default();
+    let wrong = st.wrong_pin_for == Some(id);
     drop(st);
+    let asks = lang.format("pin_dialog.peer_alias_requires_a_pin", &[("peer_alias", peer_alias)]);
+    let mut confirm = move || {
+        let code = pin_input.read().trim().to_string();
+        if !code.is_empty() {
+            app_state.write().pin_for = None;
+            pin_input.set(String::new());
+            send_again(app_state, id, Some(code));
+        }
+    };
 
     rsx! {
         div { class: "scrim",
-            div { class: "dialog",
+            div { class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": "PIN",
                 div { class: "dialog-title", "PIN" }
-                div { class: "muted",
-                    {lang.format("pin_dialog.peer_alias_requires_a_pin", &[("peer_alias", peer_alias.clone())])}
+                div { class: "muted", "{asks}" }
+                if wrong {
+                    div { class: "field-error", role: "alert", {tr(lang, "pin_dialog.wrong_pin")} }
                 }
                 input {
                     class: "filled-field",
                     r#type: "password",
+                    "aria-label": "{asks}",
                     oninput: move |ev| pin_input.set(ev.value()),
+                    onkeydown: move |ev| {
+                        if ev.key() == Key::Enter {
+                            confirm();
+                        }
+                    },
+                    onmounted: move |ev| async move {
+                        let _ = ev.set_focus(true).await;
+                    },
                 }
                 div { class: "dialog-actions",
                     button {
@@ -545,14 +579,7 @@ pub(super) fn PinDialog(mut app_state: Signal<AppState>) -> Element {
                     }
                     button {
                         class: "text-btn",
-                        onclick: move |_| {
-                            let code = pin_input.read().trim().to_string();
-                            if !code.is_empty() {
-                                app_state.write().pin_for = None;
-                                pin_input.set(String::new());
-                                send_again(app_state, id, Some(code));
-                            }
-                        },
+                        onclick: move |_| confirm(),
                         {tr(lang, "common.confirm")}
                     }
                 }

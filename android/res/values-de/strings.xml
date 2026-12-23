@@ -4,5 +4,6 @@
     <string name="received_channel_description">"Anfragen, Dateien und Texte, die eingehen, während GlideSend im Hintergrund ist"</string>
     <string name="quiet_channel">"Lautlos empfangen"</string>
     <string name="quiet_channel_description">"Eingehendes ohne Ton und ohne Pop-up anzeigen"</string>
+    <string name="reply_not_sent">"Nicht gesendet. Tippe, um den Chat zu öffnen und sie zu senden."</string>
     <string name="tile_receive">Empfang</string>
 </resources>

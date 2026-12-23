@@ -409,6 +409,8 @@ pub fn send_files(mut app_state: Signal<AppState>, peer: String, files: Vec<Queu
             t.smaller_photos = smaller;
         }
         sync_transfer_service(&st);
+        // Kept from now on, so a message still waiting is not lost when the app ends.
+        save_history(&st);
     }
     start_next_send(app_state, &peer);
 }
@@ -460,11 +462,12 @@ pub fn send_draft(mut app_state: Signal<AppState>, peer: String, words: &str) ->
     if files.is_empty() && words.is_empty() {
         return false;
     }
-    crate::drafts::clear(&peer);
     send_files(app_state, peer.clone(), files);
     if !words.is_empty() {
-        send_files(app_state, peer, vec![QueuedFile::new(FileSource::from_text_message(words.to_string()))]);
+        let words = QueuedFile::new(FileSource::from_text_message(words.to_string()));
+        send_files(app_state, peer.clone(), vec![words]);
     }
+    crate::drafts::clear(&peer);
     true
 }
 
@@ -694,6 +697,7 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
     {
         let mut st = app_state.write();
         let lang = st.lang;
+        let receiving = st.receiving;
         let mut wants_pin = false;
         let mut unanswered = None;
         let mine = |t: &crate::state::Transfer| t.cancel.as_ref().is_some_and(|c| Arc::ptr_eq(c, &this_try));
@@ -743,10 +747,13 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                         if t.resumable && broke_on_the_way(&err) && t.auto_tries < AUTO_RESUMES {
                             t.broke_at = Some(now);
                             error.push_str(" · ");
-                            error.push_str(&lang.format(
-                                "actions.goes_on_by_itself_when_alias_is_back",
-                                &[("alias", alias.to_string())],
-                            ));
+                            // Android stops GlideSend in the background while Receive is off.
+                            let text = if cfg!(target_os = "android") && !receiving {
+                                "actions.goes_on_by_itself_while_glidesend_is_open"
+                            } else {
+                                "actions.goes_on_by_itself_when_alias_is_back"
+                            };
+                            error.push_str(&lang.format(text, &[("alias", alias.to_string())]));
                         }
                         t.error = Some(error);
                     }
@@ -760,6 +767,7 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
         st.hold_sent();
         if wants_pin {
             st.pin_for = Some(id);
+            st.wrong_pin_for = pin.is_some().then_some(id);
         }
         // Nobody there: the sends waiting behind this one are not asked about one by one.
         if let Some(text) = unanswered {
@@ -1123,9 +1131,14 @@ fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
         GlideSendError::SessionBusy => text(lang, "actions.the_other_device_is_busy_with"),
         GlideSendError::InsufficientStorage(_) => text(lang, "actions.the_receiver_does_not_have_enough"),
         GlideSendError::TooManyPinAttempts => text(lang, "actions.too_many_wrong_pins_wait_a"),
+        GlideSendError::TooManyFiles => text(lang, "actions.too_many_files_for_one_send"),
         GlideSendError::Stalled(_) => text(lang, "actions.the_connection_was_lost_nothing_could"),
         // The device did not answer at all: closed app, other network, or an old address.
-        err if unreachable(err) => text(lang, "actions.couldnt_reach_the_device_make_sure"),
+        err if unreachable(err) => format!(
+            "{} {}",
+            text(lang, "actions.couldnt_reach_the_device_make_sure"),
+            text(lang, "device_list.turn_on_receive_there")
+        ),
         GlideSendError::Http(_) | GlideSendError::BrokeOff => {
             text(lang, "actions.the_connection_to_the_device_broke")
         }

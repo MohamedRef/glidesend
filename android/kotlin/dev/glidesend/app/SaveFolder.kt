@@ -217,6 +217,22 @@ class SaveFolder(private val activity: ComponentActivity) {
             null
         }
 
+        /**
+         * The document of the file at `path` in a storage folder the user picked, or null: `path`
+         * is in none of them, or there is no such file.
+         */
+        fun documentAt(context: Context, path: String): Uri? {
+            val resolver = context.contentResolver
+            for (grant in resolver.persistedUriPermissions) {
+                if (grant.uri.authority != EXTERNAL_STORAGE) continue
+                val id = docId(grant.uri, path) ?: continue
+                if (isFolder(resolver, grant.uri, id) == false) {
+                    return DocumentsContract.buildDocumentUriUsingTree(grant.uri, id)
+                }
+            }
+            return null
+        }
+
         /** The document id of `path`, which must be the picked folder or lie inside it. */
         private fun docId(tree: Uri, path: String): String? {
             val rootId = DocumentsContract.getTreeDocumentId(tree)

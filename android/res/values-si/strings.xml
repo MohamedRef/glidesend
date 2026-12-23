@@ -4,5 +4,6 @@
     <string name="received_channel_description">"GlideSend පසුබිමේ ඇති විට ලැබෙන ඉල්ලීම්, ගොනු සහ පෙළ"</string>
     <string name="quiet_channel">"නිහඬව ලැබුණු දේ"</string>
     <string name="quiet_channel_description">"ලැබෙන දේ ශබ්දයක් හෝ උත්පතනයක් නොමැතිව පෙන්වන්න"</string>
+    <string name="reply_not_sent">"යවා නැත. කතාබහ විවෘත කර යැවීමට තට්ටු කරන්න."</string>
     <string name="tile_receive">ලබා ගැනීම</string>
 </resources>

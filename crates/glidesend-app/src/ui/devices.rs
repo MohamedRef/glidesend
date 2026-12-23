@@ -453,6 +453,7 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
     let any_rows = !all_rows.is_empty();
     let shown = filter();
     let rows: Vec<DeviceRow> = all_rows.into_iter().filter(|r| shown.shows(r)).collect();
+    let nobody = rows.is_empty() && shown != ListFilter::Favorites && search.read().is_none();
     let picking = picked();
     let visible_keys: Vec<String> = rows.iter().map(|r| r.key.clone()).collect();
 
@@ -864,6 +865,7 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                     onclick: move |_| {
                         picked.set(None);
                         search.set(Some(String::new()));
+                        focus_field("chat-search");
                     },
                     Icon { name: Ic::Search, size: 18 }
                 }
@@ -921,7 +923,11 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                     }
                     span { class: "device-row-body",
                         span { class: "device-row-title", {tr(lang, "device_list.looking_for_devices")} }
-                        span { class: "device-row-line", {tr(lang, "device_list.open_glidesend_on_the_other_device")} }
+                        span { class: "device-row-line",
+                            {tr(lang, "device_list.open_glidesend_on_the_other_device")}
+                            " "
+                            {tr(lang, "device_list.turn_on_receive_there")}
+                        }
                     }
                 }
             } else {
@@ -932,6 +938,18 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 }
             }
 
+            // A new install starts with Receive off: with nobody listed, that is likely why.
+            if nobody && !receiving {
+                div { class: "notice receive-off",
+                    Icon { name: Ic::Info, size: 20 }
+                    span { {tr(lang, "device_list.receive_is_off_so_others_cannot")} }
+                    button {
+                        class: "text-btn",
+                        onclick: move |_| crate::actions::set_receiving(app_state, true),
+                        {tr(lang, "device_list.turn_on_receive")}
+                    }
+                }
+            }
             div { class: "troubleshoot-row",
                 button {
                     class: "text-btn",
@@ -1195,6 +1213,9 @@ pub(super) fn delete_picked(
         let list = if files { received_in(&st, keys).0 } else { Vec::new() };
         let folders = st.save_folders();
         st.delete_chats(keys);
+        for key in keys {
+            crate::drafts::clear(key);
+        }
         crate::actions::save_history(&st);
         save_auto_copy(&st);
         crate::actions::save_clip_sync(&st);

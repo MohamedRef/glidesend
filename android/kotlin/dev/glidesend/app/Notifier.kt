@@ -45,6 +45,9 @@ object Notifier {
     private const val EXTRA_PEER = "dev.glidesend.app.PEER"
     private const val REPLY_KEY = "dev.glidesend.app.REPLY_TEXT"
 
+    /** A reply that could not be sent, in the intent that opens its chat. */
+    private const val EXTRA_UNSENT = "dev.glidesend.app.UNSENT_REPLY"
+
     // Clear of the transfer service's own notification id.
     private val nextId = AtomicInteger(2000)
 
@@ -207,18 +210,56 @@ object Notifier {
         return button.build()
     }
 
-    /** A text was typed under Reply: the notification goes, and Rust sends the text back. */
+    /**
+     * A text was typed under Reply: the notification goes, and Rust sends the text back. When
+     * GlideSend no longer runs, a note with the text takes its place and opens its chat.
+     */
     fun replyFrom(context: Context, intent: Intent) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        // Taken off, else Android keeps it spinning as if the reply were still on its way.
-        manager.cancel(intent.getIntExtra(EXTRA_NOTIFICATION, 0))
-        val peer = intent.getStringExtra(EXTRA_PEER) ?: return
+        val id = intent.getIntExtra(EXTRA_NOTIFICATION, 0)
+        val peer = intent.getStringExtra(EXTRA_PEER)
         val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(REPLY_KEY)?.toString()
-        if (text.isNullOrBlank()) return
-        try {
-            nativeReply(peer, text)
-        } catch (e: UnsatisfiedLinkError) {
-            android.util.Log.w("GlideSend", "Could not send a reply from its notification", e)
+        if (peer != null && !text.isNullOrBlank()) {
+            try {
+                nativeReply(peer, text)
+            } catch (e: UnsatisfiedLinkError) {
+                android.util.Log.w("GlideSend", "GlideSend does not run: a reply is kept", e)
+                if (keepReply(context, manager, id, peer, text)) return
+            }
+        }
+        // Taken off, else Android keeps it spinning as if the reply were still on its way.
+        manager.cancel(id)
+    }
+
+    /** Shows `text` as not sent, in place of notification `id`; a tap puts it in its chat. */
+    private fun keepReply(context: Context, manager: NotificationManager, id: Int, peer: String, text: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val open = openChat(context, peer)?.putExtra(EXTRA_UNSENT, text) ?: return false
+        // The channel the notification came on: made before it was posted.
+        val channel = listOf(CHANNEL_ID, QUIET_CHANNEL_ID).firstOrNull { manager.getNotificationChannel(it) != null }
+            ?: return false
+        return try {
+            val tap = PendingIntent.getActivity(
+                context,
+                id,
+                open,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val note = Notification.Builder(context, channel)
+                .setSmallIcon(R.drawable.ic_stat_glidesend)
+                .setContentTitle(context.getString(R.string.reply_not_sent))
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setCategory(Notification.CATEGORY_ERROR)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(true)
+                .setContentIntent(tap)
+                .build()
+            manager.notify(id, note)
+            true
+        } catch (e: Exception) {
+            android.util.Log.w("GlideSend", "Could not show a reply that was not sent", e)
+            false
         }
     }
 
@@ -245,7 +286,10 @@ object Notifier {
     fun openChatFrom(intent: Intent?) {
         val peer = intent?.getStringExtra(EXTRA_CHAT) ?: return
         intent.removeExtra(EXTRA_CHAT)
+        val unsent = intent.getStringExtra(EXTRA_UNSENT)
+        intent.removeExtra(EXTRA_UNSENT)
         try {
+            if (unsent != null) nativeUnsentReply(peer, unsent)
             nativeOnOpenChat(peer)
         } catch (e: UnsatisfiedLinkError) {
             android.util.Log.w("GlideSend", "Could not open the chat of a notification", e)
@@ -254,6 +298,9 @@ object Notifier {
 
     @JvmStatic
     external fun nativeOnOpenChat(peer: String)
+
+    @JvmStatic
+    external fun nativeUnsentReply(peer: String, text: String)
 
     /** "Turn off Receive" under the transfer service's notification: Rust turns Receive off. */
     fun turnOffReceive(): Boolean =
