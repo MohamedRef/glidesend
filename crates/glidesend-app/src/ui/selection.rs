@@ -54,7 +54,7 @@ pub(super) fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
             }
             if count > 0 {
                 div { class: "selection-meta",
-                    {lang.format("selection_card.count_file_s_size", &[("count", count.to_string()), ("size", format_size(total))])}
+                    "{files_count(count, lang)} · {format_size(total)}"
                 }
                 div { class: "thumb-strip",
                     for item in queue.iter() {

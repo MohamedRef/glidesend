@@ -899,6 +899,8 @@ pub struct AppState {
     pub pick_target: Option<String>,
     /// The send that waits for the user to type the receiver's PIN.
     pub pin_for: Option<u64>,
+    /// The send whose last PIN the receiver refused: the window that asks again says so.
+    pub wrong_pin_for: Option<u64>,
     /// Why receiving is off (for example the port could not be opened).
     pub server_error: Option<String>,
     /// Why multicast discovery is off; the network scan still finds devices.
@@ -1017,6 +1019,7 @@ impl AppState {
             focus_message: None,
             pick_target: None,
             pin_for: None,
+            wrong_pin_for: None,
             server_error: None,
             discovery_error: None,
             status_banner: None,

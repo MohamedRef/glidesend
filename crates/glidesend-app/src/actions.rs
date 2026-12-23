@@ -760,6 +760,7 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
         st.hold_sent();
         if wants_pin {
             st.pin_for = Some(id);
+            st.wrong_pin_for = pin.is_some().then_some(id);
         }
         // Nobody there: the sends waiting behind this one are not asked about one by one.
         if let Some(text) = unanswered {
@@ -1125,7 +1126,11 @@ fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
         GlideSendError::TooManyPinAttempts => text(lang, "actions.too_many_wrong_pins_wait_a"),
         GlideSendError::Stalled(_) => text(lang, "actions.the_connection_was_lost_nothing_could"),
         // The device did not answer at all: closed app, other network, or an old address.
-        err if unreachable(err) => text(lang, "actions.couldnt_reach_the_device_make_sure"),
+        err if unreachable(err) => format!(
+            "{} {}",
+            text(lang, "actions.couldnt_reach_the_device_make_sure"),
+            text(lang, "device_list.turn_on_receive_there")
+        ),
         GlideSendError::Http(_) | GlideSendError::BrokeOff => {
             text(lang, "actions.the_connection_to_the_device_broke")
         }

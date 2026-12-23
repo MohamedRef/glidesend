@@ -940,6 +940,15 @@ button:disabled {
   margin-top: 1px;
 }
 
+.notice.receive-off {
+  align-items: center;
+  margin-top: 10px;
+}
+
+.notice.receive-off span {
+  flex: 1;
+}
+
 /* ---------- Files waiting for a device, link share ---------- */
 
 .selection-card {
@@ -2924,6 +2933,11 @@ button:disabled {
   }
 }
 
+/* Above the message field of an open chat, whose buttons it would cover. */
+body:has(.composer) .snackbar {
+  bottom: 96px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -3278,6 +3292,14 @@ button:disabled {
 .tip-title {
   font-weight: 600;
   margin-bottom: 4px;
+}
+
+.tip-body.strong {
+  font-weight: 600;
+}
+
+.field-error {
+  color: var(--error);
 }
 
 .tip-body {

@@ -1182,7 +1182,7 @@ pub(super) fn BubbleView(
                             if is_text && count == 1 {
                                 {lang.format("common.message_from_alias", &[("alias", alias.to_string())])}
                             } else {
-                                {lang.format("bubble_view.alias_wants_to_send_you_asked", &[("alias", alias.to_string()), ("asked", asked.to_string()), ("size", format_size(asked_total))])}
+                                {wants_to_send(lang, &alias, asked, asked_total)}
                             }
                         }
                         if choosing {
@@ -1786,6 +1786,15 @@ async fn record_voice(
     }
 }
 
+/// "Lab Mac wants to send you 3 files (12 MB)".
+fn wants_to_send(lang: UiLang, alias: &str, count: usize, size: u64) -> String {
+    let who = lang.format(
+        "notice.alias_wants_to_send_you_value2",
+        &[("alias", alias.to_string()), ("value2", files_count(count, lang))],
+    );
+    format!("{who} ({})", format_size(size))
+}
+
 /// What waits above the message field to go with Send: a tile for each picture or file, with a
 /// cross to take it out, and how many there are and their size.
 #[component]
@@ -1797,7 +1806,7 @@ fn DraftStrip(app_state: Signal<AppState>, peer: String, files: Vec<QueuedFile>,
     rsx! {
         div { class: "draft-strip", role: "list", "aria-label": tr(lang, "composer.to_send_with_your_message"),
             div { class: "draft-meta",
-                {lang.format("selection_card.count_file_s_size", &[("count", count.to_string()), ("size", format_size(total))])}
+                "{files_count(count, lang)} · {format_size(total)}"
             }
             div { class: "draft-tiles",
                 for f in files.into_iter().take(SHOWN) {
@@ -1971,7 +1980,7 @@ pub(super) fn RequestBanner(app_state: Signal<AppState>) -> Element {
                     if message.is_some() {
                         {lang.format("common.message_from_alias", &[("alias", alias.to_string())])}
                     } else {
-                        {lang.format("request_banner.alias_wants_to_send_you_count", &[("alias", alias.to_string()), ("count", count.to_string()), ("size", format_size(total))])}
+                        {wants_to_send(lang, &alias, count, total)}
                     }
                     if more > 0 {
                         span { class: "muted", " +{more}" }

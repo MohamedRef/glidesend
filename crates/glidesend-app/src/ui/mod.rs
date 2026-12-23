@@ -86,7 +86,9 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
     use_effect(install_back);
 
     // Desktop keys, as in LocalSend 1.19: Enter accepts the request on screen, Escape closes
-    // an open dialog or else declines it. In the walkthrough Enter goes on and Escape skips it. Typing in a field is left alone.
+    // an open dialog or else declines it. In the walkthrough Enter goes on and Escape skips it.
+    // Typing in a field is left alone, and Enter on a button presses that button: on Decline it
+    // must not accept.
     use_effect(|| {
         if !cfg!(any(target_os = "android", target_os = "ios")) {
             let _ = document::eval(
@@ -97,6 +99,7 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
                         const target = scrim || document.querySelector('[data-pick-close]') || document.querySelector('[data-decline]');
                         if (target) { target.click(); e.preventDefault(); }
                     } else if (e.key === 'Enter' && !document.querySelector('.scrim')) {
+                        if (e.target.closest && e.target.closest('button, a, summary, [role=button], [tabindex]')) return;
                         const accept = document.querySelector('[data-tour-next]') || document.querySelector('[data-accept]:not([disabled])');
                         if (accept) { accept.click(); e.preventDefault(); }
                     }
