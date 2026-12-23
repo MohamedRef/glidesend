@@ -1,6 +1,7 @@
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Extension, Query, Request, State};
 use axum::http::{header, StatusCode};
+use axum::middleware::{from_fn, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -1531,6 +1532,40 @@ pub(crate) fn short_id(id: &str) -> &str {
 /// limit of 2 MB turned folders of about 10,000 files away. It is read before anything is asked,
 /// so it stays small enough for a phone.
 const MAX_FILE_LIST: usize = 10 * 1024 * 1024;
+/// How much of a list past [`MAX_FILE_LIST`] is still read, and dropped, before it is refused.
+const MAX_DROPPED_LIST: usize = 100 * 1024 * 1024;
+/// How long reading the rest of such a list may take.
+const DROP_LIST_FOR: Duration = Duration::from_secs(30);
+
+/// Reads the list of files a sender announces, and refuses one past [`MAX_FILE_LIST`] with a 413.
+/// The rest of a refused list is read and dropped first: closing the connection on a sender that
+/// is still writing makes it see a lost connection (always on Windows) instead of the answer.
+async fn limit_file_list(req: Request, next: Next) -> Response {
+    let (parts, body) = req.into_parts();
+    let mut body = body.into_data_stream();
+    let mut list = Vec::new();
+    while let Some(chunk) = body.next().await {
+        let Ok(chunk) = chunk else {
+            return StatusCode::BAD_REQUEST.into_response();
+        };
+        if list.len() + chunk.len() > MAX_FILE_LIST {
+            drop(list);
+            let rest = async {
+                let mut dropped = 0;
+                while let Some(Ok(chunk)) = body.next().await {
+                    dropped += chunk.len();
+                    if dropped > MAX_DROPPED_LIST {
+                        break;
+                    }
+                }
+            };
+            let _ = tokio::time::timeout(DROP_LIST_FOR, rest).await;
+            return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+        }
+        list.extend_from_slice(&chunk);
+    }
+    next.run(Request::from_parts(parts, Body::from(list))).await
+}
 
 fn build_router(shared: Arc<SharedServerState>) -> Router {
     Router::new()
@@ -1542,7 +1577,9 @@ fn build_router(shared: Arc<SharedServerState>) -> Router {
         .route("/api/localsend/v1/register", post(handle_register))
         .route(
             "/api/localsend/v2/prepare-upload",
-            post(handle_prepare_upload).layer(DefaultBodyLimit::max(MAX_FILE_LIST)),
+            post(handle_prepare_upload)
+                .layer(DefaultBodyLimit::max(MAX_FILE_LIST))
+                .layer(from_fn(limit_file_list)),
         )
         .route("/api/localsend/v2/upload", post(handle_upload))
         .route("/api/localsend/v2/cancel", post(handle_cancel))

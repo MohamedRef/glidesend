@@ -242,6 +242,28 @@ async fn long_lists_of_files_are_taken_up_to_a_limit() {
     assert_eq!(ask(20_000).await, 200, "about 5.5 MB");
 }
 
+/// The whole of a list that is too long is taken before it is refused: a sender still writing when
+/// the connection closes sees a lost connection, not the answer.
+#[tokio::test]
+async fn a_list_that_is_too_long_is_read_to_its_end_before_it_is_refused() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let (_srv, port, _) = start(tmpdir("list-end"), None, ProtocolType::Http).await;
+    let mut conn = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let size = 12 * 1024 * 1024;
+    let head = format!(
+        "POST /api/localsend/v2/prepare-upload HTTP/1.1\r\nhost: x\r\n\
+         content-type: application/json\r\ncontent-length: {size}\r\n\r\n"
+    );
+    conn.write_all(head.as_bytes()).await.unwrap();
+    conn.write_all(&vec![b' '; size - 1]).await.unwrap();
+    let mut answer = [0u8; 12];
+    let early = tokio::time::timeout(Duration::from_millis(500), conn.read(&mut answer)).await;
+    assert!(early.is_err(), "refused before the list had ended");
+    conn.write_all(b" ").await.unwrap();
+    conn.read_exact(&mut answer).await.unwrap();
+    assert_eq!(&answer, b"HTTP/1.1 413");
+}
+
 /// The sender turns 507 into `InsufficientStorage` without reading the file.
 #[cfg(unix)]
 #[tokio::test]
