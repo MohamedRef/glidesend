@@ -933,6 +933,9 @@ pub(super) fn BubbleView(
     let hidden = if expanded() { 0 } else { b.files.len().saturating_sub(SHOWN) };
     let shown: Vec<TransferFile> = b.files.iter().take(b.files.len() - hidden).cloned().collect();
     let saved: Vec<PathBuf> = b.files.iter().filter_map(|f| f.saved_path.clone()).collect();
+    // One file that opens in its own app: its folder gets a button of its own.
+    let opens = matches!(saved.as_slice(), [only] if crate::platform::opens_itself(only));
+    let saved_folder = saved.clone();
     let count = b.files.len();
     let running = b.status == TransferStatus::Running;
     let speed = b.speed.map(speed_text);
@@ -1397,13 +1400,22 @@ pub(super) fn BubbleView(
                             button {
                                 class: "text-btn plain",
                                 onclick: move |_| open_files(app_state, &saved, lang),
-                                Icon { name: Ic::Folder, size: 18 }
+                                Icon { name: if opens { Ic::File } else { Ic::Folder }, size: 18 }
                                 span {
                                     if count == 1 {
                                         {tr(lang, "bubble_view.open")}
                                     } else {
                                         {tr(lang, "bubble_view.open_folder")}
                                     }
+                                }
+                            }
+                            if opens {
+                                button {
+                                    class: "text-btn plain icon-only",
+                                    title: tr(lang, "bubble_view.open_folder"),
+                                    "aria-label": tr(lang, "bubble_view.open_folder"),
+                                    onclick: move |_| show_folder(app_state, &saved_folder, lang),
+                                    Icon { name: Ic::Folder, size: 18 }
                                 }
                             }
                         }
@@ -1505,7 +1517,26 @@ pub(super) fn BubbleView(
     }
 }
 
+/// Opens received files: one photo, video, song or document in its app, anything else (several
+/// files, a program, an archive) as their folder.
 pub(super) fn open_files(mut app_state: Signal<AppState>, paths: &[PathBuf], lang: UiLang) {
+    let [only] = paths else {
+        return show_folder(app_state, paths, lang);
+    };
+    if !crate::platform::opens_itself(only) {
+        return show_folder(app_state, paths, lang);
+    }
+    let gone = tr(lang, "open_files.this_file_is_no_longer_on");
+    let no_manager = tr(lang, "open_files.no_file_manager_can_open_the");
+    match crate::platform::open_saved_file(only, tr(lang, "open_files.open_with"), gone, no_manager) {
+        Ok(true) => {}
+        Ok(false) => app_state.write().status_banner = Some(gone.to_string()),
+        Err(_) => show_folder(app_state, paths, lang),
+    }
+}
+
+/// Shows received files in the file manager.
+pub(super) fn show_folder(mut app_state: Signal<AppState>, paths: &[PathBuf], lang: UiLang) {
     let nothing_opens = tr(lang, "open_files.no_file_manager_can_open_the");
     let open_with = tr(lang, "open_files.open_with");
     if let Err(err) = open_saved_location(paths, open_with, nothing_opens) {
@@ -1547,7 +1578,7 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
             let words = serde_json::to_string(&words).unwrap_or_default();
             let _ = document::eval(&format!(
                 "for (let n = 0; n < 50; n++) {{ const field = document.getElementById('composer-input'); \
-                 if (field) {{ if (!field.value) field.value = {words}; break; }} \
+                 if (field) {{ if (!field.value) field.value = {words}; window.__fitComposer?.(); break; }} \
                  await new Promise((r) => setTimeout(r, 40)); }}"
             ));
         }
@@ -1562,20 +1593,22 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
             // The field is not bound to `draft` (a write-back erases keys typed meanwhile), so it
             // is emptied here; it keeps its focus and keyboard.
             let _ = document::eval(
-                "const field = document.getElementById('composer-input'); if (field) field.value = '';",
+                "const field = document.getElementById('composer-input'); \
+                 if (field) { field.value = ''; window.__fitComposer?.(); }",
             );
         }
     };
     let staged: Vec<QueuedFile> = app_state.read().drafts.get(&p_send).cloned().unwrap_or_default();
     let has_text = !draft.read().trim().is_empty() || !staged.is_empty();
     let strip_peer = p_send.clone();
+    let phone = cfg!(any(target_os = "android", target_os = "ios")) || crate::platform::draws_phone();
     // A picture pasted into the field (Ctrl+V, Cmd+V, the field's Paste) goes to the chat as a
     // file, as one picked with Media would; text pastes as text.
     let paste_peer = p_send.clone();
     use_future(move || {
         let peer = paste_peer.clone();
         async move {
-            let mut pastes = document::eval(PASTE_LISTENER);
+            let mut pastes = document::eval(COMPOSER_PAGE);
             while let Ok(pasted) = pastes.recv::<PastedPicture>().await {
                 send_pasted(app_state, &peer, pasted).await;
             }
@@ -1679,17 +1712,25 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
                     span { class: "composer-label", {tr(lang, "common.folder")} }
                 }
             }
-            input {
+            textarea {
                 id: "composer-input",
                 class: "composer-input",
+                rows: "1",
                 dir: "auto",
                 placeholder: tr(lang, "common.type_a_message_or_a_link"),
                 oninput: move |ev| {
                     crate::drafts::set_words(&p_input, &ev.value());
                     draft.set(ev.value());
                 },
+                // Enter sends on a computer and Shift+Enter starts a line; a phone's Enter key
+                // starts a line, and its Send button sends. Ctrl or Cmd with Enter always sends.
                 onkeydown: move |ev| {
-                    if ev.key() == Key::Enter {
+                    if ev.key() != Key::Enter || ev.is_composing() {
+                        return;
+                    }
+                    let held = ev.modifiers();
+                    if held.ctrl() || held.meta() || (!phone && !held.shift()) {
+                        ev.prevent_default();
                         send_text(p_enter.clone());
                     }
                 },
@@ -1859,39 +1900,47 @@ struct PastedPicture {
     probe: bool,
 }
 
-/// Listens for pictures pasted into the message field and hands each to Rust. The field may
-/// not be on the page yet when this starts.
-const PASTE_LISTENER: &str = r#"
-let field = null;
-for (let n = 0; n < 50 && !field; n++) {
-    field = document.getElementById('composer-input');
-    if (!field) await new Promise((r) => setTimeout(r, 40));
-}
-if (field) {
-    // Only the newest listener: an older one answers a chat no longer open.
-    if (field.__offPaste) field.__offPaste();
-    const onPaste = async (e) => {
-        const items = e.clipboardData ? [...e.clipboardData.items] : [];
-        const pictures = items.filter((i) => i.kind === 'file' && i.type.startsWith('image/'))
-            .map((i) => i.getAsFile()).filter(Boolean);
-        if (!pictures.length) {
-            // WebKitGTK hands a page no pasted picture: Rust looks on the clipboard itself.
-            if (!(e.clipboardData && e.clipboardData.getData('text/plain'))) dioxus.send({ probe: true });
-            return;
+/// The page's side of the message field: it grows with its lines, and pictures pasted into it go
+/// to Rust. Both listen on the page, as the field itself goes and comes back when a voice
+/// message is recorded.
+const COMPOSER_PAGE: &str = r#"
+const FIELD = 'composer-input';
+window.__fitComposer = () => {
+    const field = document.getElementById(FIELD);
+    if (!field) return;
+    field.style.height = '';
+    if (field.scrollHeight > field.clientHeight) field.style.height = field.scrollHeight + 'px';
+};
+// Only the newest listeners: older ones answer a chat no longer open.
+if (window.__offComposer) window.__offComposer();
+const onInput = (e) => { if (e.target.id === FIELD) window.__fitComposer(); };
+const onPaste = async (e) => {
+    if (e.target.id !== FIELD) return;
+    const items = e.clipboardData ? [...e.clipboardData.items] : [];
+    const pictures = items.filter((i) => i.kind === 'file' && i.type.startsWith('image/'))
+        .map((i) => i.getAsFile()).filter(Boolean);
+    if (!pictures.length) {
+        // WebKitGTK hands a page no pasted picture: Rust looks on the clipboard itself.
+        if (!(e.clipboardData && e.clipboardData.getData('text/plain'))) dioxus.send({ probe: true });
+        return;
+    }
+    e.preventDefault();
+    for (const file of pictures) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let text = '';
+        for (let at = 0; at < bytes.length; at += 0x8000) {
+            text += String.fromCharCode.apply(null, bytes.subarray(at, at + 0x8000));
         }
-        e.preventDefault();
-        for (const file of pictures) {
-            const bytes = new Uint8Array(await file.arrayBuffer());
-            let text = '';
-            for (let at = 0; at < bytes.length; at += 0x8000) {
-                text += String.fromCharCode.apply(null, bytes.subarray(at, at + 0x8000));
-            }
-            dioxus.send({ name: file.name || '', mime: file.type, data: btoa(text) });
-        }
-    };
-    field.addEventListener('paste', onPaste);
-    field.__offPaste = () => field.removeEventListener('paste', onPaste);
-}
+        dioxus.send({ name: file.name || '', mime: file.type, data: btoa(text) });
+    }
+};
+document.addEventListener('input', onInput);
+document.addEventListener('paste', onPaste);
+window.__offComposer = () => {
+    document.removeEventListener('input', onInput);
+    document.removeEventListener('paste', onPaste);
+};
+window.__fitComposer();
 await new Promise(() => {});
 "#;
 

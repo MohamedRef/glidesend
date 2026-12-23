@@ -463,6 +463,7 @@
   "of.take_what_fits": "Take what fits",
   "open_files.no_file_manager_can_open_the": "No file manager can open the folder",
   "open_files.open_with": "Open with",
+  "open_files.this_file_is_no_longer_on": "This file is no longer on this device.",
   "paste_into_selection.there_is_no_text_on_the": "There is no text on the clipboard.",
   "pick_bar.add_to_favorites": "Add to favorites",
   "pick_bar.count_selected": "{count} selected",

@@ -506,6 +506,7 @@
   "of.take_what_fits": "خد اللي يكفي",
   "open_files.no_file_manager_can_open_the": "مفيش تطبيق ملفات يقدر يفتح المجلد",
   "open_files.open_with": "افتح بـ",
+  "open_files.this_file_is_no_longer_on": "الملف ده مبقاش على الجهاز ده.",
   "paste_into_selection.there_is_no_text_on_the": "مفيش نص في الحافظة.",
   "pick_bar.add_to_favorites": "ضيف للمفضلة",
   "pick_bar.count_selected": "اخترت {count}",

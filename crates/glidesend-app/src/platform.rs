@@ -1510,6 +1510,53 @@ fn explorer_args(c: &mut std::process::Command, target: &Path, select: bool) {
     let _ = (c, target, select);
 }
 
+/// Whether a received file opens in its own app: photos, videos, music and documents. Programs,
+/// installers, archives and unknown types never do; they are shown in their folder.
+pub fn opens_itself(path: &Path) -> bool {
+    path.file_name().and_then(|n| n.to_str()).is_some_and(|name| type_folder(name).is_some())
+}
+
+/// Opens one received file in the app the system has for it. `Ok(false)`: the file is gone.
+/// On Android the answer comes later, there: `gone_message` is shown when the file is gone, and
+/// its folder when no app opens it (`failure_message` when nothing opens that either).
+pub fn open_saved_file(
+    path: &Path,
+    chooser_title: &str,
+    gone_message: &str,
+    failure_message: &str,
+) -> Result<bool, String> {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_string_method(
+            "openGlideSendFile",
+            &[&path.to_string_lossy(), chooser_title, gone_message, failure_message],
+        );
+        Ok(true)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (chooser_title, gone_message, failure_message);
+        if !path.is_file() {
+            return Ok(false);
+        }
+        let mut command = if cfg!(windows) {
+            let mut c = std::process::Command::new("explorer");
+            explorer_args(&mut c, path, false);
+            c
+        } else {
+            let mut c =
+                std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" });
+            c.arg(path);
+            c
+        };
+        let mut child = command.spawn().map_err(|e| e.to_string())?;
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+        Ok(true)
+    }
+}
+
 /// Shows received files in the system file manager: Finder (the file selected when there is
 /// one), Explorer, the desktop's file manager, or on Android the Files app or any other file
 /// manager the user picks (`chooser_title` heads that list). `failure_message` is shown on
@@ -3079,6 +3126,18 @@ mod tests {
         assert_eq!(link_in("intent://scan#Intent;end"), None);
         assert_eq!(link_in("https://"), None);
         assert_eq!(link_in("مرحبا"), None);
+    }
+
+    #[test]
+    fn only_media_and_documents_open_by_themselves() {
+        let opens =
+            |name: &str| super::opens_itself(std::path::Path::new("/d/GlideSend").join(name).as_path());
+        for name in ["IMG_1.JPG", "clip.mp4", "song.mp3", "report.pdf", "notes.txt"] {
+            assert!(opens(name), "{name}");
+        }
+        for name in ["setup.exe", "app.apk", "run.sh", "page.html", "drawing.svg", "all.zip", "no_ending"] {
+            assert!(!opens(name), "{name}");
+        }
     }
 
     use super::saved_location;

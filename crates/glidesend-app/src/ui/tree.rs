@@ -236,7 +236,7 @@ pub(super) fn TreeLine(
                         } else if let Some(on_fold) = on_fold {
                             on_fold.call(());
                         } else if let Some(folder) = &saved {
-                            open_files(app_state, std::slice::from_ref(folder), lang);
+                            show_folder(app_state, std::slice::from_ref(folder), lang);
                         }
                     },
                     if let Some(folded) = folded {
