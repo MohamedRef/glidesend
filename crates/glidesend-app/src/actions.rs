@@ -52,19 +52,15 @@ pub fn save_history(st: &AppState) {
         }
         *last = generation;
         if json.is_empty() {
-            let _ = std::fs::remove_file(dir.join("history.json"));
-            return;
-        }
-        let _ = std::fs::create_dir_all(&dir);
-        let tmp = dir.join("history.json.tmp");
-        if std::fs::write(&tmp, json).is_ok() {
-            let _ = std::fs::rename(&tmp, dir.join("history.json"));
+            crate::keep::remove(&dir, "history.json");
+        } else {
+            crate::keep::save(&dir, "history.json", &json);
         }
     });
 }
 
 pub fn load_history(st: &mut AppState) {
-    if let Ok(json) = std::fs::read_to_string(st.config_dir.join("history.json")) {
+    if let Some(json) = crate::keep::load(&st.config_dir, "history.json") {
         st.load_history(&json);
     }
     let alive_at =
@@ -87,47 +83,32 @@ pub fn stamp_alive(dir: &std::path::Path) {
 
 /// Saves the favorites (a small file, written whole when the heart is tapped).
 pub fn save_favorites(st: &AppState) {
-    let dir = &st.config_dir;
-    let _ = std::fs::create_dir_all(dir);
-    let tmp = dir.join("favorites.json.tmp");
-    if std::fs::write(&tmp, st.favorites_json()).is_ok() {
-        let _ = std::fs::rename(&tmp, dir.join("favorites.json"));
-    }
+    crate::keep::save(&st.config_dir, "favorites.json", &st.favorites_json());
 }
 
 pub fn load_favorites(st: &mut AppState) {
-    if let Ok(json) = std::fs::read_to_string(st.config_dir.join("favorites.json")) {
+    if let Some(json) = crate::keep::load(&st.config_dir, "favorites.json") {
         st.load_favorites(&json);
     }
-    if let Ok(json) = std::fs::read_to_string(st.config_dir.join("trusted.json")) {
+    if let Some(json) = crate::keep::load(&st.config_dir, "trusted.json") {
         st.load_trusted(&json);
     }
-    if let Ok(json) = std::fs::read_to_string(st.config_dir.join("auto-copy.json")) {
+    if let Some(json) = crate::keep::load(&st.config_dir, "auto-copy.json") {
         st.load_auto_copy(&json);
     }
-    if let Ok(json) = std::fs::read_to_string(st.config_dir.join("clipboard-sync.json")) {
+    if let Some(json) = crate::keep::load(&st.config_dir, "clipboard-sync.json") {
         st.load_clip_sync(&json);
     }
 }
 
 /// Saves the devices text copied here goes to.
 pub fn save_clip_sync(st: &AppState) {
-    let dir = &st.config_dir;
-    let _ = std::fs::create_dir_all(dir);
-    let tmp = dir.join("clipboard-sync.json.tmp");
-    if std::fs::write(&tmp, st.clip_sync_json()).is_ok() {
-        let _ = std::fs::rename(&tmp, dir.join("clipboard-sync.json"));
-    }
+    crate::keep::save(&st.config_dir, "clipboard-sync.json", &st.clip_sync_json());
 }
 
 /// Saves the devices whose texts are copied as they arrive.
 pub fn save_auto_copy(st: &AppState) {
-    let dir = &st.config_dir;
-    let _ = std::fs::create_dir_all(dir);
-    let tmp = dir.join("auto-copy.json.tmp");
-    if std::fs::write(&tmp, st.auto_copy_json()).is_ok() {
-        let _ = std::fs::rename(&tmp, dir.join("auto-copy.json"));
-    }
+    crate::keep::save(&st.config_dir, "auto-copy.json", &st.auto_copy_json());
 }
 
 /// For the devices whose texts are copied: takes their texts waiting here without asking, and
@@ -240,12 +221,7 @@ fn copy_to_clipboard(job: &ClipJob, folders: &[crate::savefolder::Picked]) -> bo
 
 /// Saves the devices received from without asking (written whole when one is changed).
 pub fn save_trusted(st: &AppState) {
-    let dir = &st.config_dir;
-    let _ = std::fs::create_dir_all(dir);
-    let tmp = dir.join("trusted.json.tmp");
-    if std::fs::write(&tmp, st.trusted_json()).is_ok() {
-        let _ = std::fs::rename(&tmp, dir.join("trusted.json"));
-    }
+    crate::keep::save(&st.config_dir, "trusted.json", &st.trusted_json());
 }
 
 /// Tells the server who is accepted without asking, after Quick Save or the favorites change.

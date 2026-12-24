@@ -103,9 +103,10 @@ fn open_hit(mut app_state: Signal<AppState>, hit: &SearchHit) {
 /// Scrolls the open chat to the message a search result named, and marks it for a moment.
 pub(super) fn show_focused_message(id: u64) {
     let _ = document::eval(&format!(
-        "setTimeout(() => {{
+        "setTimeout(function show(n = 40) {{
             const row = document.querySelector('[data-msg=\"{id}\"]');
-            if (!row) return;
+            // An older message is drawn only once it is asked for.
+            if (!row) {{ if (n > 0) setTimeout(() => show(n - 1), 50); return; }}
             row.scrollIntoView({{ block: 'center' }});
             row.classList.add('found');
             setTimeout(() => row.classList.remove('found'), 1600);
@@ -236,10 +237,13 @@ pub(super) fn ChatFindBar(
 /// draws its texts (`mark_matches`).
 fn show_found_message(id: u64) {
     let _ = document::eval(&format!(
-        "setTimeout(() => {{
+        "window.glidesendFind = {id};
+        setTimeout(function show(n = 40) {{
+            // Another match was asked for, or the search closed, while this one was being drawn.
+            if (window.glidesendFind !== {id}) return;
             for (const el of document.querySelectorAll('.bubble-row.found-now')) el.classList.remove('found-now');
             const row = document.querySelector('[data-msg=\"{id}\"]');
-            if (!row) return;
+            if (!row) {{ if (n > 0) setTimeout(() => show(n - 1), 50); return; }}
             row.classList.add('found-now');
             row.scrollIntoView({{ block: 'center', behavior: 'smooth' }});
         }}, 30);"
@@ -249,6 +253,7 @@ fn show_found_message(id: u64) {
 /// Takes the mark off the message the search inside a chat showed.
 fn clear_found_message() {
     let _ = document::eval(
-        "for (const el of document.querySelectorAll('.bubble-row.found-now')) el.classList.remove('found-now');",
+        "window.glidesendFind = null;
+        for (const el of document.querySelectorAll('.bubble-row.found-now')) el.classList.remove('found-now');",
     );
 }

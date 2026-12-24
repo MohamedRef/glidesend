@@ -9,6 +9,7 @@ mod drafts;
 mod fastmode;
 mod fit;
 mod icons;
+mod keep;
 mod locale;
 mod notice;
 mod paste;

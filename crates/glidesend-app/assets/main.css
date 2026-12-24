@@ -2230,6 +2230,11 @@ button:disabled {
   color: var(--primary);
 }
 
+/* The top of what a long chat draws (its older messages come as this scrolls into view). */
+.chat-older {
+  align-self: center;
+}
+
 .bubble-meta {
   font-size: 12px;
   color: var(--on-surface-variant);

@@ -88,8 +88,7 @@ pub fn save_persisted_alias(config_dir: &Path, alias: &str) {
     if trimmed.is_empty() {
         let _ = std::fs::remove_file(file);
     } else {
-        let _ = std::fs::create_dir_all(config_dir);
-        let _ = std::fs::write(file, trimmed.as_bytes());
+        let _ = crate::keep::replace(&file, trimmed);
     }
 }
 
@@ -2589,8 +2588,9 @@ pub fn load_pref(config_dir: &Path, key: &str) -> Option<String> {
 }
 
 pub fn save_pref(config_dir: &Path, key: &str, value: &str) {
-    let _ = std::fs::create_dir_all(config_dir);
-    let _ = std::fs::write(config_dir.join(format!("pref-{key}.txt")), value.as_bytes());
+    if let Err(e) = crate::keep::replace(&config_dir.join(format!("pref-{key}.txt")), value) {
+        tracing::warn!("the setting {key} was not saved: {e}");
+    }
 }
 
 #[cfg(target_os = "android")]

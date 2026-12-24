@@ -159,6 +159,23 @@ impl SpaceView {
     }
 }
 
+/// How many messages a chat draws when it opens, and how many more each time its top is reached.
+/// A long chat drew all of its messages at once, with their pictures, and again for each change.
+pub(super) const CHAT_PAGE: usize = 50;
+/// All of a chat's messages: more than the history keeps.
+const CHAT_WHOLE: usize = usize::MAX / 2;
+
+/// The newest `shown` messages of a chat, oldest first, and when the oldest of them came if there
+/// are older ones. One still going on (or asking) is never left out.
+pub(super) fn chat_window(mut mine: Vec<&Transfer>, shown: usize) -> (Vec<&Transfer>, Option<u64>) {
+    mine.sort_by_key(|t| t.created);
+    let newest = mine.len().saturating_sub(shown);
+    let start = mine.iter().position(|t| t.status.is_active()).map_or(newest, |at| at.min(newest));
+    let window = mine.split_off(start);
+    let since = window.first().filter(|_| start > 0).map(|t| t.created);
+    (window, since)
+}
+
 #[component]
 pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
     let mut confirm_clear = use_signal(|| false);
@@ -177,24 +194,25 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
     let found_at = use_signal(|| 0usize);
     // The chat's Media and files page (chat_files.rs), in place of the chat while open.
     let mut files_open = use_signal(|| false);
+    // How many of its newest messages are drawn: more as its top is reached.
+    let mut shown = use_signal(|| CHAT_PAGE);
     let st = app_state.read();
     let lang = st.lang;
     let now = Instant::now();
     let device = st.device(&peer).cloned();
     let online = st.peers.get(&peer).map(short_address);
-    let bubbles: Vec<Bubble> =
-        st.transfers.iter().filter(|t| t.peer == peer).map(|t| Bubble::of(t, now)).collect();
+    let mine: Vec<&Transfer> = st.transfers.iter().filter(|t| t.peer == peer).collect();
     let lines: Vec<LinkEvent> = st.link_events.iter().filter(|e| e.peer == peer).cloned().collect();
     let presence: Vec<PresenceEvent> = st.chat_presence(&peer);
     let offer = st.reconnect_offer(&peer).cloned();
     let leave_asked = st.leave_asked;
     let hosting = matches!(st.fast_mode, FastMode::On(_) | FastMode::Starting);
     let linked = st.link_with(&peer).is_some();
-    let transferring = st.transfers.iter().any(|t| t.peer == peer && t.status.is_active());
+    let transferring = mine.iter().any(|t| t.status.is_active());
     // A browser cannot join a Fast Mode network.
     let can_link = device.as_ref().and_then(|d| d.device_type) != Some(DeviceType::Web);
     // What can be picked: the messages that are over, in whatever way.
-    let pickable: Vec<u64> = bubbles.iter().filter(|b| !b.status.is_active()).map(|b| b.id).collect();
+    let pickable: Vec<u64> = mine.iter().filter(|t| !t.status.is_active()).map(|t| t.id).collect();
     // Those picked that are still here and over (one may go, or start again, meanwhile).
     let chosen: Option<Vec<u64>> =
         picked.read().as_ref().map(|ids| ids.iter().copied().filter(|id| pickable.contains(id)).collect());
@@ -206,6 +224,10 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
         }
         _ => String::new(),
     };
+    let has_files =
+        mine.iter().any(|t| !t.status.is_active() && t.files.iter().any(|f| f.text.is_none() && f.finished));
+    let (window, older_than) = chat_window(mine, shown());
+    let bubbles: Vec<Bubble> = window.into_iter().map(|t| Bubble::of(t, now)).collect();
     drop(st);
     let picking = chosen.is_some();
     let all_ids = pickable.clone();
@@ -217,7 +239,14 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
         let focus = app_state.read().focus_message;
         if let Some(id) = focus {
             app_state.write().focus_message = None;
+            shown.set(CHAT_WHOLE);
             show_focused_message(id);
+        }
+    });
+    // The search inside the chat steps to any message, so all of them are drawn for it.
+    use_effect(move || {
+        if finding.read().as_ref().is_some_and(|words| !words.trim().is_empty()) {
+            shown.set(CHAT_WHOLE);
         }
     });
     use_effect(move || {
@@ -235,11 +264,12 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
             scan_open.set(true);
         }
     };
-    let items = grouped_presence(with_days(
-        chat_items(bubbles.clone(), lines, presence),
-        crate::state::unix_now(),
-        lang,
-    ));
+    let no_messages = bubbles.is_empty();
+    let mut items = chat_items(bubbles, lines, presence);
+    if let Some(since) = older_than {
+        items.retain(|item| item.created() >= since);
+    }
+    let items = grouped_presence(with_days(items, crate::state::unix_now(), lang));
 
     let alias = device.as_ref().map_or_else(|| "?".to_string(), |d| d.alias.clone());
     let icon = device_icon(device.as_ref().and_then(|d| d.device_type));
@@ -249,10 +279,7 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
         (Some(addr), None) => format!("{} · {addr}", tr(lang, "common.online")),
         (None, _) => tr(lang, "chat_view.not_seen_on_the_network_now").to_string(),
     };
-    let can_clear = bubbles.iter().any(|b| !b.status.is_active());
-    let has_files = bubbles
-        .iter()
-        .any(|b| !b.status.is_active() && b.files.iter().any(|f| f.text.is_none() && f.finished));
+    let can_clear = !pickable.is_empty();
     let clear_peer = peer.clone();
     let favorite = app_state.read().is_favorite(&peer);
     let fav_peer = peer.clone();
@@ -546,7 +573,7 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                 }
             }
             div { class: "chat-scroll",
-                if bubbles.is_empty() {
+                if no_messages {
                     div { class: "chat-empty",
                         Icon { name: Ic::Chat, size: 44 }
                         div {
@@ -601,6 +628,22 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                                 span { "{label}" }
                             }
                         },
+                    }
+                }
+                // The top of what is drawn: older messages come as it scrolls into view. Its key
+                // changes with them, so that it is watched afresh.
+                if older_than.is_some() {
+                    button {
+                        key: "older-{shown}",
+                        class: "more-files chat-older",
+                        "data-older": "",
+                        onvisible: move |ev| {
+                            if ev.is_intersecting().unwrap_or(false) {
+                                shown += CHAT_PAGE;
+                            }
+                        },
+                        onclick: move |_| shown += CHAT_PAGE,
+                        {tr(lang, "bubble_view.more")}
                     }
                 }
             }
