@@ -755,11 +755,17 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
     start_next_send(app_state, &peer_key);
 }
 
-/// Applies what a send reports. Progress is drawn at its own pace
-/// ([`crate::state::Transfer::progress_due`]), everything else at once.
+/// Applies what a send reports. What happens to its files is drawn at its own pace
+/// ([`crate::state::Transfer::file_event_due`]), everything else at once.
 fn apply_send_progress(mut app_state: Signal<AppState>, id: u64, event: UploadProgressEvent) {
     let now = Instant::now();
-    if !matches!(event, UploadProgressEvent::FileProgress { .. }) {
+    if !matches!(
+        event,
+        UploadProgressEvent::FileStarted { .. }
+            | UploadProgressEvent::FileResumed { .. }
+            | UploadProgressEvent::FileProgress { .. }
+            | UploadProgressEvent::FileFinished { .. }
+    ) {
         if let Some(t) = app_state.write().transfer_mut(id) {
             t.apply_upload_event(event, now);
         }
@@ -769,8 +775,9 @@ fn apply_send_progress(mut app_state: Signal<AppState>, id: u64, event: UploadPr
         #[allow(deprecated)]
         let mut st = app_state.write_silent();
         st.transfer_mut(id).is_some_and(|t| {
+            let before = t.status;
             t.apply_upload_event(event, now);
-            t.progress_due(now)
+            t.file_event_due(before, now)
         })
     };
     if due {
