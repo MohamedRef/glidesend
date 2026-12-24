@@ -70,8 +70,7 @@ fn store() -> std::sync::MutexGuard<'static, Store> {
 /// files can be opened again ([`crate::actions::restore_drafts`]). Their words are kept here.
 pub fn init(dir: &Path, keep: bool) -> BTreeMap<String, Draft> {
     let chats = if keep {
-        std::fs::read_to_string(dir.join(FILE))
-            .ok()
+        crate::keep::load(dir, FILE)
             .and_then(|json| serde_json::from_str::<Stored>(&json).ok())
             .map(|s| s.chats)
             .unwrap_or_default()
@@ -194,14 +193,10 @@ fn write(generation: u64) {
 /// Writes `json` as the drafts file in `dir`, or removes the file for `None`.
 fn write_to(dir: &Path, json: Option<&str>) {
     let Some(json) = json.filter(|j| !j.is_empty()) else {
-        let _ = std::fs::remove_file(dir.join(FILE));
+        crate::keep::remove(dir, FILE);
         return;
     };
-    let _ = std::fs::create_dir_all(dir);
-    let tmp = dir.join(format!("{FILE}.tmp"));
-    if std::fs::write(&tmp, json).is_ok() {
-        let _ = std::fs::rename(&tmp, dir.join(FILE));
-    }
+    crate::keep::save(dir, FILE, json);
 }
 
 #[cfg(test)]

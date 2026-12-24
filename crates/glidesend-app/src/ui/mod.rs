@@ -710,6 +710,40 @@ mod tests {
         assert_eq!(shown(ListFilter::All).len(), 4);
     }
 
+    /// A long chat draws its newest messages, never leaving out one that is still going on.
+    #[test]
+    fn a_long_chat_opens_on_its_newest_messages() {
+        let me = glidesend_core::RegisterDto {
+            alias: "Me".into(),
+            version: glidesend_core::model::PROTOCOL_VERSION.into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "me".into(),
+            port: DEFAULT_PORT,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let mut st = AppState::new("/cfg".into(), me, Vec::new(), "/dl".into());
+        for at in 0..120 {
+            let id =
+                st.add_transfer(TransferDirection::Sending, "p".into(), Vec::new(), TransferStatus::Done);
+            st.transfer_mut(id).unwrap().created = at;
+        }
+        let window = |st: &AppState, shown: usize| {
+            let (window, since) = chat_window(st.transfers.iter().collect(), shown);
+            (window.len(), window.last().map(|t| t.created), since)
+        };
+        assert_eq!(window(&st, CHAT_PAGE), (50, Some(119), Some(70)));
+        assert_eq!(window(&st, CHAT_PAGE * 2), (100, Some(119), Some(20)));
+        assert_eq!(window(&st, CHAT_PAGE * 3), (120, Some(119), None));
+        st.transfers[30].status = TransferStatus::Asking;
+        assert_eq!(window(&st, CHAT_PAGE), (90, Some(119), Some(30)));
+        st.transfers.truncate(3);
+        assert_eq!(window(&st, CHAT_PAGE), (3, Some(2), None));
+        st.transfers.clear();
+        assert_eq!(window(&st, CHAT_PAGE), (0, None, None));
+    }
+
     /// Back closed the whole app from the scanner and from a chat. Every layer a person closes
     /// must carry its `data-back` rank (see `install_back`), or Back walks past it out of the app.
     #[test]
