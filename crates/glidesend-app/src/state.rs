@@ -527,6 +527,18 @@ impl Transfer {
         true
     }
 
+    /// Whether an event about one of its files (started, going on, arrived) should be drawn at
+    /// `now`: at once when it changed what the transfer is (`before` was its state), like
+    /// progress otherwise. A folder of small files starts and finishes hundreds of them a
+    /// second, and drawing the message again for each one took five times the processor time.
+    pub fn file_event_due(&mut self, before: TransferStatus, now: Instant) -> bool {
+        if self.status != before || self.files.iter().all(|f| f.finished) {
+            self.shown_at = Some(now);
+            return true;
+        }
+        self.progress_due(now)
+    }
+
     /// Bytes a request here asks about: its files that have not arrived (a continued transfer
     /// also lists those that came on an earlier try).
     pub fn asked_bytes(&self) -> u64 {
@@ -598,7 +610,8 @@ impl Transfer {
                 // The receiver took only some files: the others leave this send. Files that
                 // arrived on an earlier try were not asked about again and stay.
                 let before = self.files.len();
-                self.files.retain(|f| f.finished || file_ids.contains(&f.id));
+                let taken: HashSet<String> = file_ids.into_iter().collect();
+                self.files.retain(|f| f.finished || taken.contains(&f.id));
                 self.skipped += before - self.files.len();
                 let kept: HashSet<&str> = self.files.iter().map(|f| f.id.as_str()).collect();
                 self.sources.retain(|q| kept.contains(q.id.as_str()));
@@ -2570,6 +2583,52 @@ mod tests {
         assert!(!t.progress_due(start + SHOW_PROGRESS_EVERY - Duration::from_millis(1)));
         assert!(t.progress_due(start + SHOW_PROGRESS_EVERY));
         assert!(!t.progress_due(start + SHOW_PROGRESS_EVERY + Duration::from_millis(100)));
+    }
+
+    /// Each file that started or arrived was drawn at once: 3,000 small files drew the message
+    /// up to 6,000 times, which kept the processor busy for as long as they were sent.
+    #[test]
+    fn many_small_files_are_drawn_like_progress() {
+        use super::{TransferDirection, TransferFile, TransferStatus, UploadProgressEvent};
+        use std::time::{Duration, Instant};
+        let file = |n: usize| TransferFile {
+            origin: None,
+            id: format!("f{n}"),
+            name: format!("{n}.txt"),
+            size: 10,
+            transferred: 0,
+            finished: false,
+            saved_path: None,
+            text: None,
+        };
+        let mut st = fresh_state();
+        let files = (0..1000).map(file).collect();
+        let id = st.add_transfer(TransferDirection::Sending, "peer".into(), files, TransferStatus::Asking);
+        let t = st.transfer_mut(id).unwrap();
+        let start = Instant::now();
+        let mut drawn = Vec::new();
+        // 1,000 files in one second.
+        for n in 0..1000 {
+            let now = start + Duration::from_millis(n as u64);
+            let file_id = format!("f{n}");
+            for event in [
+                UploadProgressEvent::FileStarted {
+                    file_id: file_id.clone(),
+                    file_name: format!("{n}.txt"),
+                    total_bytes: 10,
+                },
+                UploadProgressEvent::FileFinished { file_id },
+            ] {
+                let before = t.status;
+                t.apply_upload_event(event, now);
+                if t.file_event_due(before, now) {
+                    drawn.push(n);
+                }
+            }
+        }
+        // The first (it is let in), one every quarter of a second, and the last.
+        assert_eq!(drawn, [0, 250, 500, 750, 999]);
+        assert!(t.finished.is_some());
     }
 
     #[test]

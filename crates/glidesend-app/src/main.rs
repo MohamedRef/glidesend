@@ -725,22 +725,34 @@ fn App() -> Element {
                     }
                 }
             }
-            // Progress is drawn at its own pace (`Transfer::progress_due`), everything else at once.
-            let progress_of = match &ev {
-                ServerEvent::FileProgress { session_id, .. } => Some(session_id.clone()),
+            // What happens to a transfer's files is drawn at its own pace
+            // (`Transfer::file_event_due`), everything else at once.
+            let file_of = match &ev {
+                ServerEvent::FileResumed { session_id, .. }
+                | ServerEvent::FileProgress { session_id, .. }
+                | ServerEvent::FileCompleted { session_id, .. } => Some(session_id.clone()),
                 _ => None,
             };
-            match progress_of {
+            match file_of {
                 Some(session) => {
                     let now = std::time::Instant::now();
-                    let due = {
+                    let (due, over) = {
                         #[allow(deprecated)]
                         let mut st = app_state.write_silent();
+                        let before = st.received_mut(&session).map(|t| t.status);
                         handle_server_event(&mut st, ev);
-                        st.received_mut(&session).is_some_and(|t| t.progress_due(now))
+                        match (before, st.received_mut(&session)) {
+                            (Some(before), Some(t)) => (t.file_event_due(before, now), t.status != before),
+                            _ => (false, false),
+                        }
                     };
                     if due {
                         drop(app_state.write());
+                    }
+                    // The last file came: texts to copy and notifications wait for that.
+                    if over {
+                        crate::actions::copy_arrived_texts(app_state);
+                        crate::actions::post_alerts(app_state);
                     }
                 }
                 None => {
