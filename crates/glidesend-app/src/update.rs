@@ -100,9 +100,16 @@ pub enum View {
     Failed(Failure),
 }
 
-/// Manual and scheduled checks share one gate. Never replace a download or the install action.
+/// Manual and scheduled checks share one gate. An update that was found, paused or downloaded can
+/// be asked about again, because a newer one may have come out since; a check that finds the same
+/// release brings its saved bytes back. Never during a download or an installation.
 pub fn can_check(view: Option<&View>) -> bool {
-    matches!(view, None | Some(View::UpToDate | View::Available(_) | View::Handed(_) | View::Failed(_)))
+    !matches!(view, Some(View::Checking | View::Downloading { .. } | View::Installing(_)))
+}
+
+/// Whether `view` holds an update that a check that could not reach GitHub must leave in place.
+pub fn holds_update(view: Option<&View>) -> bool {
+    matches!(view, Some(View::Available(_) | View::Paused { .. } | View::Ready { .. }))
 }
 
 pub const LAST_CHECK: &str = "last_update_check";
@@ -424,6 +431,31 @@ pub async fn check() -> Result<Option<Release>, Failure> {
         }
     }
     check_once(&client).await
+}
+
+/// The release to download when the user asks for `offered`: a newer one that came out since it
+/// was found, else `offered` itself. One short question, so a slow GitHub does not hold it up.
+pub async fn newest(offered: Release) -> Release {
+    let asked = async { check_once(&http()?).await };
+    let latest = match tokio::time::timeout(std::time::Duration::from_secs(5), asked).await {
+        Ok(Ok(latest)) => latest,
+        _ => None,
+    };
+    newer_of(offered, latest)
+}
+
+/// `latest` only when it is newer than `offered` and has a file for this device to download.
+fn newer_of(offered: Release, latest: Option<Release>) -> Release {
+    match latest {
+        Some(latest)
+            if parse_version(&latest.version) > parse_version(&offered.version)
+                && latest.file.as_ref().is_some_and(|f| f.sha256.is_some()) =>
+        {
+            tracing::info!("update: {} came out after {}", latest.version, offered.version);
+            latest
+        }
+        _ => offered,
+    }
 }
 
 async fn check_once(client: &reqwest::Client) -> Result<Option<Release>, Failure> {
@@ -955,19 +987,51 @@ mod tests {
     }
 
     #[test]
-    fn checks_cannot_displace_a_transfer_or_verified_file() {
+    fn a_found_update_can_be_checked_again_but_not_a_running_one() {
         let r = Release { version: "2.0.0".into(), notes: String::new(), page: String::new(), file: None };
+        let ready = View::Ready { release: r.clone(), file: "file".into(), needs_permission: false };
+        let paused = View::Paused { release: r.clone(), got: 1, interrupted: true };
         assert!(can_check(None));
-        assert!(!can_check(Some(&View::Checking)));
-        assert!(!can_check(Some(&View::Downloading { release: r.clone(), got: 1, retry: 0 })));
-        assert!(!can_check(Some(&View::Ready {
-            release: r.clone(),
-            file: "file".into(),
-            needs_permission: false
-        })));
-        assert!(!can_check(Some(&View::Paused { release: r.clone(), got: 1, interrupted: true })));
-        assert!(!can_check(Some(&View::Installing(r))));
-        assert!(can_check(Some(&View::Failed(Failure::NoAnswer))));
+        for view in [View::Available(r.clone()), paused, ready] {
+            assert!(can_check(Some(&view)));
+            assert!(holds_update(Some(&view)));
+        }
+        for view in [View::UpToDate, View::Failed(Failure::NoAnswer), View::Handed(r.clone())] {
+            assert!(can_check(Some(&view)));
+            assert!(!holds_update(Some(&view)));
+        }
+        for view in
+            [View::Checking, View::Downloading { release: r.clone(), got: 1, retry: 0 }, View::Installing(r)]
+        {
+            assert!(!can_check(Some(&view)));
+        }
+    }
+
+    #[test]
+    fn a_download_takes_the_newest_release_that_has_a_file() {
+        let release = |version: &str, sha256: Option<&str>| Release {
+            version: version.into(),
+            notes: String::new(),
+            page: String::new(),
+            file: Some(ReleaseFile {
+                name: format!("GlideSend-{version}.apk"),
+                url: String::new(),
+                asset_id: None,
+                size: 1,
+                sha256: sha256.map(str::to_string),
+            }),
+        };
+        let offered = release("1.9.0", Some("a"));
+        let newer = release("1.10.0", Some("b"));
+        assert_eq!(newer_of(offered.clone(), Some(newer.clone())), newer);
+        for latest in [
+            None,
+            Some(release("1.8.0", Some("c"))),
+            Some(release("1.10.0", None)),
+            Some(Release { file: None, ..newer }),
+        ] {
+            assert_eq!(newer_of(offered.clone(), latest), offered);
+        }
     }
 
     #[test]

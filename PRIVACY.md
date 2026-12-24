@@ -17,8 +17,8 @@ each device's own certificate.
 
 On direct installations, **Settings › Updates** checks GitHub for the latest release when you
 choose **Check now** or enable a schedule. Scheduled checks are off by default. When you start
-an update download, GlideSend can retry it in the background using GitHub's download and
-asset links. GitHub receives your IP address, app version and the requested file or byte range.
+an update download, GlideSend first asks GitHub whether a newer release came out, then can retry
+the download in the background using GitHub's download and asset links. GitHub receives your IP address, app version and the requested file or byte range.
 GlideSend saves partial downloads in its private updates folder so you can resume them.
 Cancelling deletes the partial download. GlideSend checks the file size and SHA-256 before it
 offers to install the update. Recognized F-Droid clients handle their own updates.
