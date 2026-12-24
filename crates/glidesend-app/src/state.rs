@@ -845,6 +845,8 @@ pub struct AppState {
     pub update_schedule: crate::update::Schedule,
     pub update_control: Option<tokio::sync::oneshot::Sender<crate::update::transfer::Control>>,
     pub update: Option<crate::update::View>,
+    /// The last check the user asked for did not reach GitHub, and `update` kept what it had.
+    pub update_unanswered: bool,
     /// Settings › Advanced shows the developer options (the extra logs); off unless the user
     /// turned it on (pref `developer`).
     pub developer: bool,
@@ -968,6 +970,7 @@ impl AppState {
             system_dark: None,
             opening: true,
             update_schedule: crate::update::Schedule::load(&config_dir),
+            update_unanswered: false,
             update_control: None,
             config_dir,
             own_name: self_info.alias.clone(),

@@ -5114,6 +5114,8 @@ button.part-row:disabled {
 }
 .update-primary:hover { filter: brightness(1.08); }
 .update-primary:active { filter: brightness(.91); }
+.update-again { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 14px; }
+.update-again .update-status { flex: 1 1 215px; min-width: 0; }
 .update-changes { margin-bottom: 14px; min-width: 0; }
 .update-changes summary { color: var(--primary); cursor: pointer; font-weight: 500; }
 .update-notes {

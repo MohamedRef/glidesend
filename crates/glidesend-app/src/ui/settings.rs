@@ -1402,8 +1402,13 @@ pub(super) fn check_for_update(mut app_state: Signal<AppState>, automatic: bool)
     }
     let dir = app_state.peek().config_dir.clone();
     save_pref(&dir, update::LAST_CHECK, &update::now().to_string());
-    let previous = app_state.write().update.replace(View::Checking);
+    let previous = {
+        let mut st = app_state.write();
+        st.update_unanswered = false;
+        st.update.replace(View::Checking)
+    };
     crate::actions::spawn_detached(async move {
+        let mut unanswered = false;
         let view = match update::check().await {
             Ok(None) => Some(View::UpToDate),
             Ok(Some(release)) => {
@@ -1418,9 +1423,15 @@ pub(super) fn check_for_update(mut app_state: Signal<AppState>, automatic: bool)
                 })
             }
             Err(_) if automatic => previous,
+            Err(_) if update::holds_update(previous.as_ref()) => {
+                unanswered = true;
+                previous
+            }
             Err(failure) => Some(View::Failed(failure)),
         };
-        app_state.write().update = view;
+        let mut st = app_state.write();
+        st.update_unanswered = unanswered;
+        st.update = view;
     });
 }
 
@@ -1430,10 +1441,11 @@ pub(super) fn can_update_to(release: &crate::update::Release) -> bool {
         && crate::update::this_install() != crate::update::Install::Unknown
 }
 
+/// Downloads `release`, or the newer one that came out since it was found: never an old version
+/// that would need another update right away.
 /// The root owns the transfer, including retries, even while the settings page is gone.
 pub(super) fn start_update(mut app_state: Signal<AppState>, release: crate::update::Release) {
     use crate::update::{self, View};
-    let Some(file) = release.file.clone() else { return };
     if !update::offered() || !can_update_to(&release) {
         return;
     }
@@ -1445,12 +1457,22 @@ pub(super) fn start_update(mut app_state: Signal<AppState>, release: crate::upda
             Some(View::Paused { release: r, got, .. }) if r == &release => *got,
             _ => return,
         };
+        st.update_unanswered = false;
         st.update_control = Some(control);
         st.update = Some(View::Downloading { release: release.clone(), got, retry: 0 });
         crate::actions::sync_transfer_service(&st);
         st.config_dir.join(update::UPDATES_DIR)
     };
     crate::actions::spawn_detached(async move {
+        let offered = release;
+        let release = update::newest(offered.clone()).await;
+        let Some(file) = release.file.clone() else { return };
+        if release != offered {
+            if let Some(old) = offered.file.as_ref().filter(|old| old.sha256 != file.sha256) {
+                let _ = update::transfer::discard(&dir, old);
+            }
+            app_state.write().update = Some(View::Downloading { release: release.clone(), got: 0, retry: 0 });
+        }
         let mut shown = None;
         let mut last = Instant::now();
         let result = update::transfer::download(&file, &dir, stopped, |got, retry| {
@@ -1547,10 +1569,12 @@ pub(super) fn schedule_label(schedule: crate::update::Schedule, lang: UiLang) ->
 #[component]
 pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
     use crate::update::{self, transfer::Control, Failure, View};
-    let (lang, schedule, view) = {
+    let (lang, schedule, view, unanswered) = {
         let st = app_state.read();
-        (st.lang, st.update_schedule, st.update.clone())
+        (st.lang, st.update_schedule, st.update.clone(), st.update_unanswered)
     };
+    // An update found earlier may not be the newest any more.
+    let again = update::holds_update(view.as_ref());
     let check = move |_| check_for_update(app_state, false);
     let page = match &view {
         Some(View::Available(release)) => release.page.clone(),
@@ -1664,7 +1688,10 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
                                 }
                             }
                         },
-                        Some(View::Available(_) | View::Failed(_)) => rsx! {
+                        Some(View::Available(_)) => rsx! {
+                            button { class: "text-btn", onclick: open_page, {tr(lang, "update_dialog.download_page")} }
+                        },
+                        Some(View::Failed(_)) => rsx! {
                             button { class: "text-btn", onclick: open_page, {tr(lang, "update_dialog.download_page")} }
                             button { class: "update-primary", "data-update": "1", onclick: check, {tr(lang, "settings_tab.check_now")} }
                         },
@@ -1696,6 +1723,16 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
                         },
                         Some(View::Installing(_) | View::Checking) => rsx! {},
                     }
+                }
+            }
+            if again {
+                div { class: "update-again",
+                    if unanswered {
+                        div { class: "update-status", role: "status",
+                            {tr(lang, "update_dialog.github_could_not_be_reached")}
+                        }
+                    }
+                    button { class: "text-btn", "data-update": "1", onclick: check, {tr(lang, "settings_tab.check_now")} }
                 }
             }
             if let Some(notes) = notes {
