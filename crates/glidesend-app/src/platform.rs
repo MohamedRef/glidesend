@@ -3116,6 +3116,9 @@ pub fn type_folder(name: &str) -> Option<TypeFolder> {
         "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "txt", "md", "csv",
         "epub", "pages", "numbers", "key", "tex", "djvu",
     ];
+    if crate::voice::playable(name) {
+        return Some(TypeFolder::Music);
+    }
     match visual(name) {
         Some(Visual::Photo) => return Some(TypeFolder::Pictures),
         Some(Visual::Video) => return Some(TypeFolder::Videos),

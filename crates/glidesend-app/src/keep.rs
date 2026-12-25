@@ -8,9 +8,37 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 fn copy_of(dir: &Path, name: &str) -> PathBuf {
     dir.join(format!("{name}.bak"))
+}
+
+static WRITING: AtomicUsize = AtomicUsize::new(0);
+
+/// Runs `write`, which saves something, off the thread that draws. [`settle`] waits for it.
+pub(crate) fn in_background(write: impl FnOnce() + Send + 'static) {
+    /// Counts down also when the write panics.
+    struct Under;
+    impl Drop for Under {
+        fn drop(&mut self) {
+            WRITING.fetch_sub(1, Ordering::AcqRel);
+        }
+    }
+    WRITING.fetch_add(1, Ordering::AcqRel);
+    std::thread::spawn(move || {
+        let _under = Under;
+        write();
+    });
+}
+
+/// GlideSend is about to end: waits for what is being saved, `most` at the longest.
+pub(crate) fn settle(most: Duration) {
+    let until = Instant::now() + most;
+    while WRITING.load(Ordering::Acquire) > 0 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 /// Puts `text` in the place of `path`. When that fails, the file stays as it was.
@@ -126,6 +154,19 @@ mod tests {
         }
         remove(&dir, "a.json");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn quitting_waits_for_what_is_being_saved() {
+        let dir = folder("settle");
+        let to = dir.clone();
+        in_background(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            save(&to, "a.json", "[1]");
+        });
+        settle(Duration::from_secs(10));
+        assert_eq!(load(&dir, "a.json").as_deref(), Some("[1]"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

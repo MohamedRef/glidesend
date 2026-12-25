@@ -19,9 +19,6 @@ const FILE: &str = "drafts.json";
 /// How long typing must pause before the words are written to disk.
 const QUIET: Duration = Duration::from_millis(600);
 
-/// The most words kept for one chat.
-const MOST_CHARS: usize = 20_000;
-
 /// One chat's draft as saved.
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq)]
 #[serde(default)]
@@ -103,14 +100,14 @@ pub fn words(peer: &str) -> String {
 
 /// Notes the words in the chat with `peer`'s field, saved once typing pauses.
 pub fn set_words(peer: &str, words: &str) {
-    let words: String = words.chars().take(MOST_CHARS).collect();
     {
         let mut st = store();
         let draft = st.chats.entry(peer.to_string()).or_default();
         if draft.words == words {
             return;
         }
-        draft.words = words;
+        // Whole, however long: the field is filled from here when its chat opens again.
+        draft.words = words.to_string();
         if draft.is_empty() {
             st.chats.remove(peer);
         }
@@ -167,7 +164,16 @@ fn save_later() {
 
 fn save_now() {
     let generation = GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
-    std::thread::spawn(move || write(generation));
+    crate::keep::in_background(move || write(generation));
+}
+
+/// GlideSend is about to end: writes the words typed since the last pause.
+pub fn flush() {
+    let generation = GENERATION.load(Ordering::Acquire);
+    let written = *WRITTEN.lock().unwrap_or_else(|p| p.into_inner());
+    if written < generation {
+        write(generation);
+    }
 }
 
 /// Writes the drafts as they are now, unless a newer write already did.
@@ -247,6 +253,14 @@ mod tests {
             vec![KeptFile { origin: file.to_string_lossy().into_owned(), name: "photo.jpg".into() }]
         );
         assert_eq!(words("aa"), "see you at 5");
+
+        // Quitting right after typing saves the words, and a long text stays whole.
+        let long = "word ".repeat(10_000);
+        set_words("dd", &long);
+        assert_eq!(words("dd"), long);
+        flush();
+        assert_eq!(init(&dir, true)["dd"].words, long);
+        clear("dd");
 
         // Sent: gone from disk too.
         clear("aa");
