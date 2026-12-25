@@ -4,9 +4,11 @@
 //! forward it later, and sent to the open chat as a file.
 
 use glidesend_core::model::{FileSource, QueuedFile};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-/// How many pasted pictures are kept; older ones go when a new one comes.
+/// How many pasted pictures are kept; older ones go when a new one comes, but none that still
+/// waits to be sent ([`crate::state::AppState::unsent_places`]).
 const KEPT: usize = 40;
 
 /// The folder pasted pictures are kept in.
@@ -45,13 +47,25 @@ pub fn name_for(given: &str, mime: &str, now: u64) -> String {
 }
 
 /// Keeps a pasted picture in `dir` under `name` (or `name (2)` and so on) and returns it as a
-/// file to send. The oldest pictures past [`KEPT`] go.
-pub fn keep(dir: &Path, name: &str, mime: &str, bytes: &[u8]) -> Option<QueuedFile> {
+/// file to send. The oldest pictures past [`KEPT`] go, except those `unsent`.
+pub fn keep(
+    dir: &Path,
+    name: &str,
+    mime: &str,
+    bytes: &[u8],
+    unsent: &HashSet<PathBuf>,
+) -> Option<QueuedFile> {
     std::fs::create_dir_all(dir).ok()?;
     let path = crate::platform::free_path(dir, name)?;
     std::fs::write(&path, bytes).ok()?;
-    prune(dir, KEPT);
+    prune(dir, KEPT, unsent);
     Some(as_file(path, mime))
+}
+
+/// Lets the oldest pictures in `dir` go after Android's keyboard path added one.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn tidy(dir: &Path, unsent: &HashSet<PathBuf>) {
+    prune(dir, KEPT, unsent);
 }
 
 /// A picture already kept (Android's keyboard path) as a file to send.
@@ -61,8 +75,8 @@ pub fn as_file(path: PathBuf, mime: &str) -> QueuedFile {
     QueuedFile::new(FileSource::Path { path, display_name, size, mime_type: mime.to_string() })
 }
 
-/// Leaves the `keep` newest files in `dir`.
-pub(crate) fn prune(dir: &Path, keep: usize) {
+/// Leaves the `keep` newest files in `dir`, and every one of `unsent`.
+pub(crate) fn prune(dir: &Path, keep: usize, unsent: &HashSet<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
@@ -75,7 +89,7 @@ pub(crate) fn prune(dir: &Path, keep: usize) {
         return;
     }
     files.sort_by(|a, b| b.0.cmp(&a.0));
-    for (_, old) in files.into_iter().skip(keep) {
+    for (_, old) in files.into_iter().skip(keep).filter(|(_, path)| !unsent.contains(path)) {
         let _ = std::fs::remove_file(old);
     }
 }
@@ -97,8 +111,8 @@ mod tests {
 
         let dir = std::env::temp_dir().join(format!("glidesend-paste-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let first = keep(&dir, "a.png", "image/png", b"one").unwrap();
-        let second = keep(&dir, "a.png", "image/png", b"two").unwrap();
+        let first = keep(&dir, "a.png", "image/png", b"one", &HashSet::new()).unwrap();
+        let second = keep(&dir, "a.png", "image/png", b"two", &HashSet::new()).unwrap();
         assert_eq!(first.origin.as_deref(), Some(dir.join("a.png").to_string_lossy().as_ref()));
         assert_eq!(second.origin.as_deref(), Some(dir.join("a (2).png").to_string_lossy().as_ref()));
         assert_eq!(std::fs::read(dir.join("a (2).png")).unwrap(), b"two");
@@ -106,7 +120,19 @@ mod tests {
         for n in 0..5 {
             std::fs::write(dir.join(format!("old{n}.png")), b"x").unwrap();
         }
-        prune(&dir, 3);
+        // The oldest one still waits above a message field: it stays.
+        let day = std::time::Duration::from_secs(24 * 60 * 60);
+        let waiting = dir.join("a.png");
+        std::fs::File::options()
+            .write(true)
+            .open(&waiting)
+            .and_then(|f| f.set_modified(std::time::SystemTime::now() - day))
+            .unwrap();
+        prune(&dir, 3, &HashSet::from([waiting.clone()]));
+        assert!(waiting.exists());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 4);
+        prune(&dir, 3, &HashSet::new());
+        assert!(!waiting.exists());
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3);
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -146,6 +146,11 @@ fn main() {
                     tracing::info!("window {}", if *front { "in front" } else { "behind other windows" });
                     crate::platform::set_in_front(*front)
                 }
+                // What was typed or sent a moment ago is saved before the app ends.
+                Event::LoopDestroyed => {
+                    crate::drafts::flush();
+                    crate::keep::settle(Duration::from_secs(3));
+                }
                 // A click on the Dock icon while the window is hidden in the background.
                 #[cfg(target_os = "macos")]
                 Event::Reopen { has_visible_windows: false, .. } => crate::platform::SHOW_WINDOW.notify_one(),
@@ -571,7 +576,18 @@ fn App() -> Element {
                 };
                 match (target, batch.to) {
                     // Picked in a chat, or pasted there: above its message field, to go with Send.
-                    (Some(peer), _) => crate::actions::stage_files(app_state, peer, batch.files),
+                    (Some(peer), _) => {
+                        crate::actions::stage_files(app_state, peer, batch.files);
+                        // ImagePaste.kt kept the picture: the oldest ones go, as with any paste.
+                        #[cfg(target_os = "android")]
+                        if batch.pasted {
+                            let (dir, unsent) = {
+                                let st = app_state.peek();
+                                (crate::paste::folder(&st.config_dir), st.unsent_places())
+                            };
+                            tokio::task::spawn_blocking(move || crate::paste::tidy(&dir, &unsent));
+                        }
+                    }
                     // Only a device GlideSend offered there: any app can name a shortcut in its
                     // share, and the person picked nothing else.
                     (None, Some(peer))
