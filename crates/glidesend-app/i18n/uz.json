@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Bu qurilmada faylni oʻqib boʻlmadi. U koʻchirilgan yoki oʻchirilgan boʻlishi mumkin.",
+  "actions.a_file_was_damaged_on_the_way": "Fayl yoʻlda buzildi. Qayta urinib koʻring.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} 2 daqiqa ichida javob bermadi",
   "actions.alias_has_only_room_free": "{alias} qurilmasida faqat {room} boʻsh joy bor; bu fayllarga {needed} kerak",
   "actions.chat_deleted": "Chat oʻchirildi.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Qurilma bilan aloqa uzildi. Qaytadan urining.",
   "actions.the_connection_was_lost_nothing_could": "Aloqa uzildi: 2 daqiqa davomida hech narsa yuborib boʻlmadi. Qaytadan urining.",
   "actions.the_other_device_is_busy_with": "Boshqa qurilma boshqa uzatish bilan band. Birozdan keyin qaytadan urining.",
+  "actions.the_other_device_could_not_save": "Boshqa qurilma {name} faylini saqlay olmadi.",
   "actions.the_receiver_does_not_have_enough": "Qabul qiluvchida yetarli boʻsh xotira yoʻq.",
   "actions.this_devices_address_is_unknown": "Bu qurilmaning manzili nomaʼlum.",
   "actions.too_many_files_for_one_send": "Bir marta yuborish uchun fayllar juda koʻp. Ularni kichikroq guruhlarda yuboring.",

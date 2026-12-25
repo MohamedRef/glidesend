@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Egy fájlt nem sikerült beolvasni ezen az eszközön. Lehet, hogy áthelyezték vagy törölték.",
+  "actions.a_file_was_damaged_on_the_way": "Egy fájl megsérült útközben. Próbáld újra.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} 2 percen belül nem válaszolt",
   "actions.alias_has_only_room_free": "{alias} tárhelyén csak {room} a szabad hely, ezekhez a fájlokhoz pedig {needed} kell",
   "actions.chat_deleted": "Csevegés törölve.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Megszakadt a kapcsolat az eszközzel. Próbálja újra.",
   "actions.the_connection_was_lost_nothing_could": "Megszakadt a kapcsolat: 2 percig semmit sem sikerült elküldeni. Próbálja újra.",
   "actions.the_other_device_is_busy_with": "A másik eszköz egy másik átvitellel foglalt. Próbálja újra kicsit később.",
+  "actions.the_other_device_could_not_save": "A másik eszköz nem tudta menteni ezt: {name}.",
   "actions.the_receiver_does_not_have_enough": "A címzettnek nincs elég szabad tárhelye.",
   "actions.this_devices_address_is_unknown": "Az eszköz címe ismeretlen.",
   "actions.too_many_files_for_one_send": "Túl sok a fájl egyetlen küldéshez. Küldje őket kisebb csoportokban.",

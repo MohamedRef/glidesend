@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "اس ڈیوائس پر ایک فائل پڑھی نہیں جا سکی۔ ہو سکتا ہے اسے منتقل یا حذف کر دیا گیا ہو۔",
+  "actions.a_file_was_damaged_on_the_way": "راستے میں ایک فائل خراب ہو گئی۔ دوبارہ کوشش کریں۔",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} نے 2 منٹ میں جواب نہیں دیا",
   "actions.alias_has_only_room_free": "{alias} پر صرف {room} خالی ہے؛ ان فائلوں کو {needed} درکار ہے",
   "actions.chat_deleted": "چیٹ حذف کر دی گئی۔",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "آلے سے کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔",
   "actions.the_connection_was_lost_nothing_could": "کنکشن ٹوٹ گیا: 2 منٹ تک کچھ بھی نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں۔",
   "actions.the_other_device_is_busy_with": "دوسرا آلہ کسی اور منتقلی میں مصروف ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔",
+  "actions.the_other_device_could_not_save": "دوسری ڈیوائس {name} محفوظ نہیں کر سکی۔",
   "actions.the_receiver_does_not_have_enough": "وصول کنندہ کے پاس کافی خالی اسٹوریج نہیں ہے۔",
   "actions.this_devices_address_is_unknown": "اس آلے کا پتہ معلوم نہیں ہے۔",
   "actions.too_many_files_for_one_send": "ایک بار بھیجنے کے لیے فائلیں بہت زیادہ ہیں۔ انہیں چھوٹے گروپوں میں بھیجیں۔",

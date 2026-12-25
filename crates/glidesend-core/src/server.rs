@@ -827,7 +827,8 @@ fn check_pin(
     let Some(supplied) = supplied else {
         return Err(StatusCode::UNAUTHORIZED);
     };
-    if constant_time_str_eq(expected, supplied) {
+    // A PIN set as ١٢٣٤ is the one typed as 1234.
+    if constant_time_str_eq(&crate::latin_digits(expected), &crate::latin_digits(supplied)) {
         failures.remove(&ip);
         return Ok(());
     }
@@ -2996,6 +2997,18 @@ mod admission_tests {
 
     fn lan(n: u8) -> IpAddr {
         IpAddr::V4(std::net::Ipv4Addr::new(192, 168, 1, n))
+    }
+
+    /// An Arabic keyboard types ١٢٣٤: the same PIN as 1234, whichever side typed it.
+    #[test]
+    fn a_pin_in_arabic_digits_is_the_same_pin() {
+        let server = test_server(None);
+        let ip = IpAddr::from([192, 168, 1, 5]);
+        for (set, typed, takes) in
+            [("1234", "١٢٣٤", true), ("١٢٣٤", "1234", true), ("۱۲۳۴", "١٢٣٤", true), ("1234", "١٢٣٥", false)]
+        {
+            assert_eq!(check_pin(&server.shared, ip, Some(set), Some(typed)).is_ok(), takes, "{set} {typed}");
+        }
     }
 
     /// Wrong PINs from many addresses together lock every PIN attempt for a while (one machine

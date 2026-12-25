@@ -177,6 +177,7 @@ pub(super) fn TextDialog(app_state: Signal<AppState>, mut open: Signal<bool>) ->
                     class: "filled-field text-area",
                     dir: "auto",
                     placeholder: tr(lang, "common.type_a_message_or_a_link"),
+                    "aria-label": tr(lang, "common.type_a_message_or_a_link"),
                     initial_value: "{draft}",
                     oninput: move |ev| draft.set(ev.value()),
                 }
@@ -240,6 +241,7 @@ pub(super) fn AppsDialog(app_state: Signal<AppState>, mut open: Signal<bool>) ->
                 input {
                     class: "filled-field",
                     placeholder: tr(lang, "apps_dialog.search"),
+                    "aria-label": tr(lang, "apps_dialog.search"),
                     oninput: move |ev| query.set(ev.value()),
                 }
                 div { class: "apps-list",

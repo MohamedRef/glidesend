@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Níorbh fhéidir comhad a léamh ar an ngléas seo. B'fhéidir gur bogadh nó gur scriosadh é.",
+  "actions.a_file_was_damaged_on_the_way": "Rinneadh damáiste do chomhad ar an mbealach. Bain triail eile as.",
   "actions.alias_didnt_answer_within_2_minutes": "Níor fhreagair {alias} laistigh de 2 nóiméad",
   "actions.alias_has_only_room_free": "Níl ach {room} saor ag {alias}; teastaíonn {needed} ó na comhaid seo",
   "actions.chat_deleted": "Scriosadh an comhrá.",
@@ -46,6 +48,7 @@
   "actions.the_connection_to_the_device_broke": "Briseadh an ceangal leis an ngléas. Bain triail eile as.",
   "actions.the_connection_was_lost_nothing_could": "Cailleadh an ceangal: níorbh fhéidir aon rud a sheoladh ar feadh 2 nóiméad. Bain triail eile as.",
   "actions.the_other_device_is_busy_with": "Tá an gléas eile gafa le haistriú eile. Bain triail eile as i gceann nóiméid.",
+  "actions.the_other_device_could_not_save": "Níorbh fhéidir leis an ngléas eile {name} a shábháil.",
   "actions.the_receiver_does_not_have_enough": "Níl go leor stórais saor ag an bhfaighteoir.",
   "actions.this_devices_address_is_unknown": "Níl seoladh an ghléis seo ar eolas.",
   "actions.too_many_files_for_one_send": "Tá an iomarca comhad ann d'aon seoladh amháin. Seol i ngrúpaí níos lú iad.",

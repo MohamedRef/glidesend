@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "อ่านไฟล์ในอุปกรณ์นี้ไม่ได้ ไฟล์อาจถูกย้ายหรือลบไปแล้ว",
+  "actions.a_file_was_damaged_on_the_way": "ไฟล์เสียหายระหว่างทาง โปรดลองอีกครั้ง",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} ไม่ตอบกลับภายใน 2 นาที",
   "actions.alias_has_only_room_free": "{alias} มีพื้นที่ว่างเพียง {room} แต่ไฟล์เหล่านี้ต้องใช้ {needed}",
   "actions.chat_deleted": "ลบแชทแล้ว",
@@ -34,6 +36,7 @@
   "actions.the_connection_to_the_device_broke": "การเชื่อมต่อกับอุปกรณ์ขาดหาย โปรดลองอีกครั้ง",
   "actions.the_connection_was_lost_nothing_could": "การเชื่อมต่อขาดหาย: ส่งอะไรไม่ได้เลยเป็นเวลา 2 นาที โปรดลองอีกครั้ง",
   "actions.the_other_device_is_busy_with": "อุปกรณ์อีกเครื่องกำลังโอนรายการอื่นอยู่ โปรดลองอีกครั้งในอีกสักครู่",
+  "actions.the_other_device_could_not_save": "อุปกรณ์อีกเครื่องบันทึก {name} ไม่ได้",
   "actions.the_receiver_does_not_have_enough": "พื้นที่เก็บข้อมูลของผู้รับไม่พอ",
   "actions.this_devices_address_is_unknown": "ไม่ทราบที่อยู่ของอุปกรณ์นี้",
   "actions.too_many_files_for_one_send": "มีไฟล์มากเกินไปสำหรับการส่งครั้งเดียว โปรดส่งเป็นกลุ่มเล็กลง",

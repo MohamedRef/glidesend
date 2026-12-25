@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Soubor na tomto zařízení se nepodařilo přečíst. Možná byl přesunut nebo smazán.",
+  "actions.a_file_was_damaged_on_the_way": "Soubor se cestou poškodil. Zkuste to znovu.",
   "actions.alias_didnt_answer_within_2_minutes": "Zařízení {alias} do 2 minut neodpovědělo",
   "actions.alias_has_only_room_free": "Zařízení {alias} má volné místo jen {room}; tyto soubory potřebují {needed}",
   "actions.chat_deleted": "Chat byl smazán.",
@@ -43,6 +45,7 @@
   "actions.the_connection_to_the_device_broke": "Spojení se zařízením se přerušilo. Zkuste to znovu.",
   "actions.the_connection_was_lost_nothing_could": "Spojení bylo ztraceno: 2 minuty se nepodařilo nic odeslat. Zkuste to znovu.",
   "actions.the_other_device_is_busy_with": "Druhé zařízení je zaneprázdněné jiným přenosem. Zkuste to za chvíli.",
+  "actions.the_other_device_could_not_save": "Druhé zařízení nedokázalo uložit {name}.",
   "actions.the_receiver_does_not_have_enough": "Příjemce nemá dost volného místa.",
   "actions.this_devices_address_is_unknown": "Adresa tohoto zařízení není známá.",
   "actions.too_many_files_for_one_send": "Na jedno odeslání je souborů příliš mnoho. Pošlete je po menších skupinách.",

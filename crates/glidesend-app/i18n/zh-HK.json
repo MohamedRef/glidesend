@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "無法讀取此裝置上的一個檔案。它可能已被移動或刪除。",
+  "actions.a_file_was_damaged_on_the_way": "有檔案在傳送途中損毀。請再試一次。",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} 在 2 分鐘內沒有回應",
   "actions.alias_has_only_room_free": "{alias} 只剩 {room} 可用空間，但這些檔案需要 {needed}",
   "actions.chat_deleted": "已刪除聊天。",
@@ -34,6 +36,7 @@
   "actions.the_connection_to_the_device_broke": "與裝置的連接已中斷。請再試一次。",
   "actions.the_connection_was_lost_nothing_could": "連接已中斷：已有 2 分鐘無法傳送任何內容。請再試一次。",
   "actions.the_other_device_is_busy_with": "對方裝置正在進行另一項傳送。請稍後再試。",
+  "actions.the_other_device_could_not_save": "對方裝置無法儲存 {name}。",
   "actions.the_receiver_does_not_have_enough": "接收方的可用儲存空間不足。",
   "actions.this_devices_address_is_unknown": "此裝置的地址不明。",
   "actions.too_many_files_for_one_send": "一次傳送的檔案太多。請分成較小的批次傳送。",

@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Não foi possível ler um arquivo neste dispositivo. Ele pode ter sido movido ou excluído.",
+  "actions.a_file_was_damaged_on_the_way": "Um arquivo foi danificado no caminho. Tente novamente.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} não respondeu em 2 minutos",
   "actions.alias_has_only_room_free": "{alias} só tem {room} livres; estes arquivos precisam de {needed}",
   "actions.chat_deleted": "Conversa excluída.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "A conexão com o dispositivo caiu. Tente novamente.",
   "actions.the_connection_was_lost_nothing_could": "A conexão foi perdida: nada pôde ser enviado por 2 minutos. Tente novamente.",
   "actions.the_other_device_is_busy_with": "O outro dispositivo está ocupado com outra transferência. Tente novamente daqui a pouco.",
+  "actions.the_other_device_could_not_save": "O outro dispositivo não conseguiu salvar {name}.",
   "actions.the_receiver_does_not_have_enough": "O destinatário não tem espaço livre suficiente.",
   "actions.this_devices_address_is_unknown": "O endereço deste dispositivo é desconhecido.",
   "actions.too_many_files_for_one_send": "Há arquivos demais para um único envio. Envie em grupos menores.",

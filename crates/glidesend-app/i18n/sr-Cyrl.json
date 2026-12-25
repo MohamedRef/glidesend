@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Датотека на овом уређају није могла да се прочита. Можда је премештена или обрисана.",
+  "actions.a_file_was_damaged_on_the_way": "Датотека се оштетила успут. Покушајте поново.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias}: нема одговора у року од 2 минута",
   "actions.alias_has_only_room_free": "{alias} има слободно само {room}, а овим фајловима треба {needed}",
   "actions.chat_deleted": "Ћаскање је избрисано.",
@@ -40,6 +42,7 @@
   "actions.the_connection_to_the_device_broke": "Веза са уређајем је прекинута. Покушајте поново.",
   "actions.the_connection_was_lost_nothing_could": "Веза је изгубљена: 2 минута ништа није могло да се пошаље. Покушајте поново.",
   "actions.the_other_device_is_busy_with": "Уређај је заузет другим преносом. Покушајте поново за тренутак.",
+  "actions.the_other_device_could_not_save": "Други уређај није могао да сачува {name}.",
   "actions.the_receiver_does_not_have_enough": "Прималац нема довољно слободног простора.",
   "actions.this_devices_address_is_unknown": "Адреса овог уређаја је непозната.",
   "actions.too_many_files_for_one_send": "Превише је датотека за једно слање. Пошаљите их у мањим групама.",

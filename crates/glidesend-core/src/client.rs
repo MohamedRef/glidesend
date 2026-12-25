@@ -814,7 +814,7 @@ async fn upload_fate(client: &Client, url: &str, broke: GlideSendError) -> Resul
 
 /// The receiver got all of a file but could not save it under its name (410 Gone).
 fn not_saved(name: &str) -> GlideSendError {
-    GlideSendError::Protocol(format!("the other device could not save {name}"))
+    GlideSendError::NotSaved(name.to_string())
 }
 
 /// Uploads bytes `offset..offset + length` of a file: as one request, or, once that `broke`,

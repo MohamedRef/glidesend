@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Bir dosya bu cihazda okunamadı. Taşınmış veya silinmiş olabilir.",
+  "actions.a_file_was_damaged_on_the_way": "Bir dosya yolda bozuldu. Tekrar deneyin.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} 2 dakika içinde yanıt vermedi",
   "actions.alias_has_only_room_free": "{alias} cihazında yalnızca {room} boş alan var; bu dosyalar için {needed} gerekiyor",
   "actions.chat_deleted": "Sohbet silindi.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Cihazla bağlantı koptu. Tekrar deneyin.",
   "actions.the_connection_was_lost_nothing_could": "Bağlantı koptu: 2 dakika boyunca hiçbir şey gönderilemedi. Tekrar deneyin.",
   "actions.the_other_device_is_busy_with": "Diğer cihaz başka bir aktarımla meşgul. Biraz sonra tekrar deneyin.",
+  "actions.the_other_device_could_not_save": "Diğer cihaz {name} dosyasını kaydedemedi.",
   "actions.the_receiver_does_not_have_enough": "Alıcıda yeterli boş depolama alanı yok.",
   "actions.this_devices_address_is_unknown": "Bu cihazın adresi bilinmiyor.",
   "actions.too_many_files_for_one_send": "Tek gönderim için çok fazla dosya var. Daha küçük gruplar hâlinde gönderin.",

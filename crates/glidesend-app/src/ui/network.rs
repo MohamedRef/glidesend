@@ -408,6 +408,11 @@ pub(super) fn TroubleshootDialog(app_state: Signal<AppState>, mut open: Signal<b
     }
 }
 
+/// An address or port as typed, for the parser: an Arabic keyboard writes "١٩٢٫١٦٨" for "192.168".
+pub(super) fn typed_number(text: &str) -> String {
+    glidesend_core::latin_digits(text.trim()).replace('٫', ".")
+}
+
 #[component]
 pub(super) fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bool>) -> Element {
     let mut ip_draft = use_signal(String::new);
@@ -415,61 +420,83 @@ pub(super) fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bo
     let mut status = use_signal(|| None::<String>);
     let mut busy = use_signal(|| false);
     let lang = app_state.read().lang;
+    // The button, or Enter in either field.
+    let confirm = move || {
+        if busy() {
+            return;
+        }
+        spawn(async move {
+            let ip: Option<IpAddr> = typed_number(&ip_draft.read()).parse().ok();
+            let port: Option<u16> = typed_number(&port_draft.read()).parse().ok();
+            let (Some(ip), Some(port)) = (ip, port) else {
+                status.set(Some(tr(lang, "address_dialog.that_address_is_not_valid").to_string()));
+                return;
+            };
+            let (tuning, identity) = {
+                let st = app_state.read();
+                (st.tuning.clone(), st.tls_identity.clone())
+            };
+            let Ok(client) = GlideSendClient::new(tuning, identity) else {
+                return;
+            };
+            busy.set(true);
+            status.set(Some(tr(lang, "address_dialog.contacting_the_device").to_string()));
+            let found = client.probe(ip, port, Duration::from_secs(3)).await;
+            busy.set(false);
+            match found {
+                Some(peer) => {
+                    let key = peer.fingerprint.clone();
+                    app_state.write().probed(peer);
+                    open.set(false);
+                    // As in LocalSend: files waiting go to this device at once.
+                    tap_device(app_state, key);
+                }
+                None => status
+                    .set(Some(tr(lang, "address_dialog.no_device_answered_at_that_address").to_string())),
+            }
+        });
+    };
 
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog", onclick: move |ev| ev.stop_propagation(),
                 div { class: "dialog-title", {tr(lang, "address_dialog.manual_sending")} }
-                div { class: "field-row",
+                div { class: "field-row", dir: "ltr",
                     input {
                         class: "filled-field grow",
                         placeholder: "IP (192.168.1.20)",
+                        "aria-label": "IP",
+                        autocapitalize: "off",
+                        spellcheck: "false",
+                        onkeydown: move |ev| {
+                            if ev.key() == Key::Enter {
+                                confirm();
+                            }
+                        },
                         oninput: move |ev| ip_draft.set(ev.value()),
                     }
                     input {
                         class: "filled-field port",
                         inputmode: "numeric",
+                        "aria-label": tr(lang, "settings_tab.port"),
+                        onkeydown: move |ev| {
+                            if ev.key() == Key::Enter {
+                                confirm();
+                            }
+                        },
                         initial_value: DEFAULT_PORT.to_string(),
                         oninput: move |ev| port_draft.set(ev.value()),
                     }
                 }
                 if let Some(msg) = status() {
-                    div { class: "muted", "{msg}" }
+                    div { class: "muted", role: "status", "{msg}" }
                 }
                 div { class: "dialog-actions",
                     button { class: "text-btn", onclick: move |_| open.set(false), {tr(lang, "common.cancel")} }
                     button {
                         class: "text-btn",
                         disabled: busy(),
-                        onclick: move |_| async move {
-                            let ip: Option<IpAddr> = ip_draft.read().trim().parse().ok();
-                            let port: Option<u16> = port_draft.read().trim().parse().ok();
-                            let (Some(ip), Some(port)) = (ip, port) else {
-                                status.set(Some(tr(lang, "address_dialog.that_address_is_not_valid").to_string()));
-                                return;
-                            };
-                            let (tuning, identity) = {
-                                let st = app_state.read();
-                                (st.tuning.clone(), st.tls_identity.clone())
-                            };
-                            let Ok(client) = GlideSendClient::new(tuning, identity) else {
-                                return;
-                            };
-                            busy.set(true);
-                            status.set(Some(tr(lang, "address_dialog.contacting_the_device").to_string()));
-                            let found = client.probe(ip, port, Duration::from_secs(3)).await;
-                            busy.set(false);
-                            match found {
-                                Some(peer) => {
-                                    let key = peer.fingerprint.clone();
-                                    app_state.write().probed(peer);
-                                    open.set(false);
-                                    // As in LocalSend: files waiting go to this device at once.
-                                    tap_device(app_state, key);
-                                }
-                                None => status.set(Some(tr(lang, "address_dialog.no_device_answered_at_that_address").to_string())),
-                            }
-                        },
+                        onclick: move |_| confirm(),
                         {tr(lang, "common.confirm")}
                     }
                 }

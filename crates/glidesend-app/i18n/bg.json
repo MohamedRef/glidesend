@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Файл не можа да бъде прочетен на това устройство. Може да е преместен или изтрит.",
+  "actions.a_file_was_damaged_on_the_way": "Файл се повреди по пътя. Опитайте отново.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} не отговори в рамките на 2 минути",
   "actions.alias_has_only_room_free": "{alias} има само {room} свободни, а тези файлове изискват {needed}",
   "actions.chat_deleted": "Чатът е изтрит.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Връзката с устройството прекъсна. Опитайте отново.",
   "actions.the_connection_was_lost_nothing_could": "Връзката беше загубена: 2 минути нищо не можа да бъде изпратено. Опитайте отново.",
   "actions.the_other_device_is_busy_with": "Устройството е заето с друго прехвърляне. Опитайте отново след малко.",
+  "actions.the_other_device_could_not_save": "Другото устройство не можа да запази {name}.",
   "actions.the_receiver_does_not_have_enough": "Получателят няма достатъчно свободно място.",
   "actions.this_devices_address_is_unknown": "Адресът на това устройство е неизвестен.",
   "actions.too_many_files_for_one_send": "Файловете са твърде много за едно изпращане. Изпратете ги на по-малки групи.",

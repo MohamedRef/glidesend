@@ -193,6 +193,18 @@ fn escaped() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, "path escaped the destination directory")
 }
 
+/// `text` with the digits Arabic and Persian keyboards type ("١٢٣", "۱۲۳") as 0 to 9, for a PIN or
+/// an address: people read both as the same number.
+pub fn latin_digits(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '\u{660}'..='\u{669}' => char::from(b'0' + (c as u32 - 0x660) as u8),
+            '\u{6F0}'..='\u{6F9}' => char::from(b'0' + (c as u32 - 0x6F0) as u8),
+            _ => c,
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

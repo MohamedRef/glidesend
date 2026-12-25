@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Энэ төхөөрөмж дээр файлыг уншиж чадсангүй. Зөөсөн эсвэл устгасан байж магадгүй.",
+  "actions.a_file_was_damaged_on_the_way": "Файл замдаа гэмтсэн. Дахин оролдоно уу.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} 2 минутын дотор хариу өгсөнгүй",
   "actions.alias_has_only_room_free": "{alias} төхөөрөмжид ердөө {room} сул зай байна; эдгээр файлд {needed} хэрэгтэй",
   "actions.chat_deleted": "Чатыг устгалаа.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Төхөөрөмжтэй холболт тасарлаа. Дахин оролдоно уу.",
   "actions.the_connection_was_lost_nothing_could": "Холболт тасарлаа: 2 минутын турш юу ч илгээж чадсангүй. Дахин оролдоно уу.",
   "actions.the_other_device_is_busy_with": "Нөгөө төхөөрөмж өөр дамжуулалт хийж завгүй байна. Түр хүлээгээд дахин оролдоно уу.",
+  "actions.the_other_device_could_not_save": "Нөгөө төхөөрөмж {name} файлыг хадгалж чадсангүй.",
   "actions.the_receiver_does_not_have_enough": "Хүлээн авагчид хангалттай сул санах ой алга.",
   "actions.this_devices_address_is_unknown": "Энэ төхөөрөмжийн хаяг тодорхойгүй.",
   "actions.too_many_files_for_one_send": "Нэг удаа илгээхэд файл хэт олон байна. Бага багаар хувааж илгээнэ үү.",

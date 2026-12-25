@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Không thể đọc một tệp trên thiết bị này. Tệp có thể đã được di chuyển hoặc bị xóa.",
+  "actions.a_file_was_damaged_on_the_way": "Một tệp bị hỏng trên đường gửi. Hãy thử lại.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} không phản hồi trong vòng 2 phút",
   "actions.alias_has_only_room_free": "{alias} chỉ còn trống {room}; các tệp này cần {needed}",
   "actions.chat_deleted": "Đã xóa cuộc trò chuyện.",
@@ -34,6 +36,7 @@
   "actions.the_connection_to_the_device_broke": "Kết nối với thiết bị bị gián đoạn. Hãy thử lại.",
   "actions.the_connection_was_lost_nothing_could": "Mất kết nối: không gửi được gì trong 2 phút. Hãy thử lại.",
   "actions.the_other_device_is_busy_with": "Thiết bị kia đang bận với một lượt chuyển khác. Hãy thử lại sau giây lát.",
+  "actions.the_other_device_could_not_save": "Thiết bị kia không thể lưu {name}.",
   "actions.the_receiver_does_not_have_enough": "Bên nhận không đủ dung lượng trống.",
   "actions.this_devices_address_is_unknown": "Không rõ địa chỉ của thiết bị này.",
   "actions.too_many_files_for_one_send": "Có quá nhiều tệp cho một lần gửi. Hãy gửi theo từng nhóm nhỏ hơn.",

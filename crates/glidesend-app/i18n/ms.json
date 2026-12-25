@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Satu fail tidak dapat dibaca pada peranti ini. Fail itu mungkin telah dialihkan atau dipadamkan.",
+  "actions.a_file_was_damaged_on_the_way": "Satu fail rosak semasa dihantar. Cuba lagi.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} tidak menjawab dalam masa 2 minit",
   "actions.alias_has_only_room_free": "{alias} hanya mempunyai {room} ruang kosong; fail ini memerlukan {needed}",
   "actions.chat_deleted": "Sembang dipadamkan.",
@@ -34,6 +36,7 @@
   "actions.the_connection_to_the_device_broke": "Sambungan ke peranti terputus. Cuba lagi.",
   "actions.the_connection_was_lost_nothing_could": "Sambungan terputus: tiada apa-apa dapat dihantar selama 2 minit. Cuba lagi.",
   "actions.the_other_device_is_busy_with": "Peranti yang satu lagi sedang sibuk dengan pemindahan lain. Cuba lagi sebentar nanti.",
+  "actions.the_other_device_could_not_save": "Peranti yang satu lagi tidak dapat menyimpan {name}.",
   "actions.the_receiver_does_not_have_enough": "Penerima tidak mempunyai storan kosong yang mencukupi.",
   "actions.this_devices_address_is_unknown": "Alamat peranti ini tidak diketahui.",
   "actions.too_many_files_for_one_send": "Terlalu banyak fail untuk satu penghantaran. Hantar dalam kumpulan yang lebih kecil.",

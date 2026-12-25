@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Sebuah file tidak dapat dibaca di perangkat ini. Mungkin sudah dipindahkan atau dihapus.",
+  "actions.a_file_was_damaged_on_the_way": "Sebuah file rusak di perjalanan. Coba lagi.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} tidak merespons dalam 2 menit",
   "actions.alias_has_only_room_free": "Ruang kosong di {alias} hanya {room}; file ini memerlukan {needed}",
   "actions.chat_deleted": "Chat dihapus.",
@@ -34,6 +36,7 @@
   "actions.the_connection_to_the_device_broke": "Koneksi ke perangkat terputus. Coba lagi.",
   "actions.the_connection_was_lost_nothing_could": "Koneksi hilang: tidak ada yang dapat dikirim selama 2 menit. Coba lagi.",
   "actions.the_other_device_is_busy_with": "Perangkat itu sedang sibuk dengan transfer lain. Tunggu sebentar, lalu coba lagi.",
+  "actions.the_other_device_could_not_save": "Perangkat lain tidak dapat menyimpan {name}.",
   "actions.the_receiver_does_not_have_enough": "Ruang penyimpanan penerima tidak cukup.",
   "actions.this_devices_address_is_unknown": "Alamat perangkat ini tidak diketahui.",
   "actions.too_many_files_for_one_send": "File terlalu banyak untuk sekali kirim. Kirim dalam kelompok yang lebih kecil.",

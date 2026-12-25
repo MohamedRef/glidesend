@@ -391,18 +391,18 @@ button:disabled {
 .title-large {
   font-size: 22px;
   font-weight: 400;
-  line-height: 28px;
+  line-height: 1.27;
 }
 
 .title-medium {
   font-size: 16px;
   font-weight: 500;
-  line-height: 24px;
+  line-height: 1.5;
 }
 
 .body-small {
   font-size: 12px;
-  line-height: 16px;
+  line-height: 1.33;
 }
 
 .muted {
@@ -485,7 +485,7 @@ button:disabled {
 .rail-title {
   font-size: 32px;
   font-weight: 700;
-  line-height: 40px;
+  line-height: 1.25;
   padding: 20px 0;
   text-align: center;
   letter-spacing: -0.2px;
@@ -736,7 +736,7 @@ button:disabled {
   border: 1px solid var(--outline);
   border-radius: 999px;
   overflow: hidden;
-  height: 34px;
+  min-height: 34px;
 }
 
 .segment {
@@ -817,7 +817,7 @@ button:disabled {
 }
 
 .text-btn {
-  height: 40px;
+  min-height: 40px;
   padding: 0 12px;
   border-radius: 20px;
   display: inline-flex;
@@ -843,7 +843,7 @@ button:disabled {
 }
 
 .elevated-btn {
-  height: 40px;
+  min-height: 40px;
   padding: 0 24px 0 16px;
   border-radius: 20px;
   display: inline-flex;
@@ -879,7 +879,7 @@ button:disabled {
 
 .filled-field {
   width: 100%;
-  height: 50px;
+  min-height: 50px;
   padding: 0 14px;
   border: none;
   border-radius: 5px;
@@ -1070,7 +1070,7 @@ button:disabled {
   background: var(--badge);
   color: var(--on-secondary-container);
   font-size: 14px;
-  line-height: 20px;
+  line-height: 1.43;
   white-space: nowrap;
 }
 
@@ -1121,7 +1121,7 @@ button:disabled {
 
 .dialog-title {
   font-size: 24px;
-  line-height: 32px;
+  line-height: 1.33;
   font-weight: 400;
 }
 
@@ -1296,7 +1296,7 @@ button:disabled {
   color: inherit;
   font: inherit;
   font-size: 20px;
-  line-height: 26px;
+  line-height: 1.3;
   font-weight: 500;
   cursor: pointer;
 }
@@ -1323,7 +1323,7 @@ button:disabled {
   color: var(--on-surface);
   font: inherit;
   font-size: 18px;
-  line-height: 26px;
+  line-height: 1.44;
   outline: none;
 }
 
@@ -1351,6 +1351,21 @@ button:disabled {
   color: var(--on-surface-variant);
   vertical-align: -4px;
   cursor: pointer;
+}
+
+/* Small to look at, large enough to tap. */
+.quick-save-info,
+.me-alias,
+.more-files {
+  position: relative;
+}
+
+.quick-save-info::after,
+.me-alias::after,
+.more-files::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
 }
 
 .quick-save-help {
@@ -1394,7 +1409,7 @@ button:disabled {
 
   .me-alias {
     font-size: 17px;
-    line-height: 22px;
+    line-height: 1.29;
   }
 
   .quick-save-row {
@@ -1451,7 +1466,7 @@ button:disabled {
 
 .me-receive-label {
   font-size: 11px;
-  line-height: 14px;
+  line-height: 1.27;
   color: var(--on-surface-variant);
 }
 
@@ -1502,7 +1517,13 @@ button:disabled {
   color: var(--on-secondary-container);
   font: inherit;
   font-size: 13px;
+  text-align: center;
   cursor: pointer;
+}
+
+.send-chip > span:last-child {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 @media (hover: hover) {
@@ -1707,7 +1728,7 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  min-height: 32px;
   padding: 0 14px;
   border: 1px solid var(--outline-variant);
   border-radius: 8px;
@@ -1792,7 +1813,7 @@ button:disabled {
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 1.69;
 }
 
 [dir="rtl"] .row-status {
@@ -1820,7 +1841,7 @@ button:disabled {
 
 .row-sizes {
   font-size: 12px;
-  line-height: 16px;
+  line-height: 1.33;
   color: var(--on-surface-variant);
 }
 
@@ -2036,7 +2057,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 64px;
+  min-height: 64px;
   padding-inline: 4px 8px;
   border-bottom: 1px solid var(--outline-variant);
   background: var(--surface-container-low);
@@ -2052,7 +2073,7 @@ button:disabled {
 .chat-alias {
   font-size: 17px;
   font-weight: 500;
-  line-height: 22px;
+  line-height: 1.29;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2319,7 +2340,7 @@ button:disabled {
 }
 
 .bubble-actions .text-btn {
-  height: 34px;
+  min-height: 34px;
   padding: 0 10px;
 }
 
@@ -2414,7 +2435,7 @@ button:disabled {
   /* Grows with its lines up to five (see COMPOSER_PAGE in chat.rs), then scrolls. */
   max-height: 130px;
   padding: 10px 16px;
-  line-height: 22px;
+  line-height: 1.57;
   resize: none;
   overflow-y: auto;
   border: none;
@@ -2422,6 +2443,18 @@ button:disabled {
   background: var(--surface-container-highest);
   user-select: text;
   -webkit-user-select: text;
+}
+
+/* One line however long, or large text cuts its second line. */
+.composer-input::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Empty, its own direction is left to right: an Arabic hint would lose its first word. */
+[dir="rtl"] .composer-input:placeholder-shown {
+  direction: rtl;
 }
 
 .composer-input:focus {
@@ -2699,7 +2732,7 @@ button:disabled {
 .settings .settings-entry { min-height: 60px; padding-block: 8px; gap: 16px; }
 .settings .settings-entry-control:has(> .switch-box) { width: auto; }
 .settings .switch-box { background: none; justify-content: flex-end; }
-.settings .dropdown, .settings .filled-field, .settings .value-box { height: 44px; border-radius: 12px; }
+.settings .dropdown, .settings .filled-field, .settings .value-box { min-height: 44px; border-radius: 12px; }
 .settings .settings-entry .body-small { margin-top: 2px; line-height: 1.35; }
 /* On its own page the update card needs no second "Updates" over it. */
 .settings .settings-page .update-card { border: 0; }
@@ -2819,7 +2852,7 @@ button:disabled {
 }
 
 .value-box {
-  height: 50px;
+  min-height: 50px;
   border-radius: 5px;
   background: var(--secondary-container);
   color: var(--on-secondary-container);
@@ -2829,14 +2862,13 @@ button:disabled {
   padding: 0 12px;
   font-size: 16px;
   font-weight: 500;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .dropdown {
   width: 100%;
-  height: 50px;
+  min-height: 50px;
   border: none;
   border-radius: 5px;
   background-color: var(--secondary-container);
@@ -3160,7 +3192,7 @@ body:has(.composer) .snackbar {
 
 .row-badges .badge {
   font-size: 12px;
-  line-height: 18px;
+  line-height: 1.5;
   padding: 0 6px;
 }
 
@@ -3262,12 +3294,12 @@ body:has(.composer) .snackbar {
 
 .menu-title {
   font-size: 15px;
-  line-height: 20px;
+  line-height: 1.33;
 }
 
 .menu-hint {
   font-size: 12.5px;
-  line-height: 17px;
+  line-height: 1.36;
   color: var(--on-surface-variant);
 }
 
@@ -3594,7 +3626,7 @@ body:has(.composer) .snackbar {
   padding: 5px 12px;
   border-radius: 14px;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 1.38;
   color: var(--on-surface-variant);
   background: var(--surface-container-high);
 }
@@ -3616,7 +3648,7 @@ body:has(.composer) .snackbar {
   max-width: 320px;
   text-align: center;
   font-size: 12px;
-  line-height: 16px;
+  line-height: 1.33;
   color: var(--on-surface-variant);
 }
 
@@ -3629,7 +3661,7 @@ body:has(.composer) .snackbar {
   margin: 8px auto;
   max-width: 90%;
   font-size: 12px;
-  line-height: 16px;
+  line-height: 1.33;
   color: var(--on-surface-variant);
 }
 
@@ -3670,7 +3702,7 @@ body:has(.composer) .snackbar {
   color: var(--on-surface-variant);
   font: inherit;
   font-size: 12px;
-  line-height: 16px;
+  line-height: 1.33;
   cursor: pointer;
 }
 
@@ -4082,7 +4114,7 @@ body:has(.composer) .snackbar {
 .scan-problem {
   max-width: 420px;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 1.43;
 }
 
 .scan-hint {
@@ -4143,7 +4175,7 @@ body:has(.composer) .snackbar {
 }
 
 .save-to-default {
-  height: 32px;
+  min-height: 32px;
   font-size: 13px;
 }
 
@@ -4385,7 +4417,7 @@ a {
   border-radius: 10px;
   font-size: 12px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 1.33;
   color: var(--on-surface-variant);
   background: var(--surface-container-high);
 }
@@ -4446,7 +4478,7 @@ a {
   background: var(--surface-container-high);
   font-family: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
   font-size: 11.5px;
-  line-height: 16px;
+  line-height: 1.39;
   text-align: left;
   -webkit-user-select: text;
   user-select: text;

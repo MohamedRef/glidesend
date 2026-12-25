@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "ບໍ່ສາມາດອ່ານໄຟລ໌ໃນອຸປະກອນນີ້ໄດ້. ມັນອາດຖືກຍ້າຍ ຫຼື ລຶບໄປແລ້ວ.",
+  "actions.a_file_was_damaged_on_the_way": "ໄຟລ໌ເສຍຫາຍລະຫວ່າງທາງ. ກະລຸນາລອງໃໝ່.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} ບໍ່ຕອບພາຍໃນ 2 ນາທີ",
   "actions.alias_has_only_room_free": "{alias} ວ່າງພຽງ {room}; ໄຟລ໌ເຫຼົ່ານີ້ຕ້ອງການ {needed}",
   "actions.chat_deleted": "ລຶບແຊັດແລ້ວ.",
@@ -34,6 +36,7 @@
   "actions.the_connection_to_the_device_broke": "ການເຊື່ອມຕໍ່ກັບອຸປະກອນຂາດ. ລອງໃໝ່.",
   "actions.the_connection_was_lost_nothing_could": "ການເຊື່ອມຕໍ່ຂາດ: ສົ່ງຫຍັງບໍ່ໄດ້ເລີຍເປັນເວລາ 2 ນາທີ. ລອງໃໝ່.",
   "actions.the_other_device_is_busy_with": "ອຸປະກອນອີກເຄື່ອງກຳລັງໂອນໄຟລ໌ອື່ນຢູ່. ລອງໃໝ່ໃນອີກຈັກໜ້ອຍ.",
+  "actions.the_other_device_could_not_save": "ອຸປະກອນອີກເຄື່ອງບໍ່ສາມາດບັນທຶກ {name} ໄດ້.",
   "actions.the_receiver_does_not_have_enough": "ຜູ້ຮັບມີບ່ອນເກັບຂໍ້ມູນວ່າງບໍ່ພໍ.",
   "actions.this_devices_address_is_unknown": "ບໍ່ຮູ້ທີ່ຢູ່ຂອງອຸປະກອນນີ້.",
   "actions.too_many_files_for_one_send": "ໄຟລ໌ຫຼາຍເກີນໄປສຳລັບການສົ່ງເທື່ອດຽວ. ກະລຸນາສົ່ງເປັນກຸ່ມນ້ອຍລົງ.",

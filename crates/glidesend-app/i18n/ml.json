@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "ഈ ഉപകരണത്തിൽ ഒരു ഫയൽ വായിക്കാനായില്ല. അത് നീക്കുകയോ ഇല്ലാതാക്കുകയോ ചെയ്തിരിക്കാം.",
+  "actions.a_file_was_damaged_on_the_way": "അയയ്ക്കുന്നതിനിടെ ഒരു ഫയൽ കേടായി. വീണ്ടും ശ്രമിക്കുക.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} 2 മിനിറ്റിനുള്ളിൽ പ്രതികരിച്ചില്ല",
   "actions.alias_has_only_room_free": "{alias} എന്നതിൽ {room} മാത്രമേ ഒഴിവുള്ളൂ; ഈ ഫയലുകൾക്ക് {needed} വേണം",
   "actions.chat_deleted": "ചാറ്റ് ഇല്ലാതാക്കി.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "ഉപകരണവുമായുള്ള കണക്ഷൻ മുറിഞ്ഞു. വീണ്ടും ശ്രമിക്കൂ.",
   "actions.the_connection_was_lost_nothing_could": "കണക്ഷൻ നഷ്\u200cടമായി: 2 മിനിറ്റ് ഒന്നും അയയ്ക്കാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.",
   "actions.the_other_device_is_busy_with": "മറ്റേ ഉപകരണം മറ്റൊരു കൈമാറ്റത്തിൽ തിരക്കിലാണ്. അൽപ്പസമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കൂ.",
+  "actions.the_other_device_could_not_save": "മറ്റേ ഉപകരണത്തിന് {name} സംരക്ഷിക്കാനായില്ല.",
   "actions.the_receiver_does_not_have_enough": "സ്വീകർത്താവിന്റെ ഉപകരണത്തിൽ ആവശ്യത്തിന് ഒഴിവുള്ള ഇടമില്ല.",
   "actions.this_devices_address_is_unknown": "ഈ ഉപകരണത്തിന്റെ വിലാസം അറിയില്ല.",
   "actions.too_many_files_for_one_send": "ഒറ്റത്തവണ അയയ്ക്കാൻ ഫയലുകൾ വളരെ കൂടുതലാണ്. ചെറിയ കൂട്ടങ്ങളായി അയയ്ക്കുക.",

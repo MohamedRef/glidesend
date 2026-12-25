@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "इस डिवाइस पर एक फ़ाइल पढ़ी नहीं जा सकी। हो सकता है उसे हटा दिया गया हो या उसकी जगह बदल दी गई हो।",
+  "actions.a_file_was_damaged_on_the_way": "भेजते समय एक फ़ाइल ख़राब हो गई। फिर से कोशिश करें।",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} ने 2 मिनट में जवाब नहीं दिया",
   "actions.alias_has_only_room_free": "{alias} पर सिर्फ़ {room} खाली है; इन फ़ाइलों के लिए {needed} चाहिए",
   "actions.chat_deleted": "चैट मिटा दी गई।",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "डिवाइस से कनेक्शन टूट गया। फिर से कोशिश करें।",
   "actions.the_connection_was_lost_nothing_could": "कनेक्शन टूट गया: 2 मिनट तक कुछ भी नहीं भेजा जा सका। फिर से कोशिश करें।",
   "actions.the_other_device_is_busy_with": "दूसरा डिवाइस किसी और ट्रांसफ़र में व्यस्त है। थोड़ी देर में फिर से कोशिश करें।",
+  "actions.the_other_device_could_not_save": "दूसरा डिवाइस {name} को सहेज नहीं सका।",
   "actions.the_receiver_does_not_have_enough": "पाने वाले डिवाइस में पर्याप्त खाली स्टोरेज नहीं है।",
   "actions.this_devices_address_is_unknown": "इस डिवाइस का पता मालूम नहीं है।",
   "actions.too_many_files_for_one_send": "एक बार में भेजने के लिए फ़ाइलें बहुत ज़्यादा हैं। इन्हें छोटे समूहों में भेजें।",

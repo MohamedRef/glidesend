@@ -1354,15 +1354,15 @@ pub(super) fn BubbleView(
                 if skipped > 0 {
                     div { class: "bubble-meta",
                         if b.sending {
-                            {lang.format("bubble_view.alias_left_out_skipped_file_s", &[("alias", alias.to_string()), ("skipped", skipped.to_string())])}
+                            {lang.plural("bubble_view.alias_left_out_skipped_file_s", skipped as u64, &[("alias", alias.to_string()), ("skipped", skipped.to_string())])}
                         } else {
-                            {lang.format("bubble_view.you_left_out_skipped_file_s", &[("skipped", skipped.to_string())])}
+                            {lang.plural("bubble_view.you_left_out_skipped_file_s", skipped as u64, &[("skipped", skipped.to_string())])}
                         }
                     }
                 }
                 if dropped > 0 {
                     div { class: "bubble-meta",
-                        {lang.format("bubble_view.you_left_out_dropped_file_s", &[("dropped", dropped.to_string())])}
+                        {lang.plural("bubble_view.you_left_out_dropped_file_s", dropped as u64, &[("dropped", dropped.to_string())])}
                     }
                 }
                 div { class: "bubble-foot",
@@ -1776,6 +1776,7 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
                 rows: "1",
                 dir: "auto",
                 placeholder: tr(lang, "common.type_a_message_or_a_link"),
+                "aria-label": tr(lang, "common.type_a_message_or_a_link"),
                 oninput: move |ev| {
                     crate::drafts::set_words(&p_input, &ev.value());
                     draft.set(ev.value());

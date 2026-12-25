@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "இந்தச் சாதனத்தில் ஒரு கோப்பைப் படிக்க முடியவில்லை. அது நகர்த்தப்பட்டிருக்கலாம் அல்லது நீக்கப்பட்டிருக்கலாம்.",
+  "actions.a_file_was_damaged_on_the_way": "அனுப்பும்போது ஒரு கோப்பு சேதமடைந்தது. மீண்டும் முயலவும்.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} 2 நிமிடங்களுக்குள் பதிலளிக்கவில்லை",
   "actions.alias_has_only_room_free": "{alias} இல் {room} மட்டுமே காலியாக உள்ளது; இந்தக் கோப்புகளுக்கு {needed} தேவை",
   "actions.chat_deleted": "அரட்டை நீக்கப்பட்டது.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "சாதனத்துடனான இணைப்பு துண்டிக்கப்பட்டது. மீண்டும் முயலவும்.",
   "actions.the_connection_was_lost_nothing_could": "இணைப்பு துண்டிக்கப்பட்டது: 2 நிமிடங்களாக எதையும் அனுப்ப முடியவில்லை. மீண்டும் முயலவும்.",
   "actions.the_other_device_is_busy_with": "மற்ற சாதனம் வேறொரு பரிமாற்றத்தில் உள்ளது. சிறிது நேரத்தில் மீண்டும் முயலவும்.",
+  "actions.the_other_device_could_not_save": "மற்ற சாதனத்தால் {name} ஐச் சேமிக்க முடியவில்லை.",
   "actions.the_receiver_does_not_have_enough": "பெறுநரிடம் போதுமான காலிச் சேமிப்பிடம் இல்லை.",
   "actions.this_devices_address_is_unknown": "இந்தச் சாதனத்தின் முகவரி தெரியவில்லை.",
   "actions.too_many_files_for_one_send": "ஒரே முறை அனுப்ப கோப்புகள் மிக அதிகம். சிறிய குழுக்களாக அனுப்பவும்.",

@@ -794,12 +794,14 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                         class: if send_menu_open() { "icon-btn selected" } else { "icon-btn" },
                         "data-tour": "send-menu",
                         title: tr(lang, "device_list.send_mode"),
+                        "aria-haspopup": "menu",
+                        "aria-expanded": if send_menu_open() { "true" } else { "false" },
                         onclick: move |_| send_menu_open.set(!send_menu_open()),
                         Icon { name: Ic::Settings }
                     }
                     if send_menu_open() {
                         div { class: "menu-scrim", "data-back": "2", onclick: move |_| send_menu_open.set(false) }
-                        div { class: "menu",
+                        div { class: "menu", role: "menu",
                             for (mode, key) in [
                                 (Some(SendMode::Single), "device_list.single_recipient"),
                                 (Some(SendMode::Multiple), "device_list.multiple_recipients"),
@@ -808,6 +810,8 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                                 button {
                                     key: "{key}",
                                     class: "menu-item",
+                                    role: "menuitemradio",
+                                    "aria-checked": if (mode.is_none() && web_share) || (!web_share && mode == Some(send_mode)) { "true" } else { "false" },
                                     onclick: move |_| {
                                         send_menu_open.set(false);
                                         choose_send_mode(app_state, mode);
@@ -1074,7 +1078,7 @@ pub(super) fn PickBar(
                         if count == 1 {
                             {tr(lang, "pick_bar.delete_this_chat")}
                         } else {
-                            {lang.format("pick_bar.delete_count_chats", &[("count", count.to_string())])}
+                            {lang.plural("pick_bar.delete_count_chats", count as u64, &[])}
                         }
                     }
                     div { class: "muted",
@@ -1143,11 +1147,15 @@ pub(super) fn send_to_picked(
             return;
         }
         let left_out = keys.len() - online.len();
-        let mut note =
-            lang.format("send_to_picked.sending_to_value_devices", &[("value", online.len().to_string())]);
+        let mut note = lang.plural(
+            "send_to_picked.sending_to_value_devices",
+            online.len() as u64,
+            &[("value", online.len().to_string())],
+        );
         if left_out > 0 {
-            note.push_str(&lang.format(
+            note.push_str(&lang.plural(
                 "send_to_picked.left_out_off_the_network_were",
+                left_out as u64,
                 &[("left_out", left_out.to_string())],
             ));
         }

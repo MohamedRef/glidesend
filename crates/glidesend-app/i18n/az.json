@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Bir faylı bu cihazda oxumaq olmadı. Köçürülmüş və ya silinmiş ola bilər.",
+  "actions.a_file_was_damaged_on_the_way": "Bir fayl yolda zədələndi. Yenidən cəhd edin.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} 2 dəqiqə ərzində cavab vermədi",
   "actions.alias_has_only_room_free": "{alias} cihazında cəmi {room} boş yer var; bu fayllara {needed} lazımdır",
   "actions.chat_deleted": "Söhbət silindi.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Cihazla bağlantı qırıldı. Yenidən cəhd edin.",
   "actions.the_connection_was_lost_nothing_could": "Bağlantı itdi: 2 dəqiqə ərzində heç nə göndərilə bilmədi. Yenidən cəhd edin.",
   "actions.the_other_device_is_busy_with": "Digər cihaz başqa ötürmə ilə məşğuldur. Bir az sonra yenidən cəhd edin.",
+  "actions.the_other_device_could_not_save": "Digər cihaz {name} faylını saxlaya bilmədi.",
   "actions.the_receiver_does_not_have_enough": "Alıcıda kifayət qədər boş yaddaş yoxdur.",
   "actions.this_devices_address_is_unknown": "Bu cihazın ünvanı məlum deyil.",
   "actions.too_many_files_for_one_send": "Bir göndəriş üçün fayl həddən çoxdur. Onları daha kiçik qruplarla göndərin.",

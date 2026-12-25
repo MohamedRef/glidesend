@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Δεν ήταν δυνατή η ανάγνωση ενός αρχείου σε αυτή τη συσκευή. Ίσως μετακινήθηκε ή διαγράφηκε.",
+  "actions.a_file_was_damaged_on_the_way": "Ένα αρχείο καταστράφηκε στη διαδρομή. Δοκιμάστε ξανά.",
   "actions.alias_didnt_answer_within_2_minutes": "Η συσκευή {alias} δεν απάντησε μέσα σε 2 λεπτά",
   "actions.alias_has_only_room_free": "Η συσκευή {alias} έχει μόνο {room} ελεύθερα, ενώ αυτά τα αρχεία χρειάζονται {needed}",
   "actions.chat_deleted": "Η συνομιλία διαγράφηκε.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Η σύνδεση με τη συσκευή διακόπηκε. Δοκιμάστε ξανά.",
   "actions.the_connection_was_lost_nothing_could": "Η σύνδεση χάθηκε: δεν ήταν δυνατή η αποστολή για 2 λεπτά. Δοκιμάστε ξανά.",
   "actions.the_other_device_is_busy_with": "Η άλλη συσκευή είναι απασχολημένη με άλλη μεταφορά. Δοκιμάστε ξανά σε λίγο.",
+  "actions.the_other_device_could_not_save": "Η άλλη συσκευή δεν μπόρεσε να αποθηκεύσει το {name}.",
   "actions.the_receiver_does_not_have_enough": "Ο παραλήπτης δεν έχει αρκετό ελεύθερο χώρο.",
   "actions.this_devices_address_is_unknown": "Η διεύθυνση αυτής της συσκευής είναι άγνωστη.",
   "actions.too_many_files_for_one_send": "Τα αρχεία είναι πάρα πολλά για μία αποστολή. Στείλτε τα σε μικρότερες ομάδες.",
