@@ -1,11 +1,11 @@
-use axum::body::{Body, HttpBody};
+use axum::body::{Body, BodyDataStream, Bytes, HttpBody};
 use axum::extract::{DefaultBodyLimit, Extension, Query, Request, State};
 use axum::http::{header, StatusCode};
 use axum::middleware::{from_fn, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use futures_util::StreamExt;
+use futures_util::{ready, Stream, StreamExt};
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder as AutoConnBuilder;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
@@ -14,8 +14,10 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::Duration;
 use tokio::net::TcpListener;
 
@@ -2110,8 +2112,62 @@ async fn handle_upload(
     // In its own task: a connection that closes takes its handler with it at once, wherever
     // that is. An upload then never got to give its range back, and every later try for the
     // same bytes was answered 409. The task sees the body end instead, and tidies up.
+    let (head, body) = req.into_parts();
+    let (unread_tx, unread) = oneshot::channel();
+    let body = UploadBody { body: Some(body.into_data_stream()), unread: Some(unread_tx) };
+    let req = Request::from_parts(head, Body::from_stream(body));
     let upload = tokio::spawn(receive_upload(shared, peer_ip, cert_fp, query, req));
-    upload.await.unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+    let answer = upload.await.unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    match unread.await {
+        Ok(rest) => answer_before_the_end(answer, rest),
+        Err(_) => answer,
+    }
+}
+
+/// The body of an upload. Dropped before its end, it hands what is left of it to `unread`.
+struct UploadBody {
+    body: Option<BodyDataStream>,
+    unread: Option<oneshot::Sender<BodyDataStream>>,
+}
+
+impl Stream for UploadBody {
+    type Item = Result<Bytes, axum::Error>;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let Some(body) = self.body.as_mut() else {
+            return Poll::Ready(None);
+        };
+        let next = ready!(body.poll_next_unpin(cx));
+        if !matches!(next, Some(Ok(_))) {
+            self.body = None;
+        }
+        Poll::Ready(next)
+    }
+}
+
+impl Drop for UploadBody {
+    fn drop(&mut self) {
+        if let (Some(body), Some(unread)) = (self.body.take(), self.unread.take()) {
+            let _ = unread.send(body);
+        }
+    }
+}
+
+/// How long the rest of an upload that was answered before its end is still read.
+const READ_REST_FOR: Duration = Duration::from_secs(2);
+
+/// Sends the head of `answer` at once, then reads and drops the `rest` of the upload for a
+/// while. Closing a connection on bytes nobody read resets it, and the sender may lose the
+/// answer with it: it then saw a broken connection each time it sent a range that was here
+/// already.
+fn answer_before_the_end(answer: Response, mut rest: BodyDataStream) -> Response {
+    let read_rest = async move {
+        let _ =
+            tokio::time::timeout(READ_REST_FOR, async { while let Some(Ok(_)) = rest.next().await {} }).await;
+    };
+    let nothing =
+        futures_util::stream::once(read_rest).filter_map(|()| async { None::<Result<Bytes, axum::Error>> });
+    answer.map(|_| Body::from_stream(nothing))
 }
 
 async fn receive_upload(

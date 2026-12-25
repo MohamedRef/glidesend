@@ -538,6 +538,22 @@ async fn receiver_checks_every_range() {
     // Sent again after its answer was lost: it is all here, which the sender is told at once.
     assert_eq!(refused(Some((10 * MIB, 10 * MIB)), 10 * MIB).await, 200, "sent twice");
     assert_eq!(refused(Some((12 * MIB, MIB)), MIB).await, 200, "a piece of a range that is here");
+    // The same for a sender that writes its whole piece before it looks for the answer: closing
+    // on the unread bytes would reset the connection, and the answer would be lost with it.
+    for (range, status) in [((12 * MIB, 2 * MIB), "200"), ((9 * MIB, 2 * MIB), "409")] {
+        let url = upload_url(Some(range));
+        let path = &url[url.find("/api").unwrap()..];
+        let mut tcp = tokio::net::TcpStream::connect(("127.0.0.1", rx.port)).await.unwrap();
+        let head = format!("POST {path} HTTP/1.1\r\nhost: receiver\r\ncontent-length: {}\r\n\r\n", range.1);
+        tcp.write_all(head.as_bytes()).await.unwrap();
+        for piece in vec![0u8; range.1].chunks(64 * 1024) {
+            tcp.write_all(piece).await.expect("the receiver hung up on the piece");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let mut answer = [0u8; 12];
+        tcp.read_exact(&mut answer).await.expect("the answer was lost");
+        assert_eq!(std::str::from_utf8(&answer).unwrap(), format!("HTTP/1.1 {status}"));
+    }
     assert_eq!(refused(Some((15 * MIB, 6 * MIB)), 6 * MIB).await, 400, "past the end");
     assert_eq!(send(Some((0, 0)), Vec::new()).await, 400, "empty range");
     assert_eq!(refused(Some((0, 4 * MIB)), 3 * MIB).await, 400, "body shorter than range");

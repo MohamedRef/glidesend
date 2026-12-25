@@ -118,16 +118,16 @@ Measured on 2026-12-25 on Linux, 4 vCPU, release builds of the CLI on both sides
 through a proxy like `scripts/bench/wifi_proxy.py` (3 ms each way, 40 MB/s unless noted). For the
 broken links the proxy closed every connection at a fixed interval; "unnoticed" means that the
 receiver's side stayed open, as when a phone's Wi-Fi goes away. One run each for the broken
-links, 2 to 3 for small files. Nothing here was measured on a phone or on real Wi-Fi.
+links; small files are the median of 2 runs before and 8 after. Nothing here was measured on a phone or on real Wi-Fi.
 
 | Data | 1.4.0 | After |
 |---|---|---|
-| 2000 files × 32 KiB | 3.05 s | **1.69 s** |
+| 2000 files × 32 KiB | 3.05 s | **1.68 s** |
 | 50 photos × 4 MiB | 5.26 s | 5.26 s |
 | 50 photos × 4 MiB, breaks every 1.5 s | the send ended at the first break | **11.2 s**, complete |
-| 50 photos × 4 MiB, breaks every 1.5 s, unnoticed | not measured | 11.2 s, complete |
-| 64 MiB file, 10 MB/s, breaks every 3 s | the send ended after 17 s | **12.6 s**, complete |
-| 64 MiB file, 20 MB/s, breaks every 1.5 s, unnoticed | the send ended after 7.8 s (HTTP 409) | **6.5 s**, complete |
+| 50 photos × 4 MiB, breaks every 1.5 s, unnoticed | not measured | 10.1 s, complete |
+| 64 MiB file, 10 MB/s, breaks every 3 s | the send ended after 17 s | **13.4 s**, complete |
+| 64 MiB file, 20 MB/s, breaks every 1.5 s, unnoticed | the send ended after 7.8 s (HTTP 409) | **7.3 s**, complete |
 
 The app started some of these ended sends again by itself; the CLI does not. Small files (under
 1 MiB) now go 12 at a time to a GlideSend receiver instead of 6. Sends to LocalSend are unchanged.
