@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "无法读取此设备上的一个文件。它可能已被移动或删除。",
+  "actions.a_file_was_damaged_on_the_way": "有文件在传输途中损坏。请重试。",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} 在 2 分钟内没有响应",
   "actions.alias_has_only_room_free": "{alias} 只剩 {room} 可用空间，而这些文件需要 {needed}",
   "actions.chat_deleted": "已删除聊天。",
@@ -34,6 +36,7 @@
   "actions.the_connection_to_the_device_broke": "与设备的连接已中断。请重试。",
   "actions.the_connection_was_lost_nothing_could": "连接已断开：已有 2 分钟无法发送任何内容。请重试。",
   "actions.the_other_device_is_busy_with": "对方设备正忙于其他传输。请稍后重试。",
+  "actions.the_other_device_could_not_save": "对方设备无法保存 {name}。",
   "actions.the_receiver_does_not_have_enough": "接收方的可用存储空间不足。",
   "actions.this_devices_address_is_unknown": "此设备的地址未知。",
   "actions.too_many_files_for_one_send": "一次发送的文件太多。请分成较小的几批发送。",

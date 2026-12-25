@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "یک فایل در این دستگاه خوانده نشد. شاید جابه‌جا یا حذف شده باشد.",
+  "actions.a_file_was_damaged_on_the_way": "یک فایل در راه آسیب دید. دوباره امتحان کنید.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} تا 2 دقیقه پاسخ نداد",
   "actions.alias_has_only_room_free": "{alias} فقط {room} فضای خالی دارد؛ این فایل\u200cها به {needed} نیاز دارند",
   "actions.chat_deleted": "گفتگو حذف شد.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "اتصال به دستگاه قطع شد. دوباره امتحان کنید.",
   "actions.the_connection_was_lost_nothing_could": "اتصال از دست رفت: 2 دقیقه هیچ چیزی ارسال نشد. دوباره امتحان کنید.",
   "actions.the_other_device_is_busy_with": "دستگاه دیگر مشغول انتقال دیگری است. چند لحظه دیگر دوباره امتحان کنید.",
+  "actions.the_other_device_could_not_save": "دستگاه دیگر نتوانست {name} را ذخیره کند.",
   "actions.the_receiver_does_not_have_enough": "گیرنده فضای ذخیره\u200cسازی خالی کافی ندارد.",
   "actions.this_devices_address_is_unknown": "نشانی این دستگاه نامعلوم است.",
   "actions.too_many_files_for_one_send": "تعداد فایل‌ها برای یک ارسال خیلی زیاد است. آن‌ها را در گروه‌های کوچک‌تر بفرستید.",

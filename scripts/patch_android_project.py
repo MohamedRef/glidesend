@@ -598,6 +598,9 @@ def patch_main_activity(main_kt_path: Path) -> None:
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         ZeroCopyPickerBridge.reportNightMode(newConfig)
+        // WebView takes Android's font size once, when it is made. This activity is not made
+        // again when the size changes, so the page is told here.
+        glideSendWebView(window.decorView)?.settings?.textZoom = Math.round(newConfig.fontScale * 100)
     }
 
     override fun onResume() {

@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Een bestand kon op dit apparaat niet worden gelezen. Misschien is het verplaatst of verwijderd.",
+  "actions.a_file_was_damaged_on_the_way": "Een bestand is onderweg beschadigd. Probeer het opnieuw.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} heeft niet binnen 2 minuten gereageerd",
   "actions.alias_has_only_room_free": "{alias} heeft maar {room} vrij; deze bestanden hebben {needed} nodig",
   "actions.chat_deleted": "Chat verwijderd.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "De verbinding met het apparaat is verbroken. Probeer het opnieuw.",
   "actions.the_connection_was_lost_nothing_could": "De verbinding is verloren: er kon 2 minuten lang niets worden verzonden. Probeer het opnieuw.",
   "actions.the_other_device_is_busy_with": "Het andere apparaat is bezig met een andere overdracht. Probeer het zo opnieuw.",
+  "actions.the_other_device_could_not_save": "Het andere apparaat kon {name} niet opslaan.",
   "actions.the_receiver_does_not_have_enough": "De ontvanger heeft niet genoeg vrije opslag.",
   "actions.this_devices_address_is_unknown": "Het adres van dit apparaat is onbekend.",
   "actions.too_many_files_for_one_send": "Er zijn te veel bestanden voor één verzending. Verstuur ze in kleinere groepen.",

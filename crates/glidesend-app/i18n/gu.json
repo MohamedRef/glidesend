@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "આ ઉપકરણ પર એક ફાઇલ વાંચી શકાઈ નહીં. તે ખસેડાઈ કે કાઢી નખાઈ હોઈ શકે છે.",
+  "actions.a_file_was_damaged_on_the_way": "મોકલતી વખતે એક ફાઇલ બગડી ગઈ. ફરી પ્રયાસ કરો.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias}એ 2 મિનિટમાં જવાબ ન આપ્યો",
   "actions.alias_has_only_room_free": "{alias} પર ફક્ત {room} ખાલી છે; આ ફાઇલોને {needed} જોઈએ",
   "actions.chat_deleted": "ચૅટ ડિલીટ કરી.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "ડિવાઇસ સાથેનું કનેક્શન તૂટી ગયું. ફરી પ્રયાસ કરો.",
   "actions.the_connection_was_lost_nothing_could": "કનેક્શન તૂટી ગયું: 2 મિનિટ સુધી કંઈ મોકલી શકાયું નહીં. ફરી પ્રયાસ કરો.",
   "actions.the_other_device_is_busy_with": "બીજું ડિવાઇસ અન્ય ટ્રાન્સફરમાં વ્યસ્ત છે. થોડી વારમાં ફરી પ્રયાસ કરો.",
+  "actions.the_other_device_could_not_save": "બીજું ઉપકરણ {name} સાચવી શક્યું નહીં.",
   "actions.the_receiver_does_not_have_enough": "મેળવનાર પાસે પૂરતું ખાલી સ્ટોરેજ નથી.",
   "actions.this_devices_address_is_unknown": "આ ડિવાઇસનું સરનામું અજાણ્યું છે.",
   "actions.too_many_files_for_one_send": "એકસાથે મોકલવા માટે ફાઇલો ઘણી વધારે છે. તેમને નાના જૂથોમાં મોકલો.",

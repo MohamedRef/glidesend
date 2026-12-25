@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Nie udało się odczytać pliku na tym urządzeniu. Mógł zostać przeniesiony lub usunięty.",
+  "actions.a_file_was_damaged_on_the_way": "Plik uszkodził się po drodze. Spróbuj ponownie.",
   "actions.alias_didnt_answer_within_2_minutes": "Urządzenie {alias} nie odpowiedziało w ciągu 2 minut",
   "actions.alias_has_only_room_free": "Urządzenie {alias} ma tylko {room} wolnego miejsca, a te pliki wymagają {needed}",
   "actions.chat_deleted": "Usunięto czat.",
@@ -43,6 +45,7 @@
   "actions.the_connection_to_the_device_broke": "Połączenie z urządzeniem zostało przerwane. Spróbuj ponownie.",
   "actions.the_connection_was_lost_nothing_could": "Utracono połączenie: przez 2 minuty nie udało się nic wysłać. Spróbuj ponownie.",
   "actions.the_other_device_is_busy_with": "Drugie urządzenie jest zajęte innym przesyłaniem. Spróbuj za chwilę.",
+  "actions.the_other_device_could_not_save": "Drugie urządzenie nie mogło zapisać {name}.",
   "actions.the_receiver_does_not_have_enough": "Odbiorca nie ma wystarczająco dużo wolnego miejsca.",
   "actions.this_devices_address_is_unknown": "Adres tego urządzenia jest nieznany.",
   "actions.too_many_files_for_one_send": "Jest zbyt wiele plików na jedno wysłanie. Wyślij je w mniejszych grupach.",

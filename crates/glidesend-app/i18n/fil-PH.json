@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Hindi mabasa ang isang file sa device na ito. Maaaring nailipat o nabura na ito.",
+  "actions.a_file_was_damaged_on_the_way": "Nasira ang isang file habang ipinapadala. Subukan ulit.",
   "actions.alias_didnt_answer_within_2_minutes": "Hindi sumagot ang {alias} sa loob ng 2 minuto",
   "actions.alias_has_only_room_free": "{room} lang ang libre sa {alias}; kailangan ng mga file na ito ng {needed}",
   "actions.chat_deleted": "Na-delete ang chat.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Naputol ang koneksyon sa device. Subukan ulit.",
   "actions.the_connection_was_lost_nothing_could": "Nawala ang koneksyon: walang naipadala sa loob ng 2 minuto. Subukan ulit.",
   "actions.the_other_device_is_busy_with": "Abala ang kabilang device sa ibang paglilipat. Subukan ulit mamaya-maya.",
+  "actions.the_other_device_could_not_save": "Hindi na-save ng kabilang device ang {name}.",
   "actions.the_receiver_does_not_have_enough": "Kulang ang libreng storage ng tatanggap.",
   "actions.this_devices_address_is_unknown": "Hindi alam ang address ng device na ito.",
   "actions.too_many_files_for_one_send": "Masyadong maraming file para sa isang padala. Ipadala ang mga ito nang mas kaunti bawat grupo.",

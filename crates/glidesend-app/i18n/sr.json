@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Datoteka na ovom uređaju nije mogla da se pročita. Možda je premeštena ili obrisana.",
+  "actions.a_file_was_damaged_on_the_way": "Datoteka se oštetila usput. Pokušajte ponovo.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias}: nema odgovora u roku od 2 minuta",
   "actions.alias_has_only_room_free": "{alias} ima slobodno samo {room}, a ovim fajlovima treba {needed}",
   "actions.chat_deleted": "Ćaskanje je izbrisano.",
@@ -40,6 +42,7 @@
   "actions.the_connection_to_the_device_broke": "Veza sa uređajem je prekinuta. Pokušajte ponovo.",
   "actions.the_connection_was_lost_nothing_could": "Veza je izgubljena: 2 minuta ništa nije moglo da se pošalje. Pokušajte ponovo.",
   "actions.the_other_device_is_busy_with": "Uređaj je zauzet drugim prenosom. Pokušajte ponovo za trenutak.",
+  "actions.the_other_device_could_not_save": "Drugi uređaj nije mogao da sačuva {name}.",
   "actions.the_receiver_does_not_have_enough": "Primalac nema dovoljno slobodnog prostora.",
   "actions.this_devices_address_is_unknown": "Adresa ovog uređaja je nepoznata.",
   "actions.too_many_files_for_one_send": "Previše je datoteka za jedno slanje. Pošaljite ih u manjim grupama.",

@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "මෙම උපාංගයේ ගොනුවක් කියවිය නොහැකි විය. එය ගෙන ගොස් හෝ මකා දමා තිබිය හැක.",
+  "actions.a_file_was_damaged_on_the_way": "යවන අතරතුර ගොනුවක් හානි විය. නැවත උත්සාහ කරන්න.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} මිනිත්තු 2ක් ඇතුළත ප්\u200dරතිචාර නොදැක්වීය",
   "actions.alias_has_only_room_free": "{alias} හි නිදහස් ඉඩ {room} පමණි; මෙම ගොනුවලට {needed} අවශ්\u200dයයි",
   "actions.chat_deleted": "කතාබහ මකන ලදී.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "උපාංගය සමඟ සම්බන්ධතාවය බිඳ වැටුණි. නැවත උත්සාහ කරන්න.",
   "actions.the_connection_was_lost_nothing_could": "සම්බන්ධතාවය නැති විය: මිනිත්තු 2ක් කිසිවක් යැවිය නොහැකි විය. නැවත උත්සාහ කරන්න.",
   "actions.the_other_device_is_busy_with": "අනෙක් උපාංගය වෙනත් හුවමාරුවක කාර්යබහුලයි. මොහොතකින් නැවත උත්සාහ කරන්න.",
+  "actions.the_other_device_could_not_save": "අනෙක් උපාංගයට {name} සුරැකිය නොහැකි විය.",
   "actions.the_receiver_does_not_have_enough": "ලබන්නා සතුව ප්\u200dරමාණවත් නිදහස් ආචයනයක් නැත.",
   "actions.this_devices_address_is_unknown": "මෙම උපාංගයේ ලිපිනය නොදනී.",
   "actions.too_many_files_for_one_send": "එක් වරක් යැවීමට ගොනු ඕනෑවට වඩා වැඩිය. ඒවා කුඩා කණ්ඩායම් ලෙස යවන්න.",

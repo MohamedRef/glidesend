@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "このデバイスでファイルを読み取れませんでした。移動または削除された可能性があります。",
+  "actions.a_file_was_damaged_on_the_way": "送信中にファイルが破損しました。もう一度お試しください。",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} から 2 分以内に応答がありませんでした",
   "actions.alias_has_only_room_free": "{alias} の空きは {room} しかありません。これらのファイルには {needed} 必要です",
   "actions.chat_deleted": "チャットを削除しました。",
@@ -34,6 +36,7 @@
   "actions.the_connection_to_the_device_broke": "デバイスとの接続が切れました。もう一度お試しください。",
   "actions.the_connection_was_lost_nothing_could": "接続が切れました：2 分間何も送信できませんでした。もう一度お試しください。",
   "actions.the_other_device_is_busy_with": "相手のデバイスは別の転送を処理中です。しばらくしてからもう一度お試しください。",
+  "actions.the_other_device_could_not_save": "相手のデバイスが {name} を保存できませんでした。",
   "actions.the_receiver_does_not_have_enough": "受信側の空き容量が足りません。",
   "actions.this_devices_address_is_unknown": "このデバイスのアドレスが不明です。",
   "actions.too_many_files_for_one_send": "一度に送るにはファイルが多すぎます。いくつかに分けて送ってください。",

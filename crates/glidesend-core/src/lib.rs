@@ -38,4 +38,5 @@ pub use model::{
     PrepareUploadRequestDto, PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto,
     TransferTuningConfig,
 };
+pub use sanitize::latin_digits;
 pub use server::{GlideSendServer, IncomingSessionDecision, ServerConfig, ServerEvent};

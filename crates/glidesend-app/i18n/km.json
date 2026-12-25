@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "មិនអាចអានឯកសារមួយនៅលើឧបករណ៍នេះបានទេ។ វាប្រហែលជាត្រូវបានផ្លាស់ទី ឬលុប។",
+  "actions.a_file_was_damaged_on_the_way": "ឯកសារមួយខូចពេលផ្ញើ។ សូមព្យាយាមម្តងទៀត។",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} មិនបានឆ្លើយតបក្នុងរយៈពេល 2 នាទីទេ",
   "actions.alias_has_only_room_free": "{alias} នៅទំនេរតែ {room} ប៉ុណ្ណោះ ឯកសារទាំងនេះត្រូវការ {needed}",
   "actions.chat_deleted": "បានលុបការជជែក។",
@@ -34,6 +36,7 @@
   "actions.the_connection_to_the_device_broke": "ការតភ្ជាប់ទៅឧបករណ៍បានដាច់។ សូមព្យាយាមម្ដងទៀត។",
   "actions.the_connection_was_lost_nothing_could": "ការតភ្ជាប់បានបាត់៖ មិនអាចផ្ញើអ្វីបានទេរយៈពេល 2 នាទី។ សូមព្យាយាមម្ដងទៀត។",
   "actions.the_other_device_is_busy_with": "ឧបករណ៍ម្ខាងទៀតកំពុងរវល់ជាមួយការផ្ទេរផ្សេង។ សូមព្យាយាមម្ដងទៀតបន្តិចទៀត។",
+  "actions.the_other_device_could_not_save": "ឧបករណ៍ម្ខាងទៀតមិនអាចរក្សាទុក {name} បានទេ។",
   "actions.the_receiver_does_not_have_enough": "អ្នកទទួលមិនមានទំហំផ្ទុកទំនេរគ្រប់គ្រាន់ទេ។",
   "actions.this_devices_address_is_unknown": "មិនស្គាល់អាសយដ្ឋានរបស់ឧបករណ៍នេះទេ។",
   "actions.too_many_files_for_one_send": "ឯកសារច្រើនពេកសម្រាប់ការផ្ញើម្ដង។ សូមផ្ញើជាក្រុមតូចៗ។",

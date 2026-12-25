@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "En fil kunde inte läsas på den här enheten. Den kan ha flyttats eller raderats.",
+  "actions.a_file_was_damaged_on_the_way": "En fil skadades på vägen. Försök igen.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} svarade inte inom 2 minuter",
   "actions.alias_has_only_room_free": "{alias} har bara {room} ledigt; filerna behöver {needed}",
   "actions.chat_deleted": "Chatten har raderats.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Anslutningen till enheten bröts. Försök igen.",
   "actions.the_connection_was_lost_nothing_could": "Anslutningen förlorades: inget kunde skickas på 2 minuter. Försök igen.",
   "actions.the_other_device_is_busy_with": "Den andra enheten är upptagen med en annan överföring. Försök igen om en stund.",
+  "actions.the_other_device_could_not_save": "Den andra enheten kunde inte spara {name}.",
   "actions.the_receiver_does_not_have_enough": "Mottagaren har inte tillräckligt med ledigt lagringsutrymme.",
   "actions.this_devices_address_is_unknown": "Den här enhetens adress är okänd.",
   "actions.too_many_files_for_one_send": "Det är för många filer för en sändning. Skicka dem i mindre grupper.",

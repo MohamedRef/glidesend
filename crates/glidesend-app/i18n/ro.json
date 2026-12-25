@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Un fișier nu a putut fi citit pe acest dispozitiv. Poate a fost mutat sau șters.",
+  "actions.a_file_was_damaged_on_the_way": "Un fișier s-a deteriorat pe drum. Încearcă din nou.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} nu a răspuns în 2 minute",
   "actions.alias_has_only_room_free": "{alias} are doar {room} spațiu liber; aceste fișiere necesită {needed}",
   "actions.chat_deleted": "Conversația a fost ștearsă.",
@@ -40,6 +42,7 @@
   "actions.the_connection_to_the_device_broke": "Conexiunea cu dispozitivul s-a întrerupt. Încercați din nou.",
   "actions.the_connection_was_lost_nothing_could": "Conexiunea s-a pierdut: nu s-a putut trimite nimic timp de 2 minute. Încercați din nou.",
   "actions.the_other_device_is_busy_with": "Celălalt dispozitiv este ocupat cu alt transfer. Încercați din nou peste puțin timp.",
+  "actions.the_other_device_could_not_save": "Celălalt dispozitiv nu a putut salva {name}.",
   "actions.the_receiver_does_not_have_enough": "Destinatarul nu are suficient spațiu liber.",
   "actions.this_devices_address_is_unknown": "Adresa acestui dispozitiv este necunoscută.",
   "actions.too_many_files_for_one_send": "Sunt prea multe fișiere pentru o singură trimitere. Trimiteți-le în grupuri mai mici.",

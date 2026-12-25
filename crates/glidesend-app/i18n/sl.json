@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Datoteke v tej napravi ni bilo mogoče prebrati. Morda je bila premaknjena ali izbrisana.",
+  "actions.a_file_was_damaged_on_the_way": "Datoteka se je med potjo poškodovala. Poskusite znova.",
   "actions.alias_didnt_answer_within_2_minutes": "Naprava {alias} se ni odzvala v 2 minutah",
   "actions.alias_has_only_room_free": "Naprava {alias} ima samo {room} prostora, te datoteke pa potrebujejo {needed}",
   "actions.chat_deleted": "Klepet je izbrisan.",
@@ -43,6 +45,7 @@
   "actions.the_connection_to_the_device_broke": "Povezava z napravo se je prekinila. Poskusite znova.",
   "actions.the_connection_was_lost_nothing_could": "Povezava je bila izgubljena: 2 minuti ni bilo mogoče poslati ničesar. Poskusite znova.",
   "actions.the_other_device_is_busy_with": "Druga naprava je zasedena z drugim prenosom. Poskusite znova čez trenutek.",
+  "actions.the_other_device_could_not_save": "Druga naprava ni mogla shraniti {name}.",
   "actions.the_receiver_does_not_have_enough": "Prejemnik nima dovolj prostega prostora.",
   "actions.this_devices_address_is_unknown": "Naslov te naprave ni znan.",
   "actions.too_many_files_for_one_send": "Datotek je preveč za eno pošiljanje. Pošljite jih v manjših skupinah.",

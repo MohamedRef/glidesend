@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Un fichier n’a pas pu être lu sur cet appareil. Il a peut-être été déplacé ou supprimé.",
+  "actions.a_file_was_damaged_on_the_way": "Un fichier a été endommagé en route. Réessayez.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} n’a pas répondu dans les 2 minutes",
   "actions.alias_has_only_room_free": "{alias} n’a que {room} d’espace libre ; ces fichiers nécessitent {needed}",
   "actions.chat_deleted": "Discussion supprimée.",
@@ -40,6 +42,7 @@
   "actions.the_connection_to_the_device_broke": "La connexion avec l’appareil a été interrompue. Réessayez.",
   "actions.the_connection_was_lost_nothing_could": "Connexion perdue : rien n’a pu être envoyé pendant 2 minutes. Réessayez.",
   "actions.the_other_device_is_busy_with": "L’autre appareil est occupé par un autre transfert. Réessayez dans un instant.",
+  "actions.the_other_device_could_not_save": "L’autre appareil n’a pas pu enregistrer {name}.",
   "actions.the_receiver_does_not_have_enough": "Le destinataire n’a pas assez d’espace de stockage libre.",
   "actions.this_devices_address_is_unknown": "L’adresse de cet appareil est inconnue.",
   "actions.too_many_files_for_one_send": "Il y a trop de fichiers pour un seul envoi. Envoyez-les en plus petits groupes.",

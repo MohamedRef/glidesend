@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Eine Datei konnte auf diesem Gerät nicht gelesen werden. Vielleicht wurde sie verschoben oder gelöscht.",
+  "actions.a_file_was_damaged_on_the_way": "Eine Datei wurde unterwegs beschädigt. Versuche es noch einmal.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} hat nicht innerhalb von 2 Minuten geantwortet",
   "actions.alias_has_only_room_free": "{alias} hat nur {room} frei; diese Dateien benötigen {needed}",
   "actions.chat_deleted": "Chat gelöscht.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Die Verbindung zum Gerät ist abgebrochen. Versuche es noch einmal.",
   "actions.the_connection_was_lost_nothing_could": "Die Verbindung ist verloren gegangen: 2 Minuten lang konnte nichts gesendet werden. Versuche es noch einmal.",
   "actions.the_other_device_is_busy_with": "Das andere Gerät ist mit einer anderen Übertragung beschäftigt. Versuche es gleich noch einmal.",
+  "actions.the_other_device_could_not_save": "Das andere Gerät konnte {name} nicht speichern.",
   "actions.the_receiver_does_not_have_enough": "Der Empfänger hat nicht genug freien Speicher.",
   "actions.this_devices_address_is_unknown": "Die Adresse dieses Geräts ist unbekannt.",
   "actions.too_many_files_for_one_send": "Das sind zu viele Dateien auf einmal. Sende sie in kleineren Gruppen.",

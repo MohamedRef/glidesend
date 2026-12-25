@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Faili ei saanud sellest seadmest lugeda. See võib olla teisaldatud või kustutatud.",
+  "actions.a_file_was_damaged_on_the_way": "Fail sai teel kahjustada. Proovi uuesti.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} ei vastanud 2 minuti jooksul",
   "actions.alias_has_only_room_free": "Seadmes {alias} on vaba ainult {room}; need failid vajavad {needed}",
   "actions.chat_deleted": "Vestlus kustutati.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Ühendus seadmega katkes. Proovi uuesti.",
   "actions.the_connection_was_lost_nothing_could": "Ühendus katkes: 2 minuti jooksul ei õnnestunud midagi saata. Proovi uuesti.",
   "actions.the_other_device_is_busy_with": "Teine seade on hõivatud teise ülekandega. Proovi hetke pärast uuesti.",
+  "actions.the_other_device_could_not_save": "Teine seade ei saanud faili {name} salvestada.",
   "actions.the_receiver_does_not_have_enough": "Vastuvõtjal pole piisavalt vaba salvestusruumi.",
   "actions.this_devices_address_is_unknown": "Selle seadme aadress on teadmata.",
   "actions.too_many_files_for_one_send": "Ühe saatmise jaoks on faile liiga palju. Saada need väiksemate rühmadena.",

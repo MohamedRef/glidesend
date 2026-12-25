@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Այս սարքում հնարավոր չեղավ կարդալ ֆայլը։ Հնարավոր է՝ այն տեղափոխվել կամ ջնջվել է։",
+  "actions.a_file_was_damaged_on_the_way": "Ֆայլը վնասվել է ճանապարհին։ Նորից փորձեք։",
   "actions.alias_didnt_answer_within_2_minutes": "{alias}-ը չպատասխանեց 2 րոպեի ընթացքում",
   "actions.alias_has_only_room_free": "{alias}-ում ազատ է միայն {room}, իսկ այս ֆայլերին պետք է {needed}",
   "actions.chat_deleted": "Զրույցը ջնջվեց։",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Սարքի հետ կապն ընդհատվեց։ Նորից փորձեք։",
   "actions.the_connection_was_lost_nothing_could": "Կապը կորավ: 2 րոպեի ընթացքում ոչինչ հնարավոր չեղավ ուղարկել։ Նորից փորձեք։",
   "actions.the_other_device_is_busy_with": "Մյուս սարքը զբաղված է այլ փոխանցմամբ։ Մի պահից նորից փորձեք։",
+  "actions.the_other_device_could_not_save": "Մյուս սարքը չկարողացավ պահել {name} ֆայլը։",
   "actions.the_receiver_does_not_have_enough": "Ստացողը բավարար ազատ հիշողություն չունի։",
   "actions.this_devices_address_is_unknown": "Այս սարքի հասցեն անհայտ է։",
   "actions.too_many_files_for_one_send": "Մեկ ուղարկման համար ֆայլերը չափազանց շատ են։ Ուղարկեք դրանք ավելի փոքր խմբերով։",

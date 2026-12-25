@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "A file could not be read on this device. It may have been moved or deleted.",
+  "actions.a_file_was_damaged_on_the_way": "A file was damaged on the way. Try again.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} didn't answer within 2 minutes",
   "actions.alias_has_only_room_free": "{alias} has only {room} free; these files need {needed}",
   "actions.chat_deleted": "Chat deleted.",
@@ -35,6 +37,7 @@
   "actions.the_connection_to_the_device_broke": "The connection to the device broke off. Try again.",
   "actions.the_connection_was_lost_nothing_could": "The connection was lost: nothing could be sent for 2 minutes. Try again.",
   "actions.the_other_device_is_busy_with": "The other device is busy with another transfer. Try again in a moment.",
+  "actions.the_other_device_could_not_save": "The other device couldn't save {name}.",
   "actions.the_receiver_does_not_have_enough": "The receiver does not have enough free storage.",
   "actions.this_devices_address_is_unknown": "This device's address is unknown.",
   "actions.too_many_files_for_one_send": "There are too many files for one send. Send them in smaller groups.",
@@ -65,7 +68,10 @@
   "bubble_view.accept_taking": "Accept ({taking})",
   "bubble_view.alias_asks_for_a_pin": "{alias} asks for a PIN",
   "bubble_view.alias_declined": "{alias} declined",
-  "bubble_view.alias_left_out_skipped_file_s": "{alias} left out {skipped} file(s)",
+  "bubble_view.alias_left_out_skipped_file_s": {
+    "one": "{alias} left out {skipped} file",
+    "other": "{alias} left out {skipped} files"
+  },
   "bubble_view.cancelled": "Cancelled",
   "bubble_view.copied": "Copied",
   "bubble_view.copy": "Copy",
@@ -92,8 +98,14 @@
   "bubble_view.usual_folder": "Usual folder",
   "bubble_view.went_on_from_the_size_already": "Went on from the {size} already there",
   "bubble_view.you_declined": "You declined",
-  "bubble_view.you_left_out_dropped_file_s": "You left out {dropped} file(s) that had no room there",
-  "bubble_view.you_left_out_skipped_file_s": "You left out {skipped} file(s)",
+  "bubble_view.you_left_out_dropped_file_s": {
+    "one": "You left out {dropped} file that had no room there",
+    "other": "You left out {dropped} files that had no room there"
+  },
+  "bubble_view.you_left_out_skipped_file_s": {
+    "one": "You left out {skipped} file",
+    "other": "You left out {skipped} files"
+  },
   "chat_pick.delete_count": "Delete {count}",
   "chat_pick.forward_count": "Forward {count}",
   "chat_pick.select": "Select",

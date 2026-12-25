@@ -1125,6 +1125,11 @@ fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
         GlideSendError::Http(_) | GlideSendError::BrokeOff => {
             text(lang, "actions.the_connection_to_the_device_broke")
         }
+        GlideSendError::NotSaved(name) => {
+            lang.format("actions.the_other_device_could_not_save", &[("name", name.clone())])
+        }
+        GlideSendError::ChecksumMismatch => text(lang, "actions.a_file_was_damaged_on_the_way"),
+        GlideSendError::Io(_) => text(lang, "actions.a_file_could_not_be_read_here"),
         other => lang.format("actions.not_delivered_detail", &[("detail", other.to_string())]),
     }
 }
@@ -1193,6 +1198,21 @@ mod tests {
         let words = describe_error(UiLang::En, &GlideSendError::Http(err));
         assert!(words.starts_with("Couldn't reach the device."), "{words}");
         assert!(!words.contains("http"), "{words}");
+    }
+
+    /// A failure people can do something about says what happened, not the program's own words.
+    #[test]
+    fn a_file_that_fails_gets_plain_words() {
+        let says = |err: GlideSendError| describe_error(UiLang::En, &err);
+        assert!(says(GlideSendError::NotSaved("a.jpg".into())).contains("couldn't save a.jpg"));
+        for err in [
+            GlideSendError::ChecksumMismatch,
+            GlideSendError::Io(std::io::Error::other("os error 5")),
+            GlideSendError::NotSaved("a.jpg".into()),
+        ] {
+            let words = says(err);
+            assert!(!words.contains("HTTP") && !words.contains("error"), "{words}");
+        }
     }
 
     #[tokio::test]

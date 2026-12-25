@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "No s'ha pogut llegir un fitxer en aquest dispositiu. Potser s'ha mogut o suprimit.",
+  "actions.a_file_was_damaged_on_the_way": "Un fitxer s'ha malmès pel camí. Torna-ho a provar.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} no ha respost en 2 minuts",
   "actions.alias_has_only_room_free": "{alias} només té {room} lliures; aquests fitxers necessiten {needed}",
   "actions.chat_deleted": "S’ha suprimit el xat.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "S’ha interromput la connexió amb el dispositiu. Torna-ho a provar.",
   "actions.the_connection_was_lost_nothing_could": "S’ha perdut la connexió: no s’ha pogut enviar res durant 2 minuts. Torna-ho a provar.",
   "actions.the_other_device_is_busy_with": "L’altre dispositiu està ocupat amb una altra transferència. Torna-ho a provar d’aquí a un moment.",
+  "actions.the_other_device_could_not_save": "L'altre dispositiu no ha pogut desar {name}.",
   "actions.the_receiver_does_not_have_enough": "El destinatari no té prou espai d’emmagatzematge lliure.",
   "actions.this_devices_address_is_unknown": "Es desconeix l’adreça d’aquest dispositiu.",
   "actions.too_many_files_for_one_send": "Hi ha massa fitxers per a un sol enviament. Envia'ls en grups més petits.",

@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "En fil kunne ikke læses på denne enhed. Den er måske flyttet eller slettet.",
+  "actions.a_file_was_damaged_on_the_way": "En fil blev beskadiget undervejs. Prøv igen.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} svarede ikke inden for 2 minutter",
   "actions.alias_has_only_room_free": "{alias} har kun {room} ledig; disse filer kræver {needed}",
   "actions.chat_deleted": "Chatten er slettet.",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "Forbindelsen til enheden blev afbrudt. Prøv igen.",
   "actions.the_connection_was_lost_nothing_could": "Forbindelsen gik tabt: Intet kunne sendes i 2 minutter. Prøv igen.",
   "actions.the_other_device_is_busy_with": "Den anden enhed er optaget af en anden overførsel. Prøv igen om lidt.",
+  "actions.the_other_device_could_not_save": "Den anden enhed kunne ikke gemme {name}.",
   "actions.the_receiver_does_not_have_enough": "Modtageren har ikke nok ledig lagerplads.",
   "actions.this_devices_address_is_unknown": "Denne enheds adresse er ukendt.",
   "actions.too_many_files_for_one_send": "Der er for mange filer til én afsendelse. Send dem i mindre grupper.",

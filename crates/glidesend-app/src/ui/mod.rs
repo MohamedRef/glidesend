@@ -109,6 +109,26 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
                         (e.shiftKey ? last : first).focus(); e.preventDefault();
                     }
                 };
+                // Arrow keys, Home and End go along a menu, a row of tabs or of choices. In an
+                // open menu they start from its button too.
+                const alongGroup = (e, at) => {
+                    if (e.ctrlKey || e.altKey || e.metaKey) return false;
+                    const upDown = e.key === 'ArrowUp' || e.key === 'ArrowDown';
+                    const ends = e.key === 'Home' || e.key === 'End';
+                    const menu = at.closest('[role=menu]') || at.parentElement?.querySelector(':scope > [role=menu]');
+                    const group = menu || at.closest('[role=tablist], [role=radiogroup]');
+                    if (!group || (menu && !upDown && !ends)) return false;
+                    if (!menu && upDown && !group.matches('[role=radiogroup]')) return false;
+                    const stops = Array.from(group.querySelectorAll('button')).filter((el) => !el.disabled && el.offsetParent !== null);
+                    if (!stops.length) return false;
+                    const now = stops.indexOf(at.closest('button')), last = stops.length - 1;
+                    const rtl = getComputedStyle(group).direction === 'rtl';
+                    const forward = e.key === 'ArrowDown' || e.key === (rtl ? 'ArrowLeft' : 'ArrowRight');
+                    const next = e.key === 'Home' ? 0 : e.key === 'End' ? last
+                        : forward ? (now >= last ? 0 : now + 1) : (now <= 0 ? last : now - 1);
+                    stops[next].focus();
+                    return true;
+                };
                 let shownNow = null, before = null;
                 new MutationObserver(() => {
                     const shown = topWindow();
@@ -125,6 +145,8 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
                     if (!box) return;
                     if (!box.hasAttribute('role')) box.setAttribute('role', 'dialog');
                     box.setAttribute('aria-modal', 'true');
+                    const title = box.querySelector('.dialog-title');
+                    if (title && !box.hasAttribute('aria-label')) box.setAttribute('aria-label', title.textContent);
                     if (shown.contains(document.activeElement)) return;
                     const field = box.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea');
                     if (!field) box.tabIndex = -1;
@@ -140,13 +162,18 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
                         }
                         return;
                     }
+                    if (/^(Arrow|Home$|End$)/.test(e.key) && alongGroup(e, at)) { e.preventDefault(); return; }
                     if ((e.key === 'Enter' || e.key === ' ') && at.matches('div[role=button], div[role=checkbox]')) {
                         at.click(); e.preventDefault(); return;
                     }
                     if (e.key === 'Escape') {
                         const scrim = shown ? closer(shown) : document.querySelector('.menu-scrim, [data-tour-skip]');
                         const target = scrim || document.querySelector('[data-pick-close]') || document.querySelector('[data-decline]');
-                        if (target) { target.click(); e.preventDefault(); }
+                        if (target) {
+                            // A closed menu gives the keys back to its button.
+                            const opener = at.closest('[role=menu]')?.parentElement?.querySelector('[aria-haspopup]');
+                            target.click(); opener?.focus(); e.preventDefault();
+                        }
                     } else if (e.key === 'Enter' && !document.querySelector('.scrim')) {
                         if (at.closest('button, a, summary, [role=button], [tabindex]')) return;
                         const accept = document.querySelector('[data-tour-next]') || document.querySelector('[data-accept]:not([disabled])');
@@ -279,6 +306,7 @@ fn NavItem(
     rsx! {
         button {
             class: if active { "{variant} active" } else { "{variant}" },
+            "aria-current": if active { Some("page") } else { None },
             "data-tour": if tab == ActiveTab::Settings { "settings" } else { "" },
             // Back from another tab comes here (see `install_back`).
             "data-back": if !active && tab == ActiveTab::Devices { "0" } else { "" },
@@ -480,6 +508,31 @@ mod tests {
     }
 
     /// No file of the interface is left out of [`UI_FILES`].
+    #[test]
+    fn an_address_typed_on_an_arabic_keyboard_is_read() {
+        assert_eq!(
+            typed_number(" ١٩٢٫١٦٨٫١٫٢٠ ").parse::<IpAddr>().unwrap(),
+            IpAddr::from([192, 168, 1, 20])
+        );
+        assert_eq!(typed_number("۵۳۳۱۷").parse::<u16>(), Ok(53317));
+        assert_eq!(typed_number("fe80::1"), "fe80::1");
+    }
+
+    /// Every field says its name to a screen reader: a placeholder goes once something is typed.
+    #[test]
+    fn every_field_has_a_name() {
+        let source = ui_source();
+        for field in ["select {", "input {", "textarea {"] {
+            for (at, _) in source.match_indices(field) {
+                if !source[..at].ends_with([' ', '\n']) {
+                    continue;
+                }
+                let body: String = source[at..].chars().take(700).collect();
+                assert!(body.contains("\"aria-label\""), "no name: {body}");
+            }
+        }
+    }
+
     #[test]
     fn every_ui_file_is_read_by_the_markup_tests() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");

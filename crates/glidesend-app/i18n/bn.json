@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "এই ডিভাইসে একটি ফাইল পড়া যায়নি। এটি সরানো বা মুছে ফেলা হয়ে থাকতে পারে।",
+  "actions.a_file_was_damaged_on_the_way": "পাঠানোর সময় একটি ফাইল নষ্ট হয়েছে। আবার চেষ্টা করুন।",
   "actions.alias_didnt_answer_within_2_minutes": "{alias} 2 মিনিটের মধ্যে সাড়া দেয়নি",
   "actions.alias_has_only_room_free": "{alias}-এ মাত্র {room} খালি আছে; এই ফাইলগুলোর জন্য {needed} দরকার",
   "actions.chat_deleted": "চ্যাট মুছে ফেলা হয়েছে।",
@@ -37,6 +39,7 @@
   "actions.the_connection_to_the_device_broke": "ডিভাইসের সাথে সংযোগ বিচ্ছিন্ন হয়ে গেছে। আবার চেষ্টা করুন।",
   "actions.the_connection_was_lost_nothing_could": "সংযোগ বিচ্ছিন্ন হয়েছে: 2 মিনিট কিছুই পাঠানো যায়নি। আবার চেষ্টা করুন।",
   "actions.the_other_device_is_busy_with": "অন্য ডিভাইসটি আরেকটি ট্রান্সফারে ব্যস্ত। একটু পরে আবার চেষ্টা করুন।",
+  "actions.the_other_device_could_not_save": "অন্য ডিভাইসটি {name} সংরক্ষণ করতে পারেনি।",
   "actions.the_receiver_does_not_have_enough": "প্রাপকের ডিভাইসে যথেষ্ট খালি স্টোরেজ নেই।",
   "actions.this_devices_address_is_unknown": "এই ডিভাইসের ঠিকানা জানা নেই।",
   "actions.too_many_files_for_one_send": "একবারে পাঠানোর জন্য ফাইল অনেক বেশি। ছোট ছোট ভাগে পাঠান।",

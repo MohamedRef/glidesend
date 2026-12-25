@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Не вдалося прочитати файл на цьому пристрої. Можливо, його перемістили або видалили.",
+  "actions.a_file_was_damaged_on_the_way": "Файл пошкодився в дорозі. Спробуйте ще раз.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias}: немає відповіді протягом 2 хвилин",
   "actions.alias_has_only_room_free": "На {alias} вільно лише {room}, а цим файлам потрібно {needed}",
   "actions.chat_deleted": "Чат видалено.",
@@ -43,6 +45,7 @@
   "actions.the_connection_to_the_device_broke": "З’єднання з пристроєм обірвалося. Спробуйте ще раз.",
   "actions.the_connection_was_lost_nothing_could": "З’єднання втрачено: 2 хвилини нічого не вдавалося надіслати. Спробуйте ще раз.",
   "actions.the_other_device_is_busy_with": "Пристрій зайнятий іншою передачею. Спробуйте ще раз трохи згодом.",
+  "actions.the_other_device_could_not_save": "Інший пристрій не зміг зберегти {name}.",
   "actions.the_receiver_does_not_have_enough": "В отримувача недостатньо вільного місця.",
   "actions.this_devices_address_is_unknown": "Адреса цього пристрою невідома.",
   "actions.too_many_files_for_one_send": "Забагато файлів для одного надсилання. Надішліть їх меншими групами.",

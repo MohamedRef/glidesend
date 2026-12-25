@@ -1,4 +1,6 @@
 {
+  "actions.a_file_could_not_be_read_here": "Не удалось прочитать файл на этом устройстве. Возможно, его переместили или удалили.",
+  "actions.a_file_was_damaged_on_the_way": "Файл повредился в пути. Попробуйте ещё раз.",
   "actions.alias_didnt_answer_within_2_minutes": "{alias}: нет ответа в течение 2 минут",
   "actions.alias_has_only_room_free": "На {alias} свободно только {room}, а этим файлам нужно {needed}",
   "actions.chat_deleted": "Чат удалён.",
@@ -43,6 +45,7 @@
   "actions.the_connection_to_the_device_broke": "Соединение с устройством прервалось. Повторите попытку.",
   "actions.the_connection_was_lost_nothing_could": "Соединение потеряно: 2 минуты не удавалось ничего отправить. Повторите попытку.",
   "actions.the_other_device_is_busy_with": "Устройство занято другой передачей. Повторите попытку чуть позже.",
+  "actions.the_other_device_could_not_save": "Другое устройство не смогло сохранить {name}.",
   "actions.the_receiver_does_not_have_enough": "У получателя недостаточно свободного места.",
   "actions.this_devices_address_is_unknown": "Адрес этого устройства неизвестен.",
   "actions.too_many_files_for_one_send": "Слишком много файлов для одной отправки. Отправьте их группами поменьше.",
