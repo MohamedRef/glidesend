@@ -899,6 +899,14 @@ impl GlideSendServer {
         cfg.documents = folder.documents;
     }
 
+    /// Receives on `port` from the next [`GlideSendServer::serve`] on (another app may have taken
+    /// the earlier one while nothing was served).
+    pub async fn update_port(&self, port: u16) {
+        let mut cfg = self.shared.cfg.write().await;
+        cfg.bind_addr.set_port(port);
+        cfg.self_info.port = port;
+    }
+
     pub async fn update_pin(&self, pin: Option<String>) {
         let clean = pin.map(|p| p.trim().to_string()).filter(|p| !p.is_empty());
         self.shared.cfg.write().await.pin = clean;

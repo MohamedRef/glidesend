@@ -470,7 +470,7 @@ fn receive_wanted() -> &'static tokio::sync::watch::Sender<bool> {
 pub fn receive_switch(initial: bool) -> tokio::sync::watch::Receiver<bool> {
     let wanted = receive_wanted();
     wanted.send_replace(initial);
-    crate::platform::hold_multicast(initial);
+    crate::platform::note_receiving(initial);
     wanted.subscribe()
 }
 
@@ -494,7 +494,8 @@ pub fn set_alias(mut app_state: Signal<AppState>, typed: &str) {
 }
 
 /// Turns receiving on or off, and remembers it. Off, other devices neither see nor reach this
-/// one, and Android's Wi-Fi need not pass on multicast (the lock is let go), which saves battery.
+/// one, and nothing keeps GlideSend running in the background on Android. It still finds the
+/// devices it can send to while it is on screen.
 pub fn set_receiving(mut app_state: Signal<AppState>, on: bool) {
     let dir = {
         let mut st = app_state.write();
@@ -506,7 +507,7 @@ pub fn set_receiving(mut app_state: Signal<AppState>, on: bool) {
     };
     tracing::info!("Receive turned {}", if on { "on" } else { "off" });
     crate::platform::save_pref(&dir, "receive", if on { "on" } else { "off" });
-    crate::platform::hold_multicast(on);
+    crate::platform::note_receiving(on);
     receive_wanted().send_replace(on);
     // Turned on in front, where Android allows starting the service that keeps it receiving.
     sync_transfer_service(&app_state.peek());
