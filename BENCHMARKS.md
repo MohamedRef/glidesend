@@ -112,6 +112,26 @@ Fast Mode on the home Wi-Fi's channel is 2.4× (Mac → tablet) and 3.5× (table
 On another channel the tablet's one radio switches between two channels, which costs both
 links; that is why the app now asks Android for the home Wi-Fi's channel first.
 
+## 5. After 1.4.0: links that break, and small files twice at a time
+
+Measured on 2026-12-25 on Linux, 4 vCPU, release builds of the CLI on both sides, over loopback
+through a proxy like `scripts/bench/wifi_proxy.py` (3 ms each way, 40 MB/s unless noted). For the
+broken links the proxy closed every connection at a fixed interval; "unnoticed" means that the
+receiver's side stayed open, as when a phone's Wi-Fi goes away. One run each for the broken
+links, 2 to 3 for small files. Nothing here was measured on a phone or on real Wi-Fi.
+
+| Data | 1.4.0 | After |
+|---|---|---|
+| 2000 files × 32 KiB | 3.05 s | **1.69 s** |
+| 50 photos × 4 MiB | 5.26 s | 5.26 s |
+| 50 photos × 4 MiB, breaks every 1.5 s | the send ended at the first break | **11.2 s**, complete |
+| 50 photos × 4 MiB, breaks every 1.5 s, unnoticed | not measured | 11.2 s, complete |
+| 64 MiB file, 10 MB/s, breaks every 3 s | the send ended after 17 s | **12.6 s**, complete |
+| 64 MiB file, 20 MB/s, breaks every 1.5 s, unnoticed | the send ended after 7.8 s (HTTP 409) | **6.5 s**, complete |
+
+The app started some of these ended sends again by itself; the CLI does not. Small files (under
+1 MiB) now go 12 at a time to a GlideSend receiver instead of 6. Sends to LocalSend are unchanged.
+
 ## What the numbers mean
 
 - **Many small files** (documents, code, chat exports, screenshots): GlideSend 0.4 is

@@ -401,3 +401,40 @@ async fn received_files_keep_their_date() {
     let _ = std::fs::remove_dir_all(&src);
     let _ = std::fs::remove_dir_all(&provider.store);
 }
+
+/// A drive that is full once files arrive: `/dev/full` takes no byte.
+#[cfg(target_os = "linux")]
+#[derive(Debug)]
+struct FullDrive;
+
+#[cfg(target_os = "linux")]
+impl DocumentFolder for FullDrive {
+    fn create(&self, _path: &Path) -> std::io::Result<std::fs::File> {
+        std::fs::OpenOptions::new().write(true).open("/dev/full")
+    }
+    fn rename(&self, _from: &Path, _to: &Path) -> std::io::Result<PathBuf> {
+        panic!("a file that was not written got a name")
+    }
+    fn remove(&self, _path: &Path) -> std::io::Result<()> {
+        Ok(())
+    }
+    fn files(&self) -> std::io::Result<Vec<(PathBuf, SystemTime)>> {
+        Ok(Vec::new())
+    }
+    fn free_space(&self) -> Option<u64> {
+        Some(1 << 30)
+    }
+}
+
+/// The drive fills up while files arrive (something else took the space). The sender hears
+/// that there is no room, not of a server error or a lost connection it would try again after.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_drive_that_fills_up_is_named_as_such() {
+    let folder = Folder { dir: TREE.into(), documents: Some(Arc::new(FullDrive)) };
+    let (_server, port) = receive_into(folder).await;
+    for size in [1000, 12 * MIB] {
+        let outcome = send(port, &[("photo.jpg", bytes(size, 4))]).await;
+        assert!(matches!(outcome, Err(GlideSendError::InsufficientStorage(Some(_)))), "{size}: {outcome:?}");
+    }
+}
