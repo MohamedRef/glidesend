@@ -524,7 +524,11 @@ pub fn start_network_scan(mut app_state: Signal<AppState>) {
     let Ok(client) = GlideSendClient::new(tuning, identity) else {
         return;
     };
-    app_state.write().scanning = true;
+    {
+        let mut st = app_state.write();
+        st.scanning = true;
+        st.scanned_at = crate::state::unix_now();
+    }
     // Detached: a scan cut short with its screen would leave `scanning` set for good.
     crate::actions::spawn_detached(async move {
         let mut found = std::pin::pin!(scan_local_subnets(client.clone(), port, me.fingerprint.clone()));

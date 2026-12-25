@@ -3,8 +3,8 @@
 Automatically patches Dioxus's generated Android Gradle project (`MainActivity.kt` and
 `AndroidManifest.xml`) with:
 - Background-threaded `ZeroCopyPickerBridge` (`launchGlideSendMediaPicker`, `ACTION_SEND`)
-- Foreground-only `WifiManager.MulticastLock` (`onResume` / `onPause`), and only while the
-  Receive switch is on (`setGlideSendReceiving`)
+- Foreground-only `WifiManager.MulticastLock` (`onResume` / `onPause`), whether Receive is on or
+  off: off, GlideSend still listens for the devices it can send to
 - Android 13+ (`API 33`) runtime `POST_NOTIFICATIONS` request
 - On-demand `TransferForegroundService` (`startGlideSendTransferService` / `stop...`)
 - Fast Mode's `FastModeHost` (`startGlideSendFastMode` / `queryGlideSendFastMode` / `stop...` /
@@ -483,8 +483,6 @@ def patch_main_activity(main_kt_path: Path) -> None:
     private lateinit var glideSendFastMode: FastModeHost
     private lateinit var glideSendSaveFolder: SaveFolder
     private var multicastLock: WifiManager.MulticastLock? = null
-    // The Receive switch (Rust): off, discovery stops and the lock is not needed.
-    private var glideSendReceiving = true
     @Volatile private var glideSendResumed = false
 
     // The launcher icon in the app's color (Settings › General › Color, from Rust): one
@@ -607,6 +605,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
         super.onResume()
         glideSendResumed = true
         holdGlideSendMulticast()
+        Notifier.onScreen()
     }
 
     override fun onPause() {
@@ -615,8 +614,8 @@ def patch_main_activity(main_kt_path: Path) -> None:
         super.onPause()
     }
 
+    // Without the lock many phones drop the announcements of other devices.
     private fun holdGlideSendMulticast() {
-        if (!glideSendReceiving || !glideSendResumed) return
         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         if (multicastLock == null) {
             multicastLock = wifi.createMulticastLock("glidesend_fg_multicast").apply {
@@ -628,14 +627,6 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     fun setGlideSendReceiving(on: String) {
         ReceiveTile.noteReceiving(this, on == "1")
-        runOnUiThread {
-            glideSendReceiving = on == "1"
-            if (glideSendReceiving) {
-                holdGlideSendMulticast()
-            } else {
-                multicastLock?.let { if (it.isHeld) it.release() }
-            }
-        }
     }
 
     // The scanner (Rust, scanner.rs) asks for the camera here before it starts it. wry asks too

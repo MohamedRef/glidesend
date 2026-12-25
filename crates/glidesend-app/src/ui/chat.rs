@@ -1,6 +1,8 @@
 //! A chat with one device: its messages, the composer and the requests from that device.
 
 use super::*;
+use std::cell::Cell;
+use std::rc::Rc;
 
 #[component]
 pub(super) fn ChatPlaceholder(app_state: Signal<AppState>) -> Element {
@@ -1614,8 +1616,17 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
     // The words left in this chat's field, even when the app closed ([`crate::drafts`]).
     let kept_peer = peer.clone();
     let mut draft = use_signal(move || crate::drafts::words(&kept_peer));
-    // The field is not bound to `draft` (see `send_text`), so the kept words are put in once.
+    // A voice message being recorded: the page's recorder, and since when it records.
+    let recording = use_signal(|| None::<(document::Eval, Option<Instant>)>);
+    // Shared with the task that records, which goes on when the chat closes.
+    let voice = use_hook(|| Rc::new(VoiceTask::default()));
+    // The field is not bound to `draft` (see `send_text`), so the kept words are put in when the
+    // field appears: with its chat, and after a recording.
+    let field_there = use_memo(move || recording.read().is_none());
     use_effect(move || {
+        if !field_there() {
+            return;
+        }
         let words = draft.peek().clone();
         if !words.is_empty() {
             let words = serde_json::to_string(&words).unwrap_or_default();
@@ -1657,17 +1668,18 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
             }
         }
     });
-    // A voice message being recorded: the page's recorder, and since when it records.
-    let recording = use_signal(|| None::<(document::Eval, Option<Instant>)>);
     let mut tick = use_signal(|| 0u64);
     let voice_peer = p_send.clone();
+    let started = voice.clone();
     let start_voice = move |_| {
-        if recording.peek().is_some() {
+        // Also while Android asks about the microphone: a second recorder would hold it for good.
+        if started.busy.replace(true) {
             return;
         }
-        let peer = voice_peer.clone();
-        spawn(async move {
-            record_voice(app_state, peer, recording).await;
+        let (peer, task) = (voice_peer.clone(), started.clone());
+        crate::actions::spawn_detached(async move {
+            record_voice(app_state, peer, recording, &task).await;
+            task.busy.set(false);
         });
     };
     // The clock while it records, and the stop at the longest a voice message may be.
@@ -1685,10 +1697,13 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
             }
         }
     });
-    // Leaving the chat while recording drops the recording and lets the microphone go.
+    // Leaving the chat while recording lets the microphone go. What was said waits above the
+    // chat's message field, to be sent or taken out there.
     use_drop(move || {
-        if let Some((eval, _)) = recording.peek().as_ref() {
-            let _ = eval.send("cancel");
+        voice.left.set(true);
+        if let Some((eval, since)) = recording.peek().as_ref() {
+            let said = since.is_some_and(|since| since.elapsed() >= Duration::from_secs(1));
+            let _ = eval.send(if said { "stop" } else { "cancel" });
         }
     });
     let voice_now = recording.read().as_ref().map(|(_, since)| since.is_some());
@@ -1801,33 +1816,50 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
     }
 }
 
+/// What a chat's message field and the task that records there tell each other.
+#[derive(Default)]
+struct VoiceTask {
+    /// A recording is on, or about to be.
+    busy: Cell<bool>,
+    /// The chat closed: its signals are gone, and the recording waits there instead of going.
+    left: Cell<bool>,
+}
+
 /// Records a voice message in the chat with `peer` and sends it once Send is pressed. While it
 /// runs, `recording` holds the page's recorder (and, once the microphone is on, since when).
 async fn record_voice(
     mut app_state: Signal<AppState>,
     peer: String,
     mut recording: Signal<Option<(document::Eval, Option<Instant>)>>,
+    task: &VoiceTask,
 ) {
+    let mut show = move |now: Option<(document::Eval, Option<Instant>)>| {
+        // Gone with its chat.
+        if let Ok(mut shown) = recording.try_write() {
+            *shown = now;
+        }
+    };
     let lang = app_state.peek().lang;
     if !crate::platform::ask_microphone().await {
         app_state.write().status_banner =
             Some(tr(lang, "composer.glidesend_may_not_use_the_microphone").to_string());
         return;
     }
+    if task.left.get() {
+        return;
+    }
     crate::platform::want_microphone(true);
     let mut page = document::eval(crate::voice::RECORDER);
-    recording.set(Some((page, None)));
+    show(Some((page, None)));
     let mut said_wrong = None;
     while let Ok(said) = page.recv::<crate::voice::Said>().await {
         match said.event.as_str() {
             "recording" => {
-                if let Some((_, since)) = recording.write().as_mut() {
-                    *since = Some(Instant::now());
-                }
+                show(Some((page, Some(Instant::now()))));
             }
             "done" => {
                 use base64::Engine as _;
-                recording.set(None);
+                show(None);
                 crate::platform::want_microphone(false);
                 let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(said.data.as_bytes()) else {
                     said_wrong = Some("decode".to_string());
@@ -1836,8 +1868,11 @@ async fn record_voice(
                 let dir = crate::voice::folder(&app_state.peek().config_dir);
                 let name = crate::voice::name_for(&said.mime, crate::state::unix_now());
                 let mime = said.mime.clone();
-                let kept =
-                    tokio::task::spawn_blocking(move || crate::voice::keep(&dir, &name, &mime, &bytes)).await;
+                let unsent = app_state.peek().unsent_places();
+                let kept = tokio::task::spawn_blocking(move || {
+                    crate::voice::keep(&dir, &name, &mime, &bytes, &unsent)
+                })
+                .await;
                 match kept {
                     Ok(Some(file)) => {
                         tracing::info!(
@@ -1845,7 +1880,11 @@ async fn record_voice(
                             said.mime,
                             file.source.size()
                         );
-                        send_files(app_state, peer.clone(), vec![file]);
+                        if task.left.get() {
+                            stage_files(app_state, peer.clone(), vec![file]);
+                        } else {
+                            send_files(app_state, peer.clone(), vec![file]);
+                        }
                     }
                     _ => said_wrong = Some("keep".to_string()),
                 }
@@ -1858,7 +1897,7 @@ async fn record_voice(
             _ => break,
         }
     }
-    recording.set(None);
+    show(None);
     crate::platform::want_microphone(false);
     if let Some(reason) = said_wrong {
         tracing::warn!("voice message not recorded: {reason}");
@@ -2004,7 +2043,9 @@ async fn send_pasted(mut app_state: Signal<AppState>, peer: &str, pasted: Pasted
     };
     let dir = crate::paste::folder(&app_state.peek().config_dir);
     let name = crate::paste::name_for(&pasted.name, &mime, crate::state::unix_now());
-    let kept = tokio::task::spawn_blocking(move || crate::paste::keep(&dir, &name, &mime, &bytes)).await;
+    let unsent = app_state.peek().unsent_places();
+    let kept =
+        tokio::task::spawn_blocking(move || crate::paste::keep(&dir, &name, &mime, &bytes, &unsent)).await;
     match kept {
         Ok(Some(file)) => {
             tracing::info!("picture pasted into a chat");

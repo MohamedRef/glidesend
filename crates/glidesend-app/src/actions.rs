@@ -45,7 +45,7 @@ pub fn save_history(st: &AppState) {
     // With "Save to history" off nothing is kept on disk: an empty history replaces the file.
     let json = if st.keep_history { st.history_json() } else { String::new() };
     let dir = st.config_dir.clone();
-    std::thread::spawn(move || {
+    crate::keep::in_background(move || {
         let mut last = LAST_SAVED.lock().unwrap_or_else(|p| p.into_inner());
         if *last > generation {
             return;
@@ -124,15 +124,18 @@ pub fn copy_arrived_texts(mut app_state: Signal<AppState>) {
     }
     let jobs = app_state.write().take_clip_jobs();
     let folders = app_state.peek().save_folders();
-    for (id, job) in jobs {
-        let folders = folders.clone();
-        spawn(async move {
+    // One after another, in the order they came: the clipboard ends with the newest.
+    static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    spawn(async move {
+        let _turn = TURN.lock().await;
+        for (id, job) in jobs {
+            let folders = folders.clone();
             let copied =
                 tokio::task::spawn_blocking(move || copy_to_clipboard(&job, &folders)).await.unwrap_or(false);
             app_state.write().clip_done(id, copied);
             post_alerts(app_state);
-        });
-    }
+        }
+    });
 }
 
 /// Sends out the notifications waiting, while the app is not in front. Those that come while it
@@ -470,7 +473,7 @@ fn receive_wanted() -> &'static tokio::sync::watch::Sender<bool> {
 pub fn receive_switch(initial: bool) -> tokio::sync::watch::Receiver<bool> {
     let wanted = receive_wanted();
     wanted.send_replace(initial);
-    crate::platform::hold_multicast(initial);
+    crate::platform::note_receiving(initial);
     wanted.subscribe()
 }
 
@@ -494,7 +497,8 @@ pub fn set_alias(mut app_state: Signal<AppState>, typed: &str) {
 }
 
 /// Turns receiving on or off, and remembers it. Off, other devices neither see nor reach this
-/// one, and Android's Wi-Fi need not pass on multicast (the lock is let go), which saves battery.
+/// one, and nothing keeps GlideSend running in the background on Android. It still finds the
+/// devices it can send to while it is on screen.
 pub fn set_receiving(mut app_state: Signal<AppState>, on: bool) {
     let dir = {
         let mut st = app_state.write();
@@ -506,7 +510,7 @@ pub fn set_receiving(mut app_state: Signal<AppState>, on: bool) {
     };
     tracing::info!("Receive turned {}", if on { "on" } else { "off" });
     crate::platform::save_pref(&dir, "receive", if on { "on" } else { "off" });
-    crate::platform::hold_multicast(on);
+    crate::platform::note_receiving(on);
     receive_wanted().send_replace(on);
     // Turned on in front, where Android allows starting the service that keeps it receiving.
     sync_transfer_service(&app_state.peek());

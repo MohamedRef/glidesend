@@ -1563,6 +1563,8 @@ pub(super) fn install_update(
             Ok(Done::Restarting) => {
                 tracing::info!("update: quitting for GlideSend {}", release.version);
                 tokio::time::sleep(Duration::from_millis(300)).await;
+                crate::drafts::flush();
+                crate::keep::settle(Duration::from_secs(3));
                 std::process::exit(0);
             }
             Ok(Done::Handed) => View::Handed(release),
