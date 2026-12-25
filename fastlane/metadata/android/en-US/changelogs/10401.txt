@@ -1,0 +1,6 @@
+• Small files send faster, and sends survive a weak connection.
+• Devices are found sooner and on every network.
+• Chats, favorites, drafts and recordings are kept safe.
+• Long chats open faster, and big folders are lighter to receive.
+• Large text, Arabic digits, keyboard and screen readers work better.
+• Updates always offer the newest release.

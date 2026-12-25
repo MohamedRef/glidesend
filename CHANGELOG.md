@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.4.1 (2026-12-25)
+
+### Changed
+
+- **Small files go faster between GlideSend devices.** In a test on a computer, 2,000 small files
+  took about half the time.
+- **Folders with thousands of files** are much lighter on the device that receives them.
+- **Long chats and Media and files open faster.** Older messages and pictures load as you scroll.
+- **Updates offer the newest release.** Check now stays available after an update was found, and
+  Download takes the newest one.
+- The history keeps the newest 500 messages of each chat, at most 2,000 in all.
+- Clearer Arabic wording, and correct counts in every language.
+
+### Fixed
+
+- **Sends survive a weak connection.** Files and parts that break off are sent again, and what
+  arrived stays. If the receiving device runs out of space, the sender says so.
+- **Devices are found on every network this device is on,** and sooner. On Android they are also
+  found while Receive is off and GlideSend is on screen.
+- **Chats, favorites and settings survive a damaged file.** GlideSend keeps a copy of each and reads
+  it when needed.
+- Long drafts, and words typed just before quitting, are kept. Leaving a chat while recording keeps
+  the recording above the message field.
+- Clipboard sync waits up to two minutes for a device that is not found yet, and the newest text
+  stays.
+- Large text no longer overlaps or gets cut off.
+- Addresses and PINs can be typed in Arabic digits.
+- Errors about files that cannot be read or saved are in plain words, in every language.
+- Menus, tabs and Manual sending work from the keyboard, and screen readers name every field.
+
+### Known limits
+
+- These changes passed automated tests on computers. They have not been tried on a phone, a Mac or
+  Windows, nor between two devices on real Wi-Fi.
+- Broken sends are repaired best when both devices have 1.4.1.
+
 ## 1.4.0 (2026-12-23)
 
 ### Added
