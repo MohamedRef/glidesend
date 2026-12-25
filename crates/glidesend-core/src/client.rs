@@ -57,16 +57,24 @@ const SMALL_FILE_BYTES: u64 = 1024 * 1024;
 struct Pulse {
     start: Instant,
     last_ms: AtomicU64,
+    /// Uploads (files, parts or pieces) the receiver said it has.
+    arrived: AtomicU64,
 }
 
 impl Pulse {
     fn new() -> Self {
-        Self { start: Instant::now(), last_ms: AtomicU64::new(0) }
+        Self { start: Instant::now(), last_ms: AtomicU64::new(0), arrived: AtomicU64::new(0) }
     }
 
     fn beat(&self) {
         let now = self.start.elapsed().as_millis() as u64;
         self.last_ms.fetch_max(now, Ordering::Relaxed);
+    }
+
+    /// The receiver has one more upload.
+    fn arrived(&self) {
+        self.arrived.fetch_add(1, Ordering::Relaxed);
+        self.beat();
     }
 
     fn quiet_for(&self) -> Duration {
@@ -853,6 +861,7 @@ async fn upload_file_part(
     let mut piece = if broke { PIECE_MIN_BYTES } else { length };
     let mut delay = PART_RETRY_FIRST_DELAY;
     let mut attempt = 0;
+    let mut arrived = pulse.arrived.load(Ordering::Relaxed);
     loop {
         attempt += 1;
         let length = piece.min(ends.last().unwrap_or(&end) - offset);
@@ -903,7 +912,7 @@ async fn upload_file_part(
         // receiver frees a failed part's range. Anything else is final.
         let failure = match outcome {
             Ok(resp) if resp.status().is_success() => {
-                pulse.beat();
+                pulse.arrived();
                 offset += length;
                 while ends.last() == Some(&offset) {
                     ends.pop();
@@ -950,6 +959,14 @@ async fn upload_file_part(
         file.sent.fetch_sub(attempt_sent.load(Ordering::Relaxed), Ordering::Relaxed);
         if cancel_flag.load(Ordering::Relaxed) {
             return Err(GlideSendError::Cancelled);
+        }
+        // While other uploads of this send get through, the link works between its breaks and
+        // this one was only unlucky: its attempts count anew. (A server error is no break.)
+        let arrived_now = pulse.arrived.load(Ordering::Relaxed);
+        if arrived_now != arrived && !matches!(failure, GlideSendError::Protocol(_)) {
+            arrived = arrived_now;
+            attempt = 1;
+            delay = PART_RETRY_FIRST_DELAY;
         }
         if attempt >= PART_ATTEMPTS {
             return Err(failure);
@@ -1094,7 +1111,7 @@ async fn upload_single_file_with_retry(
 
         match resp.status() {
             s if s.is_success() => {
-                pulse.beat();
+                pulse.arrived();
                 if let Some(tx) = &progress_tx {
                     let _ = tx.send(UploadProgressEvent::FileFinished { file_id: qf.id.clone() });
                 }
