@@ -699,7 +699,7 @@ struct ConnLimiter {
 struct OpenConnection {
     /// Set to close it.
     close: CancellationToken,
-    /// Since when it has had nothing to do; `None` during its handshake or a request.
+    /// Since when it has had nothing to do; `None` during a request and before its first one.
     idle_since: std::sync::Mutex<Option<Instant>>,
 }
 
@@ -1252,7 +1252,6 @@ impl GlideSendServer {
                             .and_then(|chain| chain.first())
                             .map(|c| cert_fingerprint_sha256(c.as_ref()));
                         let io = TokioIo::new(tls_stream);
-                        connection.set_idle(true);
                         tokio::select! {
                             _ = conn_builder.serve_connection(io, service(PeerCert(cert))) => {}
                             () = connection.close.cancelled() => {}
@@ -1260,7 +1259,6 @@ impl GlideSendServer {
                     }
                 } else {
                     let io = TokioIo::new(tcp_stream);
-                    connection.set_idle(true);
                     tokio::select! {
                         _ = conn_builder.serve_connection(io, service(PeerCert(None))) => {}
                         () = connection.close.cancelled() => {}
