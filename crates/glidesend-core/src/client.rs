@@ -45,21 +45,36 @@ const PART_MAX_BYTES: u64 = 32 * 1024 * 1024;
 /// from the first: 0.5 + 1 + 2 + 4 s in all.
 const PART_ATTEMPTS: u32 = 5;
 const PART_RETRY_FIRST_DELAY: Duration = Duration::from_millis(500);
+/// After a break, what is left of a part goes in pieces, each twice the one before, starting
+/// with this many bytes. On a link that keeps breaking, a part sent whole each time would start
+/// over for ever; a piece that arrived stays, and the attempts count anew from there.
+const PIECE_MIN_BYTES: u64 = 1024 * 1024;
+/// Files smaller than this count as "small": their time goes to waiting for answers, not to
+/// their bytes, so twice as many go at once as larger ones to a GlideSend receiver.
+const SMALL_FILE_BYTES: u64 = 1024 * 1024;
 
 /// When bytes of a send last left: every chunk handed to the connection beats.
 struct Pulse {
     start: Instant,
     last_ms: AtomicU64,
+    /// Uploads (files, parts or pieces) the receiver said it has.
+    arrived: AtomicU64,
 }
 
 impl Pulse {
     fn new() -> Self {
-        Self { start: Instant::now(), last_ms: AtomicU64::new(0) }
+        Self { start: Instant::now(), last_ms: AtomicU64::new(0), arrived: AtomicU64::new(0) }
     }
 
     fn beat(&self) {
         let now = self.start.elapsed().as_millis() as u64;
         self.last_ms.fetch_max(now, Ordering::Relaxed);
+    }
+
+    /// The receiver has one more upload.
+    fn arrived(&self) {
+        self.arrived.fetch_add(1, Ordering::Relaxed);
+        self.beat();
     }
 
     fn quiet_for(&self) -> Duration {
@@ -573,14 +588,7 @@ impl GlideSendClient {
             StatusCode::CONFLICT => return Err(GlideSendError::SessionBusy),
             StatusCode::TOO_MANY_REQUESTS => return Err(GlideSendError::TooManyPinAttempts),
             StatusCode::PAYLOAD_TOO_LARGE => return Err(GlideSendError::TooManyFiles),
-            StatusCode::INSUFFICIENT_STORAGE => {
-                let room = prep_resp
-                    .headers()
-                    .get(crate::server::ROOM_HEADER)
-                    .and_then(|v| v.to_str().ok())
-                    .and_then(|v| v.parse().ok());
-                return Err(GlideSendError::InsufficientStorage(room));
-            }
+            StatusCode::INSUFFICIENT_STORAGE => return Err(no_room(&prep_resp)),
             s if !s.is_success() => {
                 return Err(GlideSendError::Protocol(format!("prepare-upload failed with HTTP {s}")));
             }
@@ -620,8 +628,14 @@ impl GlideSendClient {
         // Weighted slots for whole-file uploads: a small file takes 1, a large file takes half
         // of them, so up to `max_parallel` small files but at most two large files at once.
         // Every part takes one slot.
-        let large_weight = (max_parallel / 2).max(1) as u32;
-        let slots = Arc::new(tokio::sync::Semaphore::new(max_parallel));
+        //
+        // A GlideSend receiver has room for twice the default, which only small files use:
+        // everything else then takes two slots for each one above. A lower number of
+        // connections, chosen in Settings, is kept.
+        let doubled = ranged && max_parallel == MAX_PARALLEL_UPLOADS;
+        let (max_requests, slot) = if doubled { (MAX_GLIDESEND_CONNECTIONS, 2) } else { (max_parallel, 1) };
+        let large_weight = (max_parallel / 2).max(1) as u32 * slot;
+        let slots = Arc::new(tokio::sync::Semaphore::new(max_requests));
         let base_url = resolved_peer.base_url();
         let io_chunk = self.tuning.io_chunk_bytes.max(64 * 1024);
 
@@ -673,7 +687,11 @@ impl GlideSendClient {
                     length,
                 }));
             } else {
-                let weight = if size >= LARGE_FILE_BYTES { large_weight } else { 1 };
+                let weight = match size {
+                    LARGE_FILE_BYTES.. => large_weight,
+                    SMALL_FILE_BYTES.. => slot,
+                    _ => 1,
+                };
                 jobs.push(UploadJob::Whole { qf, token, weight });
             }
         }
@@ -693,7 +711,7 @@ impl GlideSendClient {
                 Ok::<_, GlideSendError>(async move {
                     let weight = match &job {
                         UploadJob::Whole { weight, .. } => *weight,
-                        UploadJob::Part { .. } => 1,
+                        UploadJob::Part { .. } => slot,
                     };
                     let _slot =
                         slots.acquire_many_owned(weight).await.map_err(|_| GlideSendError::Cancelled)?;
@@ -709,14 +727,15 @@ impl GlideSendClient {
                         }
                         UploadJob::Part { file, offset, length } => {
                             upload_file_part(
-                                &client, &base, &sid, file, offset, length, io_chunk, cancel, prog, &pulse,
+                                &client, &base, &sid, file, offset, length, false, io_chunk, cancel, prog,
+                                &pulse,
                             )
                             .await
                         }
                     }
                 })
             }))
-            .try_buffer_unordered(max_parallel),
+            .try_buffer_unordered(max_requests),
         );
 
         let stall_limit = self.tuning.stall_limit;
@@ -771,6 +790,12 @@ fn refused(resp: &reqwest::Response) -> GlideSendError {
     }
 }
 
+/// The receiver's drive is full (507), with what it can take when it says.
+fn no_room(resp: &reqwest::Response) -> GlideSendError {
+    let room = resp.headers().get(crate::server::ROOM_HEADER);
+    GlideSendError::InsufficientStorage(room.and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()))
+}
+
 /// How long a GlideSend receiver has to say what became of an upload whose connection broke.
 const FATE_WAIT: Duration = Duration::from_secs(5);
 
@@ -782,6 +807,7 @@ async fn upload_fate(client: &Client, url: &str, broke: GlideSendError) -> Resul
     match client.post(url).timeout(FATE_WAIT).header(reqwest::header::CONTENT_LENGTH, 0).send().await {
         Ok(resp) if resp.status().is_success() => Ok(()),
         Ok(resp) if resp.status() == StatusCode::FORBIDDEN => Err(refused(&resp)),
+        Ok(resp) if resp.status() == StatusCode::INSUFFICIENT_STORAGE => Err(no_room(&resp)),
         _ => Err(broke),
     }
 }
@@ -791,8 +817,9 @@ fn not_saved(name: &str) -> GlideSendError {
     GlideSendError::Protocol(format!("the other device could not save {name}"))
 }
 
-/// Uploads bytes `offset..offset + length` of a file as one request. Progress is reported for
-/// the whole file, summed over its parts; the part that finishes last reports the file done.
+/// Uploads bytes `offset..offset + length` of a file: as one request, or, once that `broke`,
+/// in pieces ([`PIECE_MIN_BYTES`]). Progress is reported for the whole file, summed over its
+/// parts; the part that finishes last reports the file done.
 #[allow(clippy::too_many_arguments)]
 async fn upload_file_part(
     client: &Client,
@@ -801,6 +828,7 @@ async fn upload_file_part(
     file: Arc<PartedUpload>,
     offset: u64,
     length: u64,
+    broke: bool,
     io_chunk: usize,
     cancel_flag: Arc<AtomicBool>,
     progress_tx: Option<mpsc::UnboundedSender<UploadProgressEvent>>,
@@ -810,9 +838,8 @@ async fn upload_file_part(
     let enc_sid = utf8_percent_encode(session_id, NON_ALPHANUMERIC);
     let enc_fid = utf8_percent_encode(&qf.id, NON_ALPHANUMERIC);
     let enc_tok = utf8_percent_encode(&file.token, NON_ALPHANUMERIC);
-    let url = format!(
-        "{base_url}/api/localsend/v2/upload?sessionId={enc_sid}&fileId={enc_fid}&token={enc_tok}&offset={offset}&length={length}"
-    );
+    let file_url =
+        format!("{base_url}/api/localsend/v2/upload?sessionId={enc_sid}&fileId={enc_fid}&token={enc_tok}");
     let total_bytes = qf.source.size();
 
     if !file.started.swap(true, Ordering::AcqRel) {
@@ -825,10 +852,20 @@ async fn upload_file_part(
         }
     }
 
+    let end = offset + length;
+    let mut offset = offset;
+    // Where the requests that broke ended, the nearest last. One of them may have arrived whole
+    // with only its answer lost, and the receiver takes no range that is partly there: no piece
+    // goes past such an end.
+    let mut ends = vec![end];
+    let mut piece = if broke { PIECE_MIN_BYTES } else { length };
     let mut delay = PART_RETRY_FIRST_DELAY;
     let mut attempt = 0;
+    let mut arrived = pulse.arrived.load(Ordering::Relaxed);
     loop {
         attempt += 1;
+        let length = piece.min(ends.last().unwrap_or(&end) - offset);
+        let url = format!("{file_url}&offset={offset}&length={length}");
         if cancel_flag.load(Ordering::Relaxed) {
             return Err(GlideSendError::Cancelled);
         }
@@ -875,7 +912,17 @@ async fn upload_file_part(
         // receiver frees a failed part's range. Anything else is final.
         let failure = match outcome {
             Ok(resp) if resp.status().is_success() => {
-                pulse.beat();
+                pulse.arrived();
+                offset += length;
+                while ends.last() == Some(&offset) {
+                    ends.pop();
+                }
+                if offset < end {
+                    piece = (piece * 2).min(PART_MAX_BYTES);
+                    delay = PART_RETRY_FIRST_DELAY;
+                    attempt = 0;
+                    continue;
+                }
                 if file.parts_left.fetch_sub(1, Ordering::AcqRel) == 1 {
                     if let Some(tx) = &progress_tx {
                         let _ = tx.send(UploadProgressEvent::FileProgress {
@@ -890,17 +937,19 @@ async fn upload_file_part(
             }
             Ok(resp) if resp.status() == StatusCode::FORBIDDEN => return Err(refused(&resp)),
             Ok(resp) if resp.status() == StatusCode::GONE => return Err(not_saved(qf.source.display_name())),
+            Ok(resp) if resp.status() == StatusCode::INSUFFICIENT_STORAGE => return Err(no_room(&resp)),
+            // 409: the receiver still waits for the request that broke. 408: nothing came for a
+            // while, so it stopped waiting.
+            Ok(resp) if matches!(resp.status(), StatusCode::CONFLICT | StatusCode::REQUEST_TIMEOUT) => {
+                GlideSendError::BrokeOff
+            }
             Ok(resp) => {
                 let status = resp.status();
                 let failure = GlideSendError::Protocol(format!(
                     "upload of part {offset}+{length} of {} failed with HTTP {status}",
                     qf.source.display_name()
                 ));
-                // 408: nothing came for a while, so the receiver stopped waiting for this part.
-                let again = status == StatusCode::CONFLICT
-                    || status == StatusCode::REQUEST_TIMEOUT
-                    || status.is_server_error();
-                if !again {
+                if !status.is_server_error() {
                     return Err(failure);
                 }
                 failure
@@ -911,6 +960,14 @@ async fn upload_file_part(
         if cancel_flag.load(Ordering::Relaxed) {
             return Err(GlideSendError::Cancelled);
         }
+        // While other uploads of this send get through, the link works between its breaks and
+        // this one was only unlucky: its attempts count anew. (A server error is no break.)
+        let arrived_now = pulse.arrived.load(Ordering::Relaxed);
+        if arrived_now != arrived && !matches!(failure, GlideSendError::Protocol(_)) {
+            arrived = arrived_now;
+            attempt = 1;
+            delay = PART_RETRY_FIRST_DELAY;
+        }
         if attempt >= PART_ATTEMPTS {
             return Err(failure);
         }
@@ -920,6 +977,8 @@ async fn upload_file_part(
         );
         tokio::time::sleep(delay).await;
         delay *= 2;
+        piece = PIECE_MIN_BYTES;
+        ends.push(offset + length);
     }
 }
 
@@ -1005,7 +1064,38 @@ async fn upload_single_file_with_retry(
                 if !to_glidesend {
                     return Err(err.into());
                 }
-                upload_fate(client, &url, err.into()).await?;
+                match upload_fate(client, &url, err.into()).await {
+                    Ok(()) => {}
+                    // Lost with its connection: the rest of the send need not end with it. The
+                    // file goes on in pieces, as a large one does (one with a checksum only
+                    // comes whole).
+                    Err(GlideSendError::Http(err)) if qf.sha256.is_none() && total_bytes > 0 => {
+                        tracing::info!("{:?} broke off, sending it again: {err}", qf.source.display_name());
+                        tokio::time::sleep(PART_RETRY_FIRST_DELAY).await;
+                        let file = Arc::new(PartedUpload {
+                            qf: qf.clone(),
+                            token: token.to_string(),
+                            sent: AtomicU64::new(0),
+                            parts_left: AtomicUsize::new(1),
+                            started: AtomicBool::new(true),
+                        });
+                        return upload_file_part(
+                            client,
+                            base_url,
+                            session_id,
+                            file,
+                            0,
+                            total_bytes,
+                            true,
+                            io_chunk,
+                            cancel_flag,
+                            progress_tx,
+                            pulse,
+                        )
+                        .await;
+                    }
+                    Err(err) => return Err(err),
+                }
                 if let Some(tx) = &progress_tx {
                     let _ = tx.send(UploadProgressEvent::FileFinished { file_id: qf.id.clone() });
                 }
@@ -1021,7 +1111,7 @@ async fn upload_single_file_with_retry(
 
         match resp.status() {
             s if s.is_success() => {
-                pulse.beat();
+                pulse.arrived();
                 if let Some(tx) = &progress_tx {
                     let _ = tx.send(UploadProgressEvent::FileFinished { file_id: qf.id.clone() });
                 }
@@ -1034,6 +1124,7 @@ async fn upload_single_file_with_retry(
             StatusCode::FORBIDDEN => return Err(refused(&resp)),
             // Nothing came for a while, so the receiver stopped waiting.
             StatusCode::REQUEST_TIMEOUT => return Err(GlideSendError::BrokeOff),
+            StatusCode::INSUFFICIENT_STORAGE => return Err(no_room(&resp)),
             StatusCode::GONE => return Err(not_saved(qf.source.display_name())),
             s => {
                 return Err(GlideSendError::Protocol(format!(

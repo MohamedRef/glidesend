@@ -538,6 +538,22 @@ async fn receiver_checks_every_range() {
     // Sent again after its answer was lost: it is all here, which the sender is told at once.
     assert_eq!(refused(Some((10 * MIB, 10 * MIB)), 10 * MIB).await, 200, "sent twice");
     assert_eq!(refused(Some((12 * MIB, MIB)), MIB).await, 200, "a piece of a range that is here");
+    // The same for a sender that writes its whole piece before it looks for the answer: closing
+    // on the unread bytes would reset the connection, and the answer would be lost with it.
+    for (range, status) in [((12 * MIB, 2 * MIB), "200"), ((9 * MIB, 2 * MIB), "409")] {
+        let url = upload_url(Some(range));
+        let path = &url[url.find("/api").unwrap()..];
+        let mut tcp = tokio::net::TcpStream::connect(("127.0.0.1", rx.port)).await.unwrap();
+        let head = format!("POST {path} HTTP/1.1\r\nhost: receiver\r\ncontent-length: {}\r\n\r\n", range.1);
+        tcp.write_all(head.as_bytes()).await.unwrap();
+        for piece in vec![0u8; range.1].chunks(64 * 1024) {
+            tcp.write_all(piece).await.expect("the receiver hung up on the piece");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let mut answer = [0u8; 12];
+        tcp.read_exact(&mut answer).await.expect("the answer was lost");
+        assert_eq!(std::str::from_utf8(&answer).unwrap(), format!("HTTP/1.1 {status}"));
+    }
     assert_eq!(refused(Some((15 * MIB, 6 * MIB)), 6 * MIB).await, 400, "past the end");
     assert_eq!(send(Some((0, 0)), Vec::new()).await, 400, "empty range");
     assert_eq!(refused(Some((0, 4 * MIB)), 3 * MIB).await, 400, "body shorter than range");
@@ -1064,4 +1080,88 @@ async fn freezing_link(receiver_port: u16, after: usize, pause: Duration) -> u16
         }
     });
     port
+}
+
+/// A relay for a link that keeps breaking: each time another `every` bytes went through, every
+/// connection open then is closed towards the sender. With `unnoticed`, the receiver's side of
+/// them stays open and quiet, as when Wi-Fi goes away. Returns its port and how often it broke.
+async fn breaking_link(receiver_port: u16, every: usize, unnoticed: bool) -> (u16, Arc<AtomicUsize>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let sent = Arc::new(AtomicUsize::new(0));
+    let (breaks, broke) = tokio::sync::watch::channel(0usize);
+    let (breaks, count) = (Arc::new(breaks), Arc::new(AtomicUsize::new(0)));
+    let counter = count.clone();
+    tokio::spawn(async move {
+        while let Ok((inbound, _)) = listener.accept().await {
+            let (sent, breaks, counter) = (sent.clone(), breaks.clone(), counter.clone());
+            let mut broke = broke.clone();
+            broke.mark_unchanged();
+            tokio::spawn(async move {
+                let Ok(outbound) = tokio::net::TcpStream::connect(("127.0.0.1", receiver_port)).await else {
+                    return;
+                };
+                let (mut from_sender, mut to_sender) = inbound.into_split();
+                let (mut from_receiver, mut to_receiver) = outbound.into_split();
+                let pass_on = async {
+                    let mut buf = vec![0u8; 64 * 1024];
+                    while let Ok(n @ 1..) = from_sender.read(&mut buf).await {
+                        if to_receiver.write_all(&buf[..n]).await.is_err() {
+                            break;
+                        }
+                        let before = sent.fetch_add(n, Ordering::SeqCst);
+                        if before / every != (before + n) / every {
+                            counter.fetch_add(1, Ordering::SeqCst);
+                            breaks.send_modify(|b| *b += 1);
+                        }
+                    }
+                };
+                let answers = async {
+                    let _ = tokio::io::copy(&mut from_receiver, &mut to_sender).await;
+                };
+                let was_broken = tokio::select! {
+                    _ = broke.changed() => true,
+                    () = async { tokio::join!(pass_on, answers); } => false,
+                };
+                if was_broken && unnoticed {
+                    drop((from_sender, to_sender));
+                    tokio::time::sleep(Duration::from_secs(120)).await;
+                }
+                drop((from_receiver, to_receiver));
+            });
+        }
+    });
+    (port, count)
+}
+
+/// Photos and a movie over a link that breaks again and again, more often than the attempts one
+/// part has. One send gets everything there: what arrived counts, and an upload the receiver
+/// still waits for makes way for the one that takes its place.
+#[tokio::test]
+async fn a_link_that_keeps_breaking_only_slows_a_send_down() {
+    let me = generate_tls_identity("sender").unwrap();
+    let client = GlideSendClient::new(TransferTuningConfig::default(), Some(me.clone())).unwrap();
+    for unnoticed in [false, true] {
+        let (dest, src) = (scratch_dir("breaks_dest"), scratch_dir("breaks_src"));
+        let rx = receiver(&dest, ProtocolType::Https).await;
+        let mut paths = photos(&src, 12, 3 * MIB + 5);
+        paths.push(src.join("movie.bin"));
+        std::fs::write(&paths[12], pattern(48 * MIB + 9, 3)).unwrap();
+
+        let (port, breaks) = breaking_link(rx.port, 14 * MIB, unnoticed).await;
+        let outcome = send_batch(&client, &me, &over_https(&rx, port), &paths).await;
+        outcome.unwrap_or_else(|err| panic!("unnoticed: {unnoticed}: {err:?}"));
+        assert!(breaks.load(Ordering::SeqCst) >= 5, "the link broke {breaks:?} times");
+        for path in &paths {
+            let name = path.file_name().unwrap();
+            assert!(
+                std::fs::read(dest.join(name)).unwrap() == std::fs::read(path).unwrap(),
+                "{name:?} differs"
+            );
+        }
+        assert_eq!(std::fs::read_dir(&dest).unwrap().count(), paths.len(), "something else was left");
+        let sessions = rx.sessions.lock().unwrap().clone();
+        assert!(matches!(sessions[..], [Seen::Started { .. }]), "sessions: {sessions:?}");
+        let _ = (std::fs::remove_dir_all(&dest), std::fs::remove_dir_all(&src));
+    }
 }

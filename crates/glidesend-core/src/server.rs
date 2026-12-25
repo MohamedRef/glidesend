@@ -1,11 +1,11 @@
-use axum::body::Body;
+use axum::body::{Body, BodyDataStream, Bytes, HttpBody};
 use axum::extract::{DefaultBodyLimit, Extension, Query, Request, State};
 use axum::http::{header, StatusCode};
 use axum::middleware::{from_fn, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use futures_util::StreamExt;
+use futures_util::{ready, Stream, StreamExt};
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder as AutoConnBuilder;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
@@ -14,8 +14,10 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::Duration;
 use tokio::net::TcpListener;
 
@@ -23,6 +25,7 @@ use crate::folder::{DocumentFolder, Folder};
 use tokio::sync::{mpsc, oneshot, Notify, RwLock};
 use tokio::time::Instant;
 use tokio_rustls::TlsAcceptor;
+use tokio_util::sync::{CancellationToken, DropGuard};
 use tower::ServiceExt;
 
 use crate::crypto::{
@@ -215,6 +218,11 @@ struct ActiveUploadSession {
     in_flight_temp_paths: HashMap<String, PathBuf>,
     /// Files arriving as several byte ranges over parallel connections (GlideSend senders).
     parted: HashMap<String, PartedFile>,
+    /// Files arriving whole, as one request each.
+    whole: HashMap<String, Arrival>,
+    /// Files the disk had no room for. The answer that says so can be lost with its connection
+    /// while the bytes still come; the sender's question about it is then answered the same.
+    no_room: HashSet<String>,
     /// Files that arrived but could not be saved under their name. Every later request for one
     /// is answered 410 Gone, which the sender does not retry: a retried part must not start the
     /// file over and come back 200, as if it had been saved.
@@ -232,6 +240,58 @@ impl ActiveUploadSession {
         self.in_flight_temp_paths.keys().any(|id| !self.parted.contains_key(id))
             || self.parted.values().any(|p| !p.in_flight.is_empty())
     }
+
+    /// Bytes of its unfinished files that reached the disk.
+    fn received(&self) -> u64 {
+        let parted = self.parted.values().map(|p| &p.progress);
+        let whole = self.whole.values().map(|a| &a.received);
+        parted.chain(whole).map(|n| n.load(Ordering::Relaxed)).fold(0, u64::saturating_add)
+    }
+
+    /// Bytes of its files that are still to come.
+    fn outstanding(&self) -> u64 {
+        let unfinished = self.tokens.keys().filter_map(|id| self.files.get(id)).map(|f| f.size);
+        unfinished.fold(0, u64::saturating_add).saturating_sub(self.received())
+    }
+}
+
+/// An upload request whose bytes are still coming in. A sender sends the same bytes again only
+/// after its earlier request broke, which this side may not notice for a minute (Wi-Fi that
+/// went without closing the connection). The new request then takes the place of the old one.
+#[derive(Clone)]
+struct Arrival {
+    /// Asks the request to end.
+    stop: CancellationToken,
+    /// The request ended and let go of its bytes.
+    ended: CancellationToken,
+    /// Bytes of it that came.
+    received: Arc<AtomicU64>,
+}
+
+impl Arrival {
+    /// The request holds the guard until it is over.
+    fn new() -> (Self, DropGuard) {
+        let ended = CancellationToken::new();
+        let guard = ended.clone().drop_guard();
+        (Self { stop: CancellationToken::new(), ended, received: Arc::default() }, guard)
+    }
+}
+
+/// How long a request waits for those it replaces to end (they finish writing what they have).
+const REPLACE_WAIT: Duration = Duration::from_secs(5);
+
+/// Ends `old` requests for bytes that are being sent again. One that does not end in time keeps
+/// its bytes, and the new request is answered 409.
+async fn replace_arrivals(old: Vec<Arrival>) {
+    for arrival in &old {
+        arrival.stop.cancel();
+    }
+    let all = async {
+        for arrival in &old {
+            arrival.ended.cancelled().await;
+        }
+    };
+    let _ = tokio::time::timeout(REPLACE_WAIT, all).await;
 }
 
 /// How long a session must be quiet before its own sender may replace it with a new one.
@@ -302,16 +362,19 @@ struct InFlightPart {
     start: u64,
     end: u64,
     written: Arc<AtomicU64>,
+    arrival: Arrival,
 }
 
 #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
 impl PartedFile {
-    fn overlaps(&self, start: u64, end: u64) -> bool {
-        self.done
-            .iter()
-            .copied()
-            .chain(self.in_flight.iter().map(|p| (p.start, p.end)))
-            .any(|(s, e)| start < e && s < end)
+    /// Whether some of `start..end` has arrived already.
+    fn overlaps_done(&self, start: u64, end: u64) -> bool {
+        self.done.iter().any(|&(s, e)| start < e && s < end)
+    }
+
+    /// The requests that are sending some of `start..end` now.
+    fn arriving_in(&self, start: u64, end: u64) -> Vec<Arrival> {
+        self.in_flight.iter().filter(|p| start < p.end && p.start < end).map(|p| p.arrival.clone()).collect()
     }
 
     /// Whether every byte of `start..end` has arrived already (done ranges never overlap).
@@ -629,49 +692,71 @@ impl SharedServerState {
     }
 }
 
-/// Counts open connections in total and per IP.
+/// The open connections, by address.
 #[derive(Default)]
 struct ConnLimiter {
-    counts: std::sync::Mutex<(usize, HashMap<IpAddr, usize>)>,
+    open: std::sync::Mutex<HashMap<IpAddr, Vec<Arc<OpenConnection>>>>,
+}
+
+struct OpenConnection {
+    /// Set to close it.
+    close: CancellationToken,
+    /// Since when it has had nothing to do; `None` during a request and before its first one.
+    idle_since: std::sync::Mutex<Option<Instant>>,
+}
+
+impl OpenConnection {
+    fn set_idle(&self, idle: bool) {
+        *self.idle_since.lock().unwrap_or_else(|p| p.into_inner()) = idle.then(Instant::now);
+    }
+
+    fn idle_since(&self) -> Option<Instant> {
+        *self.idle_since.lock().unwrap_or_else(|p| p.into_inner())
+    }
 }
 
 struct ConnPermit {
     limiter: Arc<ConnLimiter>,
     ip: IpAddr,
+    connection: Arc<OpenConnection>,
 }
 
 impl ConnLimiter {
+    /// A place for a new connection from `ip`. When the address has all of its places taken,
+    /// its longest idle connection is closed for it: a device whose Wi-Fi dropped leaves
+    /// connections here that look open for a minute or two, and must be able to come back.
     fn try_acquire(self: &Arc<Self>, ip: IpAddr) -> Option<ConnPermit> {
-        let mut guard = self.counts.lock().unwrap_or_else(|p| p.into_inner());
-        let (total, per_ip) = &mut *guard;
-        let mine = per_ip.entry(ip).or_insert(0);
-        if *total >= MAX_CONNECTIONS || *mine >= MAX_CONNECTIONS_PER_IP {
-            if *mine == 0 {
-                per_ip.remove(&ip);
-            }
+        let mut open = self.open.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(mine) = open.get_mut(&ip).filter(|mine| mine.len() >= MAX_CONNECTIONS_PER_IP) {
+            let idle = mine.iter().enumerate().filter_map(|(i, c)| Some((c.idle_since()?, i)));
+            let (_, longest) = idle.min()?;
+            mine.swap_remove(longest).close.cancel();
+        }
+        if open.values().map(Vec::len).sum::<usize>() >= MAX_CONNECTIONS {
             return None;
         }
-        *mine += 1;
-        *total += 1;
-        Some(ConnPermit { limiter: self.clone(), ip })
+        let connection = Arc::new(OpenConnection {
+            close: CancellationToken::new(),
+            idle_since: std::sync::Mutex::new(None),
+        });
+        open.entry(ip).or_default().push(connection.clone());
+        Some(ConnPermit { limiter: self.clone(), ip, connection })
     }
 
     /// Connections open now, in all and from each address.
     fn open(&self) -> (usize, Vec<(IpAddr, usize)>) {
-        let guard = self.counts.lock().unwrap_or_else(|p| p.into_inner());
-        (guard.0, guard.1.iter().map(|(ip, n)| (*ip, *n)).collect())
+        let open = self.open.lock().unwrap_or_else(|p| p.into_inner());
+        (open.values().map(Vec::len).sum(), open.iter().map(|(ip, c)| (*ip, c.len())).collect())
     }
 }
 
 impl Drop for ConnPermit {
     fn drop(&mut self) {
-        let mut guard = self.limiter.counts.lock().unwrap_or_else(|p| p.into_inner());
-        let (total, per_ip) = &mut *guard;
-        *total = total.saturating_sub(1);
-        if let Some(n) = per_ip.get_mut(&self.ip) {
-            *n -= 1;
-            if *n == 0 {
-                per_ip.remove(&self.ip);
+        let mut open = self.limiter.open.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(mine) = open.get_mut(&self.ip) {
+            mine.retain(|c| !Arc::ptr_eq(c, &self.connection));
+            if mine.is_empty() {
+                open.remove(&self.ip);
             }
         }
     }
@@ -759,16 +844,57 @@ fn check_pin(
 /// Bytes a new transfer into `folder` can take: its free space, less what the transfers under
 /// way still have to write and [`FREE_SPACE_MARGIN`]. `None` where free space is unknown.
 async fn room_for_new_session(shared: &SharedServerState, folder: &Folder) -> Option<u64> {
-    let expected_elsewhere: u64 = shared
-        .sessions
-        .read()
-        .await
-        .values()
-        .flat_map(|s| s.tokens.keys().filter_map(|id| s.files.get(id)).map(|f| f.size))
-        .fold(0, u64::saturating_add);
-    let folder = folder.clone();
-    let free = tokio::task::spawn_blocking(move || folder.free_space()).await.ok().flatten()?;
+    let expected_elsewhere: u64 = {
+        let sessions = shared.sessions.read().await;
+        sessions.values().map(ActiveUploadSession::outstanding).fold(0, u64::saturating_add)
+    };
+    let free = free_space(folder).await?;
     Some(free.saturating_sub(expected_elsewhere).saturating_sub(FREE_SPACE_MARGIN))
+}
+
+/// Free bytes where `folder` is, asked on a blocking thread.
+async fn free_space(folder: &Folder) -> Option<u64> {
+    let folder = folder.clone();
+    tokio::task::spawn_blocking(move || folder.free_space()).await.ok().flatten()
+}
+
+/// Whether a write failed because the drive (or the user's quota on it) is full.
+fn is_out_of_space(err: &std::io::Error) -> bool {
+    matches!(err.kind(), std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded)
+}
+
+/// The answer to an upload that could not be written. A full drive is final, and the answer
+/// says how much of the unfinished files it can take, what is here of them included.
+async fn not_written(
+    shared: &SharedServerState,
+    session_id: &str,
+    file_id: &str,
+    folder: &Folder,
+    err: &std::io::Error,
+) -> Response {
+    tracing::warn!("session {}: writing failed: {err}", short_id(session_id));
+    if !is_out_of_space(err) {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    if let Some(session) = shared.sessions.write().await.get_mut(session_id) {
+        session.no_room.insert(file_id.to_string());
+    }
+    no_room_left(shared, session_id, folder).await
+}
+
+/// 507 for a transfer that is under way, with the room its unfinished files have.
+async fn no_room_left(shared: &SharedServerState, session_id: &str, folder: &Folder) -> Response {
+    let free = free_space(folder).await.unwrap_or(0);
+    let (here, elsewhere) = {
+        let sessions = shared.sessions.read().await;
+        let others = sessions.values().filter(|s| s.session_id != session_id);
+        (
+            sessions.get(session_id).map_or(0, ActiveUploadSession::received),
+            others.map(ActiveUploadSession::outstanding).fold(0, u64::saturating_add),
+        )
+    };
+    let room = free.saturating_sub(elsewhere).saturating_sub(FREE_SPACE_MARGIN).saturating_add(here);
+    (StatusCode::INSUFFICIENT_STORAGE, [(ROOM_HEADER, room.to_string())]).into_response()
 }
 
 #[derive(Clone)]
@@ -1086,7 +1212,9 @@ impl GlideSendServer {
             });
 
             connections.spawn(async move {
-                let _permit = permit;
+                // Held until the connection is over.
+                let permit = permit;
+                let connection = permit.connection.clone();
                 // Upstream LocalSend serves HTTP/1.1 only (`serve_connection`, NOT `_with_upgrades`).
                 let mut conn_builder = AutoConnBuilder::new(TokioExecutor::new()).http1_only();
                 // A request whose head does not arrive in time is dropped. Longer than senders
@@ -1096,11 +1224,14 @@ impl GlideSendServer {
                     .timer(hyper_util::rt::TokioTimer::new())
                     .header_read_timeout(HEADER_READ_TIMEOUT);
                 let peer_ip = peer_addr.ip();
+                let served = connection.clone();
                 let service = move |cert: PeerCert| {
                     hyper::service::service_fn(move |mut req: hyper::Request<hyper::body::Incoming>| {
                         let router = router.clone();
                         let cert = cert.clone();
+                        let connection = served.clone();
                         async move {
+                            connection.set_idle(false);
                             let log = RequestLog::start(&req, peer_ip);
                             req.extensions_mut().insert(PeerIp(peer_ip));
                             req.extensions_mut().insert(cert);
@@ -1108,6 +1239,8 @@ impl GlideSendServer {
                             let response = router.oneshot(axum_req).await;
                             if let Ok(answer) = &response {
                                 log.answered(answer.status());
+                                // A download goes on after its answer has begun.
+                                connection.set_idle(answer.body().size_hint().exact().is_some());
                             }
                             response
                         }
@@ -1129,11 +1262,17 @@ impl GlideSendServer {
                             .and_then(|chain| chain.first())
                             .map(|c| cert_fingerprint_sha256(c.as_ref()));
                         let io = TokioIo::new(tls_stream);
-                        let _ = conn_builder.serve_connection(io, service(PeerCert(cert))).await;
+                        tokio::select! {
+                            _ = conn_builder.serve_connection(io, service(PeerCert(cert))) => {}
+                            () = connection.close.cancelled() => {}
+                        }
                     }
                 } else {
                     let io = TokioIo::new(tcp_stream);
-                    let _ = conn_builder.serve_connection(io, service(PeerCert(None))).await;
+                    tokio::select! {
+                        _ = conn_builder.serve_connection(io, service(PeerCert(None))) => {}
+                        () = connection.close.cancelled() => {}
+                    }
                 }
             });
         }
@@ -1880,6 +2019,8 @@ async fn handle_prepare_upload(
             tokens: tokens.clone(),
             in_flight_temp_paths,
             parted,
+            whole: HashMap::new(),
+            no_room: HashSet::new(),
             failed: HashSet::new(),
             last_activity: Instant::now(),
             cancelled: Arc::new(AtomicBool::new(false)),
@@ -1965,6 +2106,7 @@ async fn cleanup_failed_upload_part(
     let mut guard = shared.sessions.write().await;
     if let Some(session) = guard.get_mut(session_id) {
         session.in_flight_temp_paths.remove(file_id);
+        session.whole.remove(file_id);
     }
 }
 
@@ -1975,6 +2117,74 @@ async fn handle_upload(
     Query(query): Query<UploadQuery>,
     req: Request,
 ) -> Response {
+    // In its own task: a connection that closes takes its handler with it at once, wherever
+    // that is. An upload then never got to give its range back, and every later try for the
+    // same bytes was answered 409. The task sees the body end instead, and tidies up.
+    let (head, body) = req.into_parts();
+    let (unread_tx, unread) = oneshot::channel();
+    let body = UploadBody { body: Some(body.into_data_stream()), unread: Some(unread_tx) };
+    let req = Request::from_parts(head, Body::from_stream(body));
+    let upload = tokio::spawn(receive_upload(shared, peer_ip, cert_fp, query, req));
+    let answer = upload.await.unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    match unread.await {
+        Ok(rest) => answer_before_the_end(answer, rest),
+        Err(_) => answer,
+    }
+}
+
+/// The body of an upload. Dropped before its end, it hands what is left of it to `unread`.
+struct UploadBody {
+    body: Option<BodyDataStream>,
+    unread: Option<oneshot::Sender<BodyDataStream>>,
+}
+
+impl Stream for UploadBody {
+    type Item = Result<Bytes, axum::Error>;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let Some(body) = self.body.as_mut() else {
+            return Poll::Ready(None);
+        };
+        let next = ready!(body.poll_next_unpin(cx));
+        if !matches!(next, Some(Ok(_))) {
+            self.body = None;
+        }
+        Poll::Ready(next)
+    }
+}
+
+impl Drop for UploadBody {
+    fn drop(&mut self) {
+        if let (Some(body), Some(unread)) = (self.body.take(), self.unread.take()) {
+            let _ = unread.send(body);
+        }
+    }
+}
+
+/// How long the rest of an upload that was answered before its end is still read.
+const READ_REST_FOR: Duration = Duration::from_secs(2);
+
+/// Sends the head of `answer` at once, then reads and drops the `rest` of the upload for a
+/// while. Closing a connection on bytes nobody read resets it, and the sender may lose the
+/// answer with it: it then saw a broken connection each time it sent a range that was here
+/// already.
+fn answer_before_the_end(answer: Response, mut rest: BodyDataStream) -> Response {
+    let read_rest = async move {
+        let _ =
+            tokio::time::timeout(READ_REST_FOR, async { while let Some(Ok(_)) = rest.next().await {} }).await;
+    };
+    let nothing =
+        futures_util::stream::once(read_rest).filter_map(|()| async { None::<Result<Bytes, axum::Error>> });
+    answer.map(|_| Body::from_stream(nothing))
+}
+
+async fn receive_upload(
+    shared: Arc<SharedServerState>,
+    peer_ip: IpAddr,
+    cert_fp: Option<String>,
+    query: UploadQuery,
+    req: Request,
+) -> Response {
     let (Some(session_id), Some(file_id), Some(token)) = (query.session_id, query.file_id, query.token)
     else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -1983,7 +2193,7 @@ async fn handle_upload(
     if finished_before(&shared, &session_id, &file_id, &token, peer_ip) {
         return already_received(req).await;
     }
-    let (file_dto, cancel_flag, cancel_notify) = {
+    let (file_dto, cancel_flag, cancel_notify, hanging) = {
         let mut guard = shared.sessions.write().await;
         let Some(session) = guard.get_mut(&session_id) else {
             return session_over(&shared, &session_id);
@@ -2013,8 +2223,29 @@ async fn handle_upload(
             return StatusCode::BAD_REQUEST.into_response();
         };
         session.last_activity = Instant::now();
-        (dto, session.cancelled.clone(), session.cancel_notify.clone())
+        // Earlier requests for these bytes that still seem to run. A request that carries no
+        // such bytes only asks what became of the file, and ends nothing.
+        let start = query.offset.unwrap_or(0);
+        let length = query.length.unwrap_or(dto.size);
+        let declared = req.headers().get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok());
+        let mut hanging = Vec::new();
+        if declared.is_none_or(|v| v.trim().parse() == Ok(length)) {
+            hanging.extend(session.whole.get(&file_id).cloned());
+            // A file never arrives both ways at once: one sent whole does not end its parts.
+            if let (Some(parted), Some(_)) = (session.parted.get(&file_id), query.offset) {
+                hanging.extend(parted.arriving_in(start, start.saturating_add(length)));
+            }
+        }
+        (dto, session.cancelled.clone(), session.cancel_notify.clone(), hanging)
     };
+    if !hanging.is_empty() {
+        tracing::info!("session {}: a file is sent again, ending its hanging upload", short_id(&session_id));
+        replace_arrivals(hanging).await;
+        // It may have had everything already.
+        if finished_before(&shared, &session_id, &file_id, &token, peer_ip) {
+            return already_received(req).await;
+        }
+    }
 
     match (query.offset, query.length) {
         (None, None) => {}
@@ -2039,12 +2270,22 @@ async fn handle_upload(
             return StatusCode::PAYLOAD_TOO_LARGE.into_response();
         }
         if declared_cl != file_dto.size {
-            return StatusCode::BAD_REQUEST.into_response();
+            // A sender asking what became of a file whose connection broke.
+            let full = {
+                let sessions = shared.sessions.read().await;
+                let asked = sessions.get(&session_id).filter(|_| declared_cl == 0);
+                asked.filter(|s| s.no_room.contains(&file_id)).map(|s| s.folder.clone())
+            };
+            return match full {
+                Some(folder) => no_room_left(&shared, &session_id, &folder).await,
+                None => StatusCode::BAD_REQUEST.into_response(),
+            };
         }
     }
 
     let temp_name = temp_part_name(&file_dto.file_name);
 
+    let (arrival, _ended) = Arrival::new();
     let (folder, temp_path) = {
         let mut guard = shared.sessions.write().await;
         let Some(session) = guard.get_mut(&session_id) else {
@@ -2058,6 +2299,7 @@ async fn handle_upload(
         }
         let temp_path = session.folder.dir.join(temp_name);
         session.in_flight_temp_paths.insert(file_id.clone(), temp_path.clone());
+        session.whole.insert(file_id.clone(), arrival.clone());
         (session.folder.clone(), temp_path)
     };
 
@@ -2082,6 +2324,7 @@ async fn handle_upload(
     tokio::pin!(stall);
     let mut stall_moved = Instant::now();
     let mut last_reported_at = Instant::now();
+    let mut write_error = None;
     let failure: Option<StatusCode> = loop {
         if cancel_flag.load(Ordering::Acquire) {
             break Some(StatusCode::FORBIDDEN);
@@ -2089,6 +2332,7 @@ async fn handle_upload(
 
         let next_chunk = tokio::select! {
             _ = cancelled.as_mut() => break Some(StatusCode::FORBIDDEN),
+            () = arrival.stop.cancelled() => break Some(StatusCode::CONFLICT),
             () = &mut stall => break Some(StatusCode::REQUEST_TIMEOUT),
             item = body_stream.next() => item,
         };
@@ -2111,10 +2355,12 @@ async fn handle_upload(
         if let Some(h) = hasher.as_mut() {
             h.update(&chunk);
         }
-        if writer.write(chunk).await.is_err() {
+        if let Err(err) = writer.write(chunk).await {
+            write_error = Some(err);
             break Some(StatusCode::INTERNAL_SERVER_ERROR);
         }
         received_bytes = next_total;
+        arrival.received.store(received_bytes, Ordering::Relaxed);
 
         if active_again(received_bytes - last_activity_bytes, &mut last_activity_at) {
             last_activity_bytes = received_bytes;
@@ -2150,16 +2396,18 @@ async fn handle_upload(
     if let Some(status) = failure {
         writer.abort().await;
         cleanup_failed_upload_part(&shared, &session_id, &file_id, &folder, &temp_path).await;
-        return if status == StatusCode::FORBIDDEN {
+        return if let Some(err) = write_error {
+            not_written(&shared, &session_id, &file_id, &folder, &err).await
+        } else if status == StatusCode::FORBIDDEN {
             session_over(&shared, &session_id)
         } else {
             status.into_response()
         };
     }
 
-    if writer.finish().await.is_err() {
+    if let Err(err) = writer.finish().await {
         cleanup_failed_upload_part(&shared, &session_id, &file_id, &folder, &temp_path).await;
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        return not_written(&shared, &session_id, &file_id, &folder, &err).await;
     }
 
     if cancel_flag.load(Ordering::Acquire) {
@@ -2209,6 +2457,7 @@ async fn finalize_received_file(
                 return session_over(shared, session_id);
             };
             session.in_flight_temp_paths.remove(file_id);
+            session.whole.remove(file_id);
             session.tokens.remove(file_id);
             session.failed.insert(file_id.to_string());
             return StatusCode::GONE.into_response();
@@ -2226,6 +2475,7 @@ async fn finalize_received_file(
         let finished = guard.get_mut(session_id).is_some_and(|session| {
             session.last_activity = Instant::now();
             session.in_flight_temp_paths.remove(file_id);
+            session.whole.remove(file_id);
             if let Some(token) = session.tokens.remove(file_id) {
                 note_finished(shared, session_id, file_id, token, session.peer_ip);
             }
@@ -2271,6 +2521,7 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         }
     }
 
+    let (arrival, _ended) = Arrival::new();
     let (file, progress, folder, temp_path, written) = {
         let mut guard = shared.sessions.write().await;
         let Some(session) = guard.get_mut(&session_id) else {
@@ -2294,8 +2545,14 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
                 Ok(file)
             })
             .await;
-            let Ok(Ok(file)) = created else {
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            let file = match created {
+                Ok(Ok(file)) => file,
+                Ok(Err(err)) => {
+                    let folder = session.folder.clone();
+                    drop(guard);
+                    return not_written(shared, &session_id, &file_id, &folder, &err).await;
+                }
+                Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
             };
             session.in_flight_temp_paths.insert(file_id.clone(), temp_path.clone());
             session.parted.insert(
@@ -2318,11 +2575,16 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         if parted.has(offset, end) {
             return StatusCode::OK.into_response();
         }
-        if parted.overlaps(offset, end) {
+        if parted.overlaps_done(offset, end) || !parted.arriving_in(offset, end).is_empty() {
             return StatusCode::CONFLICT.into_response();
         }
         let written = Arc::new(AtomicU64::new(0));
-        parted.in_flight.push(InFlightPart { start: offset, end, written: written.clone() });
+        parted.in_flight.push(InFlightPart {
+            start: offset,
+            end,
+            written: written.clone(),
+            arrival: arrival.clone(),
+        });
         session.last_activity = Instant::now();
         (
             parted.file.clone(),
@@ -2348,12 +2610,14 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
     tokio::pin!(stall);
     let mut stall_moved = Instant::now();
     let mut last_reported_at = Instant::now();
+    let mut write_error = None;
     let failure: Option<StatusCode> = loop {
         if cancel_flag.load(Ordering::Acquire) {
             break Some(StatusCode::FORBIDDEN);
         }
         let next_chunk = tokio::select! {
             _ = cancelled.as_mut() => break Some(StatusCode::FORBIDDEN),
+            () = arrival.stop.cancelled() => break Some(StatusCode::CONFLICT),
             () = &mut stall => break Some(StatusCode::REQUEST_TIMEOUT),
             item = body_stream.next() => item,
         };
@@ -2371,7 +2635,8 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         if received.saturating_add(n) > length {
             break Some(StatusCode::PAYLOAD_TOO_LARGE);
         }
-        if writer.write(chunk).await.is_err() {
+        if let Err(err) = writer.write(chunk).await {
+            write_error = Some(err);
             break Some(StatusCode::INTERNAL_SERVER_ERROR);
         }
         received += n;
@@ -2404,7 +2669,10 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
             writer.abort().await;
             Some(status)
         }
-        None => writer.finish().await.err().map(|_| StatusCode::INTERNAL_SERVER_ERROR),
+        None => writer.finish().await.err().map(|err| {
+            write_error = Some(err);
+            StatusCode::INTERNAL_SERVER_ERROR
+        }),
     };
 
     // Record the outcome. A failed part only frees its range so the sender can send it again;
@@ -2424,6 +2692,10 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
             let on_disk = written.load(Ordering::Acquire).min(length);
             if on_disk > 0 {
                 parted.cut.push((offset, offset + on_disk));
+            }
+            if let Some(err) = write_error {
+                drop(guard);
+                return not_written(shared, &session_id, &file_id, &folder, &err).await;
             }
             return status.into_response();
         }
@@ -2821,11 +3093,60 @@ mod admission_tests {
             tokens: HashMap::new(),
             in_flight_temp_paths: HashMap::new(),
             parted: HashMap::new(),
+            whole: HashMap::new(),
+            no_room: HashSet::new(),
             failed: HashSet::new(),
             last_activity,
             cancelled: Arc::new(AtomicBool::new(false)),
             cancel_notify: Arc::new(Notify::new()),
         }
+    }
+
+    #[test]
+    fn a_full_address_closes_its_idle_connection_for_a_new_one() {
+        let limiter = Arc::new(ConnLimiter::default());
+        let me = IpAddr::from(ME);
+        let mut open: Vec<ConnPermit> =
+            (0..MAX_CONNECTIONS_PER_IP).map(|_| limiter.try_acquire(me).unwrap()).collect();
+        assert!(limiter.try_acquire(me).is_none(), "every connection is at work");
+        assert!(limiter.try_acquire(IpAddr::from([10, 0, 0, 2])).is_some(), "another device has its own");
+
+        open[3].connection.set_idle(true);
+        std::thread::sleep(Duration::from_millis(5));
+        open[7].connection.set_idle(true);
+        open.push(limiter.try_acquire(me).unwrap());
+        assert!(open[3].connection.close.is_cancelled());
+        assert_eq!(limiter.open().0, MAX_CONNECTIONS_PER_IP);
+
+        // The closed one gives back nothing it no longer holds.
+        drop(open.remove(3));
+        assert_eq!(limiter.open().0, MAX_CONNECTIONS_PER_IP);
+        drop(open);
+        assert_eq!(limiter.open(), (0, vec![]));
+    }
+
+    #[test]
+    fn what_arrived_of_a_file_is_not_expected_any_more() {
+        let mut s = session("a", ME, Instant::now());
+        for (id, size) in [("film", 1000), ("photo", 50)] {
+            let dto = FileDto {
+                id: id.into(),
+                file_name: id.into(),
+                size,
+                file_type: "application/octet-stream".into(),
+                sha256: None,
+                preview: None,
+                modified: None,
+                metadata: None,
+            };
+            s.files.insert(id.into(), dto);
+            s.tokens.insert(id.into(), "t".into());
+        }
+        assert_eq!(s.outstanding(), 1050);
+        let (arrival, _running) = Arrival::new();
+        arrival.received.store(900, Ordering::Relaxed);
+        s.whole.insert("film".into(), arrival);
+        assert_eq!((s.received(), s.outstanding()), (900, 150));
     }
 
     fn map(sessions: Vec<ActiveUploadSession>) -> HashMap<String, ActiveUploadSession> {
