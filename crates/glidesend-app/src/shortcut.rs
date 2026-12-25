@@ -79,16 +79,16 @@ pub fn SendShortcut(app_state: Signal<AppState>, peer: String) -> Element {
 /// GlideSend is in front).
 pub async fn send_copied(mut app_state: Signal<AppState>, peer: String) {
     let copied = tokio::task::spawn_blocking(read_copied).await.unwrap_or(Copied::Nothing);
-    let (lang, alias, dir) = {
+    let (lang, alias, dir, unsent) = {
         let st = app_state.peek();
-        (st.lang, st.alias_of(&peer), st.config_dir.clone())
+        (st.lang, st.alias_of(&peer), st.config_dir.clone(), st.unsent_places())
     };
     let files = match copied {
         Copied::Files(paths) => crate::platform::queue_dropped(paths).await,
         Copied::Picture(bytes, mime) => {
             let dir = crate::paste::folder(&dir);
             let name = crate::paste::name_for("", &mime, crate::state::unix_now());
-            tokio::task::spawn_blocking(move || crate::paste::keep(&dir, &name, &mime, &bytes))
+            tokio::task::spawn_blocking(move || crate::paste::keep(&dir, &name, &mime, &bytes, &unsent))
                 .await
                 .ok()
                 .flatten()

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::path::PathBuf;
@@ -501,6 +502,11 @@ pub enum ClipJob {
 pub const PROOF_EVERY: Duration = Duration::from_secs(15);
 /// Claims waiting to be checked at most: a flood of them asks no more.
 pub const MAX_PROOFS_WAITING: usize = 16;
+/// Devices listed at once on their own word at most. Anyone on the network can announce any
+/// number of made-up ones, and each is asked again and again whether it is still there.
+pub const MAX_CLAIMED_PEERS: usize = 256;
+/// Seconds after a network scan before coming back to the app starts another.
+pub const RETURN_SCAN_AFTER: u64 = 60;
 
 /// What a long text sent as a file is called (as GlideSend sends a message too long to ride in
 /// its request).
@@ -929,6 +935,9 @@ pub struct AppState {
     pub scanning: bool,
     /// Another scan was asked for while one ran (the network changed meanwhile): it runs next.
     pub rescan_wanted: bool,
+    /// When the last network scan started (Unix time, which goes on while a phone sleeps), 0
+    /// before the first.
+    pub scanned_at: u64,
     /// Fast Mode, the phone's own Wi-Fi network (Android).
     pub fast_mode: FastMode,
     /// Joining another phone's Fast Mode network (its code was scanned here).
@@ -1042,6 +1051,7 @@ impl AppState {
             status_chat: None,
             scanning: false,
             rescan_wanted: false,
+            scanned_at: 0,
             fast_mode: FastMode::Off,
             fast_join: FastJoin::Off,
             receiving: false,
@@ -1255,18 +1265,27 @@ impl AppState {
         }
     }
 
+    /// Where the files are that wait above a message field, or in a send that has not gone
+    /// through (it may be tried again): GlideSend's own copies of these are not cleared away.
+    pub fn unsent_places(&self) -> HashSet<PathBuf> {
+        let waiting = self.drafts.values().flatten().filter_map(|f| f.origin.as_deref());
+        let sends = self
+            .transfers
+            .iter()
+            .filter(|t| t.direction == TransferDirection::Sending && t.status != TransferStatus::Done)
+            .flat_map(|t| t.files.iter().filter_map(|f| f.origin.as_deref()));
+        waiting.chain(sends).map(PathBuf::from).collect()
+    }
+
     /// The files of the chat with `peer` that arrived or went out whole, the newest first, each
     /// with the message it came in and when: what the chat's Files page shows. Texts are left out.
-    pub fn chat_files(&self, peer: &str) -> Vec<(u64, u64, TransferFile)> {
+    pub fn chat_files(&self, peer: &str) -> Vec<(u64, u64, &TransferFile)> {
         self.transfers
             .iter()
             .rev()
             .filter(|t| t.peer == peer && !t.status.is_active())
             .flat_map(|t| {
-                t.files
-                    .iter()
-                    .filter(|f| f.text.is_none() && f.finished)
-                    .map(move |f| (t.id, t.created, f.clone()))
+                t.files.iter().filter(|f| f.text.is_none() && f.finished).map(move |f| (t.id, t.created, f))
             })
             .collect()
     }
@@ -1376,6 +1395,9 @@ impl AppState {
         let key = &peer.fingerprint;
         let stored =
             self.peers.get(key).or_else(|| self.contacts.get(key)).or_else(|| self.favorites.get(key));
+        if stored.is_none() && self.peers.len() >= MAX_CLAIMED_PEERS {
+            return false;
+        }
         if stored.is_none_or(|stored| *stored == peer || stored.protocol != ProtocolType::Https) {
             self.found(peer);
             return true;
@@ -1388,6 +1410,12 @@ impl AppState {
             crate::platform::PROVE_WAKE.notify_one();
         }
         false
+    }
+
+    /// Whether coming back to the app at `now` scans the network: not before the app's first scan
+    /// (it runs as discovery starts), nor right after one. A clock set back counts as long ago.
+    pub fn return_scan_due(&self, now: u64) -> bool {
+        self.scanned_at != 0 && now.checked_sub(self.scanned_at).is_none_or(|ago| ago >= RETURN_SCAN_AFTER)
     }
 
     /// Only an HTTPS probe pinned to the advertised fingerprint establishes presence.
@@ -1949,18 +1977,27 @@ impl AppState {
     /// once it is over. A request nobody answered yet is left out.
     pub fn history_json(&self) -> String {
         let now = Instant::now();
-        let kept: Vec<&Transfer> = self
+        // The newest of each chat: a busy one (clipboard sync) does not push out the others.
+        let mut in_chat: HashMap<&str, usize> = HashMap::new();
+        let mut keep: Vec<&Transfer> = self
             .transfers
             .iter()
+            .rev()
             .filter(|t| t.direction == TransferDirection::Sending || t.status != TransferStatus::Asking)
+            .filter(|t| {
+                let count = in_chat.entry(t.peer.as_str()).or_default();
+                *count += 1;
+                *count <= HISTORY_LIMIT
+            })
+            .take(HISTORY_MOST)
             .collect();
-        let keep = &kept[kept.len().saturating_sub(HISTORY_LIMIT)..];
+        keep.reverse();
         let transfers: Vec<StoredTransfer> = keep
             .iter()
             .map(|t| StoredTransfer {
                 direction: t.direction,
                 peer: t.peer.clone(),
-                files: t.files.clone(),
+                files: Cow::Borrowed(&t.files),
                 status: if t.status.is_active() { TransferStatus::Failed } else { t.status },
                 error: t.error.clone(),
                 created: t.created,
@@ -2003,9 +2040,9 @@ impl AppState {
             .unwrap_or_default()
     }
 
-    /// Restores what `history_json` saved. Unreadable history is ignored.
+    /// Restores what `history_json` saved. Entries this version cannot read are left out.
     pub fn load_history(&mut self, json: &str) {
-        let Ok(history) = serde_json::from_str::<StoredHistory>(json) else {
+        let Some(history) = StoredHistory::read(json) else {
             return;
         };
         for c in history.contacts {
@@ -2016,7 +2053,7 @@ impl AppState {
         self.presence_events.extend(history.presence);
         self.my_presence.extend(history.me);
         for s in history.transfers {
-            let id = self.add_transfer(s.direction, s.peer, s.files, s.status);
+            let id = self.add_transfer(s.direction, s.peer, s.files.into_owned(), s.status);
             if let Some(t) = self.transfer_mut(id) {
                 t.created = s.created;
                 t.error = s.error.map(|e| reworded(&e));
@@ -2250,14 +2287,17 @@ fn reworded(error: &str) -> String {
     OLD.iter().find(|(old, _)| *old == error).map_or_else(|| error.to_string(), |(_, new)| (*new).to_string())
 }
 
-/// How many finished transfers the history keeps.
+/// How many finished transfers the history keeps of each chat.
 pub const HISTORY_LIMIT: usize = 500;
 
+/// How many it keeps of all chats together.
+const HISTORY_MOST: usize = 2000;
+
 #[derive(Serialize, Deserialize)]
-struct StoredHistory {
+struct StoredHistory<'a> {
     version: u32,
     contacts: Vec<PeerDevice>,
-    transfers: Vec<StoredTransfer>,
+    transfers: Vec<StoredTransfer<'a>>,
     /// Connected and Disconnected lines (added in 0.5.3; older histories have none).
     #[serde(default)]
     links: Vec<LinkEvent>,
@@ -2272,11 +2312,45 @@ struct StoredHistory {
     proven: Vec<String>,
 }
 
+impl StoredHistory<'static> {
+    /// Reads a saved history. When something in it is new to this version (written by a newer
+    /// one, say), only the entries it is in are left out, not every chat.
+    fn read(json: &str) -> Option<Self> {
+        fn each<T: serde::de::DeserializeOwned>(history: &serde_json::Value, list: &str) -> Vec<T> {
+            let Some(entries) = history.get(list).and_then(|l| l.as_array()) else {
+                return Vec::new();
+            };
+            let read: Vec<T> = entries.iter().filter_map(|e| T::deserialize(e).ok()).collect();
+            if read.len() < entries.len() {
+                tracing::warn!(
+                    "history: {} of {} {list} not read",
+                    entries.len() - read.len(),
+                    entries.len()
+                );
+            }
+            read
+        }
+        if let Ok(history) = serde_json::from_str(json) {
+            return Some(history);
+        }
+        let history: serde_json::Value = serde_json::from_str(json).ok()?;
+        Some(Self {
+            version: 1,
+            contacts: each(&history, "contacts"),
+            transfers: each(&history, "transfers"),
+            links: each(&history, "links"),
+            presence: each(&history, "presence"),
+            me: each(&history, "me"),
+            proven: each(&history, "proven"),
+        })
+    }
+}
+
 #[derive(Serialize, Deserialize)]
-struct StoredTransfer {
+struct StoredTransfer<'a> {
     direction: TransferDirection,
     peer: String,
-    files: Vec<TransferFile>,
+    files: Cow<'a, [TransferFile]>,
     status: TransferStatus,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     error: Option<String>,
@@ -2692,6 +2766,32 @@ mod tests {
         assert!(st.to_prove.len() <= MAX_PROOFS_WAITING);
     }
 
+    #[test]
+    fn a_flood_of_made_up_devices_is_cut_off_and_known_ones_still_come() {
+        use super::MAX_CLAIMED_PEERS;
+        let mut st = fresh_state();
+        let friend = device("Friend", "friend", 9);
+        st.remember(friend.clone());
+        for n in 0..MAX_CLAIMED_PEERS + 50 {
+            st.claim(device("Fake", &format!("fake{n}"), 66));
+        }
+        assert_eq!(st.peers.len(), MAX_CLAIMED_PEERS);
+        assert!(st.claim(friend), "a device known from before is listed");
+        st.probed(device("Scanned", "scanned", 12));
+        assert!(st.peers.contains_key("scanned"), "so is one that proved itself");
+    }
+
+    #[test]
+    fn coming_back_scans_only_a_while_after_the_last_scan() {
+        use super::RETURN_SCAN_AFTER;
+        let mut st = fresh_state();
+        assert!(!st.return_scan_due(5_000), "discovery's first scan has not run yet");
+        st.scanned_at = 5_000;
+        assert!(!st.return_scan_due(5_000 + RETURN_SCAN_AFTER - 1));
+        assert!(st.return_scan_due(5_000 + RETURN_SCAN_AFTER));
+        assert!(st.return_scan_due(4_000), "the clock was set back");
+    }
+
     fn fresh_state() -> AppState {
         let me = RegisterDto {
             alias: "me".into(),
@@ -2788,8 +2888,48 @@ mod tests {
         add("aa", vec![file("e.png", None, false)], TransferStatus::Running);
 
         let found: Vec<(u64, String)> =
-            st.chat_files("aa").into_iter().map(|(id, _, f)| (id, f.name)).collect();
+            st.chat_files("aa").into_iter().map(|(id, _, f)| (id, f.name.clone())).collect();
         assert_eq!(found, [(cut, "c.mp4".into()), (old, "a.jpg".into()), (old, "b.pdf".into())]);
+    }
+
+    /// Hundreds of synced texts with one device leave the other chats as they were.
+    #[test]
+    fn a_busy_chat_does_not_push_the_others_out_of_the_history() {
+        use super::{TransferDirection, TransferFile, TransferStatus, HISTORY_LIMIT};
+        let mut st = fresh_state();
+        let text = |words: String| TransferFile {
+            origin: None,
+            id: words.clone(),
+            name: "message.txt".into(),
+            size: 1,
+            transferred: 1,
+            finished: true,
+            saved_path: None,
+            text: Some(words),
+        };
+        let mut add = |peer: &str, words: String| {
+            let files = vec![text(words)];
+            st.add_transfer(TransferDirection::Sending, peer.into(), files, TransferStatus::Done);
+        };
+        add("quiet", "keep me".into());
+        for n in 0..HISTORY_LIMIT + 20 {
+            add("busy", n.to_string());
+        }
+        let json = st.history_json();
+        let mut again = fresh_state();
+        again.load_history(&json);
+        let of = |peer: &str| again.transfers.iter().filter(|t| t.peer == peer).count();
+        assert_eq!((of("quiet"), of("busy")), (1, HISTORY_LIMIT));
+        assert_eq!(again.transfers[0].message_text(), Some("keep me"));
+        assert_eq!(again.transfers[1].message_text(), Some("20"), "the oldest go");
+        assert_eq!(again.transfers.last().unwrap().message_text(), Some("519"));
+
+        // A message of a kind this version does not know leaves only itself out.
+        let newer = json.replacen("\"status\":\"done\"", "\"status\":\"paused\"", 1);
+        assert_ne!(newer, json);
+        let mut older = fresh_state();
+        older.load_history(&newer);
+        assert_eq!(older.transfers.len(), HISTORY_LIMIT);
     }
 
     /// Pasted and picked files wait per chat, in order, each once, until taken out or sent.

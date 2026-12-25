@@ -21,7 +21,7 @@ With Receive off and no transfer running, nothing runs once you leave the app.
   stay held for up to 30 minutes after a transfer ended.
 - **Multicast lock.** Android drops multicast packets unless an app asks for them. GlideSend
   needs them to hear other devices announce themselves, so it holds the multicast lock only
-  while the app is on screen.
+  while the app is on screen, with Receive on or off.
 - **No endless animations.** Nothing on screen animates without end. Transfer progress is
   redrawn at most four times a second.
 
@@ -35,6 +35,10 @@ With Receive off and no transfer running, nothing runs once you leave the app.
 | Note on disk that this device is still up | every 30 s | every 120 s |
 | Update the transfer notification | every 1 s during a transfer | every 10 s, and at once when a transfer starts |
 | Show transfer progress on the Dock icon (Mac only) | every 0.5 s during a transfer | every 0.5 s during a transfer |
+
+The network is scanned when the app starts, when Receive is turned on, when the device joins
+another network, when you tap refresh, and on Android when you come back to the app a minute or
+more after the last scan. Each scan runs once and ends after a few seconds.
 
 Each question to a quiet device wakes the Wi-Fi radio. That is why the app asks much less often
 while it is off screen. The "joined" and "left" lines in chats still appear, at most a couple of

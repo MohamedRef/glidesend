@@ -21,9 +21,8 @@ pub enum DiscoveryEvent {
 
 pub struct DiscoveryService {
     socket: Arc<UdpSocket>,
-    /// Sends announcements: `socket` itself, or a socket of its own when `socket` is bound to the
-    /// group address (see [`DiscoveryService::bind`]).
-    sender: Arc<UdpSocket>,
+    /// Send announcements: one socket for each local network (see [`sender_sockets`]).
+    senders: Arc<[UdpSocket]>,
     multicast_target: SocketAddr,
     self_info: RegisterDto,
     /// The device's alias as it changes, when followed (see [`DiscoveryService::follow_alias`]).
@@ -31,6 +30,8 @@ pub struct DiscoveryService {
     /// Whether this device announces itself and answers others' announcements (see
     /// [`DiscoveryService::announcing`]).
     announcing: bool,
+    /// Whether [`DiscoveryService::run_loop`] also scans the network as it starts.
+    scanning: bool,
 }
 
 impl DiscoveryService {
@@ -41,33 +42,29 @@ impl DiscoveryService {
     /// Another app on this computer may hold the port without letting others share it: LocalSend
     /// on macOS binds it without `SO_REUSEPORT`, and BSD then refuses a second bind to the
     /// wildcard address. Binding the group address itself is still allowed there and receives
-    /// the same announcements, so that is the fallback. A socket bound to a multicast address
-    /// cannot be the source of a datagram, so announcements then go out from a socket of their
-    /// own.
+    /// the same announcements, so that is the fallback. Announcements always go out from
+    /// sockets of their own, one for each local network.
     pub fn bind(
         multicast_addr: Ipv4Addr,
         multicast_port: u16,
         self_info: RegisterDto,
     ) -> Result<Self, GlideSendError> {
         let mut socket = shared_udp_socket()?;
-        let mut on_group_address = false;
         if let Err(err) = socket.bind(&SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, multicast_port).into()) {
             if err.kind() != std::io::ErrorKind::AddrInUse {
                 return Err(err.into());
             }
             socket = shared_udp_socket()?;
             socket.bind(&SocketAddrV4::new(multicast_addr, multicast_port).into())?;
-            on_group_address = true;
         }
 
         let mut joined_any = false;
-        if let Ok(ifaces) = if_addrs::get_if_addrs() {
-            for iface in ifaces {
-                if !iface.is_loopback() {
-                    if let IpAddr::V4(v4) = iface.ip() {
-                        if socket.join_multicast_v4(&multicast_addr, &v4).is_ok() {
-                            joined_any = true;
-                        }
+        let ifaces = if_addrs::get_if_addrs().unwrap_or_default();
+        for iface in &ifaces {
+            if !iface.is_loopback() {
+                if let IpAddr::V4(v4) = iface.ip() {
+                    if socket.join_multicast_v4(&multicast_addr, &v4).is_ok() {
+                        joined_any = true;
                     }
                 }
             }
@@ -78,24 +75,23 @@ impl DiscoveryService {
 
         let std_sock: std::net::UdpSocket = socket.into();
         let udp = Arc::new(UdpSocket::from_std(std_sock)?);
-        let sender = if on_group_address {
-            let own = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
-            own.set_nonblocking(true)?;
-            own.set_multicast_loop_v4(false)?;
-            own.bind(&SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0).into())?;
-            Arc::new(UdpSocket::from_std(own.into())?)
-        } else {
-            udp.clone()
-        };
 
         Ok(Self {
             socket: udp,
-            sender,
+            senders: sender_sockets(&announce_addresses(&ifaces))?.into(),
             multicast_target: SocketAddr::V4(SocketAddrV4::new(multicast_addr, multicast_port)),
             self_info,
             alias: None,
             announcing: true,
+            scanning: true,
         })
+    }
+
+    /// Leaves out the network scan [`DiscoveryService::run_loop`] starts with, for a caller that
+    /// scans by itself.
+    pub fn without_scan(mut self) -> Self {
+        self.scanning = false;
+        self
     }
 
     /// Whether to announce this device and answer others (the default). A device that is not
@@ -128,29 +124,42 @@ impl DiscoveryService {
     pub async fn send_announcement(&self, announce: bool) -> Result<(), GlideSendError> {
         let dto = MulticastAnnouncementDto::from_register(&self.info(), announce);
         let payload = serde_json::to_vec(&dto)?;
-        let sent = self.sender.send_to(&payload, self.multicast_target).await;
+        let sent = send_on_all(&self.senders, &payload, self.multicast_target).await;
         tracing::debug!(announce, ok = sent.is_ok(), "announcement sent to {}", self.multicast_target);
         sent?;
         Ok(())
     }
 
     pub async fn run_loop(self, event_tx: mpsc::UnboundedSender<DiscoveryEvent>, client: GlideSendClient) {
-        // Send `announce: true` once at startup so existing LAN peers register back.
-        if self.announcing {
-            let _ = self.send_announcement(true).await;
-        }
+        // `announce: true` as this starts, so that the devices already there answer. More than
+        // once, because Wi-Fi does not send a lost multicast packet again: LocalSend repeats its
+        // own too, and a GlideSend device answers only the first it hears (see `answer_due`).
+        let started = tokio::time::Instant::now();
+        let mut first_announcements = ANNOUNCE_AT_START.iter().map(|after| started + *after);
+        let mut next_first = if self.announcing { first_announcements.next() } else { None };
 
         // Also scan the local /24 once, for networks that drop multicast (hotspots, guest Wi-Fi).
-        {
+        // The scan ends with this loop: one started again on another network scans that one.
+        let mut scan = tokio::task::JoinSet::new();
+        if self.scanning {
             let scan_client = client.clone();
+            let register_client = client.clone();
             let scan_tx = event_tx.clone();
             let port = self.self_info.port;
             let own_fp = self.self_info.fingerprint.clone();
-            tokio::spawn(async move {
+            // Told about this device too: where multicast is dropped they would not list it.
+            let me = self.announcing.then(|| self.info());
+            scan.spawn(async move {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 let mut found = std::pin::pin!(scan_local_subnets(scan_client, port, own_fp));
                 while let Some(peer) = found.next().await {
                     tracing::debug!("network scan found {:?} at {}", peer.alias, peer.ip);
+                    if let Some(me) = me.clone() {
+                        let (client, peer) = (register_client.clone(), peer.clone());
+                        tokio::spawn(async move {
+                            client.register_with(&peer, &me, Duration::from_secs(2)).await;
+                        });
+                    }
                     if scan_tx.send(DiscoveryEvent::PeerDiscovered(peer)).is_err() {
                         break;
                     }
@@ -162,7 +171,7 @@ impl DiscoveryService {
         // Periodic passive presence (`announce: false`) avoids triggering `/register` storms.
         let mut announce_tick = tokio::time::interval(Duration::from_secs(30));
         announce_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        // Consume the immediate t=0 tick since we just sent `announce: true` above.
+        // Consume the immediate t=0 tick: `announce: true` goes out now.
         announce_tick.tick().await;
         let mut renames = self.alias.clone();
         // Who was answered and when, and how many answers are on their way (see `answer_due`).
@@ -172,6 +181,15 @@ impl DiscoveryService {
 
         loop {
             tokio::select! {
+                () = async {
+                    match next_first {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending().await,
+                    }
+                } => {
+                    next_first = first_announcements.next();
+                    let _ = self.send_announcement(true).await;
+                }
                 _ = announce_tick.tick(), if self.announcing => {
                     let _ = self.send_announcement(false).await;
                 }
@@ -189,6 +207,8 @@ impl DiscoveryService {
                 }
                 recv_res = self.socket.recv_from(&mut buf) => {
                     let Ok((len, src_addr)) = recv_res else {
+                        // An error that stays (the network gone) must not spin this loop.
+                        tokio::time::sleep(RECEIVE_ERROR_PAUSE).await;
                         continue;
                     };
                     let Ok(pkt) = serde_json::from_slice::<MulticastAnnouncementDto>(&buf[..len]) else {
@@ -210,7 +230,7 @@ impl DiscoveryService {
                     if should_reply {
                         let self_reg = self.info();
                         let ss_client = client.clone();
-                        let udp_sock = self.sender.clone();
+                        let senders = self.senders.clone();
                         let target = self.multicast_target;
 
                         // Spawn `/register` reply off the receive loop so slow/unreachable peers
@@ -225,7 +245,7 @@ impl DiscoveryService {
                                 let fallback =
                                     MulticastAnnouncementDto::from_register(&self_reg, false);
                                 if let Ok(fallback_bytes) = serde_json::to_vec(&fallback) {
-                                    let _ = udp_sock.send_to(&fallback_bytes, target).await;
+                                    let _ = send_on_all(&senders, &fallback_bytes, target).await;
                                 }
                             }
                         });
@@ -233,6 +253,71 @@ impl DiscoveryService {
                 }
             }
         }
+    }
+}
+
+/// When the announcements that ask for an answer go out, counted from the start of discovery.
+const ANNOUNCE_AT_START: [Duration; 3] =
+    [Duration::ZERO, Duration::from_millis(500), Duration::from_millis(2000)];
+/// How long to wait after the multicast socket reports an error before it is read again.
+const RECEIVE_ERROR_PAUSE: Duration = Duration::from_millis(250);
+
+/// This device's address on each local network an announcement goes out to. Not mobile data, nor
+/// an address with no neighbours (`/32`, most VPN tunnels); two addresses on one network (cable
+/// and Wi-Fi on the same router) count once, so that others do not see this device move between
+/// them.
+fn announce_addresses(ifaces: &[if_addrs::Interface]) -> Vec<Ipv4Addr> {
+    let mut networks: HashSet<(u32, u32)> = HashSet::new();
+    let mut out = Vec::new();
+    for iface in ifaces {
+        if iface.is_loopback() || is_mobile_data_interface(&iface.name) {
+            continue;
+        }
+        let if_addrs::IfAddr::V4(v4) = &iface.addr else { continue };
+        let mask = u32::from(v4.netmask);
+        if mask != u32::MAX && networks.insert((u32::from(v4.ip) & mask, mask)) {
+            out.push(v4.ip);
+        }
+    }
+    out
+}
+
+/// One socket for each address, that sends multicast out on that address's network. A socket
+/// left to the system sends on one network only, the one it prefers: on a computer with a virtual
+/// machine's network or a VPN, or a phone whose Wi-Fi has no internet, that may not be the one the
+/// other devices are on. With no address, or none that can be used, the system picks.
+fn sender_sockets(addresses: &[Ipv4Addr]) -> std::io::Result<Vec<UdpSocket>> {
+    let open = |address: Ipv4Addr| -> std::io::Result<UdpSocket> {
+        let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+        socket.set_nonblocking(true)?;
+        socket.set_multicast_loop_v4(false)?;
+        if !address.is_unspecified() {
+            socket.set_multicast_if_v4(&address)?;
+        }
+        socket.bind(&SocketAddrV4::new(address, 0).into())?;
+        UdpSocket::from_std(socket.into())
+    };
+    let sockets: Vec<UdpSocket> = addresses.iter().filter_map(|address| open(*address).ok()).collect();
+    if sockets.is_empty() {
+        return Ok(vec![open(Ipv4Addr::UNSPECIFIED)?]);
+    }
+    Ok(sockets)
+}
+
+/// Sends `payload` from every socket. Fails only when none could send it: one network that is
+/// down does not keep the others from hearing it.
+async fn send_on_all(senders: &[UdpSocket], payload: &[u8], target: SocketAddr) -> std::io::Result<()> {
+    let mut sent = false;
+    let mut failed = None;
+    for sender in senders {
+        match sender.send_to(payload, target).await {
+            Ok(_) => sent = true,
+            Err(err) => failed = Some(err),
+        }
+    }
+    match failed {
+        Some(err) if !sent => Err(err),
+        _ => Ok(()),
     }
 }
 
@@ -440,7 +525,10 @@ mod tests {
         let service = DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, port, self_info());
         let service = service.expect("discovery starts next to the holder");
         assert_eq!(service.socket.local_addr().unwrap(), SocketAddr::from((DEFAULT_MULTICAST_ADDR, port)));
-        assert_ne!(service.sender.local_addr().unwrap().port(), port, "announcements use their own socket");
+        assert!(
+            service.senders.iter().all(|s| s.local_addr().unwrap().port() != port),
+            "announcements use their own sockets"
+        );
     }
 
     /// A device renamed while receiving was still announced by its old name, so the others kept
@@ -485,6 +573,91 @@ mod interface_tests {
         for name in ["wlan0", "wlan1", "p2p-wlan0-0", "swlan0", "ap0", "eth0", "en0", "bridge100", "rndis0"] {
             assert!(!is_mobile_data_interface(name), "{name}");
         }
+    }
+}
+
+#[cfg(test)]
+mod announce_tests {
+    use super::*;
+    use crate::model::ProtocolType;
+    use crate::TransferTuningConfig;
+
+    fn on(name: &str, ip: [u8; 4], netmask: [u8; 4]) -> if_addrs::Interface {
+        if_addrs::Interface {
+            name: name.into(),
+            addr: if_addrs::IfAddr::V4(if_addrs::Ifv4Addr {
+                ip: ip.into(),
+                netmask: netmask.into(),
+                prefixlen: u32::from(Ipv4Addr::from(netmask)).leading_ones() as u8,
+                broadcast: None,
+            }),
+            index: None,
+            #[cfg(windows)]
+            adapter_name: String::new(),
+        }
+    }
+
+    #[test]
+    fn every_local_network_is_announced_to_once() {
+        let found = announce_addresses(&[
+            on("lo", [127, 0, 0, 1], [255, 0, 0, 0]),
+            on("rmnet_data1", [10, 20, 30, 40], [255, 255, 255, 252]),
+            on("vboxnet0", [192, 168, 56, 1], [255, 255, 255, 0]),
+            on("eth0", [192, 168, 1, 20], [255, 255, 255, 0]),
+            on("wlan0", [192, 168, 1, 21], [255, 255, 255, 0]),
+            on("tun0", [10, 8, 0, 2], [255, 255, 255, 255]),
+            on("p2p-wlan0-0", [192, 168, 49, 1], [255, 255, 255, 0]),
+        ]);
+        let expected: [Ipv4Addr; 3] =
+            [[192, 168, 56, 1].into(), [192, 168, 1, 20].into(), [192, 168, 49, 1].into()];
+        assert_eq!(found, expected);
+    }
+
+    #[tokio::test]
+    async fn an_address_that_is_gone_leaves_the_system_to_pick() {
+        // 192.0.2.0/24 is for documentation: no computer has it.
+        let sockets = sender_sockets(&[Ipv4Addr::new(192, 0, 2, 1)]).unwrap();
+        assert_eq!(sockets.len(), 1);
+        assert!(sockets[0].local_addr().unwrap().ip().is_unspecified());
+    }
+
+    /// One announcement could be lost on Wi-Fi, and nobody then answered. The announcements go to
+    /// an ordinary socket here, so that the test needs no multicast.
+    #[tokio::test]
+    async fn the_first_announcement_is_repeated() {
+        let ear = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let me = RegisterDto {
+            alias: "Announcer".into(),
+            version: crate::model::PROTOCOL_VERSION.into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "announcer".into(),
+            port: DEFAULT_PORT,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let service = DiscoveryService {
+            socket: Arc::new(UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap()),
+            senders: sender_sockets(&[Ipv4Addr::LOCALHOST]).unwrap().into(),
+            multicast_target: ear.local_addr().unwrap(),
+            self_info: me,
+            alias: None,
+            announcing: true,
+            scanning: false,
+        };
+        let client = GlideSendClient::with_http(TransferTuningConfig::default(), None).unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let running = tokio::spawn(service.run_loop(tx, client));
+        let mut buf = [0u8; 2048];
+        for n in 1..=ANNOUNCE_AT_START.len() {
+            let (len, _) = tokio::time::timeout(Duration::from_secs(5), ear.recv_from(&mut buf))
+                .await
+                .unwrap_or_else(|_| panic!("announcement {n} did not come"))
+                .unwrap();
+            let heard: MulticastAnnouncementDto = serde_json::from_slice(&buf[..len]).unwrap();
+            assert!(heard.wants_answer());
+        }
+        running.abort();
     }
 }
 

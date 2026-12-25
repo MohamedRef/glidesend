@@ -20,11 +20,10 @@ import kotlin.concurrent.thread
  * WebView does not tell keyboards it takes pictures, so they grey them out; GlideSend's
  * WebView (`RustWebView`, patched by scripts/patch_android_project.py) asks [wrap] for its
  * input connection instead, which says it takes images and hands each one it is given to Rust:
- * a copy is kept in files/pasted, and the picture goes to the chat on screen.
+ * a copy is kept in files/pasted, and the picture goes to the chat on screen. Rust lets the
+ * oldest copies go (paste.rs).
  */
 object ImagePaste {
-    private const val KEPT = 40
-
     /** Adds picture types to what the field takes, and catches the pictures it is given. */
     @JvmStatic
     fun wrap(context: Context, outAttrs: EditorInfo, base: InputConnection?): InputConnection? {
@@ -87,8 +86,6 @@ object ImagePaste {
         context.contentResolver.openInputStream(uri)?.use { input ->
             file.outputStream().use { input.copyTo(it) }
         } ?: return null
-        dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() }?.drop(KEPT)
-            ?.forEach { it.delete() }
         return file
     }
 

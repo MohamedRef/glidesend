@@ -15,12 +15,14 @@
 //! - **Linux:** WebKitGTK's media stream is turned on, and its permission request is answered
 //!   yes only while GlideSend itself is recording (`platform::allow_microphone`).
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use glidesend_core::model::QueuedFile;
 use serde::Deserialize;
 
-/// How many recorded voice messages are kept; older ones go when a new one comes.
+/// How many recorded voice messages are kept; older ones go when a new one comes, but none that
+/// still waits to be sent.
 const KEPT: usize = 300;
 
 /// The longest voice message; recording stops and it is sent when it gets there.
@@ -93,11 +95,17 @@ fn play_mime(name: &str) -> &'static str {
 }
 
 /// Keeps a recorded voice message in `dir` and returns it as a file to send.
-pub fn keep(dir: &Path, name: &str, mime: &str, bytes: &[u8]) -> Option<QueuedFile> {
+pub fn keep(
+    dir: &Path,
+    name: &str,
+    mime: &str,
+    bytes: &[u8],
+    unsent: &HashSet<PathBuf>,
+) -> Option<QueuedFile> {
     std::fs::create_dir_all(dir).ok()?;
     let path = crate::platform::free_path(dir, name)?;
     std::fs::write(&path, bytes).ok()?;
-    crate::paste::prune(dir, KEPT);
+    crate::paste::prune(dir, KEPT, unsent);
     Some(crate::paste::as_file(path, sent_mime(mime)))
 }
 
@@ -163,7 +171,8 @@ if (stream) {
         rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
         const stopped = new Promise((r) => { rec.onstop = r; });
         rec.start(1000);
-        finish = async () => { rec.stop(); await stopped; return new Blob(chunks, { type: rec.mimeType || type }); };
+        // A microphone unplugged meanwhile has ended the recording already: what it holds goes.
+        finish = async () => { if (rec.state !== 'inactive') rec.stop(); await stopped; return new Blob(chunks, { type: rec.mimeType || type }); };
         drop = () => { try { rec.stop(); } catch (_) {} };
     } else {
         // No encoder in this WebView: 16 kHz mono 16-bit WAV from the microphone's samples.
@@ -257,7 +266,7 @@ mod tests {
     async fn a_kept_voice_message_plays_from_where_it_was_kept() {
         let dir = std::env::temp_dir().join(format!("glidesend-voice-{}", uuid::Uuid::new_v4()));
         let name = name_for("audio/mp4", 0);
-        let kept = keep(&dir, &name, "audio/mp4;codecs=mp4a.40.2", b"voice").unwrap();
+        let kept = keep(&dir, &name, "audio/mp4;codecs=mp4a.40.2", b"voice", &HashSet::new()).unwrap();
         assert_eq!(kept.source.mime_type(), "audio/mp4");
         assert_eq!(kept.source.display_name(), name);
         let url = data_url(kept.origin.clone().unwrap(), name, Vec::new()).await.unwrap();

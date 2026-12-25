@@ -5,24 +5,41 @@
 use super::*;
 use crate::thumbs::{visual, Visual};
 
+/// How many photos or files are drawn at first, and how many more each time the end is reached:
+/// a chat may hold thousands.
+const FILES_PAGE: usize = 60;
+
 #[component]
 pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Signal<bool>) -> Element {
     // 0: photos and videos; 1: the other files.
     let mut tab = use_signal(|| 0u8);
+    let mut shown = use_signal(|| FILES_PAGE);
     let st = app_state.read();
     let lang = st.lang;
     let alias = st.alias_of(&peer);
     let (media, files): (Vec<_>, Vec<_>) =
         st.chat_files(&peer).into_iter().partition(|(_, _, f)| visual(&f.name).is_some());
+    let media_count = media.len();
+    let files_count = files.len();
+    // Only what is drawn is copied.
+    let drawn = |list: Vec<(u64, u64, &TransferFile)>| -> Vec<(u64, u64, TransferFile)> {
+        list.into_iter().take(shown()).map(|(id, created, f)| (id, created, f.clone())).collect()
+    };
+    let more = if tab() == 0 { media_count } else { files_count } > shown();
+    let (media, files) = if tab() == 0 { (drawn(media), Vec::new()) } else { (Vec::new(), drawn(files)) };
     drop(st);
+    let mut open_tab = move |to: u8| {
+        if tab() != to {
+            tab.set(to);
+            shown.set(FILES_PAGE);
+        }
+    };
     let today = local_day(crate::state::unix_now());
     let when = move |created: u64| match (local_day(created), today) {
         (Some(day), Some(today)) if day.number == today.number => hour_minute(created),
         (Some(day), Some(today)) => day_label(day, today, lang),
         _ => String::new(),
     };
-    let media_count = media.len();
-    let files_count = files.len();
     rsx! {
         div { class: "chat-bar",
             button {
@@ -45,7 +62,7 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
                 class: if tab() == 0 { "files-tab on" } else { "files-tab" },
                 role: "tab",
                 "aria-selected": if tab() == 0 { "true" } else { "false" },
-                onclick: move |_| tab.set(0),
+                onclick: move |_| open_tab(0),
                 {tr(lang, "chat_files.photos_and_videos")}
                 span { class: "files-tab-count", "{media_count}" }
             }
@@ -53,7 +70,7 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
                 class: if tab() == 1 { "files-tab on" } else { "files-tab" },
                 role: "tab",
                 "aria-selected": if tab() == 1 { "true" } else { "false" },
-                onclick: move |_| tab.set(1),
+                onclick: move |_| open_tab(1),
                 {tr(lang, "chat_files.files")}
                 span { class: "files-tab-count", "{files_count}" }
             }
@@ -64,8 +81,8 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
                     div { class: "list-empty", {tr(lang, "chat_files.no_photos_or_videos_yet")} }
                 } else {
                     div { class: "media-grid",
-                        for (n, (id, _, f)) in media.into_iter().enumerate() {
-                            MediaTile { key: "{id}-{n}", app_state, f, id, lang, open }
+                        for (id, _, f) in media {
+                            MediaTile { key: "{id}-{f.id}", app_state, f, id, lang, open }
                         }
                     }
                 }
@@ -73,8 +90,8 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
                 div { class: "list-empty", {tr(lang, "chat_files.no_files_yet")} }
             } else {
                 div { class: "files-list",
-                    for (n, (id, created, f)) in files.into_iter().enumerate() {
-                        div { key: "{id}-{n}", class: "files-row",
+                    for (id, created, f) in files {
+                        div { key: "{id}-{f.id}", class: "files-row",
                             FileLine { app_state, f, running: false, lang }
                             span { class: "search-when", {when(created)} }
                             button {
@@ -87,6 +104,21 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
                             }
                         }
                     }
+                }
+            }
+            // The end of what is drawn: more comes as it scrolls into view.
+            if more {
+                button {
+                    key: "more-{tab}-{shown}",
+                    class: "more-files",
+                    "data-more-files": "",
+                    onvisible: move |ev| {
+                        if ev.is_intersecting().unwrap_or(false) {
+                            shown += FILES_PAGE;
+                        }
+                    },
+                    onclick: move |_| shown += FILES_PAGE,
+                    {tr(lang, "bubble_view.more")}
                 }
             }
         }
