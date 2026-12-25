@@ -713,10 +713,6 @@ impl OpenConnection {
     }
 }
 
-/// How long a connection must have been idle before a new one from its address may take its
-/// place.
-const IDLE_MAKES_WAY_AFTER: Duration = Duration::from_secs(1);
-
 struct ConnPermit {
     limiter: Arc<ConnLimiter>,
     ip: IpAddr,
@@ -731,10 +727,7 @@ impl ConnLimiter {
         let mut open = self.open.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(mine) = open.get_mut(&ip).filter(|mine| mine.len() >= MAX_CONNECTIONS_PER_IP) {
             let idle = mine.iter().enumerate().filter_map(|(i, c)| Some((c.idle_since()?, i)));
-            let (since, longest) = idle.min()?;
-            if since.elapsed() < IDLE_MAKES_WAY_AFTER {
-                return None;
-            }
+            let (_, longest) = idle.min()?;
             mine.swap_remove(longest).close.cancel();
         }
         if open.values().map(Vec::len).sum::<usize>() >= MAX_CONNECTIONS {
@@ -3057,9 +3050,8 @@ mod admission_tests {
         assert!(limiter.try_acquire(IpAddr::from([10, 0, 0, 2])).is_some(), "another device has its own");
 
         open[3].connection.set_idle(true);
-        assert!(limiter.try_acquire(me).is_none(), "only just idle");
-        let long_ago = Instant::now().checked_sub(IDLE_MAKES_WAY_AFTER * 2).unwrap();
-        *open[3].connection.idle_since.lock().unwrap() = Some(long_ago);
+        std::thread::sleep(Duration::from_millis(5));
+        open[7].connection.set_idle(true);
         open.push(limiter.try_acquire(me).unwrap());
         assert!(open[3].connection.close.is_cancelled());
         assert_eq!(limiter.open().0, MAX_CONNECTIONS_PER_IP);
