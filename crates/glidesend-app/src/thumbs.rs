@@ -12,7 +12,7 @@
 //!   thumbnailer where there is one: Quick Look on a Mac, `ffmpegthumbnailer` or `ffmpeg` on
 //!   Windows and Linux when installed. Without one, the file keeps its icon.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
@@ -35,8 +35,12 @@ pub enum Visual {
     Video,
 }
 
-/// Whether a file of this name gets a thumbnail, and how.
+/// Whether a file of this name gets a thumbnail, and how. A voice message in a `.webm` is a
+/// sound, not a video.
 pub fn visual(name: &str) -> Option<Visual> {
+    if crate::voice::playable(name) {
+        return None;
+    }
     let ext = Path::new(name).extension()?.to_str()?.to_ascii_lowercase();
     match ext.as_str() {
         "jpg" | "jpeg" | "jfif" | "png" | "webp" | "gif" | "bmp" | "tif" | "tiff" | "heic" | "heif"
@@ -63,6 +67,13 @@ fn made() -> &'static Mutex<HashMap<PathBuf, String>> {
     MADE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// Files no thumbnail could be made of since the app started, by the same path: a changed file
+/// is tried again.
+fn without_one() -> &'static Mutex<HashSet<PathBuf>> {
+    static WITHOUT: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
+    WITHOUT.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
 /// One thumbnail is made at a time: decoding a big photo takes a lot of memory for a moment.
 fn one_at_a_time() -> &'static tokio::sync::Semaphore {
     static ONE: OnceLock<tokio::sync::Semaphore> = OnceLock::new();
@@ -78,6 +89,17 @@ pub async fn thumbnail(
     folders: Vec<crate::savefolder::Picked>,
 ) -> Option<String> {
     let kind = visual(&name)?;
+    // One made before is shown at once: it does not wait behind a big photo being decoded.
+    let (look_place, look_dir, look_folders) = (place.clone(), config_dir.clone(), folders.clone());
+    let known = tokio::task::spawn_blocking(move || {
+        let (_, kept) = open_with_kept(&look_place, &look_dir, &look_folders)?;
+        Some(reuse(&kept))
+    });
+    match known.await.ok().flatten()? {
+        Known::Made(url) => return Some(url),
+        Known::Without => return None,
+        Known::No => {}
+    }
     let turn = one_at_a_time().acquire().await.ok()?;
     tokio::task::spawn_blocking(move || {
         // A cancelled UI task must not release the permit while a decoder is still running.
@@ -89,6 +111,45 @@ pub async fn thumbnail(
     .flatten()
 }
 
+/// The file at `place`, open, and where its thumbnail is kept.
+fn open_with_kept(
+    place: &str,
+    config_dir: &Path,
+    folders: &[crate::savefolder::Picked],
+) -> Option<(std::fs::File, PathBuf)> {
+    let file = open(place, folders)?;
+    let meta = file.metadata().ok()?;
+    let changed = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos());
+    let kept = config_dir.join("thumbs").join(format!("{}.jpg", cache_name(place, meta.len(), changed)));
+    Some((file, kept))
+}
+
+/// What is known of a thumbnail before making it.
+enum Known {
+    Made(String),
+    /// None could be made of this file.
+    Without,
+    No,
+}
+
+/// The thumbnail kept at `kept`, in memory or in `thumbs/`.
+fn reuse(kept: &Path) -> Known {
+    if let Some(url) = made().lock().ok().and_then(|made| made.get(kept).cloned()) {
+        return Known::Made(url);
+    }
+    if without_one().lock().is_ok_and(|without| without.contains(kept)) {
+        return Known::Without;
+    }
+    match std::fs::read(kept) {
+        Ok(bytes) if !bytes.is_empty() => Known::Made(hold(kept, &bytes)),
+        _ => Known::No,
+    }
+}
+
 /// The JPEG thumbnail of the file at `place`: from `thumbs/` when made before, else made now and
 /// kept there.
 fn make_or_reuse(
@@ -97,39 +158,39 @@ fn make_or_reuse(
     config_dir: &Path,
     folders: &[crate::savefolder::Picked],
 ) -> Option<String> {
-    let file = open(place, folders)?;
-    let meta = file.metadata().ok()?;
-    let changed = meta
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_nanos());
-    let dir = config_dir.join("thumbs");
-    let kept = dir.join(format!("{}.jpg", cache_name(place, meta.len(), changed)));
     // Check the source before consulting either cache. A path may have been reused,
     // deleted or temporarily unavailable (e.g. a document provider on Android).
-    if let Some(known) = made().lock().ok()?.get(&kept) {
-        return Some(known.clone());
+    let (file, kept) = open_with_kept(place, config_dir, folders)?;
+    match reuse(&kept) {
+        Known::Made(url) => return Some(url),
+        Known::Without => return None,
+        Known::No => {}
     }
-    let bytes = match std::fs::read(&kept) {
-        Ok(bytes) if !bytes.is_empty() => bytes,
-        _ => {
-            let bytes = make(file, place, kind)?;
-            let _ = std::fs::create_dir_all(&dir);
-            let _ = std::fs::write(&kept, &bytes);
-            prune(&dir, KEPT);
-            bytes
+    let Some(bytes) = make(file, place, kind) else {
+        if let Ok(mut without) = without_one().lock() {
+            without.insert(kept);
         }
+        return None;
     };
+    if let Some(dir) = kept.parent() {
+        let _ = std::fs::create_dir_all(dir);
+        let _ = std::fs::write(&kept, &bytes);
+        prune(dir, KEPT);
+    }
+    Some(hold(&kept, &bytes))
+}
+
+/// Holds a thumbnail in memory and returns it as a `data:` URL.
+fn hold(kept: &Path, bytes: &[u8]) -> String {
     use base64::Engine as _;
     let url = format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes));
     if let Ok(mut cache) = made().lock() {
         if cache.len() >= HELD {
             cache.clear();
         }
-        cache.insert(kept, url.clone());
+        cache.insert(kept.to_path_buf(), url.clone());
     }
-    Some(url)
+    url
 }
 
 /// The name a thumbnail is kept under: a hash of the file's place, size and last change.
@@ -233,6 +294,31 @@ fn quiet(c: &mut std::process::Command) {
     }
 }
 
+/// The longest one of the system's tools may take over a file.
+#[cfg(not(target_os = "android"))]
+const TOOL_TIME: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Runs a tool to its end; `None` where it is not installed. One that hangs on a damaged file is
+/// ended after `most`, as no other thumbnail is made while it runs.
+#[cfg(not(target_os = "android"))]
+fn run(c: &mut std::process::Command, most: std::time::Duration) -> Option<bool> {
+    let mut child = c.spawn().ok()?;
+    let until = std::time::Instant::now() + most;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Some(status.success()),
+            Ok(None) if std::time::Instant::now() < until => {
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Some(false);
+            }
+        }
+    }
+}
+
 #[cfg(not(target_os = "android"))]
 fn read_frame(made: &Path, size: u32) -> Option<Vec<u8>> {
     let file = std::fs::File::open(made).ok()?;
@@ -247,7 +333,7 @@ fn system_thumbnail_into(path: &Path, size: u32, dir: &Path) -> Option<Vec<u8>> 
         let mut c = Command::new("qlmanage");
         c.args(["-t", "-s", &size.to_string(), "-o"]).arg(dir).arg(path);
         quiet(&mut c);
-        if c.status().ok()?.success() {
+        if run(&mut c, TOOL_TIME)? {
             let made = std::fs::read_dir(dir).ok()?.filter_map(Result::ok).next()?.path();
             return read_frame(&made, size);
         }
@@ -257,7 +343,7 @@ fn system_thumbnail_into(path: &Path, size: u32, dir: &Path) -> Option<Vec<u8>> 
     let mut c = Command::new("ffmpegthumbnailer");
     c.arg("-i").arg(path).arg("-o").arg(&out).args(["-s", &size.to_string(), "-c", "png"]);
     quiet(&mut c);
-    if c.status().is_ok_and(|s| s.success()) {
+    if run(&mut c, TOOL_TIME) == Some(true) {
         if let Some(bytes) = read_frame(&out, size) {
             return Some(bytes);
         }
@@ -286,7 +372,7 @@ fn ffmpeg_frame(path: &Path, size: u32, out: &Path) -> Option<Vec<u8>> {
             ])
             .arg(out);
         quiet(&mut c);
-        if c.status().ok()?.success() {
+        if run(&mut c, TOOL_TIME)? {
             if let Some(bytes) = read_frame(out, size) {
                 return Some(bytes);
             }
@@ -305,6 +391,8 @@ mod tests {
         assert_eq!(visual("trip/IMG_0002.heic"), Some(Visual::Photo));
         assert_eq!(visual("clip.MOV"), Some(Visual::Video));
         assert_eq!(visual("notes.pdf"), None);
+        assert_eq!(visual("screen.webm"), Some(Visual::Video));
+        assert_eq!(visual("Voice message 2026-12-22 10.00.00.webm"), None, "a sound");
         assert_eq!(visual("jpg"), None);
     }
 
@@ -365,6 +453,39 @@ mod tests {
         std::fs::remove_file(&file).unwrap();
         assert!(get().await.is_none());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A picture that cannot be read is not tried again each time its chat is drawn, until it
+    /// changes.
+    #[cfg(not(target_os = "android"))]
+    #[tokio::test]
+    async fn a_file_without_a_thumbnail_is_tried_once() {
+        let dir = std::env::temp_dir().join(format!("glidesend-thumb-none-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("broken.png");
+        std::fs::write(&file, b"not a picture").unwrap();
+        let place = file.to_string_lossy().into_owned();
+        let get = || thumbnail(place.clone(), "broken.png".into(), dir.clone(), vec![]);
+        assert!(get().await.is_none());
+        let (_, kept) = open_with_kept(&place, &dir, &[]).unwrap();
+        assert!(matches!(reuse(&kept), Known::Without));
+        assert!(get().await.is_none());
+        image::RgbImage::from_pixel(48, 32, image::Rgb([255, 0, 0])).save(&file).unwrap();
+        assert!(get().await.is_some(), "the file changed");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[cfg(not(target_os = "android"))]
+    #[test]
+    fn a_tool_that_hangs_is_ended() {
+        let began = std::time::Instant::now();
+        let mut c = std::process::Command::new("sleep");
+        c.arg("30");
+        assert_eq!(run(&mut c, std::time::Duration::from_millis(100)), Some(false));
+        assert!(began.elapsed() < std::time::Duration::from_secs(10));
+        assert_eq!(run(&mut std::process::Command::new("true"), TOOL_TIME), Some(true));
+        assert_eq!(run(&mut std::process::Command::new("glidesend-no-such-tool"), TOOL_TIME), None);
     }
 
     #[cfg(not(target_os = "android"))]

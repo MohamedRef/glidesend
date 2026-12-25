@@ -12,13 +12,17 @@ use crate::state::AppState;
 use dioxus::prelude::*;
 use glidesend_core::model::{FileSource, QueuedFile};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// How often the clipboard is looked at.
 const EVERY: Duration = Duration::from_millis(1200);
 
 /// The longest text synced; a longer copy is left alone.
 pub const MOST_BYTES: usize = 100 * 1024;
+
+/// How long a copy waits for a device that is not on the network yet: after GlideSend opens, or
+/// the Wi-Fi comes back, devices take some seconds to be found.
+const WAITS: Duration = Duration::from_secs(120);
 
 /// How many texts that arrived are remembered, so that none is sent back.
 const REMEMBERED: usize = 8;
@@ -73,20 +77,53 @@ impl Watch {
     }
 }
 
+/// A copy on its way to the devices clipboard sync is on with, until each has got it.
+struct Waiting {
+    text: String,
+    /// The devices sync was on with when it was copied, less those it went to.
+    peers: Vec<String>,
+    since: Instant,
+}
+
+impl Waiting {
+    /// The devices among `online` it goes to now, taken off the list.
+    fn ready(&mut self, online: &[String]) -> Vec<String> {
+        let (ready, rest) = std::mem::take(&mut self.peers).into_iter().partition(|p| online.contains(p));
+        self.peers = rest;
+        ready
+    }
+
+    /// Whether it still waits for a device: not once it is old, or the clipboard holds something
+    /// else, which an older text must not replace on the other device.
+    fn goes_on(&self, clipboard: Option<&str>, now: Instant) -> bool {
+        !self.peers.is_empty()
+            && clipboard == Some(self.text.as_str())
+            && now.saturating_duration_since(self.since) < WAITS
+    }
+}
+
 /// Sends text copied here to the devices clipboard sync is on with, while the app runs.
 pub async fn watch(app_state: Signal<AppState>) {
     let mut watch = Watch::default();
+    let mut waiting: Option<Waiting> = None;
     loop {
         tokio::time::sleep(EVERY).await;
         if app_state.peek().clip_sync.is_empty() {
             watch.forget();
+            waiting = None;
             continue;
         }
         if cfg!(target_os = "android") && !crate::platform::app_on_screen() {
             continue;
         }
         let now = tokio::task::spawn_blocking(crate::platform::clipboard_text).await.ok().flatten();
+        if waiting.as_ref().is_some_and(|w| !w.goes_on(now.as_deref(), Instant::now())) {
+            waiting = None;
+        }
         let Some(text) = watch.look(now) else {
+            if let Some(waiting) = &mut waiting {
+                send_ready(app_state, waiting);
+            }
             continue;
         };
         // Read again after the mark, so that the mark and the text are of the same copy.
@@ -99,23 +136,47 @@ pub async fn watch(app_state: Signal<AppState>) {
             tracing::info!("copied text not synced: marked as secret, or gone again");
             continue;
         }
-        let targets = app_state.peek().clip_sync_targets();
-        if !targets.is_empty() {
-            tracing::info!("copied text synced to {} device(s)", targets.len());
-        }
-        for peer in targets {
-            crate::actions::send_files(
-                app_state,
-                peer,
-                vec![QueuedFile::new(FileSource::from_text_message(text.clone()))],
-            );
-        }
+        let peers = app_state.peek().clip_sync.iter().cloned().collect();
+        send_ready(app_state, waiting.insert(Waiting { text, peers, since: Instant::now() }));
+    }
+}
+
+/// Sends a copy to those of its devices that are on the network now.
+fn send_ready(app_state: Signal<AppState>, waiting: &mut Waiting) {
+    let targets = waiting.ready(&app_state.peek().clip_sync_targets());
+    if !targets.is_empty() {
+        tracing::info!("copied text synced to {} device(s)", targets.len());
+    }
+    for peer in targets {
+        crate::actions::send_files(
+            app_state,
+            peer,
+            vec![QueuedFile::new(FileSource::from_text_message(waiting.text.clone()))],
+        );
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Copied while a device was not found yet: it goes there once it is, once, and not after
+    /// something else was copied.
+    #[test]
+    fn a_copy_waits_for_a_device_that_is_not_there_yet() {
+        let start = Instant::now();
+        let mut w = Waiting { text: "code".into(), peers: vec!["mac".into(), "phone".into()], since: start };
+        assert!(w.ready(&[]).is_empty());
+        assert!(w.goes_on(Some("code"), start));
+        assert_eq!(w.ready(&["phone".into(), "stranger".into()]), ["phone"]);
+        assert!(w.ready(&["phone".into()]).is_empty(), "each device once");
+        assert!(w.goes_on(Some("code"), start), "the Mac is still missing");
+        assert!(!w.goes_on(Some("newer"), start));
+        assert!(!w.goes_on(None, start));
+        assert!(!w.goes_on(Some("code"), start + WAITS));
+        assert_eq!(w.ready(&["mac".into()]), ["mac"]);
+        assert!(!w.goes_on(Some("code"), start), "all have it");
+    }
 
     #[test]
     fn only_new_copies_made_here_are_sent() {

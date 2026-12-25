@@ -45,7 +45,7 @@ pub fn save_history(st: &AppState) {
     // With "Save to history" off nothing is kept on disk: an empty history replaces the file.
     let json = if st.keep_history { st.history_json() } else { String::new() };
     let dir = st.config_dir.clone();
-    std::thread::spawn(move || {
+    crate::keep::in_background(move || {
         let mut last = LAST_SAVED.lock().unwrap_or_else(|p| p.into_inner());
         if *last > generation {
             return;
@@ -124,15 +124,18 @@ pub fn copy_arrived_texts(mut app_state: Signal<AppState>) {
     }
     let jobs = app_state.write().take_clip_jobs();
     let folders = app_state.peek().save_folders();
-    for (id, job) in jobs {
-        let folders = folders.clone();
-        spawn(async move {
+    // One after another, in the order they came: the clipboard ends with the newest.
+    static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    spawn(async move {
+        let _turn = TURN.lock().await;
+        for (id, job) in jobs {
+            let folders = folders.clone();
             let copied =
                 tokio::task::spawn_blocking(move || copy_to_clipboard(&job, &folders)).await.unwrap_or(false);
             app_state.write().clip_done(id, copied);
             post_alerts(app_state);
-        });
-    }
+        }
+    });
 }
 
 /// Sends out the notifications waiting, while the app is not in front. Those that come while it
