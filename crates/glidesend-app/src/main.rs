@@ -432,7 +432,17 @@ fn App() -> Element {
     use_future(move || async move {
         loop {
             let on_screen = crate::platform::app_on_screen();
-            tokio::time::sleep(if on_screen { ADDRESSES_EVERY } else { ADDRESSES_EVERY_OFF_SCREEN }).await;
+            tokio::select! {
+                () = tokio::time::sleep(if on_screen { ADDRESSES_EVERY } else { ADDRESSES_EVERY_OFF_SCREEN }) => {}
+                // Back on screen: looked at now, not up to 15 s later. Off screen a phone hears no
+                // announcements, so it also asks around for devices that came meanwhile.
+                () = crate::platform::ON_SCREEN_AGAIN.notified() => {
+                    let due = app_state.peek().return_scan_due(crate::state::unix_now());
+                    if cfg!(target_os = "android") && due {
+                        crate::ui::start_network_scan(app_state);
+                    }
+                }
+            }
             crate::battery::count(crate::battery::Job::AddressCheck);
             let Ok(now) = tokio::task::spawn_blocking(|| {
                 local_ipv4_addresses().into_iter().map(|ip| ip.to_string()).collect::<Vec<_>>()
@@ -450,13 +460,10 @@ fn App() -> Element {
             // Wi-Fi lost or changed: the devices listed are asked now, and with no local
             // network left they all leave at once, instead of at the next presence round.
             crate::actions::check_devices_now(app_state);
-            // A scan already running covers the old network only: start_network_scan then
-            // runs another one after it.
+            // Discovery starts again there and scans it (see run_receiving). A scan already
+            // running covers the old network only: start_network_scan then runs another after it.
             if joined {
                 crate::platform::NETWORK_JOINED.notify_one();
-            }
-            if joined && app_state.peek().tls_identity.is_some() {
-                crate::ui::start_network_scan(app_state);
             }
         }
     });
@@ -548,7 +555,7 @@ fn App() -> Element {
         }
         // Devices that stop answering leave the list, and their chats say they left.
         spawn(watch_presence(app_state, tuning.clone(), identity.clone()));
-        spawn(run_receiving(app_state, server.clone(), updated_info, tuning, identity, disc_tx));
+        spawn(run_receiving(app_state, server.clone(), tuning, identity, disc_tx));
 
         // Files from GlideSend's picker go to the chat that opened it; files shared from
         // another app (on a computer: the Share menu, Open With) wait on the Devices page for
@@ -830,7 +837,6 @@ fn ShortcutHolder(app_state: Signal<AppState>, peer: String) -> Element {
 async fn run_receiving(
     mut app_state: Signal<AppState>,
     server: GlideSendServer,
-    me: RegisterDto,
     tuning: TransferTuningConfig,
     identity: TlsIdentity,
     disc_tx: mpsc::UnboundedSender<DiscoveryEvent>,
@@ -840,10 +846,19 @@ async fn run_receiving(
     let mut serving: Option<tokio::task::JoinHandle<()>> = None;
     // The discovery running now, and whether it announces this device.
     let mut discovering: Option<(bool, Option<tokio::task::JoinHandle<()>>)> = None;
+    let mut discovery_ran = false;
     loop {
         let on = *wanted.borrow_and_update();
         if on && serving.is_none() {
             app_state.write().server_error = None;
+            // Another app (LocalSend) may have taken the port while Receive was off, or let the
+            // standard one go: looked at each time, not only when GlideSend starts.
+            let port = pick_receive_port(DEFAULT_PORT);
+            if app_state.peek().self_info.port != port {
+                tracing::info!("receiving moves to port {port}");
+                server.update_port(port).await;
+                app_state.write().self_info.port = port;
+            }
             // The server runs on the tokio runtime; a failure (port taken, TLS error) comes back
             // so the Devices page can say why receiving is off instead of failing silently.
             let (srv, err_tx) = (server.clone(), err_tx.clone());
@@ -875,6 +890,8 @@ async fn run_receiving(
                     continue;
                 }
                 task.abort();
+                // Its port is free before the server starts again.
+                let _ = task.await;
                 note_me(app_state, false);
             }
         }
@@ -884,7 +901,10 @@ async fn run_receiving(
                 // Its socket is closed before the next one opens.
                 let _ = task.await;
             }
-            discovering = Some((on, start_discovery(app_state, &me, on, &tuning, &identity, &disc_tx)));
+            // Turning Receive off finds nobody new: no scan then.
+            let scan = on || !discovery_ran;
+            discovery_ran = true;
+            discovering = Some((on, start_discovery(app_state, on, scan, &tuning, &identity, &disc_tx)));
         }
         tokio::select! {
             changed = wanted.changed() => {
@@ -901,7 +921,7 @@ async fn run_receiving(
                         task.abort();
                         let _ = task.await;
                     }
-                    let task = start_discovery(app_state, &me, announcing, &tuning, &identity, &disc_tx);
+                    let task = start_discovery(app_state, announcing, true, &tuning, &identity, &disc_tx);
                     discovering = Some((announcing, task));
                 }
             }
@@ -955,21 +975,30 @@ const DOCK_EVERY_IDLE: Duration = Duration::from_secs(10);
 
 /// Starts discovery: announcing this device and answering others when `announcing`, else only
 /// listening. Multicast always uses the standard port; announcements carry our real TCP port.
-/// Where it cannot start, a network scan lists the devices instead.
+/// With `scan`, the network is scanned too, for the devices multicast does not reach; where
+/// discovery cannot start it always is.
 fn start_discovery(
     mut app_state: Signal<AppState>,
-    me: &RegisterDto,
     announcing: bool,
+    scan: bool,
     tuning: &TransferTuningConfig,
     identity: &TlsIdentity,
     disc_tx: &mpsc::UnboundedSender<DiscoveryEvent>,
 ) -> Option<tokio::task::JoinHandle<()>> {
-    match DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, me.clone()) {
+    // As it is now: its model or type may have changed in Settings since GlideSend started.
+    let me = app_state.peek().self_info.clone();
+    match DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, me) {
         Ok(disc) => {
             app_state.write().discovery_error = None;
             let disc = disc
                 .follow_alias(crate::actions::alias_updates(&app_state.peek().self_info.alias))
-                .announcing(announcing);
+                .announcing(announcing)
+                // The app's own scan also shows that it runs and tells the devices it finds
+                // about this one. Both used to run at once, asking every address twice.
+                .without_scan();
+            if scan {
+                crate::ui::start_network_scan(app_state);
+            }
             GlideSendClient::new(tuning.clone(), Some(identity.clone())).ok().map(|client| {
                 let tx = disc_tx.clone();
                 tokio::spawn(async move { disc.run_loop(tx, client).await })

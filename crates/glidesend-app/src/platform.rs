@@ -135,7 +135,9 @@ static IN_FRONT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::
 
 #[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 pub fn set_in_front(front: bool) {
-    IN_FRONT.store(front, std::sync::atomic::Ordering::Relaxed);
+    if !IN_FRONT.swap(front, std::sync::atomic::Ordering::Relaxed) && front {
+        ON_SCREEN_AGAIN.notify_one();
+    }
 }
 
 /// False while another app is in front, which is when news should come as a notification.
@@ -235,6 +237,11 @@ pub static PROVE_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
 /// This device joined a network: discovery starts again there, as it listens only on the
 /// networks it had when it started (main.rs).
 pub static NETWORK_JOINED: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
+/// The app came back on screen (Android: its activity resumed; a computer: its window has the
+/// focus): the addresses are looked at now (main.rs).
+pub static ON_SCREEN_AGAIN: std::sync::LazyLock<tokio::sync::Notify> =
     std::sync::LazyLock::new(tokio::sync::Notify::new);
 
 /// The same for the Dock progress bar's loop on a Mac.
@@ -2952,6 +2959,16 @@ pub extern "system" fn Java_dev_glidesend_app_ReceiveTile_nativeTurnOnReceive<'l
     RECEIVE_ON.notify_one();
 }
 
+/// GlideSend's screen is in front again (`Notifier.onScreen`).
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeOnScreen<'local>(
+    _env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+) {
+    ON_SCREEN_AGAIN.notify_one();
+}
+
 /// Offers `targets` (device key and name, the first first) in Android's share sheet and on the
 /// held app icon. Elsewhere nothing is done.
 pub fn offer_share_targets(targets: &[(String, String)]) {
@@ -3014,9 +3031,8 @@ pub fn hosts_fast_mode() -> bool {
     CAN_HOST_FAST_MODE
 }
 
-/// Android: holds Wi-Fi's multicast lock while the app is in front only when receiving is on
-/// (discovery needs it; without it the Wi-Fi chip drops multicast and saves battery).
-pub fn hold_multicast(on: bool) {
+/// Android: tells the activity whether Receive is on, for its Quick Settings tile.
+pub fn note_receiving(on: bool) {
     #[cfg(target_os = "android")]
     call_activity_string_method("setGlideSendReceiving", &[if on { "1" } else { "0" }]);
     #[cfg(not(target_os = "android"))]

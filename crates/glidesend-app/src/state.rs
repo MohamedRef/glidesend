@@ -502,6 +502,11 @@ pub enum ClipJob {
 pub const PROOF_EVERY: Duration = Duration::from_secs(15);
 /// Claims waiting to be checked at most: a flood of them asks no more.
 pub const MAX_PROOFS_WAITING: usize = 16;
+/// Devices listed at once on their own word at most. Anyone on the network can announce any
+/// number of made-up ones, and each is asked again and again whether it is still there.
+pub const MAX_CLAIMED_PEERS: usize = 256;
+/// Seconds after a network scan before coming back to the app starts another.
+pub const RETURN_SCAN_AFTER: u64 = 60;
 
 /// What a long text sent as a file is called (as GlideSend sends a message too long to ride in
 /// its request).
@@ -930,6 +935,9 @@ pub struct AppState {
     pub scanning: bool,
     /// Another scan was asked for while one ran (the network changed meanwhile): it runs next.
     pub rescan_wanted: bool,
+    /// When the last network scan started (Unix time, which goes on while a phone sleeps), 0
+    /// before the first.
+    pub scanned_at: u64,
     /// Fast Mode, the phone's own Wi-Fi network (Android).
     pub fast_mode: FastMode,
     /// Joining another phone's Fast Mode network (its code was scanned here).
@@ -1043,6 +1051,7 @@ impl AppState {
             status_chat: None,
             scanning: false,
             rescan_wanted: false,
+            scanned_at: 0,
             fast_mode: FastMode::Off,
             fast_join: FastJoin::Off,
             receiving: false,
@@ -1386,6 +1395,9 @@ impl AppState {
         let key = &peer.fingerprint;
         let stored =
             self.peers.get(key).or_else(|| self.contacts.get(key)).or_else(|| self.favorites.get(key));
+        if stored.is_none() && self.peers.len() >= MAX_CLAIMED_PEERS {
+            return false;
+        }
         if stored.is_none_or(|stored| *stored == peer || stored.protocol != ProtocolType::Https) {
             self.found(peer);
             return true;
@@ -1398,6 +1410,12 @@ impl AppState {
             crate::platform::PROVE_WAKE.notify_one();
         }
         false
+    }
+
+    /// Whether coming back to the app at `now` scans the network: not before the app's first scan
+    /// (it runs as discovery starts), nor right after one. A clock set back counts as long ago.
+    pub fn return_scan_due(&self, now: u64) -> bool {
+        self.scanned_at != 0 && now.checked_sub(self.scanned_at).is_none_or(|ago| ago >= RETURN_SCAN_AFTER)
     }
 
     /// Only an HTTPS probe pinned to the advertised fingerprint establishes presence.
@@ -2746,6 +2764,32 @@ mod tests {
             st.claim(d);
         }
         assert!(st.to_prove.len() <= MAX_PROOFS_WAITING);
+    }
+
+    #[test]
+    fn a_flood_of_made_up_devices_is_cut_off_and_known_ones_still_come() {
+        use super::MAX_CLAIMED_PEERS;
+        let mut st = fresh_state();
+        let friend = device("Friend", "friend", 9);
+        st.remember(friend.clone());
+        for n in 0..MAX_CLAIMED_PEERS + 50 {
+            st.claim(device("Fake", &format!("fake{n}"), 66));
+        }
+        assert_eq!(st.peers.len(), MAX_CLAIMED_PEERS);
+        assert!(st.claim(friend), "a device known from before is listed");
+        st.probed(device("Scanned", "scanned", 12));
+        assert!(st.peers.contains_key("scanned"), "so is one that proved itself");
+    }
+
+    #[test]
+    fn coming_back_scans_only_a_while_after_the_last_scan() {
+        use super::RETURN_SCAN_AFTER;
+        let mut st = fresh_state();
+        assert!(!st.return_scan_due(5_000), "discovery's first scan has not run yet");
+        st.scanned_at = 5_000;
+        assert!(!st.return_scan_due(5_000 + RETURN_SCAN_AFTER - 1));
+        assert!(st.return_scan_due(5_000 + RETURN_SCAN_AFTER));
+        assert!(st.return_scan_due(4_000), "the clock was set back");
     }
 
     fn fresh_state() -> AppState {

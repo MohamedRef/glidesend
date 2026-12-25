@@ -315,6 +315,18 @@ object Notifier {
     @JvmStatic
     external fun nativeTurnOffReceive()
 
+    /** GlideSend's screen is in front again: Rust looks at the network at once. */
+    fun onScreen() {
+        try {
+            nativeOnScreen()
+        } catch (e: UnsatisfiedLinkError) {
+            // The app is only starting: it looks at the network by itself.
+        }
+    }
+
+    @JvmStatic
+    external fun nativeOnScreen()
+
     /** Before Exit ends GlideSend: Rust saves Receive as off. */
     fun beforeExit() {
         try {
