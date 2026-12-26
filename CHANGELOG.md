@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.5.0 (2026-12-26)
+
+### Added
+
+- **Select all, in every list.** Tick everything at once in a chat, in Media and files, in an
+  incoming request, in the folder window and in the Apps window.
+- **Pick single files out of a message** to forward or delete them. Texts you picked can be copied.
+- **Media and files:** press Select, hold or right-click to pick several, then Forward or Delete.
+- **Paste on Home** takes files, pictures or text, and the card shows small pictures of the files.
+- **Drafts:** a "+N" button shows the rest of the files, and Clear selection empties the draft.
+- **Keyboard:** while selecting, Ctrl+A (Cmd+A on a Mac) selects all, and Delete asks to delete.
+
+### Changed
+
+- Long lists open faster. In a chat with 10,000 files on a computer, the delete window opened in
+  0.9 seconds instead of 3.3.
+
+### Fixed
+
+- Actions on several devices reach only the devices shown on screen. Before, a picked device hidden
+  by a filter was still changed or deleted.
+- Short messages at the bottom of the screen no longer cover the action buttons.
+
+### Known limits
+
+- Tested on a Linux computer only. Not tried on a phone, a Mac or Windows, including pasting a
+  picture on Android and holding by touch in Media and files.
+
 ## 1.4.1 (2026-12-25)
 
 ### Changed

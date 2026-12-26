@@ -1,0 +1,6 @@
+• Select all in every list: chats, Media and files, requests, folders and apps.
+• Pick single files out of a message to forward or delete them.
+• Paste files, pictures or text on Home, with small previews.
+• Drafts show all their files and can be cleared at once.
+• Long lists open faster.
+• Actions on several devices reach only the ones on screen.
