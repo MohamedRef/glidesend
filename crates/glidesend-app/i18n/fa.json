@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "این فایل\u200cها دیگر در این دستگاه نیستند",
   "actions.goes_on_by_itself_when_alias_is_back": "وقتی {alias} در دسترس باشد خودش ادامه می‌دهد",
   "actions.goes_on_by_itself_while_glidesend_is_open": "وقتی {alias} در دسترس باشد خودش ادامه می‌دهد، تا وقتی GlideSend باز است",
+  "actions.removed_from_the_chat": "از گفتگو حذف شد.",
+  "actions.removed_from_the_chat_then": "از گفتگو حذف شد.",
   "actions.message_deleted": "پیام حذف شد.",
   "actions.message_deleted_then": "پیام حذف شد.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "هیچ مدیر فایلی نمی\u200cتواند این پوشه را باز کند",
   "open_files.open_with": "باز کردن با",
   "open_files.this_file_is_no_longer_on": "این فایل دیگر در این دستگاه نیست.",
-  "paste_into_selection.there_is_no_text_on_the": "متنی در بریده\u200cدان نیست.",
   "pick_bar.add_to_favorites": "افزودن به موارد دلخواه",
   "pick_bar.count_selected": "{count} مورد انتخاب شد",
   "pick_bar.delete_count_chats": "{count} گفتگو حذف شود؟",

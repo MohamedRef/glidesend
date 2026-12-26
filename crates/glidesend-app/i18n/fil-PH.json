@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Wala na ang mga file na ito sa device na ito",
   "actions.goes_on_by_itself_when_alias_is_back": "Kusang magpapatuloy kapag naaabot na ang {alias}",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Kusang magpapatuloy kapag naaabot na ang {alias}, habang nakabukas ang GlideSend",
+  "actions.removed_from_the_chat": "Inalis sa chat.",
+  "actions.removed_from_the_chat_then": "Inalis sa chat.",
   "actions.message_deleted": "Na-delete ang mensahe.",
   "actions.message_deleted_then": "Na-delete ang mensahe.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Walang file manager na makakapagbukas ng folder",
   "open_files.open_with": "Buksan gamit ang",
   "open_files.this_file_is_no_longer_on": "Wala na ang file na ito sa device na ito.",
-  "paste_into_selection.there_is_no_text_on_the": "Walang text sa clipboard.",
   "pick_bar.add_to_favorites": "Idagdag sa mga paborito",
   "pick_bar.count_selected": "{count} ang napili",
   "pick_bar.delete_count_chats": "I-delete ang {count} chat?",

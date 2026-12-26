@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Níl na comhaid seo ar an ngléas seo a thuilleadh",
   "actions.goes_on_by_itself_when_alias_is_back": "Leanann sé ar aghaidh leis féin nuair is féidir {alias} a shroicheadh",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Leanann sé ar aghaidh leis féin nuair is féidir {alias} a shroicheadh, fad is atá GlideSend oscailte",
+  "actions.removed_from_the_chat": "Baineadh den chomhrá é.",
+  "actions.removed_from_the_chat_then": "Baineadh den chomhrá é.",
   "actions.message_deleted": "Scriosadh an teachtaireacht.",
   "actions.message_deleted_then": "Scriosadh an teachtaireacht.",
   "actions.messages_deleted": {
@@ -490,7 +492,6 @@
   "open_files.no_file_manager_can_open_the": "Ní féidir le haon bhainisteoir comhad an fillteán a oscailt",
   "open_files.open_with": "Oscail le",
   "open_files.this_file_is_no_longer_on": "Níl an comhad seo ar an ngléas seo a thuilleadh.",
-  "paste_into_selection.there_is_no_text_on_the": "Níl aon téacs sa ghearrthaisce.",
   "pick_bar.add_to_favorites": "Cuir le ceanáin",
   "pick_bar.count_selected": "{count} roghnaithe",
   "pick_bar.delete_count_chats": "An scriosfar {count} comhrá?",

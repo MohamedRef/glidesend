@@ -1,6 +1,7 @@
 //! A chat's Media and files page: every photo and video it holds in a grid, and its other
 //! files in a list, the newest first (`AppState::chat_files`). A photo or file opens; each can
-//! also be shown where it is in the chat.
+//! also be shown where it is in the chat. Held down (or with Select above), they are picked, to
+//! forward or delete together, as messages are in the chat.
 
 use super::*;
 use crate::thumbs::{visual, Visual};
@@ -14,6 +15,10 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
     // 0: photos and videos; 1: the other files.
     let mut tab = use_signal(|| 0u8);
     let mut shown = use_signal(|| FILES_PAGE);
+    // What is picked, by message and file: `Some` while picking, even with none yet.
+    let mut picked = use_signal(|| None::<Vec<FileKey>>);
+    let mut forward_picked = use_signal(|| false);
+    let mut delete_picked = use_signal(|| false);
     let st = app_state.read();
     let lang = st.lang;
     let alias = st.alias_of(&peer);
@@ -21,6 +26,18 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
         st.chat_files(&peer).into_iter().partition(|(_, _, f)| visual(&f.name).is_some());
     let media_count = media.len();
     let files_count = files.len();
+    // Everything on this tab, drawn yet or not: what Select all takes.
+    let here: Vec<FileKey> = if picked.read().is_some() {
+        let list = if tab() == 0 { &media } else { &files };
+        list.iter().map(|(id, _, f)| (*id, f.id.clone())).collect()
+    } else {
+        Vec::new()
+    };
+    // Those picked that are still here: a file may have gone meanwhile.
+    let chosen: Option<HashSet<FileKey>> = picked.read().as_ref().map(|keys| {
+        let keys: HashSet<&FileKey> = keys.iter().collect();
+        here.iter().filter(|key| keys.contains(key)).cloned().collect()
+    });
     // Only what is drawn is copied.
     let drawn = |list: Vec<(u64, u64, &TransferFile)>| -> Vec<(u64, u64, TransferFile)> {
         list.into_iter().take(shown()).map(|(id, created, f)| (id, created, f.clone())).collect()
@@ -30,6 +47,8 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
     drop(st);
     let mut open_tab = move |to: u8| {
         if tab() != to {
+            // What is picked stays what is shown.
+            picked.set(None);
             tab.set(to);
             shown.set(FILES_PAGE);
         }
@@ -40,7 +59,18 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
         (Some(day), Some(today)) => day_label(day, today, lang),
         _ => String::new(),
     };
+    let can_pick = !(media.is_empty() && files.is_empty());
+    let is_on = |id: u64, f: &TransferFile| chosen.as_ref().map(|keys| keys.contains(&(id, f.id.clone())));
     rsx! {
+        if let Some(keys) = &chosen {
+            PickHead {
+                count: keys.len(),
+                all_picked: keys.len() == here.len(),
+                lang,
+                on_all: move |_| picked.set(Some(here.clone())),
+                on_close: move |_| picked.set(None),
+            }
+        } else {
         div { class: "chat-bar",
             button {
                 class: "icon-btn",
@@ -56,6 +86,17 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
                 span { class: "chat-alias", {tr(lang, "chat_files.media_and_files")} }
                 span { class: "chat-sub", "{alias}" }
             }
+            if can_pick {
+                button {
+                    class: "icon-btn",
+                    "data-pick-files": "",
+                    title: tr(lang, "chat_pick.select"),
+                    "aria-label": tr(lang, "chat_pick.select"),
+                    onclick: move |_| picked.set(Some(Vec::new())),
+                    Icon { name: Ic::SelectAll }
+                }
+            }
+        }
         }
         div { class: "files-tabs", role: "tablist",
             button {
@@ -82,7 +123,9 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
                 } else {
                     div { class: "media-grid",
                         for (id, _, f) in media {
-                            MediaTile { key: "{id}-{f.id}", app_state, f, id, lang, open }
+                            PickItem { key: "{id}-{f.id}", class: "media-tile", on: is_on(id, &f), item: (id, f.id.clone()), name: f.name.clone(), picked,
+                                MediaTile { app_state, f, id, lang, open }
+                            }
                         }
                     }
                 }
@@ -91,7 +134,7 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
             } else {
                 div { class: "files-list",
                     for (id, created, f) in files {
-                        div { key: "{id}-{f.id}", class: "files-row",
+                        PickItem { key: "{id}-{f.id}", class: "files-row", on: is_on(id, &f), item: (id, f.id.clone()), name: f.name.clone(), picked,
                             FileLine { app_state, f, running: false, lang }
                             span { class: "search-when", {when(created)} }
                             button {
@@ -106,19 +149,126 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
                     }
                 }
             }
-            // The end of what is drawn: more comes as it scrolls into view.
             if more {
-                button {
-                    key: "more-{tab}-{shown}",
-                    class: "more-files",
-                    "data-more-files": "",
-                    onvisible: move |ev| {
-                        if ev.is_intersecting().unwrap_or(false) {
-                            shown += FILES_PAGE;
-                        }
+                MoreRows { key: "more-{tab}-{shown}", shown, page: FILES_PAGE, lang }
+            }
+        }
+        if let Some(keys) = chosen.clone().map(|keys| keys.into_iter().collect::<Vec<_>>()) {
+            PickActions {
+                count: keys.len(),
+                lang,
+                on_forward: move |_| forward_picked.set(true),
+                on_delete: move |_| delete_picked.set(true),
+                on_copy: None,
+            }
+            if forward_picked() {
+                ForwardPickedDialog {
+                    app_state,
+                    picks: Picks::Files(keys.clone()),
+                    from: peer.clone(),
+                    lang,
+                    open: forward_picked,
+                    // The chat it went to is on screen now, which may be this one.
+                    on_done: move |()| {
+                        picked.set(None);
+                        open.set(false);
                     },
-                    onclick: move |_| shown += FILES_PAGE,
-                    {tr(lang, "bubble_view.more")}
+                }
+            }
+            if delete_picked() {
+                DeletePickedDialog {
+                    app_state,
+                    picks: Picks::Files(keys),
+                    lang,
+                    open: delete_picked,
+                    on_done: move |()| picked.set(None),
+                }
+            }
+        }
+    }
+}
+
+/// A file on the page: the message it came in, and its id there.
+type FileKey = (u64, String);
+
+/// One photo or file of the page, around what shows it: held down or right-clicked it is picked,
+/// and while picking a tap anywhere on it picks or unpicks it.
+#[component]
+fn PickItem(
+    class: &'static str,
+    item: FileKey,
+    name: String,
+    /// While picking: whether this one is.
+    on: Option<bool>,
+    picked: Signal<Option<Vec<FileKey>>>,
+    children: Element,
+) -> Element {
+    // A finger held on it: its number (0 for none), and whether it picked (see the device list).
+    let mut press = use_signal(|| 0u64);
+    let mut held = use_signal(|| false);
+    let state = match on {
+        Some(true) => "picking picked",
+        Some(false) => "picking",
+        None => "",
+    };
+    let (hold_item, menu_item) = (item.clone(), item.clone());
+    rsx! {
+        div {
+            class: "pick-item {class} {state}",
+            onclick: move |_| {
+                if *held.peek() {
+                    held.set(false);
+                } else if on.is_some() {
+                    toggle_pick(picked, &item);
+                }
+            },
+            onpointerdown: move |ev| {
+                held.set(false);
+                if on.is_some() || ev.pointer_type() != "touch" {
+                    return;
+                }
+                static PRESSES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                let n = PRESSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                press.set(n);
+                let item = hold_item.clone();
+                spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(LONG_PRESS_MS)).await;
+                    if *press.peek() == n {
+                        press.set(0);
+                        held.set(true);
+                        start_pick(picked, &item);
+                    }
+                });
+            },
+            onpointerup: move |_| press.set(0),
+            onpointercancel: move |_| press.set(0),
+            onpointerleave: move |_| press.set(0),
+            oncontextmenu: move |ev| {
+                ev.prevent_default();
+                press.set(0);
+                // The held finger already picked it: the long press that follows is the same one.
+                if *held.peek() {
+                    return;
+                }
+                held.set(true);
+                if on.is_some() {
+                    toggle_pick(picked, &menu_item);
+                } else {
+                    start_pick(picked, &menu_item);
+                }
+            },
+            {children}
+            if let Some(on) = on {
+                span { class: if on { "pick-tick on" } else { "pick-tick" }, "aria-hidden": "true",
+                    if on {
+                        Icon { name: Ic::Check, size: 16 }
+                    }
+                }
+                button {
+                    class: "pick-cover",
+                    "aria-pressed": if on { "true" } else { "false" },
+                    "aria-label": "{name}",
+                    "data-pick-file": "",
                 }
             }
         }
@@ -139,36 +289,34 @@ fn MediaTile(
     let video = visual(&f.name) == Some(Visual::Video);
     let saved: Vec<PathBuf> = f.saved_path.iter().cloned().collect();
     rsx! {
-        div { class: "media-tile",
-            button {
-                class: "media-open",
-                title: "{f.name}",
-                "aria-label": "{f.name}",
-                onclick: move |_| {
-                    if saved.is_empty() {
-                        show_in_chat(app_state, open, id);
-                    } else {
-                        open_files(app_state, &saved, lang);
-                    }
-                },
-                if let Some(src) = thumb {
-                    img { class: "file-thumb", src, alt: "", draggable: "false" }
+        button {
+            class: "media-open",
+            title: "{f.name}",
+            "aria-label": "{f.name}",
+            onclick: move |_| {
+                if saved.is_empty() {
+                    show_in_chat(app_state, open, id);
                 } else {
-                    Icon { name: icon_for_name(&f.name), size: 32 }
+                    open_files(app_state, &saved, lang);
                 }
-                if video {
-                    span { class: "thumb-play", "aria-hidden": "true",
-                        Icon { name: Ic::Play, size: 14 }
-                    }
+            },
+            if let Some(src) = thumb {
+                img { class: "file-thumb", src, alt: "", draggable: "false" }
+            } else {
+                Icon { name: icon_for_name(&f.name), size: 32 }
+            }
+            if video {
+                span { class: "thumb-play", "aria-hidden": "true",
+                    Icon { name: Ic::Play, size: 14 }
                 }
             }
-            button {
-                class: "media-locate",
-                title: tr(lang, "chat_files.show_in_chat"),
-                "aria-label": tr(lang, "chat_files.show_in_chat"),
-                onclick: move |_| show_in_chat(app_state, open, id),
-                Icon { name: Ic::Chat, size: 16 }
-            }
+        }
+        button {
+            class: "media-locate",
+            title: tr(lang, "chat_files.show_in_chat"),
+            "aria-label": tr(lang, "chat_files.show_in_chat"),
+            onclick: move |_| show_in_chat(app_state, open, id),
+            Icon { name: Ic::Chat, size: 16 }
         }
     }
 }

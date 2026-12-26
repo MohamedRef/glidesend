@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Aceste fișiere nu mai sunt pe acest dispozitiv",
   "actions.goes_on_by_itself_when_alias_is_back": "Continuă singur când {alias} poate fi accesat",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Continuă singur când {alias} poate fi accesat, cât timp GlideSend este deschis",
+  "actions.removed_from_the_chat": "Eliminat din conversație.",
+  "actions.removed_from_the_chat_then": "Eliminat din conversație.",
   "actions.message_deleted": "Mesaj șters.",
   "actions.message_deleted_then": "Mesaj șters.",
   "actions.messages_deleted": {
@@ -478,7 +480,6 @@
   "open_files.no_file_manager_can_open_the": "Niciun manager de fișiere nu poate deschide dosarul",
   "open_files.open_with": "Deschideți cu",
   "open_files.this_file_is_no_longer_on": "Acest fișier nu mai este pe acest dispozitiv.",
-  "paste_into_selection.there_is_no_text_on_the": "Nu există text în clipboard.",
   "pick_bar.add_to_favorites": "Adăugați la preferate",
   "pick_bar.count_selected": "Selectate: {count}",
   "pick_bar.delete_count_chats": "Ștergeți conversațiile selectate ({count})?",

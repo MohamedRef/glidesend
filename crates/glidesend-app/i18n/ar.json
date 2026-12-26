@@ -25,6 +25,8 @@
   "actions.files_no_longer_here": "الملفات دي مابقتش على الجهاز",
   "actions.goes_on_by_itself_when_alias_is_back": "هيكمّل لوحده لما {alias} يبقى متاح",
   "actions.goes_on_by_itself_while_glidesend_is_open": "هيكمّل لوحده لما {alias} يبقى متاح، طول ما GlideSend مفتوح",
+  "actions.removed_from_the_chat": "اتشالت من الشات.",
+  "actions.removed_from_the_chat_then": "اتشالت من الشات،",
   "actions.message_deleted": "اتمسحت الرسالة.",
   "actions.message_deleted_then": "اتمسحت الرسالة،",
   "actions.messages_deleted": {
@@ -530,7 +532,6 @@
   "open_files.no_file_manager_can_open_the": "مفيش تطبيق ملفات يقدر يفتح المجلد",
   "open_files.open_with": "افتح بـ",
   "open_files.this_file_is_no_longer_on": "الملف ده مبقاش على الجهاز ده.",
-  "paste_into_selection.there_is_no_text_on_the": "مفيش نص في الحافظة.",
   "pick_bar.add_to_favorites": "ضيف للمفضلة",
   "pick_bar.count_selected": "اخترت {count}",
   "pick_bar.delete_count_chats": {

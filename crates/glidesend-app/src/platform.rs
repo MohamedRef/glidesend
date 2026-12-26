@@ -2430,6 +2430,15 @@ fn android_clipboard_text() -> Option<String> {
     .flatten()
 }
 
+/// A picture copied in another app: the copy `ImagePaste.kt` made of it, and its MIME type.
+/// Blocks while it is copied: run it off the screen's thread.
+#[cfg(target_os = "android")]
+pub fn android_copied_picture() -> Option<(PathBuf, String)> {
+    let answer = call_activity_strings("glideSendCopiedPicture", &[])?;
+    let (mime, path) = answer.split_once('\n')?;
+    Some((PathBuf::from(path), mime.to_string()))
+}
+
 #[cfg(target_os = "android")]
 fn android_open_link(url: &str) -> Option<()> {
     android_start("android.intent.action.VIEW", url)

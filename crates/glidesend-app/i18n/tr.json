@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Bu dosyalar artık bu cihazda yok",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} erişilebilir olunca kendiliğinden devam eder",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} erişilebilir olunca kendiliğinden devam eder (GlideSend açık olduğu sürece)",
+  "actions.removed_from_the_chat": "Sohbetten kaldırıldı.",
+  "actions.removed_from_the_chat_then": "Sohbetten kaldırıldı.",
   "actions.message_deleted": "Mesaj silindi.",
   "actions.message_deleted_then": "Mesaj silindi.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Klasörü açabilecek bir dosya yöneticisi yok",
   "open_files.open_with": "Şununla aç",
   "open_files.this_file_is_no_longer_on": "Bu dosya artık bu cihazda değil.",
-  "paste_into_selection.there_is_no_text_on_the": "Panoda metin yok.",
   "pick_bar.add_to_favorites": "Favorilere ekle",
   "pick_bar.count_selected": "{count} seçildi",
   "pick_bar.delete_count_chats": "{count} sohbet silinsin mi?",

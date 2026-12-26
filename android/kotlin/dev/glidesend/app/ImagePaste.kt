@@ -1,8 +1,10 @@
 package dev.glidesend.app
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.webkit.MimeTypeMap
@@ -70,6 +72,24 @@ object ImagePaste {
             }
         }
         return true
+    }
+
+    /**
+     * The picture on the clipboard, for Paste on the Devices page: its type and the copy made of
+     * it, a line each, or "" when what was copied is not a picture.
+     */
+    fun copied(context: Context): String = try {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val uri = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        val mime = uri?.let { context.contentResolver.getType(it) }
+        if (uri != null && mime != null && mime.startsWith("image/")) {
+            keep(context, uri, mime)?.let { "$mime\n${it.absolutePath}" } ?: ""
+        } else {
+            ""
+        }
+    } catch (e: Exception) {
+        Log.w("GlideSendPaste", "could not read the copied picture", e)
+        ""
     }
 
     private fun keep(context: Context, uri: Uri, mime: String): File? {

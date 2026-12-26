@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Tych plików nie ma już na tym urządzeniu",
   "actions.goes_on_by_itself_when_alias_is_back": "Wznowi się samo, gdy {alias} będzie osiągalne",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Wznowi się samo, gdy {alias} będzie osiągalne, dopóki GlideSend jest otwarty",
+  "actions.removed_from_the_chat": "Usunięto z czatu.",
+  "actions.removed_from_the_chat_then": "Usunięto z czatu.",
   "actions.message_deleted": "Usunięto wiadomość.",
   "actions.message_deleted_then": "Usunięto wiadomość.",
   "actions.messages_deleted": {
@@ -484,7 +486,6 @@
   "open_files.no_file_manager_can_open_the": "Żaden menedżer plików nie może otworzyć tego folderu",
   "open_files.open_with": "Otwórz za pomocą",
   "open_files.this_file_is_no_longer_on": "Tego pliku nie ma już na tym urządzeniu.",
-  "paste_into_selection.there_is_no_text_on_the": "W schowku nie ma tekstu.",
   "pick_bar.add_to_favorites": "Dodaj do ulubionych",
   "pick_bar.count_selected": "Zaznaczono: {count}",
   "pick_bar.delete_count_chats": "Usunąć zaznaczone czaty ({count})?",

@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Bu fayllar endi bu qurilmada yoʻq",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} mavjud boʻlganda oʻzi davom etadi",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} mavjud boʻlganda oʻzi davom etadi, GlideSend ochiq turganda",
+  "actions.removed_from_the_chat": "Chatdan olib tashlandi.",
+  "actions.removed_from_the_chat_then": "Chatdan olib tashlandi.",
   "actions.message_deleted": "Xabar oʻchirildi.",
   "actions.message_deleted_then": "Xabar oʻchirildi.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Jildni ochadigan fayl menejeri yoʻq",
   "open_files.open_with": "Boshqa ilovada ochish",
   "open_files.this_file_is_no_longer_on": "Bu fayl endi bu qurilmada yoʻq.",
-  "paste_into_selection.there_is_no_text_on_the": "Buferda matn yoʻq.",
   "pick_bar.add_to_favorites": "Saralanganlarga qoʻshish",
   "pick_bar.count_selected": "{count} ta tanlandi",
   "pick_bar.delete_count_chats": "{count} ta chat oʻchirilsinmi?",

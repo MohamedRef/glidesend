@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "یہ فائلیں اب اس آلے پر موجود نہیں ہیں",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} دستیاب ہونے پر خود جاری رہے گا",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} دستیاب ہونے پر خود جاری رہے گا، جب تک GlideSend کھلا ہے",
+  "actions.removed_from_the_chat": "چیٹ سے ہٹا دیا گیا۔",
+  "actions.removed_from_the_chat_then": "چیٹ سے ہٹا دیا گیا۔",
   "actions.message_deleted": "پیغام حذف کر دیا گیا۔",
   "actions.message_deleted_then": "پیغام حذف کر دیا گیا۔",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "کوئی بھی فائل مینیجر یہ فولڈر نہیں کھول سکتا",
   "open_files.open_with": "اس کے ساتھ کھولیں",
   "open_files.this_file_is_no_longer_on": "یہ فائل اب اس آلے پر نہیں ہے۔",
-  "paste_into_selection.there_is_no_text_on_the": "کلپ بورڈ پر کوئی متن نہیں ہے۔",
   "pick_bar.add_to_favorites": "پسندیدہ میں شامل کریں",
   "pick_bar.count_selected": "{count} منتخب",
   "pick_bar.delete_count_chats": "{count} چیٹس حذف کریں؟",

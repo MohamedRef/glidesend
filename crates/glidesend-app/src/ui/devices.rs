@@ -454,8 +454,10 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
     let shown = filter();
     let rows: Vec<DeviceRow> = all_rows.into_iter().filter(|r| shown.shows(r)).collect();
     let nobody = rows.is_empty() && shown != ListFilter::Favorites && search.read().is_none();
-    let picking = picked();
     let visible_keys: Vec<String> = rows.iter().map(|r| r.key.clone()).collect();
+    // Only what is on screen is acted on: a picked device may have left the list since.
+    let picking: Option<Vec<String>> =
+        picked().map(|keys| keys.into_iter().filter(|k| visible_keys.contains(k)).collect());
 
     // Receiving off is the user's choice, not a failure: the server's error only counts while on.
     let server_error = server_error.filter(|_| receiving);
@@ -824,6 +826,23 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                                     span { {tr(lang, key)} }
                                 }
                             }
+                            // The way in for who does not know to hold a row down.
+                            if !visible_keys.is_empty() {
+                                div { class: "menu-divider" }
+                                button {
+                                    class: "menu-item",
+                                    role: "menuitem",
+                                    "data-pick-devices": "",
+                                    onclick: move |_| {
+                                        send_menu_open.set(false);
+                                        picked.set(Some(Vec::new()));
+                                    },
+                                    span { class: "menu-check",
+                                        Icon { name: Ic::SelectAll, size: 18 }
+                                    }
+                                    span { {tr(lang, "chat_pick.select")} }
+                                }
+                            }
                         }
                     }
                 }
@@ -1002,8 +1021,9 @@ pub(super) fn PickBar(
     let st = app_state.read();
     let lang = st.lang;
     let (received, received_bytes) = received_in(&st, &keys);
-    let all_favorite = keys.iter().all(|k| st.is_favorite(k));
-    let all_pinned = keys.iter().all(|k| st.pinned.contains(k));
+    let none = keys.is_empty();
+    let all_favorite = !none && keys.iter().all(|k| st.is_favorite(k));
+    let all_pinned = !none && keys.iter().all(|k| st.pinned.contains(k));
     let any_online = keys.iter().any(|k| st.peers.contains_key(k.as_str()));
     drop(st);
     let count = keys.len();
@@ -1028,6 +1048,7 @@ pub(super) fn PickBar(
             if !all_picked {
                 button {
                     class: "icon-btn",
+                    "data-pick-all": "",
                     title: tr(lang, "pick_bar.select_all"),
                     onclick: move |_| picked.set(Some(visible.clone())),
                     Icon { name: Ic::SelectAll }
@@ -1048,6 +1069,7 @@ pub(super) fn PickBar(
             button {
                 class: if all_favorite { "icon-btn selected" } else { "icon-btn" },
                 "data-pick-favorite": "",
+                disabled: none,
                 title: if all_favorite {
                     tr(lang, "pick_bar.remove_from_favorites")
                 } else {
@@ -1059,6 +1081,7 @@ pub(super) fn PickBar(
             button {
                 class: if all_pinned { "icon-btn selected" } else { "icon-btn" },
                 "data-pick-pin": "",
+                disabled: none,
                 title: if all_pinned { tr(lang, "pick_bar.unpin") } else { tr(lang, "pick_bar.pin_to_the_top") },
                 onclick: move |_| pin_picked(app_state, picked, &pin_keys),
                 Icon { name: Ic::Pin }
@@ -1066,6 +1089,7 @@ pub(super) fn PickBar(
             button {
                 class: "icon-btn",
                 "data-pick-delete": "",
+                disabled: none,
                 title: tr(lang, "common.delete"),
                 onclick: move |_| confirm_delete.set(true),
                 Icon { name: Ic::Delete }

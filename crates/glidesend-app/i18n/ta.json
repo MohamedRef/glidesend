@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "இந்தக் கோப்புகள் இனி இந்தச் சாதனத்தில் இல்லை",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} அணுகக்கூடியதும் தானாகத் தொடரும்",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} அணுகக்கூடியதும் தானாகத் தொடரும், GlideSend திறந்திருக்கும் வரை",
+  "actions.removed_from_the_chat": "அரட்டையிலிருந்து நீக்கப்பட்டது.",
+  "actions.removed_from_the_chat_then": "அரட்டையிலிருந்து நீக்கப்பட்டது.",
   "actions.message_deleted": "மெசேஜ் நீக்கப்பட்டது.",
   "actions.message_deleted_then": "மெசேஜ் நீக்கப்பட்டது.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "எந்தக் கோப்பு நிர்வாகியாலும் இந்தக் கோப்புறையைத் திறக்க முடியவில்லை",
   "open_files.open_with": "இதன் மூலம் திற",
   "open_files.this_file_is_no_longer_on": "இந்தக் கோப்பு இப்போது இந்தச் சாதனத்தில் இல்லை.",
-  "paste_into_selection.there_is_no_text_on_the": "கிளிப்போர்டில் உரை எதுவும் இல்லை.",
   "pick_bar.add_to_favorites": "பிடித்தவற்றில் சேர்",
   "pick_bar.count_selected": "{count} தேர்ந்தெடுக்கப்பட்டன",
   "pick_bar.delete_count_chats": "{count} அரட்டைகளை நீக்கவா?",

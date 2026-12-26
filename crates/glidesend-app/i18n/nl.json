@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Deze bestanden staan niet meer op dit apparaat",
   "actions.goes_on_by_itself_when_alias_is_back": "Gaat vanzelf verder zodra {alias} bereikbaar is",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Gaat vanzelf verder zodra {alias} bereikbaar is, zolang GlideSend open is",
+  "actions.removed_from_the_chat": "Uit de chat verwijderd.",
+  "actions.removed_from_the_chat_then": "Uit de chat verwijderd.",
   "actions.message_deleted": "Bericht verwijderd.",
   "actions.message_deleted_then": "Bericht verwijderd.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Geen enkele bestandsbeheerder kan de map openen",
   "open_files.open_with": "Openen met",
   "open_files.this_file_is_no_longer_on": "Dit bestand staat niet meer op dit apparaat.",
-  "paste_into_selection.there_is_no_text_on_the": "Er staat geen tekst op het klembord.",
   "pick_bar.add_to_favorites": "Toevoegen aan favorieten",
   "pick_bar.count_selected": "{count} geselecteerd",
   "pick_bar.delete_count_chats": "{count} chats verwijderen?",

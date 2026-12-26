@@ -6,6 +6,7 @@ use super::*;
 #[component]
 pub(super) fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
     let mut editing = use_signal(|| false);
+    let mut shown = use_signal(|| TILES_PAGE);
     let st = app_state.read();
     let lang = st.lang;
     let queue = st.queue.clone();
@@ -17,6 +18,7 @@ pub(super) fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
     drop(st);
     let total: u64 = queue.iter().map(|q| q.source.size()).sum();
     let count = queue.len();
+    let more = count.saturating_sub(shown());
     // The code for the link a phone most likely reaches: the Fast Mode network's when this
     // device opened one (a phone that joined from its code is there), else the first address.
     let share_qr = web_share
@@ -57,7 +59,7 @@ pub(super) fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
                     "{files_count(count, lang)} · {format_size(total)}"
                 }
                 div { class: "thumb-strip",
-                    for item in queue.iter() {
+                    for item in queue.iter().take(shown()) {
                         if editing() {
                             button {
                                 key: "{item.id}",
@@ -67,16 +69,19 @@ pub(super) fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
                                     let id = item.id.clone();
                                     move |_| remove_from_selection(app_state, &id)
                                 },
-                                Icon { name: icon_for_name(item.source.display_name()), size: 26 }
+                                ThumbFace { app_state, f: item.clone() }
                                 span { class: "thumb-remove",
                                     Icon { name: Ic::Close, size: 14 }
                                 }
                             }
                         } else {
                             span { key: "{item.id}", class: "thumb", title: "{thumb_title(item)}",
-                                Icon { name: icon_for_name(item.source.display_name()), size: 26 }
+                                ThumbFace { app_state, f: item.clone() }
                             }
                         }
+                    }
+                    if more > 0 {
+                        button { class: "thumb draft-more", onclick: move |_| shown += TILES_PAGE, "+{more}" }
                     }
                 }
             }
@@ -133,16 +138,18 @@ pub(super) fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
     }
 }
 
-/// Adds what is on the clipboard to the files waiting for a device, as LocalSend's Paste does.
+/// Adds what was copied to the files waiting for a device: files, a picture or text.
 pub(super) fn paste_into_selection(mut app_state: Signal<AppState>) {
-    match clipboard_text() {
-        Some(text) => add_to_selection(app_state, vec![QueuedFile::new(FileSource::from_text_message(text))]),
-        None => {
+    crate::actions::spawn_detached(async move {
+        let files = crate::shortcut::copied_items(app_state).await;
+        if files.is_empty() {
             let mut st = app_state.write();
             let lang = st.lang;
-            st.status_banner = Some(tr(lang, "paste_into_selection.there_is_no_text_on_the").to_string());
+            st.status_banner = Some(tr(lang, "send_shortcut.nothing_copied").to_string());
+        } else {
+            add_to_selection(app_state, files);
         }
-    }
+    });
 }
 
 /// Copies a message and says so.
@@ -220,7 +227,7 @@ pub(super) fn TextDialog(app_state: Signal<AppState>, mut open: Signal<bool>) ->
 pub(super) fn AppsDialog(app_state: Signal<AppState>, mut open: Signal<bool>) -> Element {
     let apps = use_resource(|| async { installed_apps().await });
     let mut query = use_signal(String::new);
-    let chosen = use_signal(Vec::<String>::new);
+    let mut chosen = use_signal(Vec::<String>::new);
     let mut adding = use_signal(|| false);
     let lang = app_state.read().lang;
     let loaded: Option<Vec<InstalledApp>> = apps.read().clone();
@@ -234,6 +241,12 @@ pub(super) fn AppsDialog(app_state: Signal<AppState>, mut open: Signal<bool>) ->
         })
         .collect();
     let picked = chosen.read().len();
+    // All takes the apps on screen: what the search leaves out stays as it is.
+    let shown_ids: Vec<String> = shown.iter().map(|a| a.package.clone()).collect();
+    let on = shown_ids.iter().filter(|id| chosen.read().contains(id)).count();
+    let (all, some) = (on > 0 && on == shown_ids.len(), on > 0 && on < shown_ids.len());
+    let picked_bytes: u64 =
+        loaded.iter().flatten().filter(|a| chosen.read().contains(&a.package)).map(|a| a.size).sum();
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog apps-dialog", onclick: move |ev| ev.stop_propagation(),
@@ -243,6 +256,28 @@ pub(super) fn AppsDialog(app_state: Signal<AppState>, mut open: Signal<bool>) ->
                     placeholder: tr(lang, "apps_dialog.search"),
                     "aria-label": tr(lang, "apps_dialog.search"),
                     oninput: move |ev| query.set(ev.value()),
+                }
+                if !shown_ids.is_empty() {
+                    div { class: "part-section",
+                        if picked > 0 {
+                            span { dir: "ltr", "{format_size(picked_bytes)}" }
+                        }
+                        button {
+                            class: "part-all",
+                            role: "checkbox",
+                            "aria-checked": if all { "true" } else if some { "mixed" } else { "false" },
+                            "data-apps-all": "",
+                            onclick: move |_| {
+                                let mut list = chosen.write();
+                                list.retain(|id| !shown_ids.contains(id));
+                                if !all {
+                                    list.extend(shown_ids.iter().cloned());
+                                }
+                            },
+                            span { {tr(lang, "delete_picked.all")} }
+                            TickBox { on: all, some }
+                        }
+                    }
                 }
                 div { class: "apps-list",
                     if loaded.is_none() {

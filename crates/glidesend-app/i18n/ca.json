@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Aquests fitxers ja no són en aquest dispositiu",
   "actions.goes_on_by_itself_when_alias_is_back": "Continua sol quan {alias} sigui accessible",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Continua sol quan {alias} sigui accessible, mentre GlideSend estigui obert",
+  "actions.removed_from_the_chat": "S’ha suprimit del xat.",
+  "actions.removed_from_the_chat_then": "S’ha suprimit del xat.",
   "actions.message_deleted": "S’ha suprimit el missatge.",
   "actions.message_deleted_then": "S’ha suprimit el missatge.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Cap gestor de fitxers no pot obrir la carpeta",
   "open_files.open_with": "Obre amb",
   "open_files.this_file_is_no_longer_on": "Aquest fitxer ja no és en aquest dispositiu.",
-  "paste_into_selection.there_is_no_text_on_the": "No hi ha cap text al porta-retalls.",
   "pick_bar.add_to_favorites": "Afegeix als preferits",
   "pick_bar.count_selected": "Seleccionats: {count}",
   "pick_bar.delete_count_chats": "Vols suprimir {count} xats?",

@@ -476,6 +476,52 @@ pub enum PartKind {
     NotHere,
 }
 
+/// What is picked in a chat to forward or delete together.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Picks {
+    /// Whole messages, picked in the chat.
+    Messages(Vec<u64>),
+    /// Single files, picked on its Media and files page: the message each came in, and its id there.
+    Files(Vec<(u64, String)>),
+}
+
+/// How much of one message is picked.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Taken<'a> {
+    Whole,
+    Files(HashSet<&'a str>),
+}
+
+impl Picks {
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Messages(ids) => ids.len(),
+            Self::Files(files) => files.len(),
+        }
+    }
+
+    /// What is picked of the message `id`; `None` for nothing.
+    pub fn of(&self, id: u64) -> Option<Taken<'_>> {
+        match self {
+            Self::Messages(ids) => ids.contains(&id).then_some(Taken::Whole),
+            Self::Files(files) => {
+                let files: HashSet<&str> =
+                    files.iter().filter(|(message, _)| *message == id).map(|(_, f)| f.as_str()).collect();
+                (!files.is_empty()).then_some(Taken::Files(files))
+            }
+        }
+    }
+}
+
+impl Taken<'_> {
+    pub fn has(&self, file: &str) -> bool {
+        match self {
+            Self::Whole => true,
+            Self::Files(files) => files.contains(file),
+        }
+    }
+}
+
 impl PickedPart {
     /// Whether forwarding sends it, as far as the message knows (a saved file may be gone since).
     pub fn can_go(&self) -> bool {
@@ -679,28 +725,44 @@ impl Transfer {
         self.files.len() == 1 && self.is_text()
     }
 
-    /// What forwarding it sends on (see [`AppState::forwardable`]).
-    pub fn forwardable(&self) -> Vec<ForwardItem> {
-        if self.status != TransferStatus::Done {
+    /// What forwarding what is `taken` of it sends on. A whole message goes once it went through;
+    /// a file picked on its own, once that file did.
+    pub fn forwardable(&self, taken: &Taken<'_>) -> Vec<ForwardItem> {
+        if *taken == Taken::Whole && self.status != TransferStatus::Done {
             return Vec::new();
         }
+        let goes = |f: &&TransferFile| taken.has(&f.id) && (*taken == Taken::Whole || f.finished);
         if self.is_text() {
-            return self.files.iter().filter_map(|f| f.text.clone()).map(ForwardItem::Text).collect();
+            return self
+                .files
+                .iter()
+                .filter(goes)
+                .filter_map(|f| f.text.clone())
+                .map(ForwardItem::Text)
+                .collect();
         }
         match self.direction {
             // Each forward is a file of its own to the server, with a new id.
             TransferDirection::Sending if !self.sources.is_empty() => {
-                self.sources.iter().map(|q| ForwardItem::Sent(q.again())).collect()
+                let left: HashSet<&str> =
+                    self.files.iter().filter(|f| !goes(f)).map(|f| f.id.as_str()).collect();
+                self.sources
+                    .iter()
+                    .filter(|q| taken.has(&q.id) && !left.contains(q.id.as_str()))
+                    .map(|q| ForwardItem::Sent(q.again()))
+                    .collect()
             }
             // After the app started again: opened where each was picked, those that can be.
             TransferDirection::Sending => self
                 .files
                 .iter()
+                .filter(goes)
                 .filter_map(|f| Some(ForwardItem::Kept { origin: f.origin.clone()?, name: f.name.clone() }))
                 .collect(),
             TransferDirection::Receiving => self
                 .files
                 .iter()
+                .filter(goes)
                 .filter(|f| f.finished)
                 .filter_map(|f| {
                     let path = f.saved_path.clone()?;
@@ -746,6 +808,21 @@ impl Transfer {
         self.finished = Some(now);
         self.status = TransferStatus::Done;
     }
+}
+
+/// What [`AppState::saved_copies`] found, by name and size.
+#[derive(Default)]
+pub struct SavedCopies(HashMap<(String, u64), PathBuf>);
+
+impl SavedCopies {
+    pub fn find(&self, name: &str, size: u64) -> Option<String> {
+        self.0.get(&(last_part(name).to_owned(), size)).map(|path| path.to_string_lossy().into_owned())
+    }
+}
+
+/// The name of a file without the folders it came in.
+fn last_part(name: &str) -> &str {
+    name.rsplit(['/', '\\']).next().unwrap_or(name)
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -1265,10 +1342,10 @@ impl AppState {
         }
     }
 
-    /// Where the files are that wait above a message field, or in a send that has not gone
+    /// Where the files are that wait above a message field or for a device, or in a send that has not gone
     /// through (it may be tried again): GlideSend's own copies of these are not cleared away.
     pub fn unsent_places(&self) -> HashSet<PathBuf> {
-        let waiting = self.drafts.values().flatten().filter_map(|f| f.origin.as_deref());
+        let waiting = self.drafts.values().flatten().chain(&self.queue).filter_map(|f| f.origin.as_deref());
         let sends = self
             .transfers
             .iter()
@@ -1825,16 +1902,22 @@ impl AppState {
     /// message that has not finished, or whose files cannot go again.
     #[cfg(test)]
     pub fn forwardable(&self, id: u64) -> Vec<ForwardItem> {
-        self.transfer(id).map(Transfer::forwardable).unwrap_or_default()
+        self.transfer(id).map(|t| t.forwardable(&Taken::Whole)).unwrap_or_default()
     }
 
-    /// What the messages `ids` hold, part by part, in chat order; those still under way are not
-    /// among them.
-    pub fn picked_parts(&self, ids: &[u64]) -> Vec<PickedPart> {
+    /// What is picked, part by part, in chat order; messages still under way are not among it.
+    pub fn picked_parts(&self, picks: &Picks) -> Vec<PickedPart> {
         let mut parts = Vec::new();
-        for t in self.transfers.iter().filter(|t| ids.contains(&t.id) && !t.status.is_active()) {
-            let done = t.status == TransferStatus::Done;
-            for f in &t.files {
+        for t in self.transfers.iter().filter(|t| !t.status.is_active()) {
+            let Some(taken) = picks.of(t.id) else {
+                continue;
+            };
+            for f in t.files.iter().filter(|f| taken.has(&f.id)) {
+                // A file picked on its own goes once it is whole, even if its message broke off.
+                let done = match taken {
+                    Taken::Whole => t.status == TransferStatus::Done,
+                    Taken::Files(_) => f.finished,
+                };
                 let kind = if let Some(text) = &f.text {
                     parts.push(PickedPart {
                         message: t.id,
@@ -1868,6 +1951,17 @@ impl AppState {
             }
         }
         parts
+    }
+
+    /// The texts of the messages `ids`, in chat order, a line each.
+    pub fn picked_texts(&self, ids: &[u64]) -> String {
+        let texts: Vec<&str> = self
+            .transfers
+            .iter()
+            .filter(|t| ids.contains(&t.id))
+            .flat_map(|t| t.files.iter().filter_map(|f| f.text.as_deref()))
+            .collect();
+        texts.join("\n")
     }
 
     /// Devices a message can be forwarded to: every one on the network now, `from` (the chat it
@@ -2063,13 +2157,14 @@ impl AppState {
         }
         // Sent before their place was kept, or shared in by another app: those this device
         // received itself go on from its own copy.
+        let copies = self.saved_copies();
         let found: Vec<(u64, usize, String)> = self
             .transfers
             .iter()
             .filter(|t| t.direction == TransferDirection::Sending)
             .flat_map(|t| t.files.iter().enumerate().map(move |(i, f)| (t.id, i, f)))
             .filter(|(_, _, f)| f.origin.is_none() && f.text.is_none())
-            .filter_map(|(id, i, f)| Some((id, i, self.saved_copy(&f.name, f.size)?)))
+            .filter_map(|(id, i, f)| Some((id, i, copies.find(&f.name, f.size)?)))
             .collect();
         for (id, i, origin) in found {
             if let Some(f) = self.transfer_mut(id).and_then(|t| t.files.get_mut(i)) {
@@ -2099,20 +2194,21 @@ impl AppState {
         }
     }
 
-    /// This device's own copy of a file named `name` (by its last part) of `size` bytes: where
-    /// the newest such file it received was saved. A sent file Android did not keep open to the
-    /// app goes on from there.
-    pub fn saved_copy(&self, name: &str, size: u64) -> Option<String> {
-        let last = |n: &str| n.rsplit(['/', '\\']).next().unwrap_or(n).to_owned();
-        let wanted = last(name);
-        self.transfers
-            .iter()
-            .rev()
-            .filter(|t| t.direction == TransferDirection::Receiving)
-            .flat_map(|t| t.files.iter())
-            .filter(|f| f.finished && f.text.is_none() && f.size == size && last(&f.name) == wanted)
-            .find_map(|f| f.saved_path.as_ref())
-            .map(|path| path.to_string_lossy().into_owned())
+    /// This device's own copies of files it received: where the newest one of each name (its last
+    /// part) and size was saved. A sent file Android did not keep open to the app goes on from
+    /// there. Made once for all the files of a send, which may be thousands.
+    pub fn saved_copies(&self) -> SavedCopies {
+        let mut copies = SavedCopies::default();
+        // The newest last, so that it is the one kept.
+        for t in self.transfers.iter().filter(|t| t.direction == TransferDirection::Receiving) {
+            // Within one transfer the first of a name and size counts.
+            for f in t.files.iter().rev().filter(|f| f.finished && f.text.is_none()) {
+                if let Some(path) = &f.saved_path {
+                    copies.0.insert((last_part(&f.name).to_owned(), f.size), path.clone());
+                }
+            }
+        }
+        copies
     }
 
     /// Forgets the finished transfers with one device (the files stay where they are). A device
@@ -2133,6 +2229,30 @@ impl AppState {
     pub fn delete_transfer(&mut self, id: u64) -> Option<Transfer> {
         let at = self.transfers.iter().position(|t| t.id == id && !t.status.is_active())?;
         Some(self.transfers.remove(at))
+    }
+
+    /// Takes what is picked out of its chat, except from messages still under way. A message whose
+    /// last file goes, goes too. Returns how many messages or files went.
+    pub fn delete_picks(&mut self, picks: &Picks) -> usize {
+        let mut gone = 0;
+        self.transfers.retain_mut(|t| {
+            let taken = if t.status.is_active() { None } else { picks.of(t.id) };
+            match taken {
+                None => true,
+                Some(Taken::Whole) => {
+                    gone += 1;
+                    false
+                }
+                Some(Taken::Files(files)) => {
+                    let before = t.files.len();
+                    t.files.retain(|f| !files.contains(f.id.as_str()));
+                    t.sources.retain(|q| !files.contains(q.id.as_str()));
+                    gone += before - t.files.len();
+                    !t.files.is_empty()
+                }
+            }
+        });
+        gone
     }
 
     /// The files these messages received and saved on this device, each with how many folders
@@ -2363,7 +2483,7 @@ struct StoredTransfer<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AppState, LangChoice, QuickSave, SendMode, UiLang};
+    use super::{AppState, LangChoice, Picks, QuickSave, SendMode, Taken, UiLang};
 
     /// A transfer that stopped still shows how far it got after the app starts again.
     #[test]
@@ -3708,8 +3828,11 @@ mod tests {
             }]
         );
         assert!(st.transfer(restarted).unwrap().can_forward());
-        let kinds: Vec<(bool, PartKind)> =
-            st.picked_parts(&[restarted]).into_iter().map(|p| (p.can_go(), p.kind)).collect();
+        let kinds: Vec<(bool, PartKind)> = st
+            .picked_parts(&Picks::Messages(vec![restarted]))
+            .into_iter()
+            .map(|p| (p.can_go(), p.kind))
+            .collect();
         assert_eq!(
             kinds,
             [
@@ -3792,7 +3915,7 @@ mod tests {
         let mut restarted = fresh_state();
         restarted.load_history(&st.history_json());
         let items: Vec<Vec<ForwardItem>> =
-            restarted.transfers.iter().skip(1).map(|t| t.forwardable()).collect();
+            restarted.transfers.iter().skip(1).map(|t| t.forwardable(&Taken::Whole)).collect();
         assert_eq!(
             items,
             [
@@ -3801,7 +3924,7 @@ mod tests {
                 vec![]
             ]
         );
-        assert_eq!(restarted.saved_copy("x/app.apk", 7).as_deref(), Some("/d/Builds/app.apk"));
+        assert_eq!(restarted.saved_copies().find("x/app.apk", 7).as_deref(), Some("/d/Builds/app.apk"));
     }
 
     /// Messages picked together list every file and text with where it is: what forwarding sends
@@ -3850,7 +3973,7 @@ mod tests {
         );
 
         // In chat order, whatever order they were picked in; one under way is not among them.
-        let parts = st.picked_parts(&[running, sent, received, text]);
+        let parts = st.picked_parts(&Picks::Messages(vec![running, sent, received, text]));
         let kinds: Vec<(&str, &PartKind, bool)> =
             parts.iter().map(|p| (p.name.as_str(), &p.kind, p.can_go())).collect();
         assert_eq!(
@@ -3875,8 +3998,80 @@ mod tests {
 
         // A received file goes on once its message went through.
         st.transfer_mut(received).unwrap().status = TransferStatus::Done;
-        let parts = st.picked_parts(&[received]);
+        let parts = st.picked_parts(&Picks::Messages(vec![received]));
         assert!(parts[0].can_go() && !parts[1].can_go() && !parts[2].can_go());
+    }
+
+    /// Files picked on the Media and files page: each goes, or leaves the chat, on its own.
+    #[test]
+    fn single_files_are_forwarded_and_deleted_out_of_their_messages() {
+        use super::{ForwardItem, TransferDirection, TransferFile, TransferStatus};
+        let file = |id: &str, finished: bool| TransferFile {
+            origin: None,
+            id: id.into(),
+            name: format!("{id}.jpg"),
+            size: 3,
+            transferred: 3,
+            finished,
+            saved_path: Some(format!("/d/{id}.jpg").into()),
+            text: None,
+        };
+        let mut st = fresh_state();
+        let receive = |st: &mut AppState, files, status| {
+            st.add_transfer(TransferDirection::Receiving, "phone".into(), files, status)
+        };
+        let trip = receive(&mut st, vec![file("a", true), file("b", true)], TransferStatus::Done);
+        // Broken off, but its first file is whole: that one can still go on.
+        let broken = receive(&mut st, vec![file("a", true), file("z", false)], TransferStatus::Failed);
+        let moving = receive(&mut st, vec![file("a", true)], TransferStatus::Running);
+        let one = |id: u64, f: &str| (id, f.to_string());
+
+        let picks = Picks::Files(vec![one(trip, "b"), one(broken, "a"), one(broken, "z"), one(moving, "a")]);
+        let parts: Vec<(u64, String, bool)> =
+            st.picked_parts(&picks).into_iter().map(|p| (p.message, p.name.clone(), p.can_go())).collect();
+        assert_eq!(
+            parts,
+            [(trip, "b.jpg".into(), true), (broken, "a.jpg".into(), true), (broken, "z.jpg".into(), false)]
+        );
+        let goes = |st: &AppState, id: u64| -> Vec<ForwardItem> {
+            st.transfer(id).unwrap().forwardable(&picks.of(id).unwrap())
+        };
+        assert_eq!(goes(&st, trip), [ForwardItem::Saved { path: "/d/b.jpg".into(), name: "b.jpg".into() }]);
+        assert_eq!(goes(&st, broken), [ForwardItem::Saved { path: "/d/a.jpg".into(), name: "a.jpg".into() }]);
+        assert!(st.transfer(broken).unwrap().forwardable(&Taken::Whole).is_empty());
+
+        // The other file of its message stays; one under way is not touched.
+        assert_eq!(st.delete_picks(&picks), 3);
+        let left: Vec<&str> = st.transfer(trip).unwrap().files.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(left, ["a"]);
+        assert!(st.transfer(broken).is_none(), "its last file went, so it goes too");
+        assert!(st.transfer(moving).is_some());
+        assert_eq!(st.delete_picks(&Picks::Messages(vec![trip, moving])), 1);
+        assert!(st.transfer(trip).is_none() && st.transfer(moving).is_some());
+    }
+
+    /// Copying several messages takes their texts in chat order and passes over the files.
+    #[test]
+    fn picked_texts_are_copied_in_chat_order() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        let part = |name: &str, text: Option<&str>| TransferFile {
+            origin: None,
+            id: name.into(),
+            name: name.into(),
+            size: 1,
+            transferred: 1,
+            finished: true,
+            saved_path: None,
+            text: text.map(str::to_string),
+        };
+        let mut st = fresh_state();
+        let mut add =
+            |f| st.add_transfer(TransferDirection::Sending, "phone".into(), vec![f], TransferStatus::Done);
+        let first = add(part("t1", Some("one")));
+        let photo = add(part("p.jpg", None));
+        let second = add(part("t2", Some("two")));
+        assert_eq!(st.picked_texts(&[second, photo, first]), "one\ntwo");
+        assert_eq!(st.picked_texts(&[photo]), "");
     }
 
     #[test]

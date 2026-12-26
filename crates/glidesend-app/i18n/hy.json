@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Այս ֆայլերն այլևս այս սարքում չեն",
   "actions.goes_on_by_itself_when_alias_is_back": "Ինքնուրույն կշարունակվի, երբ {alias}-ը հասանելի լինի",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Ինքնուրույն կշարունակվի, երբ {alias}-ը հասանելի լինի, քանի դեռ GlideSend-ը բաց է",
+  "actions.removed_from_the_chat": "Հեռացվեց զրույցից։",
+  "actions.removed_from_the_chat_then": "Հեռացվեց զրույցից։",
   "actions.message_deleted": "Հաղորդագրությունը ջնջվեց։",
   "actions.message_deleted_then": "Հաղորդագրությունը ջնջվեց։",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Ոչ մի ֆայլերի կառավարիչ չի կարող բացել պանակը",
   "open_files.open_with": "Բացել հավելվածով",
   "open_files.this_file_is_no_longer_on": "Այս ֆայլն այլևս այս սարքում չէ։",
-  "paste_into_selection.there_is_no_text_on_the": "Սեղմատախտակին տեքստ չկա։",
   "pick_bar.add_to_favorites": "Ավելացնել ընտրյալներում",
   "pick_bar.count_selected": "{count} ընտրված",
   "pick_bar.delete_count_chats": "Ջնջե՞լ {count} զրույց",

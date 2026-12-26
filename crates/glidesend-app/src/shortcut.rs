@@ -75,18 +75,16 @@ pub fn SendShortcut(app_state: Signal<AppState>, peer: String) -> Element {
     rsx! {}
 }
 
-/// Sends what was copied last to `peer`, and says so in a notification (or on the page when
-/// GlideSend is in front).
-pub async fn send_copied(mut app_state: Signal<AppState>, peer: String) {
-    let copied = tokio::task::spawn_blocking(read_copied).await.unwrap_or(Copied::Nothing);
-    let (lang, alias, dir, unsent) = {
-        let st = app_state.peek();
-        (st.lang, st.alias_of(&peer), st.config_dir.clone(), st.unsent_places())
-    };
-    let files = match copied {
+/// What was copied last, as files to send: copied files and folders, a picture (kept with the
+/// pasted ones, see paste.rs) or a text. Empty when there is nothing to send.
+pub async fn copied_items(app_state: Signal<AppState>) -> Vec<QueuedFile> {
+    match tokio::task::spawn_blocking(read_copied).await.unwrap_or(Copied::Nothing) {
         Copied::Files(paths) => crate::platform::queue_dropped(paths).await,
         Copied::Picture(bytes, mime) => {
-            let dir = crate::paste::folder(&dir);
+            let (dir, unsent) = {
+                let st = app_state.peek();
+                (crate::paste::folder(&st.config_dir), st.unsent_places())
+            };
             let name = crate::paste::name_for("", &mime, crate::state::unix_now());
             tokio::task::spawn_blocking(move || crate::paste::keep(&dir, &name, &mime, &bytes, &unsent))
                 .await
@@ -97,7 +95,17 @@ pub async fn send_copied(mut app_state: Signal<AppState>, peer: String) {
         }
         Copied::Text(text) => vec![QueuedFile::new(FileSource::from_text_message(text))],
         Copied::Nothing => Vec::new(),
+    }
+}
+
+/// Sends what was copied last to `peer`, and says so in a notification (or on the page when
+/// GlideSend is in front).
+pub async fn send_copied(mut app_state: Signal<AppState>, peer: String) {
+    let (lang, alias) = {
+        let st = app_state.peek();
+        (st.lang, st.alias_of(&peer))
     };
+    let files = copied_items(app_state).await;
     tracing::info!("send shortcut: {} file(s) to send", files.len());
     let said = if files.is_empty() {
         lang.t("send_shortcut.nothing_copied").to_string()
@@ -273,7 +281,11 @@ fn copied_picture() -> Option<(Vec<u8>, String)> {
     }
     #[cfg(target_os = "android")]
     {
-        None
+        // Kept already by ImagePaste.kt; read back so that every system goes the same way.
+        let (path, mime) = crate::platform::android_copied_picture()?;
+        let bytes = std::fs::read(&path).ok();
+        let _ = std::fs::remove_file(&path);
+        bytes.filter(|b| !b.is_empty()).map(|b| (b, mime))
     }
 }
 

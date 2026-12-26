@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Neid faile pole enam selles seadmes",
   "actions.goes_on_by_itself_when_alias_is_back": "Jätkub ise, kui {alias} on kättesaadav",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Jätkub ise, kui {alias} on kättesaadav, kuni GlideSend on avatud",
+  "actions.removed_from_the_chat": "Vestlusest eemaldatud.",
+  "actions.removed_from_the_chat_then": "Vestlusest eemaldatud.",
   "actions.message_deleted": "Sõnum kustutati.",
   "actions.message_deleted_then": "Sõnum kustutati.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Ükski failihaldur ei saa kausta avada",
   "open_files.open_with": "Ava rakendusega",
   "open_files.this_file_is_no_longer_on": "Seda faili pole enam selles seadmes.",
-  "paste_into_selection.there_is_no_text_on_the": "Lõikelaual pole teksti.",
   "pick_bar.add_to_favorites": "Lisa lemmikutesse",
   "pick_bar.count_selected": "{count} valitud",
   "pick_bar.delete_count_chats": "Kas kustutada {count} vestlust?",

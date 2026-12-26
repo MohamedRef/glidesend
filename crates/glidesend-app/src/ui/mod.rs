@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use crate::actions::{
     answer_request, answer_request_for, cancel_transfer, copy_arrived_texts, forward, save_auto_copy,
     save_favorites, save_history, save_trusted, send_again, send_draft, send_files, send_only, stage_files,
-    sync_quick_save, unstage_file,
+    sync_quick_save, unstage_all, unstage_file,
 };
 use crate::fastmode::{on_fast_mode_network, FastInput, FastJoin, FastMode, JoinError, StopReason};
 use crate::fit;
@@ -29,7 +29,7 @@ use crate::platform::{
     share_own_app, InstalledApp, CAN_PICK_FOLDER, CAN_SAVE_TO_GALLERY, CAN_SHARE_APP_SHEET,
 };
 use crate::state::{
-    ActiveTab, AppState, Clip, LangChoice, LinkEvent, PartKind, PickedPart, PresenceEvent, QuickSave,
+    ActiveTab, AppState, Clip, LangChoice, LinkEvent, PartKind, PickedPart, Picks, PresenceEvent, QuickSave,
     SendMode, Transfer, TransferDirection, TransferFile, TransferStatus, UiAccent, UiLang, UiTheme,
 };
 use futures_util::StreamExt;
@@ -161,6 +161,18 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
                             closer(shown).click(); e.preventDefault();
                         }
                         return;
+                    }
+                    // While things are picked: Ctrl+A (or Cmd+A) picks all, Delete asks to delete
+                    // them. With the list and a chat both picking, the one that has the keys.
+                    const bar = document.querySelector('[data-pick-close]');
+                    const picks = !shown && bar && [at.closest('.device-list, .chat'), bar.closest('.device-list, .chat')]
+                        .find((box) => box?.querySelector('[data-pick-close]'));
+                    if (picks) {
+                        const all = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyA';
+                        if (all || e.key === 'Delete') {
+                            const does = all ? '[data-pick-all]' : '[data-pick-delete]:not([disabled])';
+                            picks.querySelector(does)?.click(); e.preventDefault(); return;
+                        }
                     }
                     if (/^(Arrow|Home$|End$)/.test(e.key) && alongGroup(e, at)) { e.preventDefault(); return; }
                     if ((e.key === 'Enter' || e.key === ' ') && at.matches('div[role=button], div[role=checkbox]')) {

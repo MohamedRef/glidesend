@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Disse filer er ikke længere på denne enhed",
   "actions.goes_on_by_itself_when_alias_is_back": "Fortsætter af sig selv, når {alias} kan nås",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Fortsætter af sig selv, når {alias} kan nås, mens GlideSend er åben",
+  "actions.removed_from_the_chat": "Fjernet fra chatten.",
+  "actions.removed_from_the_chat_then": "Fjernet fra chatten.",
   "actions.message_deleted": "Beskeden er slettet.",
   "actions.message_deleted_then": "Beskeden er slettet.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Ingen filhåndtering kan åbne mappen",
   "open_files.open_with": "Åbn med",
   "open_files.this_file_is_no_longer_on": "Filen er ikke længere på denne enhed.",
-  "paste_into_selection.there_is_no_text_on_the": "Der er ingen tekst i udklipsholderen.",
   "pick_bar.add_to_favorites": "Føj til favoritter",
   "pick_bar.count_selected": "{count} valgt",
   "pick_bar.delete_count_chats": "Vil du slette {count} chats?",

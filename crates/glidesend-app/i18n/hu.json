@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Ezek a fájlok már nincsenek ezen az eszközön",
   "actions.goes_on_by_itself_when_alias_is_back": "Magától folytatódik, amint a(z) {alias} elérhető",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Magától folytatódik, amint a(z) {alias} elérhető, amíg a GlideSend nyitva van",
+  "actions.removed_from_the_chat": "Eltávolítva a csevegésből.",
+  "actions.removed_from_the_chat_then": "Eltávolítva a csevegésből.",
   "actions.message_deleted": "Üzenet törölve.",
   "actions.message_deleted_then": "Üzenet törölve.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Egyik fájlkezelő sem tudja megnyitni a mappát",
   "open_files.open_with": "Megnyitás ezzel",
   "open_files.this_file_is_no_longer_on": "Ez a fájl már nincs ezen az eszközön.",
-  "paste_into_selection.there_is_no_text_on_the": "Nincs szöveg a vágólapon.",
   "pick_bar.add_to_favorites": "Hozzáadás a kedvencekhez",
   "pick_bar.count_selected": "{count} kijelölve",
   "pick_bar.delete_count_chats": "Töröl {count} csevegést?",

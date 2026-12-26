@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "File ini sudah tidak ada di perangkat ini",
   "actions.goes_on_by_itself_when_alias_is_back": "Lanjut sendiri saat {alias} bisa dijangkau",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Lanjut sendiri saat {alias} bisa dijangkau, selama GlideSend terbuka",
+  "actions.removed_from_the_chat": "Dihapus dari chat.",
+  "actions.removed_from_the_chat_then": "Dihapus dari chat.",
   "actions.message_deleted": "Pesan dihapus.",
   "actions.message_deleted_then": "Pesan dihapus.",
   "actions.messages_deleted": {
@@ -466,7 +468,6 @@
   "open_files.no_file_manager_can_open_the": "Tidak ada pengelola file yang dapat membuka folder ini",
   "open_files.open_with": "Buka dengan",
   "open_files.this_file_is_no_longer_on": "File ini sudah tidak ada di perangkat ini.",
-  "paste_into_selection.there_is_no_text_on_the": "Tidak ada teks di papan klip.",
   "pick_bar.add_to_favorites": "Tambahkan ke favorit",
   "pick_bar.count_selected": "{count} dipilih",
   "pick_bar.delete_count_chats": "Hapus {count} chat?",

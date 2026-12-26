@@ -10,7 +10,9 @@ use std::time::Instant;
 use tokio::sync::mpsc;
 
 use crate::platform::{set_transfer_service_active, transfer_service_active};
-use crate::state::{AppState, ClipJob, ForwardItem, TransferDirection, TransferFile, TransferStatus, UiLang};
+use crate::state::{
+    AppState, ClipJob, ForwardItem, Picks, TransferDirection, TransferFile, TransferStatus, UiLang,
+};
 use crate::ui::format_size;
 use glidesend_core::{
     FileSource, GlideSendClient, GlideSendError, IncomingSessionDecision, QueuedFile, UploadProgressEvent,
@@ -247,16 +249,16 @@ pub fn sync_quick_save(app_state: Signal<AppState>) {
 /// [`AppState::forwardable`]). Saved files that are no longer where they were saved are left
 /// out, and the banner says how many.
 pub fn forward(app_state: Signal<AppState>, id: u64, to: String) {
-    forward_many(app_state, &[id], to);
+    forward_picks(app_state, &Picks::Messages(vec![id]), to);
 }
 
-/// Sends what the messages `ids` hold to the device `to`, in chat order: the files of messages
+/// Sends what is picked to the device `to`, in chat order: the files of messages
 /// next to each other as one send, each text message as one of its own between them. A saved file
 /// that is gone is left out, and a line says so.
-pub fn forward_many(mut app_state: Signal<AppState>, ids: &[u64], to: String) {
+pub fn forward_picks(mut app_state: Signal<AppState>, picks: &Picks, to: String) {
     let messages: Vec<Vec<ForwardItem>> = {
         let st = app_state.peek();
-        st.transfers.iter().filter(|t| ids.contains(&t.id)).map(|t| t.forwardable()).collect()
+        st.transfers.iter().filter_map(|t| picks.of(t.id).map(|taken| t.forwardable(&taken))).collect()
     };
     if messages.iter().all(Vec::is_empty) {
         return;
@@ -375,9 +377,11 @@ pub fn send_files(mut app_state: Signal<AppState>, peer: String, files: Vec<Queu
         let mut list: Vec<TransferFile> = files.iter().map(TransferFile::from_queued).collect();
         // Not kept where it was picked (shared in by another app, or Android said no): a file
         // this device received itself goes on later from its own copy.
+        let unplaced = list.iter().any(|f| f.origin.is_none() && f.text.is_none());
+        let copies = if unplaced { st.saved_copies() } else { Default::default() };
         for (f, q) in list.iter_mut().zip(files.iter_mut()) {
             if f.origin.is_none() && f.text.is_none() {
-                f.origin = st.saved_copy(&f.name, f.size);
+                f.origin = copies.find(&f.name, f.size);
                 q.origin.clone_from(&f.origin);
             }
         }
@@ -407,6 +411,12 @@ pub fn unstage_file(mut app_state: Signal<AppState>, peer: &str, id: &str) {
     let mut st = app_state.write();
     st.unstage(peer, id);
     crate::drafts::set_files(peer, st.drafts.get(peer).map(Vec::as_slice).unwrap_or_default());
+}
+
+/// Takes every file back out of the chat's draft.
+pub fn unstage_all(mut app_state: Signal<AppState>, peer: &str) {
+    app_state.write().drafts.remove(peer);
+    crate::drafts::set_files(peer, &[]);
 }
 
 /// Puts back the files that waited above each chat's message field when the app last closed
@@ -1267,6 +1277,8 @@ mod tests {
 pub enum Deleted {
     Message,
     Messages(usize),
+    /// Files picked on a chat's Media and files page.
+    Files,
     Chats(usize),
 }
 
@@ -1287,25 +1299,25 @@ pub fn delete_message(mut app_state: Signal<AppState>, id: u64, files: bool) {
     discard_and_say(app_state, list, folders, Deleted::Message, lang);
 }
 
-/// Deletes the messages `ids` from their chat, and `files` (received files the user ticked)
-/// from this device (see [`crate::trash`]). A line says what went.
-pub fn delete_messages(
-    mut app_state: Signal<AppState>,
-    ids: &[u64],
-    files: Vec<(std::path::PathBuf, usize)>,
-) {
+/// Takes what is picked out of its chat, and `files` (received files the user ticked) from this
+/// device (see [`crate::trash`]). A line says what went.
+pub fn delete_picks(mut app_state: Signal<AppState>, picks: &Picks, files: Vec<(std::path::PathBuf, usize)>) {
     let (count, folders, lang) = {
         let mut st = app_state.write();
         // Before the messages go: a folder picked for one alone is kept on it.
         let folders = st.save_folders();
-        let count = ids.iter().filter(|id| st.delete_transfer(**id).is_some()).count();
+        let count = st.delete_picks(picks);
         save_history(&st);
         (count, folders, st.lang)
     };
     if count == 0 {
         return;
     }
-    let what = if count == 1 { Deleted::Message } else { Deleted::Messages(count) };
+    let what = match picks {
+        Picks::Files(_) => Deleted::Files,
+        Picks::Messages(_) if count == 1 => Deleted::Message,
+        Picks::Messages(_) => Deleted::Messages(count),
+    };
     discard_and_say(app_state, files, folders, what, lang);
 }
 
@@ -1341,6 +1353,8 @@ pub fn deleted_text(what: Deleted, done: crate::trash::Discarded, lang: UiLang) 
         (Deleted::Message, true) => lang.t("actions.message_deleted_then").to_owned(),
         (Deleted::Messages(n), false) => lang.plural("actions.messages_deleted", n as u64, &[]),
         (Deleted::Messages(n), true) => lang.plural("actions.messages_deleted_then", n as u64, &[]),
+        (Deleted::Files, false) => lang.t("actions.removed_from_the_chat").to_owned(),
+        (Deleted::Files, true) => lang.t("actions.removed_from_the_chat_then").to_owned(),
         (Deleted::Chats(1), false) => lang.t("actions.chat_deleted").to_owned(),
         (Deleted::Chats(1), true) => lang.t("actions.chat_deleted_then").to_owned(),
         (Deleted::Chats(n), false) => lang.plural("actions.chats_deleted", n as u64, &[]),

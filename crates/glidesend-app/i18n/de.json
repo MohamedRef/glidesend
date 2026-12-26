@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Diese Dateien sind nicht mehr auf diesem Gerät",
   "actions.goes_on_by_itself_when_alias_is_back": "Geht von selbst weiter, sobald {alias} erreichbar ist",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Geht von selbst weiter, sobald {alias} erreichbar ist und GlideSend offen ist",
+  "actions.removed_from_the_chat": "Aus dem Chat entfernt.",
+  "actions.removed_from_the_chat_then": "Aus dem Chat entfernt.",
   "actions.message_deleted": "Nachricht gelöscht.",
   "actions.message_deleted_then": "Nachricht gelöscht.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Kein Dateimanager kann den Ordner öffnen",
   "open_files.open_with": "Öffnen mit",
   "open_files.this_file_is_no_longer_on": "Diese Datei ist nicht mehr auf diesem Gerät.",
-  "paste_into_selection.there_is_no_text_on_the": "Die Zwischenablage enthält keinen Text.",
   "pick_bar.add_to_favorites": "Zu Favoriten hinzufügen",
   "pick_bar.count_selected": "{count} ausgewählt",
   "pick_bar.delete_count_chats": "{count} Chats löschen?",

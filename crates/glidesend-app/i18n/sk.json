@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Tieto súbory už na tomto zariadení nie sú",
   "actions.goes_on_by_itself_when_alias_is_back": "Pokračuje samo, keď bude {alias} dostupné",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Pokračuje samo, keď bude {alias} dostupné, kým je GlideSend otvorený",
+  "actions.removed_from_the_chat": "Odstránené z četu.",
+  "actions.removed_from_the_chat_then": "Odstránené z četu.",
   "actions.message_deleted": "Správa bola odstránená.",
   "actions.message_deleted_then": "Správa bola odstránená.",
   "actions.messages_deleted": {
@@ -484,7 +486,6 @@
   "open_files.no_file_manager_can_open_the": "Priečinok sa nedá otvoriť v žiadnom správcovi súborov",
   "open_files.open_with": "Otvoriť v aplikácii",
   "open_files.this_file_is_no_longer_on": "Tento súbor už v zariadení nie je.",
-  "paste_into_selection.there_is_no_text_on_the": "V schránke nie je žiadny text.",
   "pick_bar.add_to_favorites": "Pridať do obľúbených",
   "pick_bar.count_selected": "Vybrané: {count}",
   "pick_bar.delete_count_chats": "Odstrániť vybrané konverzácie ({count})?",
