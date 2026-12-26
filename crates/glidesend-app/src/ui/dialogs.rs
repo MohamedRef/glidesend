@@ -418,23 +418,53 @@ pub(super) fn use_still_here(
     found
 }
 
-/// Forwards the messages picked in a chat: each file and text with what becomes of it (on this
+/// How many rows of a long list are drawn at first, and how many more each time its end is
+/// reached: what is picked may hold thousands of files.
+pub(super) const ROWS_PAGE: usize = 100;
+
+/// The end of what is drawn of a long list: more comes as it scrolls into view. Give it a key
+/// that changes with `shown`, so that it is watched afresh.
+#[component]
+pub(super) fn MoreRows(mut shown: Signal<usize>, page: usize, lang: UiLang) -> Element {
+    rsx! {
+        button {
+            class: "more-files",
+            "data-more-files": "",
+            onvisible: move |ev| {
+                if ev.is_intersecting().unwrap_or(false) {
+                    shown += page;
+                }
+            },
+            onclick: move |_| shown += page,
+            {tr(lang, "bubble_view.more")}
+        }
+    }
+}
+
+/// "3 files · 12 MB": what of the picked files a sheet acts on.
+fn picked_summary(parts: &[PickedPart], lang: UiLang) -> String {
+    files_summary(parts.len(), parts.iter().map(|p| p.size).sum(), lang)
+}
+
+/// Forwards the messages or files picked in a chat: each file and text with what becomes of it (on this
 /// device, or gone and left out), then the devices to send what goes to.
 #[component]
 pub(super) fn ForwardPickedDialog(
     app_state: Signal<AppState>,
-    ids: Vec<u64>,
+    picks: Picks,
     from: String,
     lang: UiLang,
     mut open: Signal<bool>,
-    mut picked: Signal<Option<Vec<u64>>>,
+    /// It was done: picking ends.
+    on_done: EventHandler<()>,
 ) -> Element {
     // What the messages held when the sheet opened.
-    let parts = use_hook(|| app_state.peek().picked_parts(&ids));
+    let parts = use_hook(|| app_state.peek().picked_parts(&picks));
     let here = use_still_here(app_state, &parts);
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let lines: Vec<PartLine> =
         parts.iter().map(|p| forward_line(p, here.read().as_ref(), home.as_deref(), lang)).collect();
+    let shown = use_signal(|| ROWS_PAGE);
     let total = lines.len();
     let goes = lines.iter().filter(|l| l.ok).count();
     let note = if goes == total {
@@ -451,14 +481,22 @@ pub(super) fn ForwardPickedDialog(
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog forward-dialog picked-sheet", role: "dialog", onclick: move |ev| ev.stop_propagation(),
                 div { class: "forward-head",
-                    span { class: "dialog-title", {lang.plural("forward_picked.title", ids.len() as u64, &[])} }
+                    if matches!(picks, Picks::Files(_)) {
+                        span { class: "dialog-title", {tr(lang, "forward_dialog.forward_to")} }
+                        span { class: "file-size", {picked_summary(&parts, lang)} }
+                    } else {
+                        span { class: "dialog-title", {lang.plural("forward_picked.title", picks.len() as u64, &[])} }
+                    }
                     if let Some(note) = note {
                         span { class: "body-small muted", "{note}" }
                     }
                 }
                 div { class: "part-list",
-                    for (n, line) in lines.into_iter().enumerate() {
+                    for (n, line) in lines.into_iter().take(shown()).enumerate() {
                         PartRow { key: "{n}", line }
+                    }
+                    if total > shown() {
+                        MoreRows { key: "more-{shown}", shown, page: ROWS_PAGE, lang }
                     }
                 }
                 div { class: "part-section",
@@ -472,8 +510,8 @@ pub(super) fn ForwardPickedDialog(
                     disabled: goes == 0,
                     on_pick: move |key: String| {
                         open.set(false);
-                        picked.set(None);
-                        crate::actions::forward_many(app_state, &ids, key.clone());
+                        crate::actions::forward_picks(app_state, &picks, key.clone());
+                        on_done.call(());
                         open_chat(app_state, key);
                     },
                 }
@@ -513,20 +551,22 @@ pub(super) fn PartText(line: PartLine) -> Element {
     }
 }
 
-/// Asks before deleting the messages picked in a chat. The files they received are listed, each
+/// Asks before deleting the messages or files picked in a chat. The files they received are listed, each
 /// with its own tick to delete it from this device too, and All; none is ticked until the user
 /// ticks it. A file already gone says so. Files sent are never touched: they are the originals.
 #[component]
 pub(super) fn DeletePickedDialog(
     app_state: Signal<AppState>,
-    ids: Vec<u64>,
+    picks: Picks,
     lang: UiLang,
     mut open: Signal<bool>,
-    mut picked: Signal<Option<Vec<u64>>>,
+    /// It was done: picking ends.
+    on_done: EventHandler<()>,
 ) -> Element {
-    let parts = use_hook(|| app_state.peek().picked_parts(&ids));
+    let parts = use_hook(|| app_state.peek().picked_parts(&picks));
     let here = use_still_here(app_state, &parts);
     let mut ticked = use_signal(HashSet::<PathBuf>::new);
+    let shown = use_signal(|| ROWS_PAGE);
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let sent_any = parts.iter().any(|p| matches!(p.kind, PartKind::Sent { .. } | PartKind::Kept { .. }));
     // The received files: where, how deep, their line, and whether they are still here.
@@ -556,6 +596,7 @@ pub(super) fn DeletePickedDialog(
     let chosen: Vec<(PathBuf, usize)> =
         saved.iter().filter(|s| !s.4 && ticked.read().contains(&s.0)).map(|s| (s.0.clone(), s.1)).collect();
     let chosen_bytes: u64 = saved.iter().filter(|s| !s.4 && ticked.read().contains(&s.0)).map(|s| s.2).sum();
+    let saved_count = saved.len();
     let all = !can_tick.is_empty() && chosen.len() == can_tick.len();
     let some = !chosen.is_empty() && !all;
     let footer = if chosen.is_empty() {
@@ -567,7 +608,12 @@ pub(super) fn DeletePickedDialog(
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog forward-dialog picked-sheet", role: "alertdialog", onclick: move |ev| ev.stop_propagation(),
                 div { class: "forward-head",
-                    span { class: "dialog-title", {lang.plural("delete_picked.title", ids.len() as u64, &[])} }
+                    if matches!(picks, Picks::Files(_)) {
+                        span { class: "dialog-title", {tr(lang, "common.delete")} }
+                        span { class: "file-size", {picked_summary(&parts, lang)} }
+                    } else {
+                        span { class: "dialog-title", {lang.plural("delete_picked.title", picks.len() as u64, &[])} }
+                    }
                     span { class: "body-small muted",
                         if sent_any {
                             {tr(lang, "delete_picked.they_go_sent_stay")}
@@ -592,7 +638,7 @@ pub(super) fn DeletePickedDialog(
                         }
                     }
                     div { class: "part-list",
-                        for (path, _, _, line, gone) in saved {
+                        for (path, _, _, line, gone) in saved.into_iter().take(shown()) {
                             button {
                                 key: "{path.display()}",
                                 class: if gone { "part-row tick dim" } else { "part-row tick" },
@@ -614,6 +660,9 @@ pub(super) fn DeletePickedDialog(
                                 PartText { line }
                             }
                         }
+                        if saved_count > shown() {
+                            MoreRows { key: "more-{shown}", shown, page: ROWS_PAGE, lang }
+                        }
                     }
                     div { class: "part-foot", dir: "auto", "{footer}" }
                 }
@@ -624,8 +673,8 @@ pub(super) fn DeletePickedDialog(
                         "data-confirm-delete": "",
                         onclick: move |_| {
                             open.set(false);
-                            picked.set(None);
-                            crate::actions::delete_messages(app_state, &ids, chosen.clone());
+                            crate::actions::delete_picks(app_state, &picks, chosen.clone());
+                            on_done.call(());
                         },
                         {tr(lang, "common.delete")}
                     }

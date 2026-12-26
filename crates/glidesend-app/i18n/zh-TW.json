@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "這些檔案已不在此裝置上",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} 可連線時會自動繼續",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} 可連線時會自動繼續（需保持 GlideSend 開啟）",
+  "actions.removed_from_the_chat": "已從聊天中移除。",
+  "actions.removed_from_the_chat_then": "已從聊天中移除。",
   "actions.message_deleted": "訊息已刪除。",
   "actions.message_deleted_then": "訊息已刪除。",
   "actions.messages_deleted": {
@@ -466,7 +468,6 @@
   "open_files.no_file_manager_can_open_the": "沒有可開啟這個資料夾的檔案管理工具",
   "open_files.open_with": "開啟方式",
   "open_files.this_file_is_no_longer_on": "此檔案已不在此裝置上。",
-  "paste_into_selection.there_is_no_text_on_the": "剪貼簿中沒有文字。",
   "pick_bar.add_to_favorites": "加入我的最愛",
   "pick_bar.count_selected": "已選取 {count} 項",
   "pick_bar.delete_count_chats": "要刪除 {count} 個聊天嗎？",

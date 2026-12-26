@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Tyto soubory už na tomto zařízení nejsou",
   "actions.goes_on_by_itself_when_alias_is_back": "Pokračuje samo, jakmile bude {alias} dostupné",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Pokračuje samo, jakmile bude {alias} dostupné, dokud je GlideSend otevřený",
+  "actions.removed_from_the_chat": "Odebráno z chatu.",
+  "actions.removed_from_the_chat_then": "Odebráno z chatu.",
   "actions.message_deleted": "Zpráva byla smazána.",
   "actions.message_deleted_then": "Zpráva byla smazána.",
   "actions.messages_deleted": {
@@ -484,7 +486,6 @@
   "open_files.no_file_manager_can_open_the": "Složku nelze otevřít v žádném správci souborů",
   "open_files.open_with": "Otevřít v aplikaci",
   "open_files.this_file_is_no_longer_on": "Tento soubor už v zařízení není.",
-  "paste_into_selection.there_is_no_text_on_the": "Ve schránce není žádný text.",
   "pick_bar.add_to_favorites": "Přidat do oblíbených",
   "pick_bar.count_selected": "Vybráno: {count}",
   "pick_bar.delete_count_chats": "Smazat vybrané chaty ({count})?",

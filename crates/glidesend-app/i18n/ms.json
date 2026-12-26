@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Fail ini tiada lagi pada peranti ini",
   "actions.goes_on_by_itself_when_alias_is_back": "Diteruskan sendiri apabila {alias} boleh dicapai",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Diteruskan sendiri apabila {alias} boleh dicapai, selagi GlideSend terbuka",
+  "actions.removed_from_the_chat": "Dialih keluar daripada sembang.",
+  "actions.removed_from_the_chat_then": "Dialih keluar daripada sembang.",
   "actions.message_deleted": "Mesej dipadamkan.",
   "actions.message_deleted_then": "Mesej dipadamkan.",
   "actions.messages_deleted": {
@@ -466,7 +468,6 @@
   "open_files.no_file_manager_can_open_the": "Tiada pengurus fail yang dapat membuka folder ini",
   "open_files.open_with": "Buka dengan",
   "open_files.this_file_is_no_longer_on": "Fail ini tiada lagi pada peranti ini.",
-  "paste_into_selection.there_is_no_text_on_the": "Tiada teks pada papan keratan.",
   "pick_bar.add_to_favorites": "Tambah ke kegemaran",
   "pick_bar.count_selected": "{count} dipilih",
   "pick_bar.delete_count_chats": "Padamkan {count} sembang?",

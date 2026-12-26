@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "এই ফাইলগুলো আর এই ডিভাইসে নেই",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} পাওয়া গেলে নিজে থেকেই চলবে",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} পাওয়া গেলে নিজে থেকেই চলবে, যতক্ষণ GlideSend খোলা থাকে",
+  "actions.removed_from_the_chat": "চ্যাট থেকে সরানো হয়েছে।",
+  "actions.removed_from_the_chat_then": "চ্যাট থেকে সরানো হয়েছে।",
   "actions.message_deleted": "মেসেজ মুছে ফেলা হয়েছে।",
   "actions.message_deleted_then": "মেসেজ মুছে ফেলা হয়েছে।",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "কোনো ফাইল ম্যানেজার ফোল্ডারটি খুলতে পারছে না",
   "open_files.open_with": "এর মাধ্যমে খুলুন",
   "open_files.this_file_is_no_longer_on": "এই ফাইলটি আর এই ডিভাইসে নেই।",
-  "paste_into_selection.there_is_no_text_on_the": "ক্লিপবোর্ডে কোনো টেক্সট নেই।",
   "pick_bar.add_to_favorites": "পছন্দসইতে যোগ করুন",
   "pick_bar.count_selected": "{count}টি বেছে নেওয়া হয়েছে",
   "pick_bar.delete_count_chats": "{count}টি চ্যাট মুছে ফেলবেন?",

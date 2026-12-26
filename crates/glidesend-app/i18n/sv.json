@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "De här filerna finns inte längre på den här enheten",
   "actions.goes_on_by_itself_when_alias_is_back": "Fortsätter av sig självt när {alias} kan nås",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Fortsätter av sig självt när {alias} kan nås, medan GlideSend är öppet",
+  "actions.removed_from_the_chat": "Borttaget från chatten.",
+  "actions.removed_from_the_chat_then": "Borttaget från chatten.",
   "actions.message_deleted": "Meddelandet har raderats.",
   "actions.message_deleted_then": "Meddelandet har raderats.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Ingen filhanterare kan öppna mappen",
   "open_files.open_with": "Öppna med",
   "open_files.this_file_is_no_longer_on": "Filen finns inte längre på den här enheten.",
-  "paste_into_selection.there_is_no_text_on_the": "Det finns ingen text i urklipp.",
   "pick_bar.add_to_favorites": "Lägg till i favoriter",
   "pick_bar.count_selected": "{count} markerade",
   "pick_bar.delete_count_chats": "Vill du radera {count} chattar?",

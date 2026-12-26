@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Гэтых файлаў больш няма на гэтай прыладзе",
   "actions.goes_on_by_itself_when_alias_is_back": "Працягнецца само, калі {alias} будзе даступная",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Працягнецца само, калі {alias} будзе даступная, пакуль GlideSend адкрыты",
+  "actions.removed_from_the_chat": "Выдалена з чата.",
+  "actions.removed_from_the_chat_then": "Выдалена з чата.",
   "actions.message_deleted": "Паведамленне выдалена.",
   "actions.message_deleted_then": "Паведамленне выдалена.",
   "actions.messages_deleted": {
@@ -484,7 +486,6 @@
   "open_files.no_file_manager_can_open_the": "Няма файлавага менеджара, які можа адкрыць гэту папку",
   "open_files.open_with": "Адкрыць з дапамогай",
   "open_files.this_file_is_no_longer_on": "Гэтага файла больш няма на гэтай прыладзе.",
-  "paste_into_selection.there_is_no_text_on_the": "У буферы абмену няма тэксту.",
   "pick_bar.add_to_favorites": "Дадаць у абранае",
   "pick_bar.count_selected": "Выбрана: {count}",
   "pick_bar.delete_count_chats": "Выдаліць чаты ({count})?",

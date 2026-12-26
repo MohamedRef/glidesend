@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Các tệp này không còn trên thiết bị này",
   "actions.goes_on_by_itself_when_alias_is_back": "Tự tiếp tục khi kết nối được với {alias}",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Tự tiếp tục khi kết nối được với {alias}, khi GlideSend đang mở",
+  "actions.removed_from_the_chat": "Đã xóa khỏi cuộc trò chuyện.",
+  "actions.removed_from_the_chat_then": "Đã xóa khỏi cuộc trò chuyện.",
   "actions.message_deleted": "Đã xóa tin nhắn.",
   "actions.message_deleted_then": "Đã xóa tin nhắn.",
   "actions.messages_deleted": {
@@ -466,7 +468,6 @@
   "open_files.no_file_manager_can_open_the": "Không có trình quản lý tệp nào mở được thư mục này",
   "open_files.open_with": "Mở bằng",
   "open_files.this_file_is_no_longer_on": "Tệp này không còn trên thiết bị này.",
-  "paste_into_selection.there_is_no_text_on_the": "Không có văn bản nào trong bảng nhớ tạm.",
   "pick_bar.add_to_favorites": "Thêm vào mục yêu thích",
   "pick_bar.count_selected": "Đã chọn {count}",
   "pick_bar.delete_count_chats": "Xóa {count} cuộc trò chuyện?",

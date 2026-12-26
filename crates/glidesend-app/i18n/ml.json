@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "ഈ ഫയലുകൾ ഇനി ഈ ഉപകരണത്തിലില്ല",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} ലഭ്യമാകുമ്പോൾ സ്വയം തുടരും",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} ലഭ്യമാകുമ്പോൾ സ്വയം തുടരും, GlideSend തുറന്നിരിക്കുമ്പോൾ",
+  "actions.removed_from_the_chat": "ചാറ്റിൽ നിന്ന് നീക്കം ചെയ്തു.",
+  "actions.removed_from_the_chat_then": "ചാറ്റിൽ നിന്ന് നീക്കം ചെയ്തു.",
   "actions.message_deleted": "സന്ദേശം ഇല്ലാതാക്കി.",
   "actions.message_deleted_then": "സന്ദേശം ഇല്ലാതാക്കി.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "ഒരു ഫയൽ മാനേജറിനും ഫോൾഡർ തുറക്കാനാകുന്നില്ല",
   "open_files.open_with": "ഇതുപയോഗിച്ച് തുറക്കൂ",
   "open_files.this_file_is_no_longer_on": "ഈ ഫയൽ ഇപ്പോൾ ഈ ഉപകരണത്തിലില്ല.",
-  "paste_into_selection.there_is_no_text_on_the": "ക്ലിപ്പ്ബോർഡിൽ ടെക്\u200cസ്റ്റൊന്നുമില്ല.",
   "pick_bar.add_to_favorites": "പ്രിയപ്പെട്ടവയിൽ ചേർക്കൂ",
   "pick_bar.count_selected": "{count} എണ്ണം തിരഞ്ഞെടുത്തു",
   "pick_bar.delete_count_chats": "{count} ചാറ്റുകൾ ഇല്ലാതാക്കണോ?",

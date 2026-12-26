@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Estes ficheiros xa non están neste dispositivo",
   "actions.goes_on_by_itself_when_alias_is_back": "Continúa só cando {alias} estea dispoñible",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Continúa só cando {alias} estea dispoñible, mentres GlideSend estea aberto",
+  "actions.removed_from_the_chat": "Retirouse da conversa.",
+  "actions.removed_from_the_chat_then": "Retirouse da conversa.",
   "actions.message_deleted": "Eliminouse a mensaxe.",
   "actions.message_deleted_then": "Eliminouse a mensaxe.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Ningún xestor de ficheiros pode abrir o cartafol",
   "open_files.open_with": "Abrir con",
   "open_files.this_file_is_no_longer_on": "Este ficheiro xa non está neste dispositivo.",
-  "paste_into_selection.there_is_no_text_on_the": "Non hai texto no portapapeis.",
   "pick_bar.add_to_favorites": "Engadir aos favoritos",
   "pick_bar.count_selected": "Seleccionados: {count}",
   "pick_bar.delete_count_chats": "Queres eliminar {count} conversas?",

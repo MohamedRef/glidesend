@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Fitxategi hauek ez daude gailu honetan jada",
   "actions.goes_on_by_itself_when_alias_is_back": "Bere kabuz jarraituko du {alias} eskuragarri dagoenean",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Bere kabuz jarraituko du {alias} eskuragarri dagoenean, GlideSend irekita dagoen bitartean",
+  "actions.removed_from_the_chat": "Txatetik kendu da.",
+  "actions.removed_from_the_chat_then": "Txatetik kendu da.",
   "actions.message_deleted": "Mezua ezabatu da.",
   "actions.message_deleted_then": "Mezua ezabatu da.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Ez dago karpeta ireki dezakeen fitxategi-kudeatzailerik",
   "open_files.open_with": "Ireki honekin",
   "open_files.this_file_is_no_longer_on": "Fitxategi hau jada ez dago gailu honetan.",
-  "paste_into_selection.there_is_no_text_on_the": "Ez dago testurik arbelean.",
   "pick_bar.add_to_favorites": "Gehitu gogokoetara",
   "pick_bar.count_selected": "{count} hautatuta",
   "pick_bar.delete_count_chats": "{count} txat ezabatu nahi dituzu?",

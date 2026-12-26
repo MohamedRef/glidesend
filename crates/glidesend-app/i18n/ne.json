@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "यी फाइलहरू अब यो डिभाइसमा छैनन्",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} उपलब्ध हुँदा आफैं जारी रहन्छ",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} उपलब्ध हुँदा आफैं जारी रहन्छ, GlideSend खुला हुँदासम्म",
+  "actions.removed_from_the_chat": "च्याटबाट हटाइयो।",
+  "actions.removed_from_the_chat_then": "च्याटबाट हटाइयो।",
   "actions.message_deleted": "सन्देश मेटाइयो।",
   "actions.message_deleted_then": "सन्देश मेटाइयो।",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "कुनै पनि फाइल म्यानेजरले यो फोल्डर खोल्न सक्दैन",
   "open_files.open_with": "यसमार्फत खोल्नुहोस्",
   "open_files.this_file_is_no_longer_on": "यो फाइल अब यो डिभाइसमा छैन।",
-  "paste_into_selection.there_is_no_text_on_the": "क्लिपबोर्डमा कुनै टेक्स्ट छैन।",
   "pick_bar.add_to_favorites": "मनपर्नेमा थप्नुहोस्",
   "pick_bar.count_selected": "{count} वटा चयन गरियो",
   "pick_bar.delete_count_chats": "{count} वटा च्याट मेटाउने हो?",

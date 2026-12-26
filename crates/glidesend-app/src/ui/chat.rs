@@ -218,6 +218,7 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
     // Those picked that are still here and over (one may go, or start again, meanwhile).
     let chosen: Option<Vec<u64>> =
         picked.read().as_ref().map(|ids| ids.iter().copied().filter(|id| pickable.contains(id)).collect());
+    let picked_texts = chosen.as_deref().map(|ids| st.picked_texts(ids)).unwrap_or_default();
     let found: Option<Vec<u64>> = finding.read().as_ref().map(|q| st.chat_search(&peer, q));
     // What the search inside the chat lights in the texts, folded; empty when it finds nothing.
     let lit = match &found {
@@ -329,26 +330,12 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
     rsx! {
         div { class: if picking { "chat picking" } else { "chat" },
             if let Some(ids) = chosen.clone() {
-                div { class: "chat-bar pick-bar chat-pick-bar",
-                    button {
-                        class: "icon-btn",
-                        "data-back": "2",
-                        "data-pick-close": "",
-                        title: tr(lang, "pick_bar.done"),
-                        onclick: move |_| picked.set(None),
-                        Icon { name: Ic::Close }
-                    }
-                    div { class: "title-medium", "aria-live": "polite",
-                        {lang.format("pick_bar.count_selected", &[("count", ids.len().to_string())])}
-                    }
-                    if ids.len() < pickable.len() {
-                        button {
-                            class: "text-btn",
-                            "data-pick-all": "",
-                            onclick: move |_| picked.set(Some(all_ids.clone())),
-                            {tr(lang, "pick_bar.select_all")}
-                        }
-                    }
+                PickHead {
+                    count: ids.len(),
+                    all_picked: ids.len() == pickable.len(),
+                    lang,
+                    on_all: move |_| picked.set(Some(all_ids.clone())),
+                    on_close: move |_| picked.set(None),
                 }
             } else if let Some(found) = found.clone() {
                 ChatFindBar { app_state, peer: peer.clone(), query: finding, at: found_at, found }
@@ -650,31 +637,23 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                 }
             }
             if let Some(ids) = chosen.clone() {
-                div { class: "pick-actions",
-                    button {
-                        class: "pick-action",
-                        "data-pick-forward": "",
-                        // Open whenever something is picked: the sheet says what goes and why the
-                        // rest cannot.
-                        disabled: ids.is_empty(),
-                        onclick: move |_| forward_picked.set(true),
-                        Icon { name: Ic::Forward, size: 20 }
-                        span { {lang.format("chat_pick.forward_count", &[("count", ids.len().to_string())])} }
-                    }
-                    button {
-                        class: "pick-action danger",
-                        "data-pick-delete": "",
-                        disabled: ids.is_empty(),
-                        onclick: move |_| delete_picked.set(true),
-                        Icon { name: Ic::Delete, size: 20 }
-                        span { {lang.format("chat_pick.delete_count", &[("count", ids.len().to_string())])} }
-                    }
+                PickActions {
+                    count: ids.len(),
+                    lang,
+                    // Open whenever something is picked: the sheet says what goes and why the rest
+                    // cannot.
+                    on_forward: move |_| forward_picked.set(true),
+                    on_delete: move |_| delete_picked.set(true),
+                    on_copy: (!picked_texts.is_empty()).then(|| EventHandler::new(move |_| {
+                        copy_message(app_state, &picked_texts);
+                        picked.set(None);
+                    })),
                 }
                 if forward_picked() {
-                    ForwardPickedDialog { app_state, ids: ids.clone(), from: peer.clone(), lang, open: forward_picked, picked }
+                    ForwardPickedDialog { app_state, picks: Picks::Messages(ids.clone()), from: peer.clone(), lang, open: forward_picked, on_done: move |()| picked.set(None) }
                 }
                 if delete_picked() {
-                    DeletePickedDialog { app_state, ids: ids.clone(), lang, open: delete_picked, picked }
+                    DeletePickedDialog { app_state, picks: Picks::Messages(ids.clone()), lang, open: delete_picked, on_done: move |()| picked.set(None) }
                 }
             } else {
                 Composer { app_state, peer: peer.clone() }
@@ -731,6 +710,100 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                     }
                 }
             }
+        }
+    }
+}
+
+/// The bar over a chat, or its Media and files page, while things are picked there: how many, all
+/// of them at once, and the cross (or Back, or Escape) that ends picking.
+#[component]
+pub(super) fn PickHead(
+    count: usize,
+    all_picked: bool,
+    lang: UiLang,
+    on_all: EventHandler<()>,
+    on_close: EventHandler<()>,
+) -> Element {
+    rsx! {
+        div { class: "chat-bar pick-bar chat-pick-bar",
+            button {
+                class: "icon-btn",
+                "data-back": "2",
+                "data-pick-close": "",
+                title: tr(lang, "pick_bar.done"),
+                onclick: move |_| on_close.call(()),
+                Icon { name: Ic::Close }
+            }
+            div { class: "title-medium", "aria-live": "polite",
+                {lang.format("pick_bar.count_selected", &[("count", count.to_string())])}
+            }
+            if !all_picked {
+                button {
+                    class: "text-btn",
+                    "data-pick-all": "",
+                    onclick: move |_| on_all.call(()),
+                    {tr(lang, "pick_bar.select_all")}
+                }
+            }
+        }
+    }
+}
+
+/// What can be done with everything picked in a chat, near the thumb. Copy is there where texts
+/// can be picked, once one is.
+#[component]
+pub(super) fn PickActions(
+    count: usize,
+    lang: UiLang,
+    on_forward: EventHandler<()>,
+    on_delete: EventHandler<()>,
+    on_copy: Option<EventHandler<()>>,
+) -> Element {
+    rsx! {
+        div { class: "pick-actions",
+            if let Some(on_copy) = on_copy {
+                button {
+                    class: "pick-action",
+                    "data-pick-copy": "",
+                    onclick: move |_| on_copy.call(()),
+                    Icon { name: Ic::Copy, size: 20 }
+                    span { {tr(lang, "bubble_view.copy")} }
+                }
+            }
+            button {
+                class: "pick-action",
+                "data-pick-forward": "",
+                disabled: count == 0,
+                onclick: move |_| on_forward.call(()),
+                Icon { name: Ic::Forward, size: 20 }
+                span { {lang.format("chat_pick.forward_count", &[("count", count.to_string())])} }
+            }
+            button {
+                class: "pick-action danger",
+                "data-pick-delete": "",
+                disabled: count == 0,
+                onclick: move |_| on_delete.call(()),
+                Icon { name: Ic::Delete, size: 20 }
+                span { {lang.format("chat_pick.delete_count", &[("count", count.to_string())])} }
+            }
+        }
+    }
+}
+
+/// The tick that takes every file of a request, or leaves every one out to choose a few.
+#[component]
+pub(super) fn TakeAll(ids: Vec<String>, mut left_out: Signal<HashSet<String>>, lang: UiLang) -> Element {
+    let out = ids.iter().filter(|id| left_out.read().contains(*id)).count();
+    let (all, some) = (out == 0, out > 0 && out < ids.len());
+    rsx! {
+        button {
+            class: "part-all",
+            role: "checkbox",
+            "aria-checked": if all { "true" } else if some { "mixed" } else { "false" },
+            "data-take-all": "",
+            onclick: move |_| left_out.set(if all { ids.iter().cloned().collect() } else { HashSet::new() }),
+            span { {tr(lang, "delete_picked.all")} }
+            TickBox { on: all, some }
         }
     }
 }
@@ -955,7 +1028,9 @@ pub(super) fn BubbleView(
     /// The words the search inside the chat found (folded), lit in its texts; empty for none.
     lit: String,
 ) -> Element {
-    let mut expanded = use_signal(|| false);
+    const SHOWN: usize = 4;
+    // How many of its files are drawn: a send may hold thousands.
+    let mut drawn = use_signal(|| SHOWN);
     // A finger held on it: picked once LONG_PRESS_MS pass (see the device list).
     let mut press = use_signal(|| 0u64);
     let mut held = use_signal(|| false);
@@ -974,8 +1049,7 @@ pub(super) fn BubbleView(
     let pct = if b.total > 0 { (b.moved as f64 * 100.0 / b.total as f64).clamp(0.0, 100.0) } else { 0.0 };
     let is_text = !b.files.is_empty() && b.files.iter().all(|f| f.text.is_some());
     let message: String = b.files.iter().filter_map(|f| f.text.as_deref()).collect::<Vec<_>>().join("\n");
-    const SHOWN: usize = 4;
-    let hidden = if expanded() { 0 } else { b.files.len().saturating_sub(SHOWN) };
+    let hidden = b.files.len().saturating_sub(drawn());
     let shown: Vec<TransferFile> = b.files.iter().take(b.files.len() - hidden).cloned().collect();
     let saved: Vec<PathBuf> = b.files.iter().filter_map(|f| f.saved_path.clone()).collect();
     // One file that opens in its own app: its folder gets a button of its own.
@@ -1218,7 +1292,7 @@ pub(super) fn BubbleView(
                             }
                         }
                         if hidden > 0 {
-                            button { class: "more-files", onclick: move |_| expanded.set(true),
+                            button { class: "more-files", onclick: move |_| drawn += ROWS_PAGE,
                                 {lang.format("bubble_view.hidden_more", &[("hidden", hidden.to_string())])}
                             }
                         }
@@ -1234,8 +1308,9 @@ pub(super) fn BubbleView(
                             }
                         }
                         if choosing {
-                            div { class: "bubble-hint",
-                                {tr(lang, "bubble_view.tap_a_file_to_leave_it")}
+                            div { class: "take-row",
+                                div { class: "bubble-hint", {tr(lang, "bubble_view.tap_a_file_to_leave_it")} }
+                                TakeAll { ids: all_ids.clone(), left_out, lang }
                             }
                         }
                         if let Some(v) = space.clone() {
@@ -1923,42 +1998,59 @@ fn wants_to_send(lang: UiLang, alias: &str, count: usize, size: u64) -> String {
 /// cross to take it out, and how many there are and their size.
 #[component]
 fn DraftStrip(app_state: Signal<AppState>, peer: String, files: Vec<QueuedFile>, lang: UiLang) -> Element {
-    const SHOWN: usize = 30;
+    let mut shown = use_signal(|| TILES_PAGE);
     let total: u64 = files.iter().map(|f| f.source.size()).sum();
-    let more = files.len().saturating_sub(SHOWN);
+    let more = files.len().saturating_sub(shown());
     let count = files.len();
+    let clear_peer = peer.clone();
     rsx! {
         div { class: "draft-strip", role: "list", "aria-label": tr(lang, "composer.to_send_with_your_message"),
             div { class: "draft-meta",
-                "{files_count(count, lang)} · {format_size(total)}"
+                span { "{files_count(count, lang)} · {format_size(total)}" }
+                button {
+                    class: "text-btn plain draft-clear",
+                    "data-draft-clear": "",
+                    onclick: move |_| unstage_all(app_state, &clear_peer),
+                    {tr(lang, "selection_card.clear_selection")}
+                }
             }
             div { class: "draft-tiles",
-                for f in files.into_iter().take(SHOWN) {
+                for f in files.into_iter().take(shown()) {
                     DraftTile { key: "{f.id}", app_state, peer: peer.clone(), f, lang }
                 }
                 if more > 0 {
-                    span { class: "thumb draft-more", "+{more}" }
+                    button { class: "thumb draft-more", "data-draft-more": "", onclick: move |_| shown += TILES_PAGE, "+{more}" }
                 }
             }
         }
     }
 }
 
+/// How many waiting files are drawn at first, and how many more with each tap on "+N".
+pub(super) const TILES_PAGE: usize = 30;
+
+/// A waiting file on its tile: the picture itself, or the icon of what it is.
 #[component]
-fn DraftTile(app_state: Signal<AppState>, peer: String, f: QueuedFile, lang: UiLang) -> Element {
+pub(super) fn ThumbFace(app_state: Signal<AppState>, f: QueuedFile) -> Element {
     // As a finished file of the chat, so the chat's own thumbnails show it.
     let mut shown = TransferFile::from_queued(&f);
     shown.finished = true;
     shown.origin.clone_from(&f.origin);
-    let thumb = use_thumbnail(app_state, &shown);
+    rsx! {
+        if let Some(src) = use_thumbnail(app_state, &shown) {
+            img { class: "file-thumb", src, alt: "", draggable: "false" }
+        } else {
+            Icon { name: icon_for_name(f.source.display_name()), size: 26 }
+        }
+    }
+}
+
+#[component]
+fn DraftTile(app_state: Signal<AppState>, peer: String, f: QueuedFile, lang: UiLang) -> Element {
     let id = f.id.clone();
     rsx! {
         div { class: "thumb draft-tile", role: "listitem", title: "{thumb_title(&f)}",
-            if let Some(src) = thumb {
-                img { class: "file-thumb", src, alt: "", draggable: "false" }
-            } else {
-                Icon { name: icon_for_name(f.source.display_name()), size: 26 }
-            }
+            ThumbFace { app_state, f: f.clone() }
             button {
                 class: "thumb-remove",
                 title: tr(lang, "composer.remove"),

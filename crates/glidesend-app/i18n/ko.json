@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "이 파일들은 더 이상 이 기기에 없습니다",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias}에 연결되면 자동으로 이어서 보냅니다",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias}에 연결되면 자동으로 이어서 보냅니다 (GlideSend가 열려 있는 동안)",
+  "actions.removed_from_the_chat": "채팅에서 삭제했습니다.",
+  "actions.removed_from_the_chat_then": "채팅에서 삭제했습니다.",
   "actions.message_deleted": "메시지를 삭제했습니다.",
   "actions.message_deleted_then": "메시지를 삭제했습니다.",
   "actions.messages_deleted": {
@@ -466,7 +468,6 @@
   "open_files.no_file_manager_can_open_the": "폴더를 열 수 있는 파일 관리자가 없습니다",
   "open_files.open_with": "다른 앱으로 열기",
   "open_files.this_file_is_no_longer_on": "이 파일은 더 이상 이 기기에 없습니다.",
-  "paste_into_selection.there_is_no_text_on_the": "클립보드에 텍스트가 없습니다.",
   "pick_bar.add_to_favorites": "즐겨찾기에 추가",
   "pick_bar.count_selected": "{count}개 선택됨",
   "pick_bar.delete_count_chats": "채팅 {count}개를 삭제할까요?",

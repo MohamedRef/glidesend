@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "ໄຟລ໌ເຫຼົ່ານີ້ບໍ່ຢູ່ໃນອຸປະກອນນີ້ແລ້ວ",
   "actions.goes_on_by_itself_when_alias_is_back": "ຈະສືບຕໍ່ເອງເມື່ອເຊື່ອມຕໍ່ {alias} ໄດ້",
   "actions.goes_on_by_itself_while_glidesend_is_open": "ຈະສືບຕໍ່ເອງເມື່ອເຊື່ອມຕໍ່ {alias} ໄດ້ ຕາບໃດທີ່ GlideSend ເປີດຢູ່",
+  "actions.removed_from_the_chat": "ລຶບອອກຈາກແຊັດແລ້ວ.",
+  "actions.removed_from_the_chat_then": "ລຶບອອກຈາກແຊັດແລ້ວ.",
   "actions.message_deleted": "ລຶບຂໍ້ຄວາມແລ້ວ.",
   "actions.message_deleted_then": "ລຶບຂໍ້ຄວາມແລ້ວ.",
   "actions.messages_deleted": {
@@ -466,7 +468,6 @@
   "open_files.no_file_manager_can_open_the": "ບໍ່ມີແອັບຈັດການໄຟລ໌ທີ່ເປີດໂຟນເດີນີ້ໄດ້",
   "open_files.open_with": "ເປີດດ້ວຍ",
   "open_files.this_file_is_no_longer_on": "ໄຟລ໌ນີ້ບໍ່ມີໃນອຸປະກອນນີ້ແລ້ວ.",
-  "paste_into_selection.there_is_no_text_on_the": "ບໍ່ມີຂໍ້ຄວາມໃນຄລິບບອດ.",
   "pick_bar.add_to_favorites": "ເພີ່ມໃສ່ລາຍການທີ່ມັກ",
   "pick_bar.count_selected": "ເລືອກ {count} ລາຍການແລ້ວ",
   "pick_bar.delete_count_chats": "ລຶບ {count} ແຊັດບໍ?",

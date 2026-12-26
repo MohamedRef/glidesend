@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "මෙම ගොනු තවදුරටත් මෙම උපාංගයේ නැත",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} වෙත ළඟා විය හැකි වූ විට ඉබේම දිගටම යයි",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} වෙත ළඟා විය හැකි වූ විට ඉබේම දිගටම යයි, GlideSend විවෘතව තිබෙන තාක්",
+  "actions.removed_from_the_chat": "කතාබහෙන් ඉවත් කරන ලදී.",
+  "actions.removed_from_the_chat_then": "කතාබහෙන් ඉවත් කරන ලදී.",
   "actions.message_deleted": "පණිවිඩය මකන ලදී.",
   "actions.message_deleted_then": "පණිවිඩය මකන ලදී.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "කිසිදු ගොනු කළමනාකරුවෙකුට ෆෝල්ඩරය විවෘත කළ නොහැක",
   "open_files.open_with": "යෙදුමකින් විවෘත කරන්න",
   "open_files.this_file_is_no_longer_on": "මෙම ගොනුව තවදුරටත් මෙම උපාංගයේ නැත.",
-  "paste_into_selection.there_is_no_text_on_the": "පසුරු පුවරුවේ පෙළක් නැත.",
   "pick_bar.add_to_favorites": "ප්\u200dරියතමවලට එක් කරන්න",
   "pick_bar.count_selected": "{count}ක් තෝරා ඇත",
   "pick_bar.delete_count_chats": "කතාබහ {count}ක් මකන්නද?",

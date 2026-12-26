@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Ovih fajlova više nema na ovom uređaju",
   "actions.goes_on_by_itself_when_alias_is_back": "Nastavlja sam kada {alias} bude dostupan",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Nastavlja sam kada {alias} bude dostupan, dok je GlideSend otvoren",
+  "actions.removed_from_the_chat": "Uklonjeno iz ćaskanja.",
+  "actions.removed_from_the_chat_then": "Uklonjeno iz ćaskanja.",
   "actions.message_deleted": "Poruka je izbrisana.",
   "actions.message_deleted_then": "Poruka je izbrisana.",
   "actions.messages_deleted": {
@@ -478,7 +480,6 @@
   "open_files.no_file_manager_can_open_the": "Nijedan menadžer fajlova ne može da otvori folder",
   "open_files.open_with": "Otvori pomoću",
   "open_files.this_file_is_no_longer_on": "Ove datoteke više nema na ovom uređaju.",
-  "paste_into_selection.there_is_no_text_on_the": "U privremenoj memoriji nema teksta.",
   "pick_bar.add_to_favorites": "Dodaj u omiljene",
   "pick_bar.count_selected": "Izabrano: {count}",
   "pick_bar.delete_count_chats": "Želite li da izbrišete ćaskanja ({count})?",

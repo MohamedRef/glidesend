@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Бул файлдар бул түзмөктө жок",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} жеткиликтүү болгондо өзү уланат",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} жеткиликтүү болгондо өзү уланат, GlideSend ачык турганда",
+  "actions.removed_from_the_chat": "Маектен өчүрүлдү.",
+  "actions.removed_from_the_chat_then": "Маектен өчүрүлдү.",
   "actions.message_deleted": "Билдирүү жок кылынды.",
   "actions.message_deleted_then": "Билдирүү жок кылынды.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Папканы ача турган файл менеджери жок",
   "open_files.open_with": "Төмөнкү аркылуу ачуу",
   "open_files.this_file_is_no_longer_on": "Бул файл мындан ары бул түзмөктө жок.",
-  "paste_into_selection.there_is_no_text_on_the": "Алмашуу буферинде текст жок.",
   "pick_bar.add_to_favorites": "Тандалмаларга кошуу",
   "pick_bar.count_selected": "{count} тандалды",
   "pick_bar.delete_count_chats": "{count} маек жок кылынсынбы?",

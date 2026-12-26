@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Bu fayllar artıq bu cihazda yoxdur",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} əlçatan olanda özü davam edəcək",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} əlçatan olanda özü davam edəcək, GlideSend açıq olduqca",
+  "actions.removed_from_the_chat": "Söhbətdən silindi.",
+  "actions.removed_from_the_chat_then": "Söhbətdən silindi.",
   "actions.message_deleted": "Mesaj silindi.",
   "actions.message_deleted_then": "Mesaj silindi.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Qovluğu aça bilən fayl meneceri yoxdur",
   "open_files.open_with": "Bununla açın",
   "open_files.this_file_is_no_longer_on": "Bu fayl artıq bu cihazda deyil.",
-  "paste_into_selection.there_is_no_text_on_the": "Buferdə mətn yoxdur.",
   "pick_bar.add_to_favorites": "Sevimlilərə əlavə edin",
   "pick_bar.count_selected": "{count} seçilib",
   "pick_bar.delete_count_chats": "{count} söhbət silinsin?",

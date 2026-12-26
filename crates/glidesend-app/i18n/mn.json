@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Эдгээр файл энэ төхөөрөмж дээр байхгүй болсон",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} холбогдох үед өөрөө үргэлжилнэ",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} холбогдох үед өөрөө үргэлжилнэ, GlideSend нээлттэй байх үед",
+  "actions.removed_from_the_chat": "Чатаас хаслаа.",
+  "actions.removed_from_the_chat_then": "Чатаас хаслаа.",
   "actions.message_deleted": "Мессежийг устгалаа.",
   "actions.message_deleted_then": "Мессежийг устгалаа.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Хавтсыг нээх файлын менежер алга",
   "open_files.open_with": "Өөр аппаар нээх",
   "open_files.this_file_is_no_longer_on": "Энэ файл энэ төхөөрөмж дээр байхгүй болсон.",
-  "paste_into_selection.there_is_no_text_on_the": "Түр санах ойд текст алга.",
   "pick_bar.add_to_favorites": "Дуртайд нэмэх",
   "pick_bar.count_selected": "{count} сонгосон",
   "pick_bar.delete_count_chats": "{count} чатыг устгах уу?",

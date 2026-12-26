@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Nämä tiedostot eivät ole enää tällä laitteella",
   "actions.goes_on_by_itself_when_alias_is_back": "Jatkuu itsestään, kun {alias} on tavoitettavissa",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Jatkuu itsestään, kun {alias} on tavoitettavissa, kun GlideSend on auki",
+  "actions.removed_from_the_chat": "Poistettu keskustelusta.",
+  "actions.removed_from_the_chat_then": "Poistettu keskustelusta.",
   "actions.message_deleted": "Viesti poistettu.",
   "actions.message_deleted_then": "Viesti poistettu.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Mikään tiedostonhallinta ei voi avata kansiota",
   "open_files.open_with": "Avaa sovelluksella",
   "open_files.this_file_is_no_longer_on": "Tämä tiedosto ei ole enää tässä laitteessa.",
-  "paste_into_selection.there_is_no_text_on_the": "Leikepöydällä ei ole tekstiä.",
   "pick_bar.add_to_favorites": "Lisää suosikkeihin",
   "pick_bar.count_selected": "{count} valittu",
   "pick_bar.delete_count_chats": "Poistetaanko {count} keskustelua?",

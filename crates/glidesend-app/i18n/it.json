@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Questi file non sono più su questo dispositivo",
   "actions.goes_on_by_itself_when_alias_is_back": "Riprende da solo quando {alias} è raggiungibile",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Riprende da solo quando {alias} è raggiungibile, finché GlideSend è aperto",
+  "actions.removed_from_the_chat": "Rimosso dalla chat.",
+  "actions.removed_from_the_chat_then": "Rimosso dalla chat.",
   "actions.message_deleted": "Messaggio eliminato.",
   "actions.message_deleted_then": "Messaggio eliminato.",
   "actions.messages_deleted": {
@@ -478,7 +480,6 @@
   "open_files.no_file_manager_can_open_the": "Nessun gestore di file può aprire la cartella",
   "open_files.open_with": "Apri con",
   "open_files.this_file_is_no_longer_on": "Questo file non è più su questo dispositivo.",
-  "paste_into_selection.there_is_no_text_on_the": "Non c’è testo negli appunti.",
   "pick_bar.add_to_favorites": "Aggiungi ai preferiti",
   "pick_bar.count_selected": "Selezionati: {count}",
   "pick_bar.delete_count_chats": "Eliminare {count} chat?",

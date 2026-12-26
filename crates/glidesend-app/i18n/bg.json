@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Тези файлове вече не са на това устройство",
   "actions.goes_on_by_itself_when_alias_is_back": "Продължава само, когато {alias} е достъпно",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Продължава само, когато {alias} е достъпно, докато GlideSend е отворен",
+  "actions.removed_from_the_chat": "Премахнато от чата.",
+  "actions.removed_from_the_chat_then": "Премахнато от чата.",
   "actions.message_deleted": "Съобщението е изтрито.",
   "actions.message_deleted_then": "Съобщението е изтрито.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Няма файлов мениджър, който да отвори папката",
   "open_files.open_with": "Отваряне с",
   "open_files.this_file_is_no_longer_on": "Този файл вече не е на това устройство.",
-  "paste_into_selection.there_is_no_text_on_the": "В буферната памет няма текст.",
   "pick_bar.add_to_favorites": "Добавяне към любими",
   "pick_bar.count_selected": "Избрани: {count}",
   "pick_bar.delete_count_chats": "Да се изтрият ли {count} чата?",

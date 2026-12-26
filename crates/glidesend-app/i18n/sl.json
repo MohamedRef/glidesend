@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Teh datotek ni več v tej napravi",
   "actions.goes_on_by_itself_when_alias_is_back": "Nadaljuje samo, ko bo {alias} dosegljiv",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Nadaljuje samo, ko bo {alias} dosegljiv, dokler je GlideSend odprt",
+  "actions.removed_from_the_chat": "Odstranjeno iz klepeta.",
+  "actions.removed_from_the_chat_then": "Odstranjeno iz klepeta.",
   "actions.message_deleted": "Sporočilo je izbrisano.",
   "actions.message_deleted_then": "Sporočilo je izbrisano.",
   "actions.messages_deleted": {
@@ -484,7 +486,6 @@
   "open_files.no_file_manager_can_open_the": "Mape ne more odpreti noben upravitelj datotek",
   "open_files.open_with": "Odpri z",
   "open_files.this_file_is_no_longer_on": "Te datoteke ni več v tej napravi.",
-  "paste_into_selection.there_is_no_text_on_the": "V odložišču ni besedila.",
   "pick_bar.add_to_favorites": "Dodaj med priljubljene",
   "pick_bar.count_selected": "Izbrano: {count}",
   "pick_bar.delete_count_chats": "Želite izbrisati izbrane klepete ({count})?",

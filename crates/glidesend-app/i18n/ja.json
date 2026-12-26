@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "これらのファイルはこのデバイスにありません",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} に接続できたら自動で再開します",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} に接続できたら自動で再開します（GlideSend を開いている間）",
+  "actions.removed_from_the_chat": "チャットから削除しました。",
+  "actions.removed_from_the_chat_then": "チャットから削除しました。",
   "actions.message_deleted": "メッセージを削除しました。",
   "actions.message_deleted_then": "メッセージを削除しました。",
   "actions.messages_deleted": {
@@ -466,7 +468,6 @@
   "open_files.no_file_manager_can_open_the": "フォルダを開けるファイルマネージャがありません",
   "open_files.open_with": "アプリで開く",
   "open_files.this_file_is_no_longer_on": "このファイルはもうこのデバイスにありません。",
-  "paste_into_selection.there_is_no_text_on_the": "クリップボードにテキストがありません。",
   "pick_bar.add_to_favorites": "お気に入りに追加",
   "pick_bar.count_selected": "{count} 件選択中",
   "pick_bar.delete_count_chats": "{count} 件のチャットを削除しますか？",

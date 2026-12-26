@@ -102,6 +102,7 @@ PROGUARD_RULES = """
     public java.lang.String glideSendDocOpen(java.lang.String, java.lang.String);
     public java.lang.String glideSendDocList(java.lang.String);
     public java.lang.String glideSendCopyLongText(java.lang.String);
+    public java.lang.String glideSendCopiedPicture();
     public java.lang.String glideSendNotify(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
     public java.lang.String glideSendDocFree(java.lang.String);
     public java.lang.String glideSendKeptHere(java.lang.String);
@@ -463,6 +464,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
         "import dev.glidesend.app.FastModeHost",
         "import dev.glidesend.app.FileOpener",
         "import dev.glidesend.app.FolderOpener",
+        "import dev.glidesend.app.ImagePaste",
         "import dev.glidesend.app.KeptFiles",
         "import dev.glidesend.app.RestartActivity",
         "import dev.glidesend.app.SaveFolder",
@@ -714,6 +716,9 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     // A received text too long for the clipboard as text (Rust, platform.rs `copy_any_text`).
     fun glideSendCopyLongText(text: String): String = ClipText.copyAsFile(this, text)
+
+    // Paste on the Devices page (Rust, shortcut.rs `copied_picture`), from a worker thread.
+    fun glideSendCopiedPicture(): String = ImagePaste.copied(this)
 
     fun glideSendNotify(title: String, body: String, peer: String, how: String, answer: String, reply: String): String =
         Notifier.post(this, title, body, peer, how, answer, reply)

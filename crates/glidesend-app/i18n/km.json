@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "ឯកសារទាំងនេះលែងមាននៅលើឧបករណ៍នេះហើយ",
   "actions.goes_on_by_itself_when_alias_is_back": "នឹងបន្តដោយខ្លួនឯង ពេល {alias} អាចភ្ជាប់បាន",
   "actions.goes_on_by_itself_while_glidesend_is_open": "នឹងបន្តដោយខ្លួនឯង ពេល {alias} អាចភ្ជាប់បាន ខណៈពេល GlideSend កំពុងបើក",
+  "actions.removed_from_the_chat": "បានដកចេញពីការជជែក។",
+  "actions.removed_from_the_chat_then": "បានដកចេញពីការជជែក។",
   "actions.message_deleted": "បានលុបសារ។",
   "actions.message_deleted_then": "បានលុបសារ។",
   "actions.messages_deleted": {
@@ -466,7 +468,6 @@
   "open_files.no_file_manager_can_open_the": "គ្មានកម្មវិធីគ្រប់គ្រងឯកសារណាអាចបើកថតនេះបានទេ",
   "open_files.open_with": "បើកជាមួយ",
   "open_files.this_file_is_no_longer_on": "ឯកសារនេះលែងមាននៅលើឧបករណ៍នេះហើយ។",
-  "paste_into_selection.there_is_no_text_on_the": "គ្មានអត្ថបទនៅលើឃ្លីបបតទេ។",
   "pick_bar.add_to_favorites": "បញ្ចូលទៅសំណព្វ",
   "pick_bar.count_selected": "បានជ្រើសរើស {count}",
   "pick_bar.delete_count_chats": "លុបការជជែក {count} ឬ?",

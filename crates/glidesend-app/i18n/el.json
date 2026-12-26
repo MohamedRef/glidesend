@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Αυτά τα αρχεία δεν υπάρχουν πια σε αυτή τη συσκευή",
   "actions.goes_on_by_itself_when_alias_is_back": "Συνεχίζει μόνο του όταν το {alias} είναι διαθέσιμο",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Συνεχίζει μόνο του όταν το {alias} είναι διαθέσιμο, όσο το GlideSend είναι ανοιχτό",
+  "actions.removed_from_the_chat": "Αφαιρέθηκαν από τη συνομιλία.",
+  "actions.removed_from_the_chat_then": "Αφαιρέθηκαν από τη συνομιλία.",
   "actions.message_deleted": "Το μήνυμα διαγράφηκε.",
   "actions.message_deleted_then": "Το μήνυμα διαγράφηκε.",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "Καμία εφαρμογή διαχείρισης αρχείων δεν μπορεί να ανοίξει τον φάκελο",
   "open_files.open_with": "Άνοιγμα με",
   "open_files.this_file_is_no_longer_on": "Αυτό το αρχείο δεν υπάρχει πια σε αυτή τη συσκευή.",
-  "paste_into_selection.there_is_no_text_on_the": "Δεν υπάρχει κείμενο στο πρόχειρο.",
   "pick_bar.add_to_favorites": "Προσθήκη στα αγαπημένα",
   "pick_bar.count_selected": "Επιλέχθηκαν: {count}",
   "pick_bar.delete_count_chats": "Διαγραφή των επιλεγμένων συνομιλιών ({count});",

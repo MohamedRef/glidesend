@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Цих файлів більше немає на цьому пристрої",
   "actions.goes_on_by_itself_when_alias_is_back": "Продовжиться само, коли {alias} буде доступний",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Продовжиться само, коли {alias} буде доступний, поки GlideSend відкритий",
+  "actions.removed_from_the_chat": "Видалено з чату.",
+  "actions.removed_from_the_chat_then": "Видалено з чату.",
   "actions.message_deleted": "Повідомлення видалено.",
   "actions.message_deleted_then": "Повідомлення видалено.",
   "actions.messages_deleted": {
@@ -484,7 +486,6 @@
   "open_files.no_file_manager_can_open_the": "Немає файлового менеджера, який може відкрити цю папку",
   "open_files.open_with": "Відкрити за допомогою",
   "open_files.this_file_is_no_longer_on": "Цього файлу більше немає на цьому пристрої.",
-  "paste_into_selection.there_is_no_text_on_the": "У буфері обміну немає тексту.",
   "pick_bar.add_to_favorites": "Додати у вибране",
   "pick_bar.count_selected": "Вибрано: {count}",
   "pick_bar.delete_count_chats": "Видалити чати ({count})?",

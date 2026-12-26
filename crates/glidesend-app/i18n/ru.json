@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "Этих файлов больше нет на этом устройстве",
   "actions.goes_on_by_itself_when_alias_is_back": "Продолжится само, когда {alias} будет доступно",
   "actions.goes_on_by_itself_while_glidesend_is_open": "Продолжится само, когда {alias} будет доступно, пока GlideSend открыт",
+  "actions.removed_from_the_chat": "Удалено из чата.",
+  "actions.removed_from_the_chat_then": "Удалено из чата.",
   "actions.message_deleted": "Сообщение удалено.",
   "actions.message_deleted_then": "Сообщение удалено.",
   "actions.messages_deleted": {
@@ -484,7 +486,6 @@
   "open_files.no_file_manager_can_open_the": "Нет файлового менеджера, который может открыть эту папку",
   "open_files.open_with": "Открыть с помощью",
   "open_files.this_file_is_no_longer_on": "Этого файла больше нет на этом устройстве.",
-  "paste_into_selection.there_is_no_text_on_the": "В буфере обмена нет текста.",
   "pick_bar.add_to_favorites": "Добавить в избранное",
   "pick_bar.count_selected": "Выбрано: {count}",
   "pick_bar.delete_count_chats": "Удалить чаты ({count})?",

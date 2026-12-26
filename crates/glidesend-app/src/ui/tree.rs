@@ -399,6 +399,15 @@ pub(super) fn TreeDialog(
     mut open: Signal<bool>,
 ) -> Element {
     let mut folded = use_signal(HashSet::<String>::new);
+    let drawn = use_signal(|| ROWS_PAGE);
+    // The files a request asks about, to take or leave out all at once.
+    let asked: Vec<String> = rows
+        .iter()
+        .filter_map(|r| match r {
+            TreeRow::File { file, .. } if !file.finished => Some(file.id.clone()),
+            _ => None,
+        })
+        .collect();
     let shut = folded.read().clone();
     // A row under a folded folder is not shown.
     let shown: Vec<ShownRow> = rows
@@ -434,6 +443,7 @@ pub(super) fn TreeDialog(
     for (row, g) in shown.iter_mut().zip(guides) {
         row.4 = g;
     }
+    let row_count = shown.len();
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
             div { class: "dialog tree-dialog", role: "dialog", onclick: move |ev| ev.stop_propagation(),
@@ -443,9 +453,12 @@ pub(super) fn TreeDialog(
                         span { class: "dialog-title", "{title}" }
                         span { class: "file-size", "{summary}" }
                     }
+                    if let Some(left_out) = left_out {
+                        TakeAll { ids: asked, left_out, lang }
+                    }
                 }
                 div { class: "tree-list",
-                    for (key, is_folded, on_fold, row, guides) in shown {
+                    for (key, is_folded, on_fold, row, guides) in shown.into_iter().take(drawn()) {
                         TreeLine {
                             key: "{key}",
                             guides,
@@ -457,6 +470,9 @@ pub(super) fn TreeDialog(
                             lang,
                             left_out,
                         }
+                    }
+                    if row_count > drawn() {
+                        MoreRows { key: "more-{drawn}", shown: drawn, page: ROWS_PAGE, lang }
                     }
                 }
                 div { class: "dialog-actions",

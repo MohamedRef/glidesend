@@ -21,6 +21,8 @@
   "actions.files_no_longer_here": "ये फ़ाइलें अब इस डिवाइस पर नहीं हैं",
   "actions.goes_on_by_itself_when_alias_is_back": "{alias} पहुँच में आते ही अपने आप जारी रहेगा",
   "actions.goes_on_by_itself_while_glidesend_is_open": "{alias} पहुँच में आते ही अपने आप जारी रहेगा, जब तक GlideSend खुला है",
+  "actions.removed_from_the_chat": "चैट से हटा दिया गया।",
+  "actions.removed_from_the_chat_then": "चैट से हटा दिया गया।",
   "actions.message_deleted": "मैसेज मिटा दिया गया।",
   "actions.message_deleted_then": "मैसेज मिटा दिया गया।",
   "actions.messages_deleted": {
@@ -472,7 +474,6 @@
   "open_files.no_file_manager_can_open_the": "कोई भी फ़ाइल मैनेजर यह फ़ोल्डर नहीं खोल सकता",
   "open_files.open_with": "इससे खोलें",
   "open_files.this_file_is_no_longer_on": "यह फ़ाइल अब इस डिवाइस पर नहीं है।",
-  "paste_into_selection.there_is_no_text_on_the": "क्लिपबोर्ड पर कोई टेक्स्ट नहीं है।",
   "pick_bar.add_to_favorites": "पसंदीदा में जोड़ें",
   "pick_bar.count_selected": "{count} चुने गए",
   "pick_bar.delete_count_chats": "{count} चैट मिटाएं?",
