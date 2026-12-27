@@ -1354,6 +1354,22 @@ impl AppState {
         waiting.chain(sends).map(PathBuf::from).collect()
     }
 
+    /// The voice messages and pasted pictures GlideSend keeps its own copy of that a message, a
+    /// draft or the queue still shows.
+    pub fn own_copies(&self) -> HashSet<PathBuf> {
+        let folders = [crate::voice::folder(&self.config_dir), crate::paste::folder(&self.config_dir)];
+        let shown = self.transfers.iter().flat_map(|t| {
+            let files = t.files.iter().filter_map(|f| f.origin.as_deref());
+            files.chain(t.sources.iter().filter_map(|f| f.origin.as_deref()))
+        });
+        let waiting = self.drafts.values().flatten().chain(&self.queue).filter_map(|f| f.origin.as_deref());
+        shown
+            .chain(waiting)
+            .map(PathBuf::from)
+            .filter(|path| path.parent().is_some_and(|dir| folders.iter().any(|f| f == dir)))
+            .collect()
+    }
+
     /// The files of the chat with `peer` that arrived or went out whole, the newest first, each
     /// with the message it came in and when: what the chat's Files page shows. Texts are left out.
     pub fn chat_files(&self, peer: &str) -> Vec<(u64, u64, &TransferFile)> {
@@ -2484,6 +2500,40 @@ struct StoredTransfer<'a> {
 #[cfg(test)]
 mod tests {
     use super::{AppState, LangChoice, Picks, QuickSave, SendMode, Taken, UiLang};
+
+    /// A voice message's own copy goes once no message, draft or queue shows it any more.
+    #[test]
+    fn own_copies_are_those_something_still_shows() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        use glidesend_core::model::{FileSource, QueuedFile};
+        let mut st = fresh_state();
+        let voice = crate::voice::folder(&st.config_dir).join("v.m4a");
+        let own = QueuedFile::new(FileSource::Path {
+            path: voice.clone(),
+            display_name: "v.m4a".into(),
+            size: 4,
+            mime_type: "audio/mp4".into(),
+        });
+        let picked = QueuedFile::new(FileSource::Path {
+            path: "/home/me/song.mp3".into(),
+            display_name: "song.mp3".into(),
+            size: 4,
+            mime_type: "audio/mpeg".into(),
+        });
+        let files = || vec![TransferFile::from_queued(&own), TransferFile::from_queued(&picked)];
+        let first = st.add_transfer(TransferDirection::Sending, "a".into(), files(), TransferStatus::Done);
+        let forwarded =
+            st.add_transfer(TransferDirection::Sending, "b".into(), files(), TransferStatus::Done);
+        let only = std::collections::HashSet::from([voice]);
+        assert_eq!(st.own_copies(), only, "never a file the user picked");
+        st.delete_transfer(first);
+        assert_eq!(st.own_copies(), only, "the forwarded message still plays it");
+        st.stage("c".into(), vec![own.again()]);
+        st.delete_transfer(forwarded);
+        assert_eq!(st.own_copies(), only, "a draft still holds it");
+        st.drafts.clear();
+        assert!(st.own_copies().is_empty());
+    }
 
     /// A transfer that stopped still shows how far it got after the app starts again.
     #[test]

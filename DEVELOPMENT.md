@@ -102,7 +102,7 @@ crates/glidesend-core/src/
   server.rs      receiver (axum on hyper http1): sessions + idle reaper, size enforcement
                  (400/413), free-space check (507), PIN lockout (5 tries -> 429 for 5 min),
                  connection limits (128 / 16 per IP), TLS handshake timeout, Web Share,
-                 receive by link (receive_page.html)
+                 receive by link (receive_page.html), Share via link (share_page.html)
   folder.rs      the folder received files go to: a path, or an Android document provider
   io.rs          read_ahead_stream (blocking reader, 1 MiB chunks, pread for fds) and
                  FileWriter (blocking write-behind, vectored writes, abort() before deleting)

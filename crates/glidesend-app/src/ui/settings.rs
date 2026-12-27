@@ -955,6 +955,16 @@ fn AboutPage(mut app_state: Signal<AppState>) -> Element {
     rsx! {
         SettingsSection {
             AboutEntry { app_state }
+            SettingsEntry { label: "GitHub", description: Some("github.com/MohamedRef/glidesend"),
+                button {
+                    class: "text-btn",
+                    "aria-label": format!("GitHub: {}", tr(lang, "settings_tab.show")),
+                    onclick: move |_| {
+                        crate::platform::open_link(crate::whatsnew::REPO);
+                    },
+                    {tr(lang, "settings_tab.show")}
+                }
+            }
             SettingsEntry { label: tr(lang, "common.whats_new"),
                 button {
                     class: "text-btn",

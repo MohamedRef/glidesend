@@ -208,7 +208,11 @@ fn App() -> Element {
     use_hook(crate::platform::allow_microphone);
     use_future(move || crate::actions::resume_broken_sends(app_state));
     // The pictures and files that waited above a chat's message field when the app closed.
-    use_future(move || crate::actions::restore_drafts(app_state, crate::drafts::saved()));
+    // Then a voice message that was being recorded.
+    use_future(move || async move {
+        crate::actions::restore_drafts(app_state, crate::drafts::saved()).await;
+        crate::actions::recover_recordings(app_state).await;
+    });
     #[cfg(feature = "desktop")]
     crate::background::use_background(app_state);
     #[cfg(debug_assertions)]

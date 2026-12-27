@@ -23,6 +23,9 @@
   .fill { height: 100%; width: 0; background: var(--primary); transition: width .2s; }
   #msg { min-height: 20px; margin-top: 12px; }
   #msg.error { color: var(--error); }
+  li .state { white-space: nowrap; }
+  li.sent .state { color: var(--primary); }
+  li.failed .state { color: var(--error); }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 </style>
 </head>
@@ -66,46 +69,60 @@
     try { localStorage.setItem("glidesend-web-id", fp); } catch (e) {}
   }
 
+  // The files chosen, each with its row in the list and what became of it: "" (to send),
+  // "sent", "failed" or "left out".
   var chosen = [];
+  var mark = function (item, state, text) {
+    item.state = state;
+    item.row.className = state === "sent" || state === "failed" ? state : "";
+    item.said.textContent = text;
+  };
+  var toSend = function () { return chosen.filter(function (c) { return c.state === "" || c.state === "failed"; }); };
   var size = function (n) {
     var u = ["B", "KB", "MB", "GB"], i = 0;
     while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-    return (i ? n.toFixed(1) : n) + " " + u[i];
+    // Kept left to right inside Arabic and Hebrew text.
+    return "\u2066" + (i ? n.toFixed(1) : n) + " " + u[i] + "\u2069";
   };
   var say = function (text, bad) { $("msg").textContent = text; $("msg").className = bad ? "error" : "muted"; };
 
   $("files").addEventListener("change", function () {
-    chosen = Array.prototype.slice.call($("files").files);
     var list = $("list");
     list.textContent = "";
-    chosen.forEach(function (f) {
+    chosen = Array.prototype.map.call($("files").files, function (f, i) {
       var li = document.createElement("li");
-      var name = document.createElement("span"); name.textContent = f.name;
-      var sz = document.createElement("span"); sz.className = "muted"; sz.textContent = size(f.size);
-      li.appendChild(name); li.appendChild(sz); list.appendChild(li);
+      var name = document.createElement("span"); name.textContent = f.name; name.dir = "auto";
+      var said = document.createElement("span"); said.className = "muted state"; said.textContent = size(f.size);
+      li.appendChild(name); li.appendChild(said); list.appendChild(li);
+      return { id: "f" + i, file: f, row: li, said: said, state: "" };
     });
+    $("send").textContent = t("browser.send");
     $("send").disabled = chosen.length === 0;
     $("fill").style.width = "0";
     say("");
   });
 
+  // Resolves with 200 or so when the file went, else with what the device answered (0: no answer).
   var upload = function (url, file, done, total) {
-    return new Promise(function (resolve, reject) {
+    return new Promise(function (resolve) {
       var x = new XMLHttpRequest();
       x.open("POST", url);
       x.upload.onprogress = function (e) { $("fill").style.width = ((done + e.loaded) * 100 / Math.max(total, 1)) + "%"; };
-      x.onload = function () { x.status >= 200 && x.status < 300 ? resolve() : reject(x.status); };
-      x.onerror = function () { reject(0); };
+      x.onload = function () { resolve(x.status); };
+      x.onerror = function () { resolve(0); };
       x.send(file);
     });
   };
 
   $("send").addEventListener("click", function () {
-    if (!chosen.length) return;
+    // After some failed, only those go again.
+    var going = toSend();
+    if (!going.length) return;
     $("send").disabled = true;
+    $("files").disabled = true;
     var files = {};
-    chosen.forEach(function (f, i) {
-      files["f" + i] = { id: "f" + i, fileName: f.name, size: f.size, fileType: f.type || "application/octet-stream" };
+    going.forEach(function (c) {
+      files[c.id] = { id: c.id, fileName: c.file.name, size: c.file.size, fileType: c.file.type || "application/octet-stream" };
     });
     var body = {
       info: { alias: t("browser.browser"), version: "2.1", deviceModel: null, deviceType: "web", fingerprint: fp, port: 0, protocol: "https", download: false },
@@ -124,27 +141,48 @@
       if (!r.ok) throw t("browser.error_status").replace("{status}", r.status);
       return r.json();
     }).then(function (d) {
-      var ids = Object.keys(d.files || {});
-      var picked = chosen.filter(function (f, i) { return ids.indexOf("f" + i) >= 0; });
-      var total = picked.reduce(function (n, f) { return n + f.size; }, 0);
+      var tokens = d.files || {};
+      var picked = going.filter(function (c) {
+        if (tokens[c.id]) return true;
+        mark(c, "left out", t("browser.left_out"));
+        return false;
+      });
+      var total = picked.reduce(function (n, c) { return n + c.file.size; }, 0);
       var done = 0;
+      // The device ended the transfer: nothing more can go in it.
+      var over = false;
       say(t("browser.sending"));
-      return chosen.reduce(function (p, f, i) {
-        var id = "f" + i;
-        if (!d.files[id]) return p;
+      return picked.reduce(function (p, c) {
         return p.then(function () {
+          if (over) return mark(c, "failed", t("browser.not_sent"));
           var url = "/api/localsend/v2/upload?sessionId=" + encodeURIComponent(d.sessionId) +
-            "&fileId=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(d.files[id]);
-          return upload(url, f, done, total).then(function () { done += f.size; });
+            "&fileId=" + encodeURIComponent(c.id) + "&token=" + encodeURIComponent(tokens[c.id]);
+          return upload(url, c.file, done, total).then(function (status) {
+            done += c.file.size;
+            var ok = status >= 200 && status < 300;
+            over = status === 403;
+            mark(c, ok ? "sent" : "failed", t(ok ? "browser.sent" : "browser.not_sent"));
+          });
         });
       }, Promise.resolve()).then(function () {
+        var failed = picked.filter(function (c) { return c.state === "failed"; }).length;
+        if (failed) {
+          // Lets the device take the failed files in a new transfer right away.
+          if (!over) fetch("/api/localsend/v2/cancel?sessionId=" + encodeURIComponent(d.sessionId), { method: "POST" }).catch(function () {});
+          $("fill").style.width = "0";
+          $("send").textContent = t("browser.send_again");
+          return say(t("browser.not_sent") + ": " + failed, true);
+        }
         $("fill").style.width = "100%";
-        var skipped = chosen.length - picked.length;
+        var skipped = going.length - picked.length;
         say(skipped ? t("browser.sent_the_device_left_out_count").replace("{count}", skipped) : t("browser.sent"));
       });
     }).catch(function (e) {
       say(typeof e === "string" ? e : t("browser.the_transfer_stopped"), true);
-    }).then(function () { $("send").disabled = chosen.length === 0; });
+    }).then(function () {
+      $("send").disabled = toSend().length === 0;
+      $("files").disabled = false;
+    });
   });
 })();
 </script>
