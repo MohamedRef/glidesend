@@ -80,7 +80,7 @@ pub fn refresh_start_at_login(config_dir: &Path) {
 
 /// The program a start at login runs: the AppImage itself when run from one (Linux), else this
 /// executable.
-fn program() -> std::io::Result<PathBuf> {
+pub fn program() -> std::io::Result<PathBuf> {
     if let Some(image) = std::env::var_os("APPIMAGE").filter(|p| !p.is_empty()) {
         return Ok(PathBuf::from(image));
     }
@@ -114,20 +114,29 @@ pub fn launch_agent(program: &Path) -> String {
     )
 }
 
+/// A program in a desktop entry's `Exec`: in double quotes with ", `, $ and \ escaped, that
+/// escaped once more as any value there, and % doubled.
+#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+pub fn desktop_exec(program: &Path) -> String {
+    let mut out = String::from('"');
+    for c in program.to_string_lossy().chars() {
+        match c {
+            '"' | '`' | '$' => out.extend(['\\', '\\', c]),
+            '\\' => out.push_str(r"\\\\"),
+            '%' => out.push_str("%%"),
+            _ => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 /// What starts GlideSend at login on Linux: an XDG autostart entry.
 #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
 pub fn autostart_entry(program: &Path) -> String {
-    // Desktop Entry `Exec` quoting: the path in double quotes, with ", `, $ and \ escaped.
-    let path: String = program
-        .to_string_lossy()
-        .chars()
-        .flat_map(|c| match c {
-            '"' | '`' | '$' | '\\' => vec!['\\', c],
-            _ => vec![c],
-        })
-        .collect();
+    let program = desktop_exec(program);
     format!(
-        "[Desktop Entry]\nType=Application\nName=GlideSend\nExec=\"{path}\" {IN_BACKGROUND_ARG}\n\
+        "[Desktop Entry]\nType=Application\nName=GlideSend\nExec={program} {IN_BACKGROUND_ARG}\n\
          Icon=dev.glidesend.app\nTerminal=false\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n"
     )
 }
@@ -399,7 +408,7 @@ mod tests {
     fn the_linux_entry_quotes_the_path() {
         let entry = autostart_entry(Path::new("/home/me/Apps/Glide$end \"1\".AppImage"));
         assert!(
-            entry.contains("Exec=\"/home/me/Apps/Glide\\$end \\\"1\\\".AppImage\" --background\n"),
+            entry.contains("Exec=\"/home/me/Apps/Glide\\\\$end \\\\\"1\\\\\".AppImage\" --background\n"),
             "{entry}"
         );
         assert!(entry.starts_with("[Desktop Entry]\nType=Application\n"));

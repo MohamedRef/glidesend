@@ -266,6 +266,10 @@ pub fn photo<R: std::io::BufRead + std::io::Seek>(reader: R, size: u32) -> Optio
     let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
     let mut picture = image::DynamicImage::from_decoder(decoder).ok()?.thumbnail(size, size);
     picture.apply_orientation(orientation);
+    jpeg(&picture)
+}
+
+fn jpeg(picture: &image::DynamicImage) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80);
     picture.to_rgb8().write_with_encoder(encoder).ok()?;
@@ -277,6 +281,12 @@ pub fn photo<R: std::io::BufRead + std::io::Seek>(reader: R, size: u32) -> Optio
 fn system_thumbnail(path: &Path, size: u32) -> Option<Vec<u8>> {
     let dir = std::env::temp_dir().join(format!("glidesend-thumb-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).ok()?;
+    // Explorer's own picture first: it needs nothing installed for the usual videos.
+    #[cfg(windows)]
+    let made = crate::shellimage::picture(path, size)
+        .and_then(|picture| jpeg(&picture))
+        .or_else(|| system_thumbnail_into(path, size, &dir));
+    #[cfg(not(windows))]
     let made = system_thumbnail_into(path, size, &dir);
     let _ = std::fs::remove_dir_all(&dir);
     made
@@ -339,6 +349,11 @@ fn system_thumbnail_into(path: &Path, size: u32, dir: &Path) -> Option<Vec<u8>> 
         }
         return None;
     }
+    // FFmpeg reads only one tile of a phone's HEIC photo in many versions: never used for one.
+    #[cfg(target_os = "linux")]
+    if is_heic(path) {
+        return photo(std::io::Cursor::new(decoded_heic(path, size)?), size);
+    }
     let out = dir.join("thumb.png");
     let mut c = Command::new("ffmpegthumbnailer");
     c.arg("-i").arg(path).arg("-o").arg(&out).args(["-s", &size.to_string(), "-c", "png"]);
@@ -349,6 +364,46 @@ fn system_thumbnail_into(path: &Path, size: u32, dir: &Path) -> Option<Vec<u8>> 
         }
     }
     ffmpeg_frame(path, size, &out)
+}
+
+/// Whether the file is a HEIC photo, by its name.
+#[cfg(not(target_os = "android"))]
+pub fn is_heic(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("heic") || e.eq_ignore_ascii_case("heif"))
+}
+
+/// A HEIC photo as a picture GlideSend reads, by what the Linux system has for it: libheif's own
+/// tool, or the GNOME thumbnailer with libheif's loader. At least `size` pixels on its longer
+/// side, unless the photo is smaller. `None` where neither is installed.
+#[cfg(target_os = "linux")]
+pub fn decoded_heic(path: &Path, size: u32) -> Option<Vec<u8>> {
+    use std::process::Command;
+    let dir = std::env::temp_dir().join(format!("glidesend-heic-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).ok()?;
+    let out = dir.join("photo.jpg");
+    // Named heif-dec since libheif 1.19.
+    let mut made = ["heif-dec", "heif-convert"].iter().any(|tool| {
+        let mut c = Command::new(tool);
+        c.args(["-q", "95"]).arg(path).arg(&out);
+        quiet(&mut c);
+        run(&mut c, TOOL_TIME) == Some(true)
+    });
+    if !made {
+        let mut c = Command::new("gdk-pixbuf-thumbnailer");
+        c.args(["-s", &size.to_string()]).arg(path).arg(&out);
+        quiet(&mut c);
+        made = run(&mut c, TOOL_TIME) == Some(true);
+    }
+    // A file with several photos comes out as photo-1.jpg and on: the first one.
+    let bytes = made
+        .then(|| {
+            let mut files: Vec<_> = std::fs::read_dir(&dir).ok()?.flatten().map(|e| e.path()).collect();
+            files.sort();
+            std::fs::read(files.first()?).ok()
+        })
+        .flatten();
+    let _ = std::fs::remove_dir_all(&dir);
+    bytes
 }
 
 #[cfg(not(target_os = "android"))]

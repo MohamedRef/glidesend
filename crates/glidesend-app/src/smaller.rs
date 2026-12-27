@@ -8,7 +8,9 @@
 //!
 //! What each platform shrinks:
 //! - **Android:** every photo the phone opens (HEIC too), with its own decoders (`Thumbnails.kt`).
-//! - **Computers:** JPEG, WebP, BMP and TIFF, decoded here; on a Mac HEIC too, through `sips`.
+//! - **Computers:** JPEG, WebP, BMP and TIFF, decoded here. HEIC by the system: `sips` on a Mac,
+//!   Explorer's picture on Windows (with Windows' HEIF and HEVC extensions), libheif's tools on
+//!   Linux. Where the system cannot read it, it goes as it is.
 //!
 //! PNG and GIF go as they are (screenshots, drawings and moving pictures lose more than they
 //! gain as a JPEG), and so does a photo the smaller copy would not make at least a tenth smaller.
@@ -37,7 +39,7 @@ pub fn shrinks(name: &str) -> bool {
     if matches!(ext.as_str(), "jpg" | "jpeg" | "jfif" | "webp" | "bmp" | "tif" | "tiff") {
         return true;
     }
-    cfg!(any(target_os = "android", target_os = "macos")) && matches!(ext.as_str(), "heic" | "heif")
+    matches!(ext.as_str(), "heic" | "heif")
 }
 
 /// The name of the smaller copy: the same name ending in `.jpg`.
@@ -123,16 +125,34 @@ fn from_file(file: std::fs::File, _path: &Path, _name: &str) -> Option<Vec<u8>> 
 
 #[cfg(not(target_os = "android"))]
 fn from_file(file: std::fs::File, path: &Path, name: &str) -> Option<Vec<u8>> {
-    let heic = name.to_ascii_lowercase().ends_with(".heic") || name.to_ascii_lowercase().ends_with(".heif");
-    if heic {
+    if crate::thumbs::is_heic(Path::new(name)) {
         drop(file);
-        return mac_heic(path);
+        return heic(path);
     }
     photo(std::io::BufReader::new(file))
 }
 
-/// A HEIC photo made smaller by the Mac's own `sips`.
+/// A HEIC photo made smaller with what the system reads it with. `None` where it cannot: the
+/// photo then goes as it is.
 #[cfg(not(target_os = "android"))]
+fn heic(path: &Path) -> Option<Vec<u8>> {
+    #[cfg(target_os = "linux")]
+    return photo(std::io::Cursor::new(crate::thumbs::decoded_heic(path, LONGEST)?));
+    #[cfg(windows)]
+    {
+        let picture = crate::shellimage::picture(path, LONGEST)?;
+        // Windows may only have a small preview at hand; that is not the photo to send.
+        if picture.width().max(picture.height()) < LONGEST / 10 * 9 {
+            return None;
+        }
+        jpeg(&picture)
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    mac_heic(path)
+}
+
+/// A HEIC photo made smaller by the Mac's own `sips`.
+#[cfg(not(any(target_os = "android", target_os = "linux", windows)))]
 fn mac_heic(path: &Path) -> Option<Vec<u8>> {
     if !cfg!(target_os = "macos") || path.as_os_str().is_empty() {
         return None;
@@ -179,6 +199,10 @@ pub fn photo<R: std::io::BufRead + std::io::Seek>(reader: R) -> Option<Vec<u8>> 
         picture = picture.resize(LONGEST, LONGEST, image::imageops::FilterType::Triangle);
     }
     picture.apply_orientation(orientation);
+    jpeg(&picture)
+}
+
+fn jpeg(picture: &image::DynamicImage) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, QUALITY);
     picture.to_rgb8().write_with_encoder(encoder).ok()?;
@@ -224,7 +248,7 @@ mod tests {
         assert!(!shrinks("shot.png"));
         assert!(!shrinks("fun.gif"));
         assert!(!shrinks("notes.txt"));
-        assert_eq!(shrinks("IMG_2.HEIC"), cfg!(any(target_os = "android", target_os = "macos")));
+        assert!(shrinks("IMG_2.HEIC"));
         assert_eq!(jpeg_name("IMG_2.HEIC"), "IMG_2.jpg");
         assert_eq!(jpeg_name("صورة.jpeg"), "صورة.jpeg");
         assert_eq!(jpeg_name("scan.tiff"), "scan.jpg");
