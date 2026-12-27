@@ -74,7 +74,7 @@
 - **Media and files** gathers a chat's photos and videos in a grid and its other files in a list.
 - **Select all** works in chats, Media and files, incoming requests and folders. Single files can be picked out of a message to forward or delete.
 - **Attach before sending:** pasted pictures and picked files wait above the message field, with room for a caption. Unsent words and files are still there after the app closes.
-- **Reply from a notification** without opening the app, on Android and Mac.
+- **Reply from a notification** without opening the app, on Android, Mac, Windows 10 1903 or later, and on Linux with KDE Plasma or SwayNotificationCenter. On other Linux desktops, Reply opens the chat.
 
 <br>
 
@@ -88,12 +88,14 @@ With the message field empty, a microphone takes the place of Send. Bars move wi
 
 - **Broken sends go on by themselves.** Between GlideSend devices, a send continues from where it stopped once the other device can be reached again.
 - **Clipboard sync.** Copied text goes to a chosen device, or both ways when both turn it on. Text that a password manager marks as secret is left out. On Android, the clipboard is read only while GlideSend is on screen.
-- **Send shortcut on computers.** One key combination sends whatever was copied last to a chosen device: files, a picture or text. Not available on Linux with Wayland.
-- **Smaller photos.** Photos can go as smaller JPEGs without the place they were taken. The originals are not changed.
+- **Send shortcut on computers.** One key combination sends whatever was copied last to a chosen device: files, a picture or text. On Linux with Wayland it needs KDE Plasma, GNOME 48 or later, or Hyprland.
+- **Smaller photos.** Photos can go as smaller JPEGs without the place they were taken. The originals are not changed. HEIC photos on Windows and Linux need the system's HEIF support ([Windows](docs/WINDOWS.md#in-explorer), [Linux](docs/LINUX.md#what-each-desktop-has)).
+- **From the file manager.** Send to in Explorer on Windows, the menus of Files, Nemo, Caja, Thunar and Dolphin on Linux, and the Share menu on a Mac.
+- **Progress on the app's icon** while files move: the Dock on a Mac, the taskbar on Windows, and the dock of KDE Plasma, Ubuntu, Dash to Dock and Plank on Linux with the `.deb` or `.rpm` package.
 - **Sorted by type on computers.** Received photos, videos, music and documents can go to their own folders.
 - **Links for any browser.** Share via link and Receive via link exchange files with a device on the same network that has no app installed.
 
-<sub>Clipboard sync, the send shortcut, smaller photos and sorting are off until turned on in Settings or in a chat's menu.</sub>
+<sub>Clipboard sync, the send shortcut, smaller photos and sorting are off until turned on in Settings or in a chat's menu. The Windows and Linux features have not been tried on a real Windows PC or Linux desktop yet.</sub>
 
 <br>
 
