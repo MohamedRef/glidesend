@@ -442,6 +442,38 @@ pub async fn restore_drafts(
     }
 }
 
+/// Brings back the voice messages the app closed in the middle of ([`crate::voice::recover`]):
+/// each waits above the message field of its chat, to be sent or taken out.
+pub async fn recover_recordings(app_state: Signal<AppState>) {
+    let (dir, unsent) = {
+        let st = app_state.peek();
+        (st.config_dir.clone(), st.unsent_places())
+    };
+    let found =
+        tokio::task::spawn_blocking(move || crate::voice::recover(&dir, &unsent)).await.unwrap_or_default();
+    for (peer, file) in found {
+        tracing::info!("a voice message cut short is back ({} bytes)", file.source.size());
+        stage_files(app_state, peer, vec![file]);
+    }
+}
+
+/// After messages went: deletes GlideSend's own copies (voice messages, pasted pictures) among
+/// `before` ([`AppState::own_copies`]) that nothing shows any more.
+pub fn forget_copies(st: &AppState, before: std::collections::HashSet<std::path::PathBuf>) {
+    let still = st.own_copies();
+    let gone: Vec<_> = before.into_iter().filter(|path| !still.contains(path)).collect();
+    if gone.is_empty() {
+        return;
+    }
+    std::thread::spawn(move || {
+        for path in gone {
+            if let Err(e) = std::fs::remove_file(&path) {
+                tracing::info!("a kept copy could not be deleted: {e}");
+            }
+        }
+    });
+}
+
 /// Sends what the chat's message field holds: its files together, then its words as their
 /// caption (a message of its own, right after them, as LocalSend has no captions). False when
 /// there was nothing to send.
@@ -1289,9 +1321,11 @@ pub fn delete_message(mut app_state: Signal<AppState>, id: u64, files: bool) {
         let mut st = app_state.write();
         // Before the message goes: a folder picked for it alone is kept on it.
         let folders = st.save_folders();
+        let before = st.own_copies();
         let Some(gone) = st.delete_transfer(id) else {
             return;
         };
+        forget_copies(&st, before);
         save_history(&st);
         (gone, folders, st.lang)
     };
@@ -1306,7 +1340,9 @@ pub fn delete_picks(mut app_state: Signal<AppState>, picks: &Picks, files: Vec<(
         let mut st = app_state.write();
         // Before the messages go: a folder picked for one alone is kept on it.
         let folders = st.save_folders();
+        let before = st.own_copies();
         let count = st.delete_picks(picks);
+        forget_copies(&st, before);
         save_history(&st);
         (count, folders, st.lang)
     };

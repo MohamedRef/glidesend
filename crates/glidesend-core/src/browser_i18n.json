@@ -21,7 +21,10 @@
     "browser.too_many_wrong_pins_try_again": "Too many wrong PINs. Try again later.",
     "browser.unlock": "Unlock",
     "browser.waiting_for_the_device_to_accept": "Waiting for the device to accept…",
-    "browser.web_share_currently_has_no_active": "Web Share currently has no active files."
+    "browser.web_share_currently_has_no_active": "Web Share currently has no active files.",
+    "browser.not_sent": "Not sent",
+    "browser.send_again": "Send again",
+    "browser.left_out": "Skipped"
   },
   "ar": {
     "browser.a_correct_pin_is_needed": "محتاج PIN صحيح.",
@@ -45,7 +48,10 @@
     "browser.too_many_wrong_pins_try_again": "محاولات PIN غلط كتير. جرّب بعدين.",
     "browser.unlock": "افتح",
     "browser.waiting_for_the_device_to_accept": "مستني الجهاز يقبل…",
-    "browser.web_share_currently_has_no_active": "مفيش ملفات متاحة للمشاركة من المتصفح دلوقتي."
+    "browser.web_share_currently_has_no_active": "مفيش ملفات متاحة للمشاركة من المتصفح دلوقتي.",
+    "browser.not_sent": "ماتبعتش",
+    "browser.send_again": "ابعت تاني",
+    "browser.left_out": "الجهاز سابه"
   },
   "az": {
     "browser.a_correct_pin_is_needed": "Düzgün PIN lazımdır.",
@@ -69,7 +75,10 @@
     "browser.too_many_wrong_pins_try_again": "Həddən çox yanlış PIN. Sonra yenidən cəhd edin.",
     "browser.unlock": "Kilidi açın",
     "browser.waiting_for_the_device_to_accept": "Cihazın qəbul etməsi gözlənilir…",
-    "browser.web_share_currently_has_no_active": "Veb Paylaşımda hazırda aktiv fayl yoxdur."
+    "browser.web_share_currently_has_no_active": "Veb Paylaşımda hazırda aktiv fayl yoxdur.",
+    "browser.not_sent": "Göndərilmədi",
+    "browser.send_again": "Yenidən göndər",
+    "browser.left_out": "Ötürüldü"
   },
   "be": {
     "browser.a_correct_pin_is_needed": "Патрэбны правільны PIN-код.",
@@ -93,7 +102,10 @@
     "browser.too_many_wrong_pins_try_again": "Занадта шмат няправільных PIN-кодаў. Паспрабуйце пазней.",
     "browser.unlock": "Разблакіраваць",
     "browser.waiting_for_the_device_to_accept": "Чаканне пацвярджэння ад прылады…",
-    "browser.web_share_currently_has_no_active": "Зараз няма файлаў для спампоўвання."
+    "browser.web_share_currently_has_no_active": "Зараз няма файлаў для спампоўвання.",
+    "browser.not_sent": "Не адпраўлена",
+    "browser.send_again": "Адправіць зноў",
+    "browser.left_out": "Прапушчана"
   },
   "bg": {
     "browser.a_correct_pin_is_needed": "Нужен е правилен PIN.",
@@ -117,7 +129,10 @@
     "browser.too_many_wrong_pins_try_again": "Твърде много грешни PIN кодове. Опитайте отново по-късно.",
     "browser.unlock": "Отключване",
     "browser.waiting_for_the_device_to_accept": "Изчаква се устройството да приеме…",
-    "browser.web_share_currently_has_no_active": "В момента няма файлове за изтегляне."
+    "browser.web_share_currently_has_no_active": "В момента няма файлове за изтегляне.",
+    "browser.not_sent": "Не е изпратено",
+    "browser.send_again": "Изпрати отново",
+    "browser.left_out": "Пропуснато"
   },
   "bn": {
     "browser.a_correct_pin_is_needed": "সঠিক PIN দরকার।",
@@ -141,7 +156,10 @@
     "browser.too_many_wrong_pins_try_again": "অনেকবার ভুল PIN দেওয়া হয়েছে। পরে আবার চেষ্টা করুন।",
     "browser.unlock": "আনলক করুন",
     "browser.waiting_for_the_device_to_accept": "ডিভাইসটির গ্রহণ করার অপেক্ষায়…",
-    "browser.web_share_currently_has_no_active": "ওয়েব শেয়ারে এখন কোনো ফাইল নেই।"
+    "browser.web_share_currently_has_no_active": "ওয়েব শেয়ারে এখন কোনো ফাইল নেই।",
+    "browser.not_sent": "পাঠানো হয়নি",
+    "browser.send_again": "আবার পাঠান",
+    "browser.left_out": "বাদ দেওয়া হয়েছে"
   },
   "ca": {
     "browser.a_correct_pin_is_needed": "Cal un PIN correcte.",
@@ -165,7 +183,10 @@
     "browser.too_many_wrong_pins_try_again": "Massa PIN incorrectes. Torna-ho a provar més tard.",
     "browser.unlock": "Desbloqueja",
     "browser.waiting_for_the_device_to_accept": "S’està esperant que el dispositiu accepti…",
-    "browser.web_share_currently_has_no_active": "Ara mateix no hi ha cap fitxer compartit per web."
+    "browser.web_share_currently_has_no_active": "Ara mateix no hi ha cap fitxer compartit per web.",
+    "browser.not_sent": "No enviat",
+    "browser.send_again": "Torna a enviar",
+    "browser.left_out": "Omès"
   },
   "cs": {
     "browser.a_correct_pin_is_needed": "Je potřeba správný PIN.",
@@ -189,7 +210,10 @@
     "browser.too_many_wrong_pins_try_again": "Příliš mnoho chybných PINů. Zkuste to později.",
     "browser.unlock": "Odemknout",
     "browser.waiting_for_the_device_to_accept": "Čeká se, až zařízení přenos přijme…",
-    "browser.web_share_currently_has_no_active": "Sdílení přes web teď nemá žádné aktivní soubory."
+    "browser.web_share_currently_has_no_active": "Sdílení přes web teď nemá žádné aktivní soubory.",
+    "browser.not_sent": "Neodesláno",
+    "browser.send_again": "Odeslat znovu",
+    "browser.left_out": "Vynecháno"
   },
   "da": {
     "browser.a_correct_pin_is_needed": "Der kræves en korrekt PIN.",
@@ -213,7 +237,10 @@
     "browser.too_many_wrong_pins_try_again": "For mange forkerte PIN-forsøg. Prøv igen senere.",
     "browser.unlock": "Lås op",
     "browser.waiting_for_the_device_to_accept": "Venter på, at enheden accepterer…",
-    "browser.web_share_currently_has_no_active": "Webdeling har ingen aktive filer i øjeblikket."
+    "browser.web_share_currently_has_no_active": "Webdeling har ingen aktive filer i øjeblikket.",
+    "browser.not_sent": "Ikke sendt",
+    "browser.send_again": "Send igen",
+    "browser.left_out": "Sprunget over"
   },
   "de": {
     "browser.a_correct_pin_is_needed": "Eine korrekte PIN ist erforderlich.",
@@ -237,7 +264,10 @@
     "browser.too_many_wrong_pins_try_again": "Zu viele falsche PINs. Versuche es später noch einmal.",
     "browser.unlock": "Entsperren",
     "browser.waiting_for_the_device_to_accept": "Warten, bis das Gerät annimmt…",
-    "browser.web_share_currently_has_no_active": "Die Web-Freigabe hat gerade keine aktiven Dateien."
+    "browser.web_share_currently_has_no_active": "Die Web-Freigabe hat gerade keine aktiven Dateien.",
+    "browser.not_sent": "Nicht gesendet",
+    "browser.send_again": "Erneut senden",
+    "browser.left_out": "Ausgelassen"
   },
   "el": {
     "browser.a_correct_pin_is_needed": "Απαιτείται σωστό PIN.",
@@ -261,7 +291,10 @@
     "browser.too_many_wrong_pins_try_again": "Πάρα πολλά λανθασμένα PIN. Δοκιμάστε ξανά αργότερα.",
     "browser.unlock": "Ξεκλείδωμα",
     "browser.waiting_for_the_device_to_accept": "Αναμονή για αποδοχή από τη συσκευή…",
-    "browser.web_share_currently_has_no_active": "Η κοινή χρήση μέσω web δεν έχει ενεργά αρχεία αυτή τη στιγμή."
+    "browser.web_share_currently_has_no_active": "Η κοινή χρήση μέσω web δεν έχει ενεργά αρχεία αυτή τη στιγμή.",
+    "browser.not_sent": "Δεν στάλθηκε",
+    "browser.send_again": "Αποστολή ξανά",
+    "browser.left_out": "Παραλείφθηκε"
   },
   "en-in": {
     "browser.a_correct_pin_is_needed": "A correct PIN is needed.",
@@ -285,7 +318,10 @@
     "browser.too_many_wrong_pins_try_again": "Too many wrong PINs. Try again later.",
     "browser.unlock": "Unlock",
     "browser.waiting_for_the_device_to_accept": "Waiting for the device to accept…",
-    "browser.web_share_currently_has_no_active": "Web Share currently has no active files."
+    "browser.web_share_currently_has_no_active": "Web Share currently has no active files.",
+    "browser.not_sent": "Not sent",
+    "browser.send_again": "Send again",
+    "browser.left_out": "Skipped"
   },
   "es-es": {
     "browser.a_correct_pin_is_needed": "Se necesita un PIN correcto.",
@@ -309,7 +345,10 @@
     "browser.too_many_wrong_pins_try_again": "Demasiados PIN incorrectos. Vuelve a intentarlo más tarde.",
     "browser.unlock": "Desbloquear",
     "browser.waiting_for_the_device_to_accept": "Esperando a que el dispositivo acepte…",
-    "browser.web_share_currently_has_no_active": "Ahora mismo no hay archivos compartidos por web."
+    "browser.web_share_currently_has_no_active": "Ahora mismo no hay archivos compartidos por web.",
+    "browser.not_sent": "No enviado",
+    "browser.send_again": "Enviar de nuevo",
+    "browser.left_out": "Omitido"
   },
   "et": {
     "browser.a_correct_pin_is_needed": "Vaja on õiget PIN-koodi.",
@@ -333,7 +372,10 @@
     "browser.too_many_wrong_pins_try_again": "Liiga palju valesid PIN-koode. Proovi hiljem uuesti.",
     "browser.unlock": "Ava lukk",
     "browser.waiting_for_the_device_to_accept": "Ootab, kuni seade nõustub…",
-    "browser.web_share_currently_has_no_active": "Veebijagamises pole praegu aktiivseid faile."
+    "browser.web_share_currently_has_no_active": "Veebijagamises pole praegu aktiivseid faile.",
+    "browser.not_sent": "Saatmata",
+    "browser.send_again": "Saada uuesti",
+    "browser.left_out": "Vahele jäetud"
   },
   "eu": {
     "browser.a_correct_pin_is_needed": "PIN zuzena behar da.",
@@ -357,7 +399,10 @@
     "browser.too_many_wrong_pins_try_again": "PIN oker gehiegi. Saiatu berriro geroago.",
     "browser.unlock": "Desblokeatu",
     "browser.waiting_for_the_device_to_accept": "Gailuak onartu arte zain…",
-    "browser.web_share_currently_has_no_active": "Web bidezko partekatzeak ez du fitxategi aktiborik une honetan."
+    "browser.web_share_currently_has_no_active": "Web bidezko partekatzeak ez du fitxategi aktiborik une honetan.",
+    "browser.not_sent": "Bidali gabe",
+    "browser.send_again": "Bidali berriro",
+    "browser.left_out": "Baztertuta"
   },
   "fa": {
     "browser.a_correct_pin_is_needed": "PIN درست لازم است.",
@@ -381,7 +426,10 @@
     "browser.too_many_wrong_pins_try_again": "PIN بیش از حد اشتباه وارد شده است. بعداً دوباره امتحان کنید.",
     "browser.unlock": "باز کردن قفل",
     "browser.waiting_for_the_device_to_accept": "در انتظار پذیرش از سوی دستگاه…",
-    "browser.web_share_currently_has_no_active": "هم‌رسانی وب در حال حاضر فایل فعالی ندارد."
+    "browser.web_share_currently_has_no_active": "هم‌رسانی وب در حال حاضر فایل فعالی ندارد.",
+    "browser.not_sent": "ارسال نشد",
+    "browser.send_again": "ارسال دوباره",
+    "browser.left_out": "رد شد"
   },
   "fi": {
     "browser.a_correct_pin_is_needed": "Tarvitaan oikea PIN-koodi.",
@@ -405,7 +453,10 @@
     "browser.too_many_wrong_pins_try_again": "Liian monta väärää PIN-koodia. Yritä myöhemmin uudelleen.",
     "browser.unlock": "Avaa lukitus",
     "browser.waiting_for_the_device_to_accept": "Odotetaan, että laite hyväksyy…",
-    "browser.web_share_currently_has_no_active": "Verkkojaossa ei ole tällä hetkellä aktiivisia tiedostoja."
+    "browser.web_share_currently_has_no_active": "Verkkojaossa ei ole tällä hetkellä aktiivisia tiedostoja.",
+    "browser.not_sent": "Ei lähetetty",
+    "browser.send_again": "Lähetä uudelleen",
+    "browser.left_out": "Ohitettu"
   },
   "fil-ph": {
     "browser.a_correct_pin_is_needed": "Kailangan ng tamang PIN.",
@@ -429,7 +480,10 @@
     "browser.too_many_wrong_pins_try_again": "Masyadong maraming maling PIN. Subukan ulit mamaya.",
     "browser.unlock": "I-unlock",
     "browser.waiting_for_the_device_to_accept": "Hinihintay na tumanggap ang device…",
-    "browser.web_share_currently_has_no_active": "Walang aktibong file sa Pagbabahagi sa Web sa ngayon."
+    "browser.web_share_currently_has_no_active": "Walang aktibong file sa Pagbabahagi sa Web sa ngayon.",
+    "browser.not_sent": "Hindi naipadala",
+    "browser.send_again": "Ipadala muli",
+    "browser.left_out": "Nilaktawan"
   },
   "fr": {
     "browser.a_correct_pin_is_needed": "Un code PIN correct est nécessaire.",
@@ -453,7 +507,10 @@
     "browser.too_many_wrong_pins_try_again": "Trop de codes PIN erronés. Réessayez plus tard.",
     "browser.unlock": "Déverrouiller",
     "browser.waiting_for_the_device_to_accept": "En attente de l’acceptation de l’appareil…",
-    "browser.web_share_currently_has_no_active": "Le Partage Web ne contient aucun fichier actif pour l’instant."
+    "browser.web_share_currently_has_no_active": "Le Partage Web ne contient aucun fichier actif pour l’instant.",
+    "browser.not_sent": "Non envoyé",
+    "browser.send_again": "Renvoyer",
+    "browser.left_out": "Ignoré"
   },
   "ga": {
     "browser.a_correct_pin_is_needed": "Tá PIN ceart ag teastáil.",
@@ -477,7 +534,10 @@
     "browser.too_many_wrong_pins_try_again": "An iomarca PIN mícheart. Bain triail eile as níos déanaí.",
     "browser.unlock": "Díghlasáil",
     "browser.waiting_for_the_device_to_accept": "Ag fanacht go nglacfaidh an gléas leis…",
-    "browser.web_share_currently_has_no_active": "Níl aon chomhad gníomhach i gComhroinnt Ghréasáin faoi láthair."
+    "browser.web_share_currently_has_no_active": "Níl aon chomhad gníomhach i gComhroinnt Ghréasáin faoi láthair.",
+    "browser.not_sent": "Níor seoladh",
+    "browser.send_again": "Seol arís",
+    "browser.left_out": "Fágtha ar lár"
   },
   "gl": {
     "browser.a_correct_pin_is_needed": "Necesítase un PIN correcto.",
@@ -501,7 +561,10 @@
     "browser.too_many_wrong_pins_try_again": "Demasiados PIN incorrectos. Téntao de novo máis tarde.",
     "browser.unlock": "Desbloquear",
     "browser.waiting_for_the_device_to_accept": "Agardando a que o dispositivo acepte…",
-    "browser.web_share_currently_has_no_active": "Agora mesmo non hai ficheiros compartidos pola web."
+    "browser.web_share_currently_has_no_active": "Agora mesmo non hai ficheiros compartidos pola web.",
+    "browser.not_sent": "Non enviado",
+    "browser.send_again": "Enviar de novo",
+    "browser.left_out": "Omitido"
   },
   "gu": {
     "browser.a_correct_pin_is_needed": "સાચો PIN જરૂરી છે.",
@@ -525,7 +588,10 @@
     "browser.too_many_wrong_pins_try_again": "ઘણી વાર ખોટો PIN દાખલ થયો. પછીથી ફરી પ્રયાસ કરો.",
     "browser.unlock": "અનલૉક કરો",
     "browser.waiting_for_the_device_to_accept": "ડિવાઇસ સ્વીકારે તેની રાહ જોઈ રહ્યાં છીએ…",
-    "browser.web_share_currently_has_no_active": "વેબ શેરમાં હમણાં કોઈ ફાઇલ ઉપલબ્ધ નથી."
+    "browser.web_share_currently_has_no_active": "વેબ શેરમાં હમણાં કોઈ ફાઇલ ઉપલબ્ધ નથી.",
+    "browser.not_sent": "મોકલાયું નથી",
+    "browser.send_again": "ફરી મોકલો",
+    "browser.left_out": "છોડી દીધું"
   },
   "he": {
     "browser.a_correct_pin_is_needed": "נדרש קוד PIN נכון.",
@@ -549,7 +615,10 @@
     "browser.too_many_wrong_pins_try_again": "יותר מדי קודי PIN שגויים. יש לנסות שוב מאוחר יותר.",
     "browser.unlock": "ביטול נעילה",
     "browser.waiting_for_the_device_to_accept": "ממתין לאישור המכשיר…",
-    "browser.web_share_currently_has_no_active": "בשיתוף דרך הדפדפן אין כרגע קבצים פעילים."
+    "browser.web_share_currently_has_no_active": "בשיתוף דרך הדפדפן אין כרגע קבצים פעילים.",
+    "browser.not_sent": "לא נשלח",
+    "browser.send_again": "שליחה חוזרת",
+    "browser.left_out": "דולג"
   },
   "hi": {
     "browser.a_correct_pin_is_needed": "सही PIN ज़रूरी है।",
@@ -573,7 +642,10 @@
     "browser.too_many_wrong_pins_try_again": "बहुत ज़्यादा बार गलत PIN डाला गया। बाद में फिर से कोशिश करें।",
     "browser.unlock": "अनलॉक करें",
     "browser.waiting_for_the_device_to_accept": "डिवाइस के स्वीकार करने का इंतज़ार है…",
-    "browser.web_share_currently_has_no_active": "वेब शेयर में अभी कोई फ़ाइल उपलब्ध नहीं है।"
+    "browser.web_share_currently_has_no_active": "वेब शेयर में अभी कोई फ़ाइल उपलब्ध नहीं है।",
+    "browser.not_sent": "नहीं भेजा गया",
+    "browser.send_again": "फिर से भेजें",
+    "browser.left_out": "छोड़ा गया"
   },
   "hu": {
     "browser.a_correct_pin_is_needed": "Helyes PIN-kód szükséges.",
@@ -597,7 +669,10 @@
     "browser.too_many_wrong_pins_try_again": "Túl sok hibás PIN-kód. Próbálja újra később.",
     "browser.unlock": "Feloldás",
     "browser.waiting_for_the_device_to_accept": "Várakozás, hogy az eszköz elfogadja…",
-    "browser.web_share_currently_has_no_active": "A webes megosztásban jelenleg nincsenek aktív fájlok."
+    "browser.web_share_currently_has_no_active": "A webes megosztásban jelenleg nincsenek aktív fájlok.",
+    "browser.not_sent": "Nincs elküldve",
+    "browser.send_again": "Küldés újra",
+    "browser.left_out": "Kihagyva"
   },
   "hy": {
     "browser.a_correct_pin_is_needed": "Անհրաժեշտ է ճիշտ PIN։",
@@ -621,7 +696,10 @@
     "browser.too_many_wrong_pins_try_again": "Չափազանց շատ սխալ PIN-եր։ Ավելի ուշ նորից փորձեք։",
     "browser.unlock": "Ապակողպել",
     "browser.waiting_for_the_device_to_accept": "Սպասում է սարքի համաձայնությանը…",
-    "browser.web_share_currently_has_no_active": "Վեբ կիսումում այս պահին ակտիվ ֆայլեր չկան։"
+    "browser.web_share_currently_has_no_active": "Վեբ կիսումում այս պահին ակտիվ ֆայլեր չկան։",
+    "browser.not_sent": "Չի ուղարկվել",
+    "browser.send_again": "Նորից ուղարկել",
+    "browser.left_out": "Բաց է թողնվել"
   },
   "id": {
     "browser.a_correct_pin_is_needed": "Diperlukan PIN yang benar.",
@@ -645,7 +723,10 @@
     "browser.too_many_wrong_pins_try_again": "Terlalu banyak PIN salah. Coba lagi nanti.",
     "browser.unlock": "Buka kunci",
     "browser.waiting_for_the_device_to_accept": "Menunggu perangkat menerima…",
-    "browser.web_share_currently_has_no_active": "Saat ini tidak ada file aktif di Berbagi Web."
+    "browser.web_share_currently_has_no_active": "Saat ini tidak ada file aktif di Berbagi Web.",
+    "browser.not_sent": "Tidak terkirim",
+    "browser.send_again": "Kirim lagi",
+    "browser.left_out": "Dilewati"
   },
   "it": {
     "browser.a_correct_pin_is_needed": "È necessario un PIN corretto.",
@@ -669,7 +750,10 @@
     "browser.too_many_wrong_pins_try_again": "Troppi PIN errati. Riprova più tardi.",
     "browser.unlock": "Sblocca",
     "browser.waiting_for_the_device_to_accept": "In attesa che il dispositivo accetti…",
-    "browser.web_share_currently_has_no_active": "Al momento la condivisione web non ha file attivi."
+    "browser.web_share_currently_has_no_active": "Al momento la condivisione web non ha file attivi.",
+    "browser.not_sent": "Non inviato",
+    "browser.send_again": "Invia di nuovo",
+    "browser.left_out": "Ignorato"
   },
   "ja": {
     "browser.a_correct_pin_is_needed": "正しい PIN が必要です。",
@@ -693,7 +777,10 @@
     "browser.too_many_wrong_pins_try_again": "PIN の入力ミスが多すぎます。後でもう一度お試しください。",
     "browser.unlock": "ロック解除",
     "browser.waiting_for_the_device_to_accept": "デバイスの承諾を待っています…",
-    "browser.web_share_currently_has_no_active": "ウェブ共有で現在共有中のファイルはありません。"
+    "browser.web_share_currently_has_no_active": "ウェブ共有で現在共有中のファイルはありません。",
+    "browser.not_sent": "未送信",
+    "browser.send_again": "もう一度送信",
+    "browser.left_out": "スキップ"
   },
   "km": {
     "browser.a_correct_pin_is_needed": "ត្រូវការ PIN ត្រឹមត្រូវ។",
@@ -717,7 +804,10 @@
     "browser.too_many_wrong_pins_try_again": "បញ្ចូល PIN ខុសច្រើនដងពេក។ សូមព្យាយាមម្ដងទៀតពេលក្រោយ។",
     "browser.unlock": "ដោះសោ",
     "browser.waiting_for_the_device_to_accept": "កំពុងរង់ចាំឧបករណ៍ទទួលយក…",
-    "browser.web_share_currently_has_no_active": "ការចែករំលែកតាមវេបមិនមានឯកសារសកម្មទេពេលនេះ។"
+    "browser.web_share_currently_has_no_active": "ការចែករំលែកតាមវេបមិនមានឯកសារសកម្មទេពេលនេះ។",
+    "browser.not_sent": "មិនបានផ្ញើ",
+    "browser.send_again": "ផ្ញើម្ដងទៀត",
+    "browser.left_out": "បានរំលង"
   },
   "ko": {
     "browser.a_correct_pin_is_needed": "올바른 PIN이 필요합니다.",
@@ -741,7 +831,10 @@
     "browser.too_many_wrong_pins_try_again": "잘못된 PIN을 너무 많이 입력했습니다. 나중에 다시 시도하세요.",
     "browser.unlock": "잠금 해제",
     "browser.waiting_for_the_device_to_accept": "기기의 수락을 기다리는 중…",
-    "browser.web_share_currently_has_no_active": "현재 웹 공유 중인 파일이 없습니다."
+    "browser.web_share_currently_has_no_active": "현재 웹 공유 중인 파일이 없습니다.",
+    "browser.not_sent": "보내지 못함",
+    "browser.send_again": "다시 보내기",
+    "browser.left_out": "건너뜀"
   },
   "ky": {
     "browser.a_correct_pin_is_needed": "Туура PIN керек.",
@@ -765,7 +858,10 @@
     "browser.too_many_wrong_pins_try_again": "PIN өтө көп жолу туура эмес терилди. Кийинчерээк кайра аракет кылыңыз.",
     "browser.unlock": "Кулпусун ачуу",
     "browser.waiting_for_the_device_to_accept": "Түзмөктүн кабыл алышы күтүлүүдө…",
-    "browser.web_share_currently_has_no_active": "Азыр жүктөп алуу үчүн файлдар жок."
+    "browser.web_share_currently_has_no_active": "Азыр жүктөп алуу үчүн файлдар жок.",
+    "browser.not_sent": "Жөнөтүлгөн жок",
+    "browser.send_again": "Кайра жөнөтүү",
+    "browser.left_out": "Өткөрүлдү"
   },
   "lo": {
     "browser.a_correct_pin_is_needed": "ຕ້ອງໃຊ້ PIN ທີ່ຖືກຕ້ອງ.",
@@ -789,7 +885,10 @@
     "browser.too_many_wrong_pins_try_again": "ໃສ່ PIN ຜິດຫຼາຍເທື່ອເກີນໄປ. ລອງໃໝ່ພາຍຫຼັງ.",
     "browser.unlock": "ປົດລັອກ",
     "browser.waiting_for_the_device_to_accept": "ກຳລັງລໍຖ້າອຸປະກອນຍອມຮັບ…",
-    "browser.web_share_currently_has_no_active": "ຕອນນີ້ການແບ່ງປັນຜ່ານເວັບບໍ່ມີໄຟລ໌ທີ່ແບ່ງປັນຢູ່."
+    "browser.web_share_currently_has_no_active": "ຕອນນີ້ການແບ່ງປັນຜ່ານເວັບບໍ່ມີໄຟລ໌ທີ່ແບ່ງປັນຢູ່.",
+    "browser.not_sent": "ບໍ່ໄດ້ສົ່ງ",
+    "browser.send_again": "ສົ່ງອີກຄັ້ງ",
+    "browser.left_out": "ຂ້າມແລ້ວ"
   },
   "ml": {
     "browser.a_correct_pin_is_needed": "ശരിയായ PIN ആവശ്യമാണ്.",
@@ -813,7 +912,10 @@
     "browser.too_many_wrong_pins_try_again": "നിരവധി തവണ തെറ്റായ PIN നൽകി. പിന്നീട് വീണ്ടും ശ്രമിക്കൂ.",
     "browser.unlock": "അൺലോക്ക് ചെയ്യൂ",
     "browser.waiting_for_the_device_to_accept": "ഉപകരണം അംഗീകരിക്കുന്നതിനായി കാത്തിരിക്കുന്നു…",
-    "browser.web_share_currently_has_no_active": "വെബ് ഷെയറിൽ ഇപ്പോൾ ഫയലുകളൊന്നുമില്ല."
+    "browser.web_share_currently_has_no_active": "വെബ് ഷെയറിൽ ഇപ്പോൾ ഫയലുകളൊന്നുമില്ല.",
+    "browser.not_sent": "അയച്ചിട്ടില്ല",
+    "browser.send_again": "വീണ്ടും അയയ്ക്കുക",
+    "browser.left_out": "ഒഴിവാക്കി"
   },
   "mn": {
     "browser.a_correct_pin_is_needed": "Зөв PIN хэрэгтэй.",
@@ -837,7 +939,10 @@
     "browser.too_many_wrong_pins_try_again": "Хэт олон удаа буруу PIN оруулсан. Дараа дахин оролдоно уу.",
     "browser.unlock": "Түгжээ тайлах",
     "browser.waiting_for_the_device_to_accept": "Төхөөрөмж зөвшөөрөхийг хүлээж байна…",
-    "browser.web_share_currently_has_no_active": "Веб хуваалцахад одоогоор идэвхтэй файл алга."
+    "browser.web_share_currently_has_no_active": "Веб хуваалцахад одоогоор идэвхтэй файл алга.",
+    "browser.not_sent": "Илгээгдээгүй",
+    "browser.send_again": "Дахин илгээх",
+    "browser.left_out": "Алгассан"
   },
   "ms": {
     "browser.a_correct_pin_is_needed": "PIN yang betul diperlukan.",
@@ -861,7 +966,10 @@
     "browser.too_many_wrong_pins_try_again": "Terlalu banyak PIN salah. Cuba lagi kemudian.",
     "browser.unlock": "Buka kunci",
     "browser.waiting_for_the_device_to_accept": "Menunggu peranti menerima…",
-    "browser.web_share_currently_has_no_active": "Perkongsian Web tiada fail aktif buat masa ini."
+    "browser.web_share_currently_has_no_active": "Perkongsian Web tiada fail aktif buat masa ini.",
+    "browser.not_sent": "Tidak dihantar",
+    "browser.send_again": "Hantar semula",
+    "browser.left_out": "Dilangkau"
   },
   "ne": {
     "browser.a_correct_pin_is_needed": "सही PIN चाहिन्छ।",
@@ -885,7 +993,10 @@
     "browser.too_many_wrong_pins_try_again": "धेरै पटक गलत PIN हालियो। पछि फेरि प्रयास गर्नुहोस्।",
     "browser.unlock": "अनलक गर्नुहोस्",
     "browser.waiting_for_the_device_to_accept": "डिभाइसले स्वीकार गर्ने प्रतीक्षामा…",
-    "browser.web_share_currently_has_no_active": "वेब सेयरमा अहिले कुनै फाइल उपलब्ध छैन।"
+    "browser.web_share_currently_has_no_active": "वेब सेयरमा अहिले कुनै फाइल उपलब्ध छैन।",
+    "browser.not_sent": "पठाइएन",
+    "browser.send_again": "फेरि पठाउनुहोस्",
+    "browser.left_out": "छोडियो"
   },
   "nl": {
     "browser.a_correct_pin_is_needed": "Er is een juiste PIN nodig.",
@@ -909,7 +1020,10 @@
     "browser.too_many_wrong_pins_try_again": "Te vaak een verkeerde PIN. Probeer het later opnieuw.",
     "browser.unlock": "Ontgrendelen",
     "browser.waiting_for_the_device_to_accept": "Wachten tot het apparaat accepteert…",
-    "browser.web_share_currently_has_no_active": "Webdelen heeft momenteel geen actieve bestanden."
+    "browser.web_share_currently_has_no_active": "Webdelen heeft momenteel geen actieve bestanden.",
+    "browser.not_sent": "Niet verzonden",
+    "browser.send_again": "Opnieuw verzenden",
+    "browser.left_out": "Overgeslagen"
   },
   "pl": {
     "browser.a_correct_pin_is_needed": "Wymagany jest prawidłowy PIN.",
@@ -933,7 +1047,10 @@
     "browser.too_many_wrong_pins_try_again": "Za dużo błędnych kodów PIN. Spróbuj ponownie później.",
     "browser.unlock": "Odblokuj",
     "browser.waiting_for_the_device_to_accept": "Oczekiwanie na zgodę urządzenia…",
-    "browser.web_share_currently_has_no_active": "W udostępnianiu przez przeglądarkę nie ma teraz żadnych plików."
+    "browser.web_share_currently_has_no_active": "W udostępnianiu przez przeglądarkę nie ma teraz żadnych plików.",
+    "browser.not_sent": "Nie wysłano",
+    "browser.send_again": "Wyślij ponownie",
+    "browser.left_out": "Pominięto"
   },
   "pt-br": {
     "browser.a_correct_pin_is_needed": "É necessário um PIN correto.",
@@ -957,7 +1074,10 @@
     "browser.too_many_wrong_pins_try_again": "Muitos PINs incorretos. Tente novamente mais tarde.",
     "browser.unlock": "Desbloquear",
     "browser.waiting_for_the_device_to_accept": "Aguardando o dispositivo aceitar…",
-    "browser.web_share_currently_has_no_active": "O compartilhamento web não tem arquivos ativos no momento."
+    "browser.web_share_currently_has_no_active": "O compartilhamento web não tem arquivos ativos no momento.",
+    "browser.not_sent": "Não enviado",
+    "browser.send_again": "Enviar de novo",
+    "browser.left_out": "Ignorado"
   },
   "pt-pt": {
     "browser.a_correct_pin_is_needed": "É necessário um PIN correto.",
@@ -981,7 +1101,10 @@
     "browser.too_many_wrong_pins_try_again": "Demasiados PINs errados. Tente novamente mais tarde.",
     "browser.unlock": "Desbloquear",
     "browser.waiting_for_the_device_to_accept": "À espera que o dispositivo aceite…",
-    "browser.web_share_currently_has_no_active": "De momento, a partilha web não tem ficheiros ativos."
+    "browser.web_share_currently_has_no_active": "De momento, a partilha web não tem ficheiros ativos.",
+    "browser.not_sent": "Não enviado",
+    "browser.send_again": "Enviar novamente",
+    "browser.left_out": "Ignorado"
   },
   "ro": {
     "browser.a_correct_pin_is_needed": "Este necesar un PIN corect.",
@@ -1005,7 +1128,10 @@
     "browser.too_many_wrong_pins_try_again": "Prea multe coduri PIN greșite. Încercați din nou mai târziu.",
     "browser.unlock": "Deblocați",
     "browser.waiting_for_the_device_to_accept": "Se așteaptă acceptul dispozitivului…",
-    "browser.web_share_currently_has_no_active": "Distribuirea web nu are momentan fișiere active."
+    "browser.web_share_currently_has_no_active": "Distribuirea web nu are momentan fișiere active.",
+    "browser.not_sent": "Netrimis",
+    "browser.send_again": "Trimite din nou",
+    "browser.left_out": "Omis"
   },
   "ru": {
     "browser.a_correct_pin_is_needed": "Нужен правильный PIN-код.",
@@ -1029,7 +1155,10 @@
     "browser.too_many_wrong_pins_try_again": "Слишком много неверных PIN-кодов. Повторите попытку позже.",
     "browser.unlock": "Разблокировать",
     "browser.waiting_for_the_device_to_accept": "Ожидание подтверждения от устройства…",
-    "browser.web_share_currently_has_no_active": "Сейчас нет файлов для скачивания."
+    "browser.web_share_currently_has_no_active": "Сейчас нет файлов для скачивания.",
+    "browser.not_sent": "Не отправлено",
+    "browser.send_again": "Отправить снова",
+    "browser.left_out": "Пропущено"
   },
   "si": {
     "browser.a_correct_pin_is_needed": "නිවැරදි PIN එකක් අවශ්‍යයි.",
@@ -1053,7 +1182,10 @@
     "browser.too_many_wrong_pins_try_again": "වැරදි PIN ඕනෑවට වඩා ඇතුළු කර ඇත. පසුව නැවත උත්සාහ කරන්න.",
     "browser.unlock": "අගුළු හරින්න",
     "browser.waiting_for_the_device_to_accept": "උපාංගය පිළිගන්නා තෙක් රැඳී සිටිමින්…",
-    "browser.web_share_currently_has_no_active": "වෙබ් බෙදා ගැනීමේ දැනට සක්‍රිය ගොනු කිසිවක් නැත."
+    "browser.web_share_currently_has_no_active": "වෙබ් බෙදා ගැනීමේ දැනට සක්‍රිය ගොනු කිසිවක් නැත.",
+    "browser.not_sent": "යවා නැත",
+    "browser.send_again": "නැවත යවන්න",
+    "browser.left_out": "මඟ හැරිණි"
   },
   "sk": {
     "browser.a_correct_pin_is_needed": "Je potrebný správny PIN.",
@@ -1077,7 +1209,10 @@
     "browser.too_many_wrong_pins_try_again": "Príliš veľa nesprávnych kódov PIN. Skúste to neskôr.",
     "browser.unlock": "Odomknúť",
     "browser.waiting_for_the_device_to_accept": "Čaká sa, kým zariadenie prenos prijme…",
-    "browser.web_share_currently_has_no_active": "Zdieľanie cez web teraz nemá žiadne aktívne súbory."
+    "browser.web_share_currently_has_no_active": "Zdieľanie cez web teraz nemá žiadne aktívne súbory.",
+    "browser.not_sent": "Neodoslané",
+    "browser.send_again": "Odoslať znova",
+    "browser.left_out": "Vynechané"
   },
   "sl": {
     "browser.a_correct_pin_is_needed": "Potrebna je pravilna koda PIN.",
@@ -1101,7 +1236,10 @@
     "browser.too_many_wrong_pins_try_again": "Preveč napačnih kod PIN. Poskusite znova pozneje.",
     "browser.unlock": "Odkleni",
     "browser.waiting_for_the_device_to_accept": "Čakanje, da naprava sprejme …",
-    "browser.web_share_currently_has_no_active": "Deljenje prek spleta trenutno nima aktivnih datotek."
+    "browser.web_share_currently_has_no_active": "Deljenje prek spleta trenutno nima aktivnih datotek.",
+    "browser.not_sent": "Ni poslano",
+    "browser.send_again": "Pošlji znova",
+    "browser.left_out": "Izpuščeno"
   },
   "sr": {
     "browser.a_correct_pin_is_needed": "Potreban je ispravan PIN.",
@@ -1125,7 +1263,10 @@
     "browser.too_many_wrong_pins_try_again": "Previše pogrešnih PIN-ova. Pokušajte ponovo kasnije.",
     "browser.unlock": "Otključaj",
     "browser.waiting_for_the_device_to_accept": "Čeka se da uređaj prihvati…",
-    "browser.web_share_currently_has_no_active": "Trenutno nema fajlova za preuzimanje."
+    "browser.web_share_currently_has_no_active": "Trenutno nema fajlova za preuzimanje.",
+    "browser.not_sent": "Nije poslato",
+    "browser.send_again": "Pošalji ponovo",
+    "browser.left_out": "Preskočeno"
   },
   "sr-cyrl": {
     "browser.a_correct_pin_is_needed": "Потребан је исправан PIN.",
@@ -1149,7 +1290,10 @@
     "browser.too_many_wrong_pins_try_again": "Превише погрешних PIN-ова. Покушајте поново касније.",
     "browser.unlock": "Откључај",
     "browser.waiting_for_the_device_to_accept": "Чека се да уређај прихвати…",
-    "browser.web_share_currently_has_no_active": "Тренутно нема фајлова за преузимање."
+    "browser.web_share_currently_has_no_active": "Тренутно нема фајлова за преузимање.",
+    "browser.not_sent": "Није послато",
+    "browser.send_again": "Пошаљи поново",
+    "browser.left_out": "Прескочено"
   },
   "sv": {
     "browser.a_correct_pin_is_needed": "En korrekt PIN krävs.",
@@ -1173,7 +1317,10 @@
     "browser.too_many_wrong_pins_try_again": "För många felaktiga PIN-försök. Försök igen senare.",
     "browser.unlock": "Lås upp",
     "browser.waiting_for_the_device_to_accept": "Väntar på att enheten ska acceptera…",
-    "browser.web_share_currently_has_no_active": "Webbdelning har inga aktiva filer just nu."
+    "browser.web_share_currently_has_no_active": "Webbdelning har inga aktiva filer just nu.",
+    "browser.not_sent": "Inte skickat",
+    "browser.send_again": "Skicka igen",
+    "browser.left_out": "Hoppades över"
   },
   "ta": {
     "browser.a_correct_pin_is_needed": "சரியான PIN தேவை.",
@@ -1197,7 +1344,10 @@
     "browser.too_many_wrong_pins_try_again": "பலமுறை தவறான PIN உள்ளிடப்பட்டது. பிறகு மீண்டும் முயலவும்.",
     "browser.unlock": "அன்லாக் செய்",
     "browser.waiting_for_the_device_to_accept": "சாதனம் ஏற்பதற்காகக் காத்திருக்கிறது…",
-    "browser.web_share_currently_has_no_active": "இணையப் பகிர்வில் தற்போது கோப்புகள் எதுவும் இல்லை."
+    "browser.web_share_currently_has_no_active": "இணையப் பகிர்வில் தற்போது கோப்புகள் எதுவும் இல்லை.",
+    "browser.not_sent": "அனுப்பப்படவில்லை",
+    "browser.send_again": "மீண்டும் அனுப்பு",
+    "browser.left_out": "தவிர்க்கப்பட்டது"
   },
   "th": {
     "browser.a_correct_pin_is_needed": "ต้องใช้ PIN ที่ถูกต้อง",
@@ -1221,7 +1371,10 @@
     "browser.too_many_wrong_pins_try_again": "ใส่ PIN ผิดหลายครั้งเกินไป โปรดลองอีกครั้งในภายหลัง",
     "browser.unlock": "ปลดล็อก",
     "browser.waiting_for_the_device_to_accept": "กำลังรอให้อุปกรณ์ยอมรับ…",
-    "browser.web_share_currently_has_no_active": "ขณะนี้แชร์ผ่านเว็บไม่มีไฟล์ที่ใช้งานอยู่"
+    "browser.web_share_currently_has_no_active": "ขณะนี้แชร์ผ่านเว็บไม่มีไฟล์ที่ใช้งานอยู่",
+    "browser.not_sent": "ไม่ได้ส่ง",
+    "browser.send_again": "ส่งอีกครั้ง",
+    "browser.left_out": "ข้ามแล้ว"
   },
   "tr": {
     "browser.a_correct_pin_is_needed": "Doğru PIN gerekiyor.",
@@ -1245,7 +1398,10 @@
     "browser.too_many_wrong_pins_try_again": "Çok fazla yanlış PIN. Daha sonra tekrar deneyin.",
     "browser.unlock": "Kilidi aç",
     "browser.waiting_for_the_device_to_accept": "Cihazın kabul etmesi bekleniyor…",
-    "browser.web_share_currently_has_no_active": "Web Paylaşımı'nda şu anda etkin dosya yok."
+    "browser.web_share_currently_has_no_active": "Web Paylaşımı'nda şu anda etkin dosya yok.",
+    "browser.not_sent": "Gönderilmedi",
+    "browser.send_again": "Yeniden gönder",
+    "browser.left_out": "Atlandı"
   },
   "uk": {
     "browser.a_correct_pin_is_needed": "Потрібен правильний PIN-код.",
@@ -1269,7 +1425,10 @@
     "browser.too_many_wrong_pins_try_again": "Забагато неправильних PIN-кодів. Спробуйте пізніше.",
     "browser.unlock": "Розблокувати",
     "browser.waiting_for_the_device_to_accept": "Очікування підтвердження від пристрою…",
-    "browser.web_share_currently_has_no_active": "Зараз немає файлів для завантаження."
+    "browser.web_share_currently_has_no_active": "Зараз немає файлів для завантаження.",
+    "browser.not_sent": "Не надіслано",
+    "browser.send_again": "Надіслати знову",
+    "browser.left_out": "Пропущено"
   },
   "ur": {
     "browser.a_correct_pin_is_needed": "درست PIN درکار ہے۔",
@@ -1293,7 +1452,10 @@
     "browser.too_many_wrong_pins_try_again": "بہت بار غلط PIN درج کیا گیا۔ بعد میں دوبارہ کوشش کریں۔",
     "browser.unlock": "غیر مقفل کریں",
     "browser.waiting_for_the_device_to_accept": "آلے کے قبول کرنے کا انتظار ہے…",
-    "browser.web_share_currently_has_no_active": "ویب اشتراک میں ابھی کوئی فائل دستیاب نہیں ہے۔"
+    "browser.web_share_currently_has_no_active": "ویب اشتراک میں ابھی کوئی فائل دستیاب نہیں ہے۔",
+    "browser.not_sent": "نہیں بھیجا گیا",
+    "browser.send_again": "دوبارہ بھیجیں",
+    "browser.left_out": "چھوڑ دیا گیا"
   },
   "uz": {
     "browser.a_correct_pin_is_needed": "Toʻgʻri PIN kerak.",
@@ -1317,7 +1479,10 @@
     "browser.too_many_wrong_pins_try_again": "Notoʻgʻri PIN juda koʻp kiritildi. Keyinroq qaytadan urining.",
     "browser.unlock": "Qulfdan chiqarish",
     "browser.waiting_for_the_device_to_accept": "Qurilma qabul qilishi kutilmoqda…",
-    "browser.web_share_currently_has_no_active": "Veb ulashishda hozir faol fayllar yoʻq."
+    "browser.web_share_currently_has_no_active": "Veb ulashishda hozir faol fayllar yoʻq.",
+    "browser.not_sent": "Yuborilmadi",
+    "browser.send_again": "Qayta yuborish",
+    "browser.left_out": "Oʻtkazib yuborildi"
   },
   "vi": {
     "browser.a_correct_pin_is_needed": "Cần nhập đúng mã PIN.",
@@ -1341,7 +1506,10 @@
     "browser.too_many_wrong_pins_try_again": "Nhập sai mã PIN quá nhiều lần. Hãy thử lại sau.",
     "browser.unlock": "Mở khóa",
     "browser.waiting_for_the_device_to_accept": "Đang chờ thiết bị chấp nhận…",
-    "browser.web_share_currently_has_no_active": "Chia sẻ qua web hiện không có tệp nào."
+    "browser.web_share_currently_has_no_active": "Chia sẻ qua web hiện không có tệp nào.",
+    "browser.not_sent": "Chưa gửi",
+    "browser.send_again": "Gửi lại",
+    "browser.left_out": "Đã bỏ qua"
   },
   "zh-cn": {
     "browser.a_correct_pin_is_needed": "需要正确的 PIN。",
@@ -1365,7 +1533,10 @@
     "browser.too_many_wrong_pins_try_again": "PIN 错误次数过多。请稍后重试。",
     "browser.unlock": "解锁",
     "browser.waiting_for_the_device_to_accept": "正在等待设备接受…",
-    "browser.web_share_currently_has_no_active": "网页分享当前没有可用的文件。"
+    "browser.web_share_currently_has_no_active": "网页分享当前没有可用的文件。",
+    "browser.not_sent": "未发送",
+    "browser.send_again": "重新发送",
+    "browser.left_out": "已跳过"
   },
   "zh-hk": {
     "browser.a_correct_pin_is_needed": "需要正確的 PIN。",
@@ -1389,7 +1560,10 @@
     "browser.too_many_wrong_pins_try_again": "PIN 錯誤次數過多。請稍後再試。",
     "browser.unlock": "解鎖",
     "browser.waiting_for_the_device_to_accept": "正在等待裝置接受…",
-    "browser.web_share_currently_has_no_active": "網頁分享現時沒有可用的檔案。"
+    "browser.web_share_currently_has_no_active": "網頁分享現時沒有可用的檔案。",
+    "browser.not_sent": "未傳送",
+    "browser.send_again": "再次傳送",
+    "browser.left_out": "已略過"
   },
   "zh-tw": {
     "browser.a_correct_pin_is_needed": "需要正確的 PIN。",
@@ -1413,6 +1587,9 @@
     "browser.too_many_wrong_pins_try_again": "PIN 錯誤次數過多。請稍後再試。",
     "browser.unlock": "解鎖",
     "browser.waiting_for_the_device_to_accept": "正在等待裝置接受…",
-    "browser.web_share_currently_has_no_active": "網頁分享目前沒有可用的檔案。"
+    "browser.web_share_currently_has_no_active": "網頁分享目前沒有可用的檔案。",
+    "browser.not_sent": "未傳送",
+    "browser.send_again": "再次傳送",
+    "browser.left_out": "已略過"
   }
 }

@@ -521,8 +521,8 @@ pub(super) fn FileLine(
         .and_then(|_| {
             f.saved_path.as_ref().map(|p| p.to_string_lossy().into_owned()).or_else(|| f.origin.clone())
         });
-    let mut voice_src = use_signal(|| None::<String>);
-    let voice_name = f.name.clone();
+    let is_voice = voice_place.is_some();
+    let sound = use_sound(app_state, voice_place, f.name.clone(), f.size);
     rsx! {
         div {
             class,
@@ -541,26 +541,17 @@ pub(super) fn FileLine(
                     open_files(app_state, &saved, lang);
                 }
             },
-            if let (Some(place), None) = (voice_place.clone(), voice_src()) {
+            if is_voice {
                 button {
                     class: "file-icon voice-play",
                     title: tr(lang, "file_line.play"),
                     "aria-label": tr(lang, "file_line.play"),
+                    "aria-pressed": if (sound.now)().on { "true" } else { "false" },
                     onclick: move |ev| {
                         ev.stop_propagation();
-                        let (place, name) = (place.clone(), voice_name.clone());
-                        spawn(async move {
-                            let folders = app_state.peek().save_folders();
-                            match crate::voice::data_url(place, name, folders).await {
-                                Some(url) => voice_src.set(Some(url)),
-                                None => {
-                                    app_state.write().status_banner =
-                                        Some(tr(lang, "file_line.could_not_play_it").to_string());
-                                }
-                            }
-                        });
+                        sound.toggle(app_state, lang);
                     },
-                    Icon { name: Ic::Play, size: 22 }
+                    Icon { name: if (sound.now)().on { Ic::Pause } else { Ic::Play }, size: 22 }
                 }
             } else if let Some(src) = thumb {
                 span { class: "file-icon has-thumb",
@@ -584,14 +575,8 @@ pub(super) fn FileLine(
             span { class: "file-body",
                 span { class: "file-name", "{shown_name}" }
                 span { class: "file-size", "{format_size(f.size)}" }
-                if let Some(src) = voice_src() {
-                    audio {
-                        class: "voice-player",
-                        controls: true,
-                        autoplay: true,
-                        src,
-                        onclick: move |ev| ev.stop_propagation(),
-                    }
+                if is_voice {
+                    SoundBar { app_state, sound, name: f.name.clone() }
                 }
                 if running && !f.finished {
                     span { class: "progress-bar thin", "aria-hidden": "true",
@@ -635,4 +620,203 @@ pub(super) fn use_thumbnail(app_state: Signal<AppState>, f: &TransferFile) -> Op
     });
     let shown = made.read().clone().flatten();
     shown
+}
+
+/// An audio file in a chat: what the page needs to play it, and where it is.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct Sound {
+    /// Where it is read from; changes when a message's file does.
+    place: Signal<Option<(String, String)>>,
+    /// Read once Play is pressed.
+    src: Signal<Option<String>>,
+    page: Signal<Option<document::Eval>>,
+    pub(super) now: Signal<crate::voice::Playing>,
+    shape: Signal<Option<crate::voice::Shape>>,
+    speed: Signal<f64>,
+    reading: Signal<bool>,
+}
+
+/// The sound of a file row. The shape of a voice message is read at once, of a long song once it
+/// plays.
+fn use_sound(app_state: Signal<AppState>, place: Option<String>, name: String, size: u64) -> Sound {
+    let place = place.map(|p| (p, name));
+    let mut sound = Sound {
+        place: use_signal(|| place.clone()),
+        src: use_signal(|| None),
+        page: use_signal(|| None),
+        now: use_signal(crate::voice::Playing::default),
+        shape: use_signal(|| None),
+        speed: use_signal(|| 1.0),
+        reading: use_signal(|| false),
+    };
+    if *sound.place.peek() != place {
+        sound.place.set(place);
+    }
+    use_effect(move || {
+        let Some((place, name)) = (sound.place)() else { return };
+        if sound.shape.peek().is_some() {
+            return;
+        }
+        if let Some(known) = crate::voice::known_shape(&place) {
+            sound.shape.set(Some(known));
+        } else if crate::voice::drawn_early(&name, size) {
+            spawn(async move {
+                let Ok(_turn) = crate::voice::READING.acquire().await else { return };
+                let folders = app_state.peek().save_folders();
+                if let Some(url) = crate::voice::data_url(place.clone(), name, folders).await {
+                    sound.read_shape(place, url).await;
+                }
+            });
+        }
+    });
+    sound
+}
+
+impl Sound {
+    async fn read_shape(mut self, place: String, url: String) {
+        let mut page = document::eval(crate::voice::WAVE);
+        if page.send(crate::voice::BARS).and_then(|()| page.send(url)).is_err() {
+            return;
+        }
+        if let Ok(Some(shape)) = page.recv::<Option<crate::voice::Shape>>().await {
+            crate::voice::remember_shape(place, shape.clone());
+            self.shape.set(Some(shape));
+        }
+    }
+
+    /// Play or Pause; the first Play reads the file.
+    fn toggle(mut self, mut app_state: Signal<AppState>, lang: UiLang) {
+        if let Some(page) = self.page.peek().as_ref() {
+            let _ = page.send("toggle");
+            return;
+        }
+        let Some((place, name)) = self.place.peek().clone() else { return };
+        if *self.reading.peek() {
+            return;
+        }
+        self.reading.set(true);
+        spawn(async move {
+            let folders = app_state.peek().save_folders();
+            let url = crate::voice::data_url(place.clone(), name, folders).await;
+            self.reading.set(false);
+            let Some(url) = url else {
+                app_state.write().status_banner = Some(tr(lang, "file_line.could_not_play_it").to_string());
+                return;
+            };
+            if self.shape.peek().is_none() && url.len() as u64 <= crate::voice::MOST_DRAWN * 4 / 3 {
+                let url = url.clone();
+                spawn(async move { self.read_shape(place, url).await });
+            }
+            // [`SoundBar`] draws the player and starts it.
+            self.src.set(Some(url));
+        });
+    }
+
+    fn length(self) -> f64 {
+        let told = (self.now)().length;
+        // The page does not know the length of some recordings until they were played through.
+        if told > 0.0 {
+            told
+        } else {
+            self.shape.read().as_ref().map_or(0.0, |s| s.length)
+        }
+    }
+
+    /// How much of it played, 0 to 1.
+    fn part(self) -> f64 {
+        let length = self.length();
+        if length > 0.0 {
+            ((self.now)().at / length).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+}
+
+/// The shape of a sound under its file's name, filled as far as it played; dragging it goes to
+/// that place. Beside it the time and, once it played, the speed.
+#[component]
+fn SoundBar(app_state: Signal<AppState>, sound: Sound, name: String) -> Element {
+    let id = use_hook(|| format!("voice-{}", uuid::Uuid::new_v4()));
+    let wide = crate::voice::BARS * 4;
+    let bars = crate::voice::bars_path(sound.shape.read().as_ref());
+    let (part, length, now) = (sound.part(), sound.length(), (sound.now)());
+    let started = sound.src.read().is_some();
+    let time = if now.at > 0.0 { crate::voice::clock(now.at) } else { crate::voice::clock(length) };
+    let speed = (sound.speed)();
+    let runs = id.clone();
+    let mut sound_now = sound.now;
+    let mut sound_page = sound.page;
+    let mut sound_speed = sound.speed;
+    let mut banner = app_state;
+    rsx! {
+        span { class: "voice-bar", onclick: move |ev| ev.stop_propagation(),
+            span { class: "voice-wave",
+                svg { view_box: "0 0 {wide} 28", preserve_aspect_ratio: "none", "aria-hidden": "true",
+                    path { d: "{bars}" }
+                }
+                svg {
+                    class: "played",
+                    style: "clip-path: inset(0 {(1.0 - part) * 100.0:.2}% 0 0);",
+                    view_box: "0 0 {wide} 28",
+                    preserve_aspect_ratio: "none",
+                    "aria-hidden": "true",
+                    path { d: "{bars}" }
+                }
+                if started {
+                    input {
+                        r#type: "range",
+                        min: "0",
+                        max: "1000",
+                        value: "{(part * 1000.0).round()}",
+                        "aria-label": "{name}",
+                        "aria-valuetext": "{crate::voice::clock(now.at)} / {crate::voice::clock(length)}",
+                        oninput: move |ev| {
+                            if let (Ok(to), Some(page)) = (ev.value().parse::<f64>(), sound.page.peek().as_ref()) {
+                                let _ = page.send(format!("seek:{}/{length}", to / 1000.0));
+                            }
+                        },
+                    }
+                }
+            }
+            span { class: "voice-time", if length > 0.0 || now.at > 0.0 { "{time}" } }
+            if started {
+                button {
+                    class: "voice-speed",
+                    onclick: move |_| {
+                        let next = if speed < 1.25 { 1.5 } else if speed < 1.75 { 2.0 } else { 1.0 };
+                        sound_speed.set(next);
+                        if let Some(page) = sound.page.peek().as_ref() {
+                            let _ = page.send(format!("speed:{next}"));
+                        }
+                    },
+                    "{speed}×"
+                }
+            }
+            if let Some(src) = (sound.src)() {
+                audio {
+                    id: "{id}",
+                    class: "voice-audio",
+                    preload: "auto",
+                    src,
+                    onmounted: move |_| {
+                        let id = runs.clone();
+                        let mut page = document::eval(crate::voice::PLAYER);
+                        let _ = page.send(id);
+                        sound_page.set(Some(page));
+                        spawn(async move {
+                            while let Ok(told) = page.recv::<crate::voice::Playing>().await {
+                                if told.failed {
+                                    let lang = banner.peek().lang;
+                                    banner.write().status_banner =
+                                        Some(tr(lang, "file_line.could_not_play_it").to_string());
+                                }
+                                sound_now.set(told);
+                            }
+                        });
+                    },
+                }
+            }
+        }
+    }
 }

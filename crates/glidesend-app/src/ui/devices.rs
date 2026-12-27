@@ -1244,10 +1244,12 @@ pub(super) fn delete_picked(
         // Before the messages go: what they saved, and the folders they saved it to.
         let list = if files { received_in(&st, keys).0 } else { Vec::new() };
         let folders = st.save_folders();
+        let before = st.own_copies();
         st.delete_chats(keys);
         for key in keys {
             crate::drafts::clear(key);
         }
+        crate::actions::forget_copies(&st, before);
         crate::actions::save_history(&st);
         save_auto_copy(&st);
         crate::actions::save_clip_sync(&st);

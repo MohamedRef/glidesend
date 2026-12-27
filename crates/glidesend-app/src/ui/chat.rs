@@ -694,7 +694,9 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                                 onclick: move |_| {
                                     let gone = {
                                         let mut st = app_state.write();
+                                        let before = st.own_copies();
                                         st.clear_chat(&clear_peer);
+                                        crate::actions::forget_copies(&st, before);
                                         crate::actions::save_history(&st);
                                         st.device(&clear_peer).is_none()
                                     };
@@ -1801,8 +1803,12 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
                 }
                 span { class: if live { "rec-dot live" } else { "rec-dot" }, "aria-hidden": "true" }
                 span { class: "rec-clock", "{clock}" }
-                span { class: "rec-label",
-                    if live { {tr(lang, "composer.recording")} } else { {tr(lang, "composer.starting_the_microphone")} }
+                if live {
+                    span { class: "sr-only", {tr(lang, "composer.recording")} }
+                    // The page's recorder draws the voice here.
+                    canvas { id: "rec-wave", class: "rec-wave", "aria-hidden": "true" }
+                } else {
+                    span { class: "rec-label", {tr(lang, "composer.starting_the_microphone")} }
                 }
                 button {
                     class: "send-btn ready",
@@ -1927,32 +1933,48 @@ async fn record_voice(
     let mut page = document::eval(crate::voice::RECORDER);
     show(Some((page, None)));
     let mut said_wrong = None;
+    let config_dir = app_state.peek().config_dir.clone();
+    // On disk from the first second, so that it is not lost if the app closes meanwhile.
+    let mut on_disk = None::<crate::voice::Recording>;
     while let Ok(said) = page.recv::<crate::voice::Said>().await {
         match said.event.as_str() {
             "recording" => {
+                match crate::voice::Recording::start(&config_dir, &peer, &said.mime, crate::state::unix_now())
+                {
+                    Ok(started) => on_disk = Some(started),
+                    Err(e) => {
+                        let _ = page.send("cancel");
+                        said_wrong = Some(format!("start: {e}"));
+                        break;
+                    }
+                }
                 show(Some((page, Some(Instant::now()))));
             }
-            "done" => {
+            "part" => {
                 use base64::Engine as _;
+                let Some(file) = on_disk.as_mut() else { continue };
+                let added = base64::engine::general_purpose::STANDARD
+                    .decode(said.data.as_bytes())
+                    .map_err(|e| e.to_string())
+                    .and_then(|bytes| file.add(&bytes).map_err(|e| e.to_string()));
+                if let Err(e) = added {
+                    // No room, say: what was said until now stays for the next start.
+                    let _ = page.send("cancel");
+                    said_wrong = Some(format!("write: {e}"));
+                    break;
+                }
+            }
+            "done" => {
                 show(None);
                 crate::platform::want_microphone(false);
-                let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(said.data.as_bytes()) else {
-                    said_wrong = Some("decode".to_string());
-                    break;
-                };
-                let dir = crate::voice::folder(&app_state.peek().config_dir);
-                let name = crate::voice::name_for(&said.mime, crate::state::unix_now());
-                let mime = said.mime.clone();
+                let Some(file) = on_disk.take() else { break };
                 let unsent = app_state.peek().unsent_places();
-                let kept = tokio::task::spawn_blocking(move || {
-                    crate::voice::keep(&dir, &name, &mime, &bytes, &unsent)
-                })
-                .await;
-                match kept {
+                let dir = config_dir.clone();
+                match tokio::task::spawn_blocking(move || file.finish(&dir, &unsent)).await {
                     Ok(Some(file)) => {
                         tracing::info!(
                             "voice message recorded: {} ({} bytes)",
-                            said.mime,
+                            file.source.mime_type(),
                             file.source.size()
                         );
                         if task.left.get() {
@@ -1969,7 +1991,13 @@ async fn record_voice(
                 said_wrong = Some(said.reason);
                 break;
             }
-            _ => break,
+            _ => {
+                // Cancelled. After anything else the recording stays, for the next start.
+                if let Some(file) = on_disk.take() {
+                    file.discard();
+                }
+                break;
+            }
         }
     }
     show(None);
