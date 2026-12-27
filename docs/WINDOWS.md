@@ -14,6 +14,17 @@ transfer with other devices, allow GlideSend on your private network if Windows 
 GlideSend can receive large files in parallel parts on Windows and resume an interrupted
 transfer from another GlideSend device. Checksummed transfers still use whole files.
 
+## In Explorer
+
+- **Send to.** GlideSend adds itself to Explorer's Send to menu on its first start. Select files or
+  folders, right-click, pick Send to → GlideSend, then tap a device. On Windows 11 the menu is
+  under Show more options. Delete `GlideSend` from the `shell:sendto` folder to be rid of it: it
+  does not come back.
+- **Progress.** The taskbar button shows a bar while files move.
+- **Pictures of videos and HEIC photos.** GlideSend shows the picture Explorer has of a file. For
+  HEIC photos, small pictures and smaller copies both need Windows' HEIF and HEVC extensions;
+  without them the photo is sent as it is.
+
 ## Build from source
 
 Use the repository's Rust toolchain, the Visual Studio C++ build tools and Windows SDK for the

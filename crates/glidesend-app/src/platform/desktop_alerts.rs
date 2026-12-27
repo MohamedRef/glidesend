@@ -10,7 +10,7 @@ pub use windows_toast::post;
 
 /// The app icon as a file the notification service can show, written once per start.
 #[cfg(any(windows, target_os = "linux"))]
-fn icon_file() -> Option<std::path::PathBuf> {
+pub fn icon_file() -> Option<std::path::PathBuf> {
     static ICON: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
     ICON.get_or_init(|| {
         let dir = super::resolve_private_config_dir();

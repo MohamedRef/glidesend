@@ -410,6 +410,10 @@ pub fn notify(
 
 #[cfg(any(windows, target_os = "linux", test))]
 mod desktop_alerts;
+#[cfg(target_os = "linux")]
+pub use desktop_alerts::icon_file as app_icon_file;
+#[cfg(target_os = "linux")]
+mod linux_dock;
 
 /// Requests answered with a notification's own Accept or Decline, not yet passed to the app.
 static NOTICE_ANSWERS: std::sync::Mutex<Vec<(u64, bool)>> = std::sync::Mutex::new(Vec::new());
@@ -465,12 +469,23 @@ pub async fn notice_replies() -> Vec<(String, String)> {
     }
 }
 
-/// The progress of what moves now on the Dock icon, as a bar: `permille` 0–1000, or below 0 for
-/// none (a Mac; Android shows it in the transfer notification).
+/// The progress of what moves now on the Dock icon or the taskbar button, as a bar: `permille`
+/// 0–1000, or below 0 for none (Android shows it in the transfer notification).
 pub fn show_dock_progress(permille: i32) {
     #[cfg(target_os = "macos")]
     mac_dock::show(permille);
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(all(windows, feature = "desktop"))]
+    {
+        use dioxus::desktop::tao::window::{ProgressBarState, ProgressState};
+        dioxus::desktop::window().set_progress_bar(ProgressBarState {
+            state: Some(if permille < 0 { ProgressState::None } else { ProgressState::Normal }),
+            progress: u64::try_from(permille).ok().map(|p| p / 10),
+            desktop_filename: None,
+        });
+    }
+    #[cfg(target_os = "linux")]
+    linux_dock::show(permille);
+    #[cfg(not(any(target_os = "macos", target_os = "linux", all(windows, feature = "desktop"))))]
     let _ = permille;
 }
 
@@ -1018,8 +1033,8 @@ fn finish_batch(from_picker: bool, to: Option<String>) {
 }
 
 /// Computer: files and folders the system opened in GlideSend (Finder's Share menu through
-/// the share extension, Open With). They wait on the Devices page for a device, as files
-/// shared on Android do. Called on the main thread, before the app may be listening.
+/// the share extension, Open With; the file manager's menu on Windows and Linux). They wait on the Devices page for a device, as files
+/// shared on Android do. May be called before the app is listening.
 #[cfg_attr(target_os = "android", allow(dead_code))]
 pub fn hand_off_opened(paths: Vec<PathBuf>) {
     if paths.is_empty() {
@@ -1759,10 +1774,18 @@ pub fn first_instance() -> bool {
     let _ = std::thread::Builder::new().name("show-window".into()).spawn(move || {
         // SAFETY: the handle is never closed, so it stays valid for this thread.
         while unsafe { WaitForSingleObject(event as *mut c_void, INFINITE) } == WAIT_OBJECT_0 {
-            SHOW_WINDOW.notify_one();
+            come_forward();
         }
     });
     true
+}
+
+/// Another start of GlideSend gave way to this one: the files the file manager gave it, if any,
+/// come here, and the window comes forward.
+#[cfg(any(windows, target_os = "linux"))]
+fn come_forward() {
+    hand_off_opened(crate::filemanager::take(&resolve_private_config_dir()));
+    SHOW_WINDOW.notify_one();
 }
 
 /// Linux starts a new process each time the app is opened. This keeps one GlideSend per user:
@@ -1786,7 +1809,7 @@ pub fn first_instance() -> bool {
             let _ = std::thread::Builder::new().name("show-window".into()).spawn(move || {
                 for stream in listener.incoming().flatten() {
                     if peer_uid(&stream) == Some(uid) {
-                        SHOW_WINDOW.notify_one();
+                        come_forward();
                     }
                 }
             });

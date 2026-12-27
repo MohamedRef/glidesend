@@ -200,6 +200,7 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 | Updates from inside the app on every platform, checked against GitHub's SHA-256 | ✅ |
 | A walkthrough of the main screen on the first start | ✅ |
 | Windows and Linux: notifications with Accept and Decline, and Reply with a text field in the notification (on Linux where the desktop has one, such as KDE Plasma). Not yet tried on a real machine | 🚧 |
+| Windows and Linux: send from the file manager's own menu, progress on the taskbar icon, smaller HEIC photos and pictures of videos. Linux also takes the send shortcut under Wayland ([what each desktop has](docs/LINUX.md#what-each-desktop-has)). Not yet tried on a real machine | 🚧 |
 | Languages: English and Arabic ✅ · the other 57 being reviewed 🚧 ([how to help](#translating)) | 🚧 |
 | A 32-bit ARM (armeabi-v7a) APK for older phones: built, not yet tried on a 32-bit phone | 🚧 |
 | Windows 10 and 11 (32-bit and 64-bit) and Linux, tested on real machines | 🚧 |

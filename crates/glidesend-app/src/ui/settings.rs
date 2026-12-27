@@ -728,7 +728,7 @@ fn SendPage(mut app_state: Signal<AppState>) -> Element {
     }
     drop(st);
     let shortcut_about =
-        lang.format("settings_tab.send_shortcut_about", &[("key", crate::shortcut::label().to_string())]);
+        lang.format("settings_tab.send_shortcut_about", &[("key", crate::shortcut::label())]);
     rsx! {
             SettingsSection {
                 if crate::shortcut::available() {

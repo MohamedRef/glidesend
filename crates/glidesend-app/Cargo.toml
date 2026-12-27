@@ -59,16 +59,22 @@ libc = "0.2"
 # dialogs (rfd) already use.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+# The send shortcut under Wayland, through the desktop portal; the same crate rfd already uses.
+ashpd = { version = "0.11", default-features = false, features = ["async-std"] }
+futures-util = "0.3"
 # Voice messages on Linux: the microphone for the page (WebKitGTK's media stream and its
 # permission request), through the same webkit2gtk wry uses.
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
 
-# Notifications on Windows (toasts), through the windows crate tao already uses.
+# On Windows: notifications (toasts), Explorer's pictures of files and its Send to menu, through the windows crate tao already uses.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = [
     "Data_Xml_Dom",
     "Foundation_Collections",
     "UI_Notifications",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
 ] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]

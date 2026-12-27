@@ -2140,6 +2140,7 @@ dependencies = [
 name = "glidesend-app"
 version = "1.6.0"
 dependencies = [
+ "ashpd",
  "base64 0.22.1",
  "block2",
  "dioxus",

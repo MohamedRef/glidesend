@@ -7,6 +7,8 @@ mod devpage;
 mod diag;
 mod drafts;
 mod fastmode;
+#[cfg(any(windows, target_os = "linux"))]
+mod filemanager;
 mod fit;
 mod icons;
 mod keep;
@@ -16,6 +18,8 @@ mod paste;
 mod platform;
 mod savefolder;
 mod scanner;
+#[cfg(windows)]
+mod shellimage;
 mod shortcut;
 mod smaller;
 mod state;
@@ -110,10 +114,22 @@ fn main() {
     #[cfg(feature = "desktop")]
     {
         // One GlideSend at a time on Windows and Linux: opening it again brings the running one
-        // forward.
+        // forward. Files the file manager started this one with go along.
         #[cfg(any(windows, target_os = "linux"))]
-        if !crate::platform::first_instance() {
-            return;
+        {
+            let config_dir = resolve_private_config_dir();
+            let here = std::env::current_dir().unwrap_or_default();
+            let given = crate::filemanager::given(std::env::args_os().skip(1), &here);
+            if !given.is_empty() {
+                if let Err(e) = crate::filemanager::leave(&config_dir, &given) {
+                    tracing::warn!("files from the file manager could not be passed on: {e}");
+                }
+            }
+            if !crate::platform::first_instance() {
+                return;
+            }
+            crate::platform::hand_off_opened(crate::filemanager::take(&config_dir));
+            crate::filemanager::offer(config_dir);
         }
         use dioxus::desktop::{LogicalSize, WindowBuilder};
         // Started at login with "Keep running in the background" on: no window until the icon
@@ -683,9 +699,10 @@ fn App() -> Element {
         }
 
         // A Mac shows how far the bytes on their way are on the Dock icon: the bar of Android's
-        // transfer notification, there while they move. It looks twice a second during a
+        // transfer notification, there while they move. So do Windows on the taskbar button and
+        // the Linux docks that can (Plasma, Ubuntu's). It looks twice a second during a
         // transfer; with none it sleeps until one starts (DOCK_WAKE), or DOCK_EVERY_IDLE passes.
-        if cfg!(target_os = "macos") {
+        if cfg!(any(target_os = "macos", windows, target_os = "linux")) {
             spawn(async move {
                 let mut shown = crate::notice::NO_BAR;
                 loop {
@@ -806,6 +823,8 @@ fn App() -> Element {
     });
 
     // Settings → Send → Send shortcut: the key is held only while a device is picked there.
+    #[cfg(all(target_os = "linux", feature = "desktop"))]
+    use_future(crate::shortcut::find_portal);
     #[cfg(feature = "desktop")]
     let shortcut_peer = app_state.read().shortcut_peer.clone().filter(|_| crate::shortcut::available());
     #[cfg(not(feature = "desktop"))]
