@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.7.0 (2026-12-27)
+
+### Added
+
+- **Reply in the notification on Windows and Linux,** as on Android and a Mac. It needs Windows 10
+  1903 or later, or KDE Plasma or SwayNotificationCenter on Linux. On other Linux desktops, Reply
+  opens the chat.
+- **Send from the file manager.** On Windows, GlideSend is in Explorer's Send to menu. On Linux it is
+  in the menu of Files, Nemo, Caja, Thunar and Dolphin. If you delete the entry, it stays deleted.
+- **Progress on the app's icon:** on the taskbar button on Windows, and in the dock of KDE Plasma,
+  Ubuntu, Dash to Dock and Plank. On Linux it needs the deb or rpm package.
+- **Send shortcut on Linux with Wayland:** KDE Plasma, GNOME 48 or later, and Hyprland.
+- **Smaller photos take HEIC on Windows and Linux.** Windows needs its HEIF and HEVC extensions, and
+  Linux needs libheif's tools. Without them, the photo is sent as it is.
+- **Pictures of videos in chats on Windows,** without FFmpeg.
+
+### Fixed
+
+- Windows notifications appear when a button's text has an apostrophe, as in some languages.
+- Linux packages: the deb names the packages it needs, and the menu entry says GlideSend instead of
+  GlidesendApp.
+- Start at login on Linux works when the program's path has a dollar sign, a quote or a backslash.
+
+### Known limits
+
+- Tested on a Linux computer with stand-in desktop services, and with automated tests on Windows. Not
+  tried on a real Windows PC, or a real KDE, GNOME or Hyprland desktop. HEIC photos and pictures of
+  videos on Windows have no automated test.
+
 ## 1.6.0 (2026-12-27)
 
 ### Added

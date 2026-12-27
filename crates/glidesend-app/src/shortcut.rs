@@ -3,9 +3,9 @@
 //! copied picture (a screenshot taken to the clipboard), or copied text.
 //!
 //! The key is held only while a device is picked ([`SendShortcut`] is on the page only then).
-//! It works on Windows, macOS and Linux on X11; Wayland lets no app take a key for the whole
-//! desktop, so there it is not registered (the system's own shortcut settings can run
-//! `glidesend` instead, which only brings the window forward).
+//! It works on Windows, macOS and Linux on X11. Wayland lets no app take a key by itself: there
+//! the desktop is asked for it through its portal ([`portal`]), and it may ask the person first,
+//! or let them pick another key. On a desktop without that portal there is no such setting.
 //!
 //! What was copied, by platform:
 //! - **Windows:** files and pictures through PowerShell's clipboard, text directly.
@@ -24,8 +24,19 @@ use crate::state::AppState;
 /// part of it there.
 pub const KEY: &str = if cfg!(windows) { "CmdOrCtrl+Alt+Shift+KeyG" } else { "CmdOrCtrl+Alt+KeyG" };
 
+/// The key as people read it: under Wayland the one the desktop gave, once it has.
+pub fn label() -> String {
+    #[cfg(target_os = "linux")]
+    if wayland() {
+        if let Some(given) = portal::GIVEN.read().as_ref() {
+            return given.clone();
+        }
+    }
+    own_label().to_string()
+}
+
 /// [`KEY`] as people read it on this platform.
-pub fn label() -> &'static str {
+fn own_label() -> &'static str {
     if cfg!(target_os = "macos") {
         "⌥⌘G"
     } else if cfg!(windows) {
@@ -35,18 +46,29 @@ pub fn label() -> &'static str {
     }
 }
 
-/// Whether this platform can take a key for the whole desktop (not Android, not Wayland).
+/// Whether this platform can take a key for the whole desktop (not Android; under Wayland only
+/// where the desktop has the portal for it).
 pub fn available() -> bool {
-    if cfg!(any(target_os = "android", target_os = "ios")) {
-        return false;
+    #[cfg(target_os = "linux")]
+    if wayland() {
+        return *portal::THERE.read();
     }
-    if cfg!(target_os = "linux") {
-        // An X11 key grab under Wayland only fires while a window of an X11 app has the focus.
-        let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some()
-            || std::env::var("XDG_SESSION_TYPE").is_ok_and(|s| s.eq_ignore_ascii_case("wayland"));
-        return !wayland;
+    !cfg!(any(target_os = "android", target_os = "ios"))
+}
+
+/// An X11 key grab under Wayland only fires while a window of an X11 app has the focus.
+#[cfg(target_os = "linux")]
+fn wayland() -> bool {
+    std::env::var_os("WAYLAND_DISPLAY").is_some()
+        || std::env::var("XDG_SESSION_TYPE").is_ok_and(|s| s.eq_ignore_ascii_case("wayland"))
+}
+
+/// Under Wayland, looks once whether the desktop gives out keys.
+#[cfg(all(target_os = "linux", feature = "desktop"))]
+pub async fn find_portal() {
+    if wayland() && portal::there().await {
+        *portal::THERE.write() = true;
     }
-    true
 }
 
 /// What was copied last.
@@ -63,6 +85,41 @@ pub enum Copied {
 #[cfg(feature = "desktop")]
 #[component]
 pub fn SendShortcut(app_state: Signal<AppState>, peer: String) -> Element {
+    #[cfg(target_os = "linux")]
+    if wayland() {
+        return rsx! {
+            PortalShortcut { app_state, peer }
+        };
+    }
+    rsx! {
+        OwnShortcut { app_state, peer }
+    }
+}
+
+/// The key as the desktop's portal gives it (Wayland).
+#[cfg(all(target_os = "linux", feature = "desktop"))]
+#[component]
+fn PortalShortcut(app_state: Signal<AppState>, peer: String) -> Element {
+    use_future(move || {
+        let peer = peer.clone();
+        async move {
+            let about = app_state.peek().lang.t("settings_tab.send_shortcut").to_string();
+            let mut heard = portal::hold(about);
+            while let Some(heard) = heard.recv().await {
+                match heard {
+                    portal::Heard::Given(key) => *portal::GIVEN.write() = key,
+                    portal::Heard::Pressed => send_copied(app_state, peer.clone()).await,
+                }
+            }
+        }
+    });
+    rsx! {}
+}
+
+/// The key as GlideSend takes it itself (Windows, macOS, X11).
+#[cfg(feature = "desktop")]
+#[component]
+fn OwnShortcut(app_state: Signal<AppState>, peer: String) -> Element {
     let held = dioxus::desktop::use_global_shortcut(KEY, move |state| {
         if state == dioxus::desktop::HotKeyState::Pressed {
             let peer = peer.clone();
@@ -289,6 +346,171 @@ fn copied_picture() -> Option<(Vec<u8>, String)> {
     }
 }
 
+/// The send shortcut under Wayland, through `org.freedesktop.portal.GlobalShortcuts` (KDE Plasma,
+/// GNOME 48 and later, Hyprland).
+#[cfg(target_os = "linux")]
+mod portal {
+    use std::path::Path;
+
+    use ashpd::desktop::global_shortcuts::{GlobalShortcuts, NewShortcut};
+    use dioxus::prelude::*;
+    use futures_util::StreamExt as _;
+    use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+
+    /// Whether the desktop has the portal.
+    pub static THERE: GlobalSignal<bool> = Signal::global(|| false);
+    /// The key the desktop gave, as people read it.
+    pub static GIVEN: GlobalSignal<Option<String>> = Signal::global(|| None);
+
+    /// Portals know an app by a name with dots, and only one with a desktop entry.
+    const APP: &str = "dev.glidesend.app";
+
+    pub enum Heard {
+        Given(Option<String>),
+        Pressed,
+    }
+
+    pub async fn there() -> bool {
+        // Connecting succeeds with any portal; its version is there only where it can do this.
+        let asked = async {
+            let connection = zbus::Connection::session().await?;
+            let portal = zbus::Proxy::new(
+                &connection,
+                "org.freedesktop.portal.Desktop",
+                "/org/freedesktop/portal/desktop",
+                "org.freedesktop.portal.GlobalShortcuts",
+            )
+            .await?;
+            portal.get_property::<u32>("version").await
+        };
+        match asked.await {
+            Ok(version) => {
+                tracing::info!("the desktop gives out shortcuts (portal version {version})");
+                true
+            }
+            Err(e) => {
+                tracing::info!("the desktop gives out no shortcuts: {e}");
+                false
+            }
+        }
+    }
+
+    /// Asks the desktop for the key and tells of each press, until the receiver is dropped.
+    pub fn hold(about: String) -> UnboundedReceiver<Heard> {
+        let (tx, rx) = unbounded_channel();
+        // Not in the page's own task: that one ends with the page, before it can give the key back.
+        tokio::spawn(async move {
+            if let Err(e) = listen(&about, &tx).await {
+                tracing::warn!("send shortcut not given by the desktop: {e}");
+            }
+        });
+        rx
+    }
+
+    async fn listen(about: &str, tx: &UnboundedSender<Heard>) -> ashpd::Result<()> {
+        introduce().await;
+        let portal = GlobalShortcuts::new().await?;
+        let mut pressed = Box::pin(portal.receive_activated().await?);
+        let session = portal.create_session().await?;
+        let key = NewShortcut::new("send", about).preferred_trigger("CTRL+ALT+g");
+        let bound = async { portal.bind_shortcuts(&session, &[key], None).await?.response() };
+        let bound = tokio::select! {
+            bound = bound => bound,
+            () = tx.closed() => return session.close().await,
+        };
+        match bound {
+            Ok(given) => {
+                let key = given.shortcuts().first().and_then(|s| readable(s.trigger_description()));
+                tracing::info!("send shortcut from the desktop: {key:?}");
+                let _ = tx.send(Heard::Given(key));
+            }
+            Err(e) => {
+                let _ = session.close().await;
+                return Err(e);
+            }
+        }
+        loop {
+            tokio::select! {
+                press = pressed.next() => match press {
+                    Some(press) if press.shortcut_id() == "send" => {
+                        let _ = tx.send(Heard::Pressed);
+                    }
+                    Some(_) => {}
+                    None => break,
+                },
+                () = tx.closed() => break,
+            }
+        }
+        session.close().await
+    }
+
+    /// Tells the portal which app this is; without it some desktops give no key to an app that
+    /// is not from Flatpak. Older portals do not have the call and do without.
+    async fn introduce() {
+        static ONCE: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
+        ONCE.get_or_init(|| async {
+            if let (Some(data), Ok(program)) = (dirs::data_dir(), crate::background::program()) {
+                let file = data.join(format!("applications/{APP}.desktop"));
+                let entry = entry(&program);
+                if std::fs::read_to_string(&file).ok().as_deref() != Some(&entry) {
+                    let written = std::fs::create_dir_all(data.join("applications"))
+                        .and_then(|()| std::fs::write(&file, entry));
+                    if let Err(e) = written {
+                        tracing::warn!("{} not written: {e}", file.display());
+                    }
+                }
+            }
+            let named = async { ashpd::register_host_app(ashpd::AppID::try_from(APP)?).await };
+            if let Err(e) = named.await {
+                tracing::info!("the portal took no name: {e}");
+            }
+        })
+        .await;
+    }
+
+    /// The desktop entry behind [`APP`], not shown in menus: the package has its own there.
+    fn entry(program: &Path) -> String {
+        let icon = crate::platform::app_icon_file().map(|p| p.display().to_string()).unwrap_or_default();
+        format!(
+            "[Desktop Entry]\nType=Application\nName=GlideSend\nIcon={icon}\nExec={}\nNoDisplay=true\n",
+            crate::background::desktop_exec(program)
+        )
+    }
+
+    /// The key as people read it. Plasma says `Ctrl+Alt+G`, GNOME `Press <Control><Alt>g`.
+    fn readable(said: &str) -> Option<String> {
+        let said = said.trim();
+        if !said.contains('<') {
+            return (!said.is_empty()).then(|| said.to_string());
+        }
+        let mut parts: Vec<String> = said[said.find('<')?..]
+            .split(['<', '>'])
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .map(|part| match part {
+                "Control" | "Primary" => "Ctrl".to_string(),
+                part => part.to_string(),
+            })
+            .collect();
+        if let Some(key) = parts.last_mut().filter(|key| key.chars().count() == 1) {
+            *key = key.to_uppercase();
+        }
+        Some(parts.join("+"))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn the_key_the_desktop_gave_reads_the_same_everywhere() {
+            let readable = |said| super::readable(said);
+            assert_eq!(readable("Ctrl+Alt+G").as_deref(), Some("Ctrl+Alt+G"));
+            assert_eq!(readable("Press <Control><Alt>g").as_deref(), Some("Ctrl+Alt+G"));
+            assert_eq!(readable("<Shift><Super>F5").as_deref(), Some("Shift+Super+F5"));
+            assert_eq!(readable(" "), None);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,6 +532,6 @@ mod tests {
         // The desktop's shortcut hook panics on a key it cannot read.
         use std::str::FromStr as _;
         assert!(global_hotkey::hotkey::HotKey::from_str(KEY).is_ok());
-        assert!(!label().is_empty());
+        assert!(!own_label().is_empty());
     }
 }

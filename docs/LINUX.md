@@ -27,6 +27,40 @@ distributions. The portable archive requires the host’s GTK 3, WebKitGTK 4.1 a
 If FUSE is unavailable, use `APPIMAGE_EXTRACT_AND_RUN=1` when launching the AppImage. Android can
 host a Fast Mode connection. On Linux, join that network from your system’s Wi-Fi settings.
 
+## Replying from a notification
+
+Reply opens a text field in the notification itself where the desktop offers one (`inline-reply`):
+KDE Plasma and SwayNotificationCenter do. GNOME, Cinnamon, Xfce, MATE, mako and dunst do not; there
+Reply opens the chat with the message field ready.
+
+## What each desktop has
+
+**Sending from the file manager.** GlideSend adds itself to the file managers it finds, once, on
+its first start. Select files or folders, right-click, pick GlideSend, then tap a device.
+
+| File manager | Where GlideSend is |
+|---|---|
+| Files (Nautilus), Nemo, Caja | Scripts → GlideSend |
+| Thunar | Send To → GlideSend |
+| Dolphin | GlideSend, in the menu itself |
+
+Delete the entry to be rid of it: it does not come back. The entries are in
+`~/.local/share/nautilus/scripts`, `~/.local/share/nemo/scripts`, `~/.config/caja/scripts`,
+`~/.local/share/Thunar/sendto` and `~/.local/share/kio/servicemenus`.
+
+**Progress on the icon.** KDE Plasma's task manager, Ubuntu's dock, Dash to Dock and Plank draw a
+bar on GlideSend's icon while files move. They find it by the installed desktop entry, so it needs
+the Debian package or the RPM.
+
+**The send shortcut.** On X11 it works everywhere. Under Wayland the desktop has to give the
+shortcut out (the `GlobalShortcuts` portal: KDE Plasma, GNOME 48 or later, Hyprland), and it may
+ask you first. Where it cannot, the setting is not shown. Reading what was copied needs
+`wl-clipboard` under Wayland.
+
+**HEIC photos.** Smaller copies and small pictures in chats need libheif's tools: `heif-dec` or
+`heif-convert` (`libheif-examples` on Ubuntu and Debian, `libheif-tools` on Fedora). Without them
+the photo is sent as it is.
+
 ## Checking a download
 
 Every release from 1.0.0 on is signed with the GlideSend release key:

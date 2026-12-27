@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=GlideSend
+Comment=Send files, folders and text to devices nearby
+Comment[ar]=ابعت ملفات وفولدرات ونصوص للأجهزة القريبة
+Exec={{exec}} %F
+Icon={{icon}}
+Terminal=false
+Categories=Network;FileTransfer;
+StartupWMClass=glidesend-app

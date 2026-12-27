@@ -1,0 +1,2 @@
+• This version is about the Windows and Linux apps: replying in the notification, sending from the file manager, progress on the icon, HEIC photos and pictures of videos.
+• Nothing changed on Android.
