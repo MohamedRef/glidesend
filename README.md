@@ -47,10 +47,10 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/desktop-dark.webp">
-    <img src="docs/images/readme/desktop-light.webp" alt="GlideSend on a Mac: this computer's card, the send buttons and the devices nearby on the left; on the right, the chat with a phone called Brave Falcon, holding a received folder of trip photos as a tree and a reply" width="820">
+    <img src="docs/images/readme/desktop-light.webp" alt="GlideSend on a computer: this computer's card, the send buttons and the devices nearby on the left; on the right, the chat with a phone called Brave Falcon, holding received trip photos with small pictures, a reply and a voice message with its waveform" width="820">
   </picture>
   <br>
-  <sub>GlideSend on a Mac: the devices nearby on the left, a chat with each one on the right. The devices in these pictures are made up.</sub>
+  <sub>GlideSend on a computer: the devices nearby on the left, a chat with each one on the right. The devices in these pictures are made up.</sub>
 </p>
 
 <br>
@@ -59,8 +59,8 @@
 
 <table align="center">
 <tr>
-<td align="center"><img src="docs/images/readme/devices.webp" alt="The device list on an Android phone: this phone's card with Receive on, Quick Save, the File, Media, Paste, Folder, App and GlideSend buttons, the All, Online and Favorites chips, and four devices online with their last message" width="400"></td>
-<td align="center"><img src="docs/images/readme/chat.webp" alt="The chat with a MacBook on a phone: a received folder called Product launch shown as a tree of folders and files, with Open folder and Forward, and a text reply below it" width="400"></td>
+<td align="center"><img src="docs/images/readme/devices.webp" alt="The device list on an Android phone: this phone's card with Receive on, Quick Save, the File, Media, Paste, Folder, App and GlideSend buttons, the All, Online and Favorites chips, search, and four devices online with their last message" width="400"></td>
+<td align="center"><img src="docs/images/readme/chat.webp" alt="The chat with a MacBook on a phone: a received folder called Product launch shown as a tree of folders and files with small pictures, with Open folder and Forward, and a text reply below it" width="400"></td>
 </tr>
 <tr>
 <td align="center"><sub>The devices nearby, online first, with the last thing each one sent</sub></td>
@@ -79,6 +79,17 @@
 <br>
 
 ## Voice messages
+
+<table align="center">
+<tr>
+<td align="center"><img src="docs/images/readme/voice-message.webp" alt="A voice message in the chat with a MacBook: a play button, its waveform and its length, 0:13" width="400"></td>
+<td align="center"><img src="docs/images/readme/media-and-files.webp" alt="Media and files of one chat: twelve photos and videos in a grid, with a tab for files and a Select button" width="400"></td>
+</tr>
+<tr>
+<td align="center"><sub>A voice message with its waveform and length</sub></td>
+<td align="center"><sub>Media and files: everything a chat holds, in one place</sub></td>
+</tr>
+</table>
 
 With the message field empty, a microphone takes the place of Send. Bars move with the voice while it records, up to 15 minutes. In the chat, a message shows its waveform and length, plays at 1×, 1.5× or 2×, and can be dragged to any point. If GlideSend closes during a recording, it comes back as a draft in the same chat.
 
