@@ -27,6 +27,8 @@
 
 <p align="center">
   <a href="#a-chat-for-every-device">Chats</a> ·
+  <a href="#voice-messages">Voice</a> ·
+  <a href="#sending-and-receiving">Sending</a> ·
   <a href="#fast-mode">Fast Mode</a> ·
   <a href="#colors-and-dark-mode">Colors</a> ·
   <a href="#tablet-layout">Tablet</a> ·
@@ -45,10 +47,10 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/desktop-dark.webp">
-    <img src="docs/images/readme/desktop-light.webp" alt="GlideSend on a Mac: this computer's card, the send buttons and the devices nearby on the left; on the right, the chat with a phone called Brave Falcon, holding a received folder of trip photos as a tree and a reply" width="820">
+    <img src="docs/images/readme/desktop-light.webp" alt="GlideSend on a computer: this computer's card, the send buttons and the devices nearby on the left; on the right, the chat with a phone called Brave Falcon, holding received trip photos with small pictures, a reply and a voice message with its waveform" width="820">
   </picture>
   <br>
-  <sub>GlideSend on a Mac: the devices nearby on the left, a chat with each one on the right. The devices in these pictures are made up.</sub>
+  <sub>GlideSend on a computer: the devices nearby on the left, a chat with each one on the right. The devices in these pictures are made up.</sub>
 </p>
 
 <br>
@@ -57,8 +59,8 @@
 
 <table align="center">
 <tr>
-<td align="center"><img src="docs/images/readme/devices.webp" alt="The device list on an Android phone: this phone's card with Receive on, Quick Save, the File, Media, Paste, Folder, App and GlideSend buttons, the All, Online and Favorites chips, and four devices online with their last message" width="400"></td>
-<td align="center"><img src="docs/images/readme/chat.webp" alt="The chat with a MacBook on a phone: a received folder called Product launch shown as a tree of folders and files, with Open folder and Forward, and a text reply below it" width="400"></td>
+<td align="center"><img src="docs/images/readme/devices.webp" alt="The device list on an Android phone: this phone's card with Receive on, Quick Save, the File, Media, Paste, Folder, App and GlideSend buttons, the All, Online and Favorites chips, search, and four devices online with their last message" width="400"></td>
+<td align="center"><img src="docs/images/readme/chat.webp" alt="The chat with a MacBook on a phone: a received folder called Product launch shown as a tree of folders and files with small pictures, with Open folder and Forward, and a text reply below it" width="400"></td>
 </tr>
 <tr>
 <td align="center"><sub>The devices nearby, online first, with the last thing each one sent</sub></td>
@@ -67,6 +69,44 @@
 </table>
 
 <p align="center"><sub>Forward what arrived to another device, copy texts as they come, delete a message and the files it brought, and pick up a broken transfer where it stopped.</sub></p>
+
+- **Search** every chat, or inside one. Arabic words match with or without hamza and diacritics.
+- **Media and files** gathers a chat's photos and videos in a grid and its other files in a list.
+- **Select all** works in chats, Media and files, incoming requests and folders. Single files can be picked out of a message to forward or delete.
+- **Attach before sending:** pasted pictures and picked files wait above the message field, with room for a caption. Unsent words and files are still there after the app closes.
+- **Reply from a notification** without opening the app, on Android, Mac, Windows 10 1903 or later, and on Linux with KDE Plasma or SwayNotificationCenter. On other Linux desktops, Reply opens the chat.
+
+<br>
+
+## Voice messages
+
+<table align="center">
+<tr>
+<td align="center"><img src="docs/images/readme/voice-message.webp" alt="A voice message in the chat with a MacBook: a play button, its waveform and its length, 0:13" width="400"></td>
+<td align="center"><img src="docs/images/readme/media-and-files.webp" alt="Media and files of one chat: twelve photos and videos in a grid, with a tab for files and a Select button" width="400"></td>
+</tr>
+<tr>
+<td align="center"><sub>A voice message with its waveform and length</sub></td>
+<td align="center"><sub>Media and files: everything a chat holds, in one place</sub></td>
+</tr>
+</table>
+
+With the message field empty, a microphone takes the place of Send. Bars move with the voice while it records, up to 15 minutes. In the chat, a message shows its waveform and length, plays at 1×, 1.5× or 2×, and can be dragged to any point. If GlideSend closes during a recording, it comes back as a draft in the same chat.
+
+<br>
+
+## Sending and receiving
+
+- **Broken sends go on by themselves.** Between GlideSend devices, a send continues from where it stopped once the other device can be reached again.
+- **Clipboard sync.** Copied text goes to a chosen device, or both ways when both turn it on. Text that a password manager marks as secret is left out. On Android, the clipboard is read only while GlideSend is on screen.
+- **Send shortcut on computers.** One key combination sends whatever was copied last to a chosen device: files, a picture or text. On Linux with Wayland it needs KDE Plasma, GNOME 48 or later, or Hyprland.
+- **Smaller photos.** Photos can go as smaller JPEGs without the place they were taken. The originals are not changed. HEIC photos on Windows and Linux need the system's HEIF support ([Windows](docs/WINDOWS.md#in-explorer), [Linux](docs/LINUX.md#what-each-desktop-has)).
+- **From the file manager.** Send to in Explorer on Windows, the menus of Files, Nemo, Caja, Thunar and Dolphin on Linux, and the Share menu on a Mac.
+- **Progress on the app's icon** while files move: the Dock on a Mac, the taskbar on Windows, and the dock of KDE Plasma, Ubuntu, Dash to Dock and Plank on Linux with the `.deb` or `.rpm` package.
+- **Sorted by type on computers.** Received photos, videos, music and documents can go to their own folders.
+- **Links for any browser.** Share via link and Receive via link exchange files with a device on the same network that has no app installed.
+
+<sub>Clipboard sync, the send shortcut, smaller photos and sorting are off until turned on in Settings or in a chat's menu. The Windows and Linux features have not been tried on a real Windows PC or Linux desktop yet.</sub>
 
 <br>
 
@@ -167,7 +207,7 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 - **Nothing leaves your network.** No account, no cloud, no advertising or analytics code. Files go straight from one device to the other ([PRIVACY.md](PRIVACY.md)).
 - **Encrypted by default.** Transfers use HTTPS with a certificate per device, checked against the fingerprint the device announced. A PIN can guard what you receive, and repeated wrong PINs lock the sender out for a while.
 - **Careful with what arrives.** Files stay inside the folder you chose, their sizes are checked against what the sender declared, and free space is checked before a transfer starts.
-- **Updates in Settings.** Check GitHub on demand or choose daily or weekly checks, or a check every one, three or four launches. Automatic checks are off by default. Download in the background, pause, resume or cancel in Settings. GlideSend shows the percentage and bytes downloaded, retries interrupted transfers and offers Install after checking the SHA-256. Expand What’s new for release notes and a scrollable table of packages. Recognized F-Droid clients manage updates themselves.
+- **Updates in Settings.** Check GitHub on demand or choose daily or weekly checks, or a check every one, three or four launches. Automatic checks are off by default. Download in the background, pause, resume or cancel in Settings. GlideSend shows the percentage and bytes downloaded, retries interrupted transfers and offers Install after checking the SHA-256. Version history lists every release with its changes. Recognized F-Droid clients manage updates themselves.
 - **Light on the battery.** GlideSend works in the background only while Receive is on or a transfer runs, keeps the phone awake only while bytes move, and checks the network less often off screen ([every background job](docs/BATTERY.md)).
 
 <br>
@@ -176,8 +216,8 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 
 | Platform | Status | Builds |
 |---|---|---|
-| Android 7.0 or later | ✅ Tested on every release | ARM64 and 32-bit ARM APKs ([guide](docs/ANDROID.md)) |
-| macOS 11 or later (Apple silicon), 13 or later (Intel) | ✅ Tested on every release | `.app` and `.dmg`, with a Share menu extension |
+| Android 7.0 or later | ✅ Stable; recent releases checked by automated tests, not on a phone | ARM64 and 32-bit ARM APKs ([guide](docs/ANDROID.md)) |
+| macOS 11 or later (Apple silicon), 13 or later (Intel) | ✅ Stable; recent releases checked by automated tests, not by hand on a Mac | `.app` and `.dmg`, with a Share menu extension |
 | Windows 10 and 11 | 🚧 Builds, not yet tested on a real machine | x64, ARM64 and 32-bit (x86) portable ZIPs ([guide](docs/WINDOWS.md)) |
 | Linux | 🚧 Builds, not yet tested on a real machine | x86-64 and ARM64 `.deb`, `.rpm`, AppImage and archive, signed with GPG ([guide](docs/LINUX.md), [checking a download](docs/LINUX.md#checking-a-download)) |
 | iPhone and iPad | 🚫 Not planned | Use LocalSend there: GlideSend works with it |
@@ -190,14 +230,18 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 |---|---|
 | Send files, photos, folders and text; receive several at once; Quick Save for favorite devices | ✅ |
 | A chat per device: forward, delete with the files, copy texts as they arrive, day dividers, joined and left lines | ✅ |
-| Resume a broken transfer; big files in parts over several connections | ✅ |
+| Search in chats, Media and files, Select all, drafts that are kept | ✅ |
+| [Voice messages](#voice-messages) with waveforms and playback speed | ✅ |
+| [Clipboard sync, smaller photos](#sending-and-receiving); on computers, a send shortcut and sorting by type | ✅ |
+| Share via link and Receive via link, for devices with only a browser | ✅ |
+| Resume a broken transfer, by itself once the device is back; big files in parts over several connections | ✅ |
 | Fast Mode: a direct Wi-Fi network from an Android phone, with a QR code | ✅ |
 | Android: share sheet with your devices in its top row, a Receive tile in Quick Settings, photo picker, Save to any folder, notifications with Accept and Decline, a themed icon | ✅ |
 | Mac: the Share menu, Open With, drag and drop, progress on the Dock icon | ✅ |
 | Computers: keep receiving with the window closed, from an icon in the menu bar or by the clock, and start at login (off until turned on) | ✅ |
 | Three colors, light and dark, and an app icon that follows the color | ✅ |
 | Works with the LocalSend app, checked against its command-line tool | ✅ |
-| Updates from inside the app on every platform, checked against GitHub's SHA-256 | ✅ |
+| Updates from inside the app on every platform, checked against GitHub's SHA-256, with a version history | ✅ |
 | A walkthrough of the main screen on the first start | ✅ |
 | Windows and Linux: notifications with Accept and Decline, and Reply with a text field in the notification (on Linux where the desktop has one, such as KDE Plasma). Not yet tried on a real machine | 🚧 |
 | Windows and Linux: send from the file manager's own menu, progress on the taskbar icon, smaller HEIC photos and pictures of videos. Linux also takes the send shortcut under Wayland ([what each desktop has](docs/LINUX.md#what-each-desktop-has)). Not yet tried on a real machine | 🚧 |
