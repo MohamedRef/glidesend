@@ -55,16 +55,21 @@ pulldown-cmark = { version = "0.13", default-features = false }
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-# Notifications with Accept and Decline on Linux (the desktop's notification service, over D-Bus).
+# Notifications on Linux: the desktop's notification service, over D-Bus. The same zbus the file
+# dialogs (rfd) already use.
 [target.'cfg(target_os = "linux")'.dependencies]
-notify-rust = "~4.12"
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 # Voice messages on Linux: the microphone for the page (WebKitGTK's media stream and its
 # permission request), through the same webkit2gtk wry uses.
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
 
-# Notifications with Accept and Decline on Windows (toasts).
+# Notifications on Windows (toasts), through the windows crate tao already uses.
 [target.'cfg(windows)'.dependencies]
-tauri-winrt-notification = "0.7"
+windows = { version = "0.61", features = [
+    "Data_Xml_Dom",
+    "Foundation_Collections",
+    "UI_Notifications",
+] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rfd = "0.15"

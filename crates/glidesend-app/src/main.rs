@@ -262,7 +262,7 @@ fn App() -> Element {
             if let Some(peer) = peer {
                 crate::platform::unsent_replies_to_drafts();
                 crate::ui::open_chat(app_state, peer);
-                // Reply tapped on Windows or Linux: the message field takes the keys once the chat
+                // Reply tapped with no text typed there (Windows, Linux): the message field takes the keys once the chat
                 // is on screen.
                 if crate::platform::take_compose_request() {
                     crate::ui::focus_composer();
@@ -304,8 +304,8 @@ fn App() -> Element {
         }
     });
 
-    // A text typed under a notification's Reply (Android, a Mac): sent back to that device like
-    // one typed in its chat, while the app stays where it is.
+    // A text typed under a notification's Reply: sent back to that device like one typed in its
+    // chat, while the app stays where it is.
     use_future(move || async move {
         loop {
             for (peer, text) in crate::platform::notice_replies().await {

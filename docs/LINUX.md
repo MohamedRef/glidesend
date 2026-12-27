@@ -27,6 +27,12 @@ distributions. The portable archive requires the host’s GTK 3, WebKitGTK 4.1 a
 If FUSE is unavailable, use `APPIMAGE_EXTRACT_AND_RUN=1` when launching the AppImage. Android can
 host a Fast Mode connection. On Linux, join that network from your system’s Wi-Fi settings.
 
+## Replying from a notification
+
+Reply opens a text field in the notification itself where the desktop offers one (`inline-reply`):
+KDE Plasma and SwayNotificationCenter do. GNOME, Cinnamon, Xfce, MATE, mako and dunst do not; there
+Reply opens the chat with the message field ready.
+
 ## Checking a download
 
 Every release from 1.0.0 on is signed with the GlideSend release key:
