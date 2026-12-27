@@ -1,0 +1,6 @@
+• Voice messages show a waveform while you record and play.
+• Drag the waveform to move, and play at 1×, 1.5× or 2×.
+• A recording comes back as a draft if the app closes.
+• Receive via link: failed files can be sent again, and the rest still go.
+• Share via link shows file sizes, with light and dark mode.
+• A link to the project on GitHub in About.

@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.6.0 (2026-12-27)
+
+### Added
+
+- **Waveforms for voice messages.** Bars move with your voice while you record. In the chat, a voice
+  message shows its waveform and length before it plays, and fills as it plays. Drag it to move, and
+  choose 1×, 1.5× or 2×. Other audio files get the same bar; files over 12 MB show plain bars.
+- **Recordings survive a closed app.** If GlideSend closes while you record, the recording comes back
+  as a draft in the same chat at the next start.
+- **Share via link** shows file sizes and has light and dark mode.
+- **Settings › About** links to the project on GitHub.
+
+### Changed
+
+- Starting one audio file pauses the others.
+- GlideSend deletes its own copy of a voice message or pasted picture once no message, draft or queue
+  uses it. Files you picked are never touched.
+
+### Fixed
+
+- **Receive via link:** when one file fails, the rest still go. Each file shows its result, and Send
+  again sends only the failed ones.
+- Voice recording on Linux no longer gives an empty file on some computers.
+
+### Known limits
+
+- Tested on a Linux computer and in Chromium with a test microphone. Not tried on a phone, a Mac or
+  Windows.
+
 ## 1.5.0 (2026-12-26)
 
 ### Added
