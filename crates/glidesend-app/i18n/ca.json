@@ -471,6 +471,7 @@
   "of.most_files": "Màxim de fitxers",
   "of.needs_value_value2_free_here": "Necessita {value} · {value2} lliures aquí",
   "of.take_what_fits": "Accepta el que hi cap",
+  "open_files.glidesend_can_no_longer_open_it": "El GlideSend ja no pot obrir aquest fitxer.",
   "open_files.no_file_manager_can_open_the": "Cap gestor de fitxers no pot obrir la carpeta",
   "open_files.open_with": "Obre amb",
   "open_files.this_file_is_no_longer_on": "Aquest fitxer ja no és en aquest dispositiu.",

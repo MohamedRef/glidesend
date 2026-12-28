@@ -14,6 +14,7 @@ mod icons;
 mod keep;
 mod locale;
 mod notice;
+mod opened;
 mod paste;
 mod platform;
 mod savefolder;
@@ -490,6 +491,7 @@ fn App() -> Element {
 
     use_future(move || async move {
         let mut android_rx = init_platform_queue_channel();
+        crate::opened::clear(&app_state.peek().config_dir);
         let (cfg_dir, self_info, save_to, pin, tuning) = {
             let st = app_state.peek();
             let tree = st.save_folder.as_ref().and_then(|p| p.tree.clone());

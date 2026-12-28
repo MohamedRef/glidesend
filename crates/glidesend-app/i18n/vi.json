@@ -465,6 +465,7 @@
   "of.most_files": "Nhiều tệp nhất",
   "of.needs_value_value2_free_here": "Cần {value} · Còn trống {value2}",
   "of.take_what_fits": "Chỉ nhận phần vừa đủ chỗ",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend không thể mở tệp này nữa.",
   "open_files.no_file_manager_can_open_the": "Không có trình quản lý tệp nào mở được thư mục này",
   "open_files.open_with": "Mở bằng",
   "open_files.this_file_is_no_longer_on": "Tệp này không còn trên thiết bị này.",

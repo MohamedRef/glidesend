@@ -489,6 +489,7 @@
   "of.most_files": "An méid is mó comhad",
   "of.needs_value_value2_free_here": "Teastaíonn {value} · {value2} saor anseo",
   "of.take_what_fits": "Glac a bhfuil spás dó",
+  "open_files.glidesend_can_no_longer_open_it": "Ní féidir le GlideSend an comhad seo a oscailt a thuilleadh.",
   "open_files.no_file_manager_can_open_the": "Ní féidir le haon bhainisteoir comhad an fillteán a oscailt",
   "open_files.open_with": "Oscail le",
   "open_files.this_file_is_no_longer_on": "Níl an comhad seo ar an ngléas seo a thuilleadh.",

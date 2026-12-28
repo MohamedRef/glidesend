@@ -471,6 +471,7 @@
   "of.most_files": "En çok dosya",
   "of.needs_value_value2_free_here": "{value} gerekiyor · Burada {value2} boş",
   "of.take_what_fits": "Sığanları al",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend bu dosyayı artık açamıyor.",
   "open_files.no_file_manager_can_open_the": "Klasörü açabilecek bir dosya yöneticisi yok",
   "open_files.open_with": "Şununla aç",
   "open_files.this_file_is_no_longer_on": "Bu dosya artık bu cihazda değil.",

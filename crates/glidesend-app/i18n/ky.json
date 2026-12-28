@@ -471,6 +471,7 @@
   "of.most_files": "Эң көп файл",
   "of.needs_value_value2_free_here": "{value} керек · бул жерде {value2} бош",
   "of.take_what_fits": "Батканын алуу",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend бул файлды мындан ары ача албайт.",
   "open_files.no_file_manager_can_open_the": "Папканы ача турган файл менеджери жок",
   "open_files.open_with": "Төмөнкү аркылуу ачуу",
   "open_files.this_file_is_no_longer_on": "Бул файл мындан ары бул түзмөктө жок.",

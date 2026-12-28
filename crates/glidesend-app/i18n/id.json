@@ -465,6 +465,7 @@
   "of.most_files": "File terbanyak",
   "of.needs_value_value2_free_here": "Perlu {value} · sisa {value2} di sini",
   "of.take_what_fits": "Ambil yang muat",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend tidak dapat lagi membuka file ini.",
   "open_files.no_file_manager_can_open_the": "Tidak ada pengelola file yang dapat membuka folder ini",
   "open_files.open_with": "Buka dengan",
   "open_files.this_file_is_no_longer_on": "File ini sudah tidak ada di perangkat ini.",

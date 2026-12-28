@@ -471,6 +471,7 @@
   "of.most_files": "Flest filer",
   "of.needs_value_value2_free_here": "Kræver {value} · {value2} ledig her",
   "of.take_what_fits": "Tag det, der er plads til",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend kan ikke længere åbne denne fil.",
   "open_files.no_file_manager_can_open_the": "Ingen filhåndtering kan åbne mappen",
   "open_files.open_with": "Åbn med",
   "open_files.this_file_is_no_longer_on": "Filen er ikke længere på denne enhed.",

@@ -1650,11 +1650,70 @@ pub(super) fn open_files(mut app_state: Signal<AppState>, paths: &[PathBuf], lan
     }
     let gone = tr(lang, "open_files.this_file_is_no_longer_on");
     let no_manager = tr(lang, "open_files.no_file_manager_can_open_the");
-    match crate::platform::open_saved_file(only, tr(lang, "open_files.open_with"), gone, no_manager) {
+    let name = only.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    match crate::platform::open_saved_file(only, &name, tr(lang, "open_files.open_with"), gone, no_manager) {
         Ok(true) => {}
         Ok(false) => app_state.write().status_banner = Some(gone.to_string()),
         Err(_) => show_folder(app_state, paths, lang),
     }
+}
+
+/// Whether a tap on this file of a chat opens it: one that arrived or went out whole, or one
+/// still under way that was picked on this device.
+pub(super) fn opens_on_tap(f: &TransferFile) -> bool {
+    f.text.is_none() && (f.finished || f.saved_path.is_some() || f.origin.is_some())
+}
+
+/// Opens one file of a chat, received or sent. A received one opens where it was saved, a sent
+/// one where it was picked. One shared in by another app has no such place: it is open to
+/// GlideSend only while the app runs, so a copy of it opens (see opened.rs).
+pub(super) fn open_file(mut app_state: Signal<AppState>, f: &TransferFile, lang: UiLang) {
+    let cannot = tr(lang, "open_files.glidesend_can_no_longer_open_it");
+    let (source, config_dir) = match f.place() {
+        Some(place) if place.starts_with(crate::actions::KEPT_SCHEME) => {
+            let gone = tr(lang, "open_files.this_file_is_no_longer_on");
+            let open_with = tr(lang, "open_files.open_with");
+            let opened =
+                crate::platform::open_saved_file(Path::new(&place), &f.name, open_with, gone, cannot);
+            if !matches!(opened, Ok(true)) {
+                app_state.write().status_banner = Some(gone.to_string());
+            }
+            return;
+        }
+        Some(place) if !crate::opened::needs_copy(Path::new(&place)) => {
+            return open_files(app_state, &[PathBuf::from(place)], lang);
+        }
+        Some(place) => {
+            let source = FileSource::Path {
+                path: place.into(),
+                display_name: f.name.clone(),
+                size: f.size,
+                mime_type: String::new(),
+            };
+            (Some(source), app_state.peek().config_dir.clone())
+        }
+        None => {
+            let st = app_state.peek();
+            (st.held_source(&f.id), st.config_dir.clone())
+        }
+    };
+    let Some(source) = source else {
+        app_state.write().status_banner = Some(cannot.to_string());
+        return;
+    };
+    let name = f.name.clone();
+    crate::actions::spawn_detached(async move {
+        let copied =
+            tokio::task::spawn_blocking(move || crate::opened::copy(&config_dir, &name, &source)).await;
+        match copied {
+            Ok(Ok(path)) => open_files(app_state, &[path], lang),
+            Ok(Err(e)) => {
+                tracing::warn!("a sent file could not be copied to open it: {e}");
+                app_state.write().status_banner = Some(cannot.to_string());
+            }
+            Err(e) => tracing::warn!("a sent file could not be opened: {e}"),
+        }
+    });
 }
 
 /// Shows received files in the file manager.

@@ -471,6 +471,7 @@
   "of.most_files": "Хамгийн олон файл",
   "of.needs_value_value2_free_here": "{value} хэрэгтэй · энд {value2} сул",
   "of.take_what_fits": "Багтахыг авах",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend энэ файлыг цаашид нээх боломжгүй.",
   "open_files.no_file_manager_can_open_the": "Хавтсыг нээх файлын менежер алга",
   "open_files.open_with": "Өөр аппаар нээх",
   "open_files.this_file_is_no_longer_on": "Энэ файл энэ төхөөрөмж дээр байхгүй болсон.",

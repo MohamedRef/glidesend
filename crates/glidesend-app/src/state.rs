@@ -235,6 +235,12 @@ impl TransferFile {
             origin: None,
         }
     }
+
+    /// Where it is on this device: where it was saved (received) or picked (sent), a path or an
+    /// Android item kept open to the app. `None` for one that another app shared in.
+    pub fn place(&self) -> Option<String> {
+        self.saved_path.as_ref().map(|p| p.to_string_lossy().into_owned()).or_else(|| self.origin.clone())
+    }
 }
 
 /// The most results a search shows ([`AppState::search`]).
@@ -2208,6 +2214,11 @@ impl AppState {
                 t.sources.clear();
             }
         }
+    }
+
+    /// What the sent file `id` is read from, while the app still holds it ([`Self::hold_sent`]).
+    pub fn held_source(&self, id: &str) -> Option<glidesend_core::model::FileSource> {
+        self.transfers.iter().rev().flat_map(|t| &t.sources).find(|q| q.id == id).map(|q| q.source.clone())
     }
 
     /// This device's own copies of files it received: where the newest one of each name (its last

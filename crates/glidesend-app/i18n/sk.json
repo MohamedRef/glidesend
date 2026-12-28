@@ -483,6 +483,7 @@
   "of.most_files": "Čo najviac súborov",
   "of.needs_value_value2_free_here": "Treba {value} · voľné miesto tu {value2}",
   "of.take_what_fits": "Prijať, čo sa zmestí",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend už tento súbor nemôže otvoriť.",
   "open_files.no_file_manager_can_open_the": "Priečinok sa nedá otvoriť v žiadnom správcovi súborov",
   "open_files.open_with": "Otvoriť v aplikácii",
   "open_files.this_file_is_no_longer_on": "Tento súbor už v zariadení nie je.",

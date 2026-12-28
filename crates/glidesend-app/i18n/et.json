@@ -471,6 +471,7 @@
   "of.most_files": "Võimalikult palju faile",
   "of.needs_value_value2_free_here": "Vaja {value} · siin vaba {value2}",
   "of.take_what_fits": "Võta, mis mahub",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend ei saa seda faili enam avada.",
   "open_files.no_file_manager_can_open_the": "Ükski failihaldur ei saa kausta avada",
   "open_files.open_with": "Ava rakendusega",
   "open_files.this_file_is_no_longer_on": "Seda faili pole enam selles seadmes.",

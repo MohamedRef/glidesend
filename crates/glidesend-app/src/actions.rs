@@ -336,7 +336,7 @@ pub fn still_here(
 }
 
 /// How an Android item kept open to the app begins, unlike a file's path.
-const KEPT_SCHEME: &str = "content://";
+pub const KEPT_SCHEME: &str = "content://";
 
 /// A sent file opened again where it was picked (`origin`, see [`TransferFile::origin`]), to
 /// go once more as `name`: an Android item kept open to the app, or a path, maybe in a folder

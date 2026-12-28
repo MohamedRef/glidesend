@@ -529,6 +529,7 @@
   "of.most_files": "أكتر عدد ملفات",
   "of.needs_value_value2_free_here": "محتاج {value} · الفاضي هنا {value2}",
   "of.take_what_fits": "خد اللي يكفي",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend مبقاش يقدر يفتح الملف ده.",
   "open_files.no_file_manager_can_open_the": "مفيش تطبيق ملفات يقدر يفتح المجلد",
   "open_files.open_with": "افتح بـ",
   "open_files.this_file_is_no_longer_on": "الملف ده مبقاش على الجهاز ده.",

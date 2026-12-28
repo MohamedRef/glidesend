@@ -118,7 +118,12 @@ pub(super) fn tree_rows(node: &TreeNode, depth: usize, files: &[TransferFile], r
         let saved = under.iter().find_map(|f| {
             let below =
                 f.name.strip_prefix(folder.path.as_str())?.split('/').filter(|p| !p.is_empty()).count();
-            f.saved_path.as_ref()?.ancestors().nth(below).map(Path::to_path_buf)
+            if let Some(path) = &f.saved_path {
+                return path.ancestors().nth(below).map(Path::to_path_buf);
+            }
+            // A sent file: the folder it was picked in, unless it goes on from a copy elsewhere.
+            let picked = Path::new(f.origin.as_deref()?).ancestors().nth(below)?;
+            picked.ends_with(&folder.path).then(|| picked.to_path_buf())
         });
         rows.push(TreeRow::Folder {
             path: folder.path.clone(),
@@ -501,8 +506,8 @@ pub(super) fn FileLine(
 ) -> Element {
     let pct = if f.size > 0 { (f.transferred as f64 * 100.0 / f.size as f64).clamp(0.0, 100.0) } else { 0.0 };
     let icon = icon_for_name(&f.name);
-    let saved: Vec<PathBuf> = f.saved_path.iter().cloned().collect();
-    let openable = !saved.is_empty();
+    let openable = opens_on_tap(&f);
+    let tapped = f.clone();
     let out = left_out.is_some_and(|s| s.read().contains(&f.id));
     let file_id = f.id.clone();
     let class = match (left_out.is_some(), out, openable) {
@@ -518,9 +523,7 @@ pub(super) fn FileLine(
     let voice_place = crate::voice::playable(&f.name)
         .then(|| f.finished && f.text.is_none() && f.size <= crate::voice::MOST_PLAYED)
         .filter(|ok| *ok)
-        .and_then(|_| {
-            f.saved_path.as_ref().map(|p| p.to_string_lossy().into_owned()).or_else(|| f.origin.clone())
-        });
+        .and_then(|_| f.place());
     let is_voice = voice_place.is_some();
     let sound = use_sound(app_state, voice_place, f.name.clone(), f.size);
     rsx! {
@@ -538,7 +541,7 @@ pub(super) fn FileLine(
                         set.insert(file_id.clone());
                     }
                 } else if openable {
-                    open_files(app_state, &saved, lang);
+                    open_file(app_state, &tapped, lang);
                 }
             },
             if is_voice {

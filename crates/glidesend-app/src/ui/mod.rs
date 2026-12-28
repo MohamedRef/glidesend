@@ -1178,6 +1178,42 @@ mod tests {
 
     /// Received files say where they went, the short way.
     #[test]
+    fn a_sent_folder_opens_where_it_was_picked() {
+        let sent = |name: &str, origin: &str| TransferFile {
+            origin: Some(origin.into()),
+            ..tree_file("1", name, 1, None)
+        };
+        let folders = |file: TransferFile| -> Vec<Option<PathBuf>> {
+            file_tree(&[file])
+                .unwrap()
+                .into_iter()
+                .filter_map(|row| match row {
+                    TreeRow::Folder { saved, .. } => Some(saved),
+                    TreeRow::File { .. } => None,
+                })
+                .collect()
+        };
+        assert_eq!(
+            folders(sent("Trip/day 1/a.jpg", "/home/me/Trip/day 1/a.jpg")),
+            [Some("/home/me/Trip".into()), Some("/home/me/Trip/day 1".into())]
+        );
+        // It goes on from a copy received earlier, in a folder of another name.
+        assert_eq!(folders(sent("Trip/a.jpg", "/home/me/Downloads/a.jpg")), [None]);
+        assert_eq!(folders(sent("Trip/a.jpg", "content://docs/tree/1/document/2")), [None]);
+    }
+
+    #[test]
+    fn a_tap_opens_sent_files_too() {
+        let file = tree_file("1", "a.md", 1, None);
+        assert!(opens_on_tap(&TransferFile { finished: true, ..file.clone() }), "sent, or shared in");
+        assert!(!opens_on_tap(&TransferFile { finished: false, ..file.clone() }), "still arriving");
+        let picked = TransferFile { finished: false, origin: Some("/d/a.md".into()), ..file.clone() };
+        assert!(opens_on_tap(&picked), "picked here, still going out");
+        assert_eq!(picked.place().as_deref(), Some("/d/a.md"));
+        assert!(!opens_on_tap(&TransferFile { finished: true, text: Some("hi".into()), ..file }));
+    }
+
+    #[test]
     fn a_received_file_says_where_it_was_saved() {
         let home = Path::new("/Users/me");
         let file = |name: &str, saved: Option<&str>| TransferFile {

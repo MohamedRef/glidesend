@@ -465,6 +465,7 @@
   "of.most_files": "ファイル数を優先",
   "of.needs_value_value2_free_here": "必要 {value} · 空き {value2}",
   "of.take_what_fits": "収まる分だけ受け取る",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend ではこのファイルを開けなくなりました。",
   "open_files.no_file_manager_can_open_the": "フォルダを開けるファイルマネージャがありません",
   "open_files.open_with": "アプリで開く",
   "open_files.this_file_is_no_longer_on": "このファイルはもうこのデバイスにありません。",

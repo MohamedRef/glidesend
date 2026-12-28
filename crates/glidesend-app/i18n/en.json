@@ -477,6 +477,7 @@
   "of.most_files": "Most files",
   "of.needs_value_value2_free_here": "Needs {value} · {value2} free here",
   "of.take_what_fits": "Take what fits",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend can no longer open this file.",
   "open_files.no_file_manager_can_open_the": "No file manager can open the folder",
   "open_files.open_with": "Open with",
   "open_files.this_file_is_no_longer_on": "This file is no longer on this device.",

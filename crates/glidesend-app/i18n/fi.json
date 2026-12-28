@@ -471,6 +471,7 @@
   "of.most_files": "Eniten tiedostoja",
   "of.needs_value_value2_free_here": "Tarvitaan {value} · täällä vapaana {value2}",
   "of.take_what_fits": "Ota, mitä mahtuu",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend ei voi enää avata tätä tiedostoa.",
   "open_files.no_file_manager_can_open_the": "Mikään tiedostonhallinta ei voi avata kansiota",
   "open_files.open_with": "Avaa sovelluksella",
   "open_files.this_file_is_no_longer_on": "Tämä tiedosto ei ole enää tässä laitteessa.",

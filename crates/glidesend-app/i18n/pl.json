@@ -483,6 +483,7 @@
   "of.most_files": "Najwięcej plików",
   "of.needs_value_value2_free_here": "Potrzeba {value} · wolne tutaj: {value2}",
   "of.take_what_fits": "Przyjmij to, co się mieści",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend nie może już otworzyć tego pliku.",
   "open_files.no_file_manager_can_open_the": "Żaden menedżer plików nie może otworzyć tego folderu",
   "open_files.open_with": "Otwórz za pomocą",
   "open_files.this_file_is_no_longer_on": "Tego pliku nie ma już na tym urządzeniu.",

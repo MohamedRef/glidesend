@@ -477,6 +477,7 @@
   "of.most_files": "Le plus de fichiers",
   "of.needs_value_value2_free_here": "Nécessite {value} · {value2} libres ici",
   "of.take_what_fits": "Prendre ce qui tient",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend ne peut plus ouvrir ce fichier.",
   "open_files.no_file_manager_can_open_the": "Aucun gestionnaire de fichiers ne peut ouvrir le dossier",
   "open_files.open_with": "Ouvrir avec",
   "open_files.this_file_is_no_longer_on": "Ce fichier n’est plus sur cet appareil.",

@@ -471,6 +471,7 @@
   "of.most_files": "Máximo de ficheiros",
   "of.needs_value_value2_free_here": "Necesita {value} · {value2} libres aquí",
   "of.take_what_fits": "Aceptar o que cabe",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend xa non pode abrir este ficheiro.",
   "open_files.no_file_manager_can_open_the": "Ningún xestor de ficheiros pode abrir o cartafol",
   "open_files.open_with": "Abrir con",
   "open_files.this_file_is_no_longer_on": "Este ficheiro xa non está neste dispositivo.",
