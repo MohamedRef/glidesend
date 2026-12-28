@@ -465,6 +465,7 @@
   "of.most_files": "Fail terbanyak",
   "of.needs_value_value2_free_here": "Perlu {value} · {value2} kosong di sini",
   "of.take_what_fits": "Ambil yang muat",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend tidak lagi dapat membuka fail ini.",
   "open_files.no_file_manager_can_open_the": "Tiada pengurus fail yang dapat membuka folder ini",
   "open_files.open_with": "Buka dengan",
   "open_files.this_file_is_no_longer_on": "Fail ini tiada lagi pada peranti ini.",

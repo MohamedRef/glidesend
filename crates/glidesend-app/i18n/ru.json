@@ -483,6 +483,7 @@
   "of.most_files": "Максимум файлов",
   "of.needs_value_value2_free_here": "Нужно {value} · здесь свободно {value2}",
   "of.take_what_fits": "Взять то, что поместится",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend больше не может открыть этот файл.",
   "open_files.no_file_manager_can_open_the": "Нет файлового менеджера, который может открыть эту папку",
   "open_files.open_with": "Открыть с помощью",
   "open_files.this_file_is_no_longer_on": "Этого файла больше нет на этом устройстве.",

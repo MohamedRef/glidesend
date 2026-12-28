@@ -465,6 +465,7 @@
   "of.most_files": "檔案數優先",
   "of.needs_value_value2_free_here": "需要 {value} · 這台裝置可用 {value2}",
   "of.take_what_fits": "只接收放得下的檔案",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend 無法再開啟此檔案。",
   "open_files.no_file_manager_can_open_the": "沒有可開啟這個資料夾的檔案管理工具",
   "open_files.open_with": "開啟方式",
   "open_files.this_file_is_no_longer_on": "此檔案已不在此裝置上。",

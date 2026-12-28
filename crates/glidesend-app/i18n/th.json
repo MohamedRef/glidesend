@@ -465,6 +465,7 @@
   "of.most_files": "ไฟล์มากที่สุด",
   "of.needs_value_value2_free_here": "ต้องใช้ {value} · เครื่องนี้ว่าง {value2}",
   "of.take_what_fits": "รับเท่าที่พอดี",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend เปิดไฟล์นี้ไม่ได้อีกแล้ว",
   "open_files.no_file_manager_can_open_the": "ไม่มีตัวจัดการไฟล์ที่เปิดโฟลเดอร์นี้ได้",
   "open_files.open_with": "เปิดด้วย",
   "open_files.this_file_is_no_longer_on": "ไฟล์นี้ไม่อยู่ในอุปกรณ์นี้แล้ว",

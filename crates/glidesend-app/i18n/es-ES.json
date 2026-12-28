@@ -477,6 +477,7 @@
   "of.most_files": "Máximo de archivos",
   "of.needs_value_value2_free_here": "Necesita {value} · {value2} libres aquí",
   "of.take_what_fits": "Aceptar lo que cabe",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend ya no puede abrir este archivo.",
   "open_files.no_file_manager_can_open_the": "Ningún gestor de archivos puede abrir la carpeta",
   "open_files.open_with": "Abrir con",
   "open_files.this_file_is_no_longer_on": "Este archivo ya no está en este dispositivo.",

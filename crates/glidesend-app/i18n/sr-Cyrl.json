@@ -477,6 +477,7 @@
   "of.most_files": "Највише фајлова",
   "of.needs_value_value2_free_here": "Потребно је {value} · овде је слободно {value2}",
   "of.take_what_fits": "Узми оно што стаје",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend више не може да отвори ову датотеку.",
   "open_files.no_file_manager_can_open_the": "Ниједан менаџер фајлова не може да отвори фолдер",
   "open_files.open_with": "Отвори помоћу",
   "open_files.this_file_is_no_longer_on": "Ове датотеке више нема на овом уређају.",

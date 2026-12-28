@@ -477,6 +477,7 @@
   "of.most_files": "Cât mai multe fișiere",
   "of.needs_value_value2_free_here": "Necesită {value} · liber aici: {value2}",
   "of.take_what_fits": "Primiți ce încape",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend nu mai poate deschide acest fișier.",
   "open_files.no_file_manager_can_open_the": "Niciun manager de fișiere nu poate deschide dosarul",
   "open_files.open_with": "Deschideți cu",
   "open_files.this_file_is_no_longer_on": "Acest fișier nu mai este pe acest dispozitiv.",

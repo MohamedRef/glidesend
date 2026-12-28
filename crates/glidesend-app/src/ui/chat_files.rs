@@ -287,17 +287,18 @@ fn MediaTile(
 ) -> Element {
     let thumb = use_thumbnail(app_state, &f);
     let video = visual(&f.name) == Some(Visual::Video);
-    let saved: Vec<PathBuf> = f.saved_path.iter().cloned().collect();
+    let tapped = f.clone();
     rsx! {
         button {
             class: "media-open",
             title: "{f.name}",
             "aria-label": "{f.name}",
             onclick: move |_| {
-                if saved.is_empty() {
-                    show_in_chat(app_state, open, id);
+                let held = tapped.place().is_some() || app_state.peek().held_source(&tapped.id).is_some();
+                if held {
+                    open_file(app_state, &tapped, lang);
                 } else {
-                    open_files(app_state, &saved, lang);
+                    show_in_chat(app_state, open, id);
                 }
             },
             if let Some(src) = thumb {

@@ -58,7 +58,7 @@ pub fn place(f: &TransferFile) -> Option<String> {
         return None;
     }
     visual(&f.name)?;
-    f.saved_path.as_ref().map(|p| p.to_string_lossy().into_owned()).or_else(|| f.origin.clone())
+    f.place()
 }
 
 /// The same versioned path identifies a thumbnail in memory and on disk.

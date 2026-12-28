@@ -471,6 +471,7 @@
   "of.most_files": "Най-много файлове",
   "of.needs_value_value2_free_here": "Нужни са {value} · тук има {value2} свободни",
   "of.take_what_fits": "Само каквото се побира",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend вече не може да отвори този файл.",
   "open_files.no_file_manager_can_open_the": "Няма файлов мениджър, който да отвори папката",
   "open_files.open_with": "Отваряне с",
   "open_files.this_file_is_no_longer_on": "Този файл вече не е на това устройство.",

@@ -471,6 +471,7 @@
   "of.most_files": "Pinakamaraming file",
   "of.needs_value_value2_free_here": "Kailangan ng {value} · {value2} ang libre rito",
   "of.take_what_fits": "Kunin ang kasya",
+  "open_files.glidesend_can_no_longer_open_it": "Hindi na mabuksan ng GlideSend ang file na ito.",
   "open_files.no_file_manager_can_open_the": "Walang file manager na makakapagbukas ng folder",
   "open_files.open_with": "Buksan gamit ang",
   "open_files.this_file_is_no_longer_on": "Wala na ang file na ito sa device na ito.",

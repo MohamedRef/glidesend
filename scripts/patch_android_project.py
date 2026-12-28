@@ -65,7 +65,7 @@ PROGUARD_RULES = """
     public void launchGlideSendFolderPicker();
     public java.lang.String listGlideSendApps();
     public void openGlideSendFolder(java.lang.String, java.lang.String, java.lang.String);
-    public void openGlideSendFile(java.lang.String, java.lang.String, java.lang.String, java.lang.String);
+    public void openGlideSendFile(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
     public void startGlideSendTransferService();
     public void stopGlideSendTransferService();
     public java.lang.String glideSendTransferServiceRunning();
@@ -781,8 +781,8 @@ def patch_main_activity(main_kt_path: Path) -> None:
         runOnUiThread { FolderOpener.open(this, path, chooserTitle, failureMessage) }
     }
 
-    fun openGlideSendFile(path: String, chooserTitle: String, goneMessage: String, failureMessage: String) {
-        FileOpener.open(this, path, chooserTitle, goneMessage, failureMessage)
+    fun openGlideSendFile(path: String, name: String, chooserTitle: String, goneMessage: String, failureMessage: String) {
+        FileOpener.open(this, path, name, chooserTitle, goneMessage, failureMessage)
     }
 
     fun startGlideSendTransferService() {

@@ -465,6 +465,7 @@
   "of.most_files": "파일 수 우선",
   "of.needs_value_value2_free_here": "필요 {value} · 여유 {value2}",
   "of.take_what_fits": "들어가는 만큼 받기",
+  "open_files.glidesend_can_no_longer_open_it": "GlideSend에서 이 파일을 더 이상 열 수 없습니다.",
   "open_files.no_file_manager_can_open_the": "폴더를 열 수 있는 파일 관리자가 없습니다",
   "open_files.open_with": "다른 앱으로 열기",
   "open_files.this_file_is_no_longer_on": "이 파일은 더 이상 이 기기에 없습니다.",

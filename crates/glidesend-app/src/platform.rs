@@ -1396,17 +1396,25 @@ fn explorer_args(c: &mut std::process::Command, target: &Path, select: bool) {
     let _ = (c, target, select);
 }
 
-/// Whether a received file opens in its own app: photos, videos, music and documents. Programs,
-/// installers, archives and unknown types never do; they are shown in their folder.
+/// Whether a file of a chat opens in its own app. On Android every file does: opening one there
+/// runs nothing by itself (the system asks before it installs an APK). On a computer only photos,
+/// videos, music and documents do; programs, installers, archives and unknown types are shown in
+/// their folder.
 pub fn opens_itself(path: &Path) -> bool {
+    cfg!(target_os = "android") || is_media_or_document(path)
+}
+
+fn is_media_or_document(path: &Path) -> bool {
     path.file_name().and_then(|n| n.to_str()).is_some_and(|name| type_folder(name).is_some())
 }
 
-/// Opens one received file in the app the system has for it. `Ok(false)`: the file is gone.
-/// On Android the answer comes later, there: `gone_message` is shown when the file is gone, and
+/// Opens one file of a chat in the app the system has for it. `Ok(false)`: the file is gone.
+/// On Android `path` may also be an item kept open to the app (`content://…`), `name` tells its
+/// type, and the answer comes later, there: `gone_message` is shown when the file is gone, and
 /// its folder when no app opens it (`failure_message` when nothing opens that either).
 pub fn open_saved_file(
     path: &Path,
+    name: &str,
     chooser_title: &str,
     gone_message: &str,
     failure_message: &str,
@@ -1415,13 +1423,13 @@ pub fn open_saved_file(
     {
         call_activity_string_method(
             "openGlideSendFile",
-            &[&path.to_string_lossy(), chooser_title, gone_message, failure_message],
+            &[&path.to_string_lossy(), name, chooser_title, gone_message, failure_message],
         );
         Ok(true)
     }
     #[cfg(not(target_os = "android"))]
     {
-        let _ = (chooser_title, gone_message, failure_message);
+        let _ = (name, chooser_title, gone_message, failure_message);
         if !path.is_file() {
             return Ok(false);
         }
@@ -3208,8 +3216,9 @@ mod tests {
 
     #[test]
     fn only_media_and_documents_open_by_themselves() {
-        let opens =
-            |name: &str| super::opens_itself(std::path::Path::new("/d/GlideSend").join(name).as_path());
+        let opens = |name: &str| {
+            super::is_media_or_document(std::path::Path::new("/d/GlideSend").join(name).as_path())
+        };
         for name in ["IMG_1.JPG", "clip.mp4", "song.mp3", "report.pdf", "notes.txt"] {
             assert!(opens(name), "{name}");
         }

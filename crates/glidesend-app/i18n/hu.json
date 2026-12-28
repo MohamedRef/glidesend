@@ -471,6 +471,7 @@
   "of.most_files": "A legtöbb fájl",
   "of.needs_value_value2_free_here": "Szükséges: {value} · itt szabad: {value2}",
   "of.take_what_fits": "Az elférő fájlok fogadása",
+  "open_files.glidesend_can_no_longer_open_it": "A GlideSend már nem tudja megnyitni ezt a fájlt.",
   "open_files.no_file_manager_can_open_the": "Egyik fájlkezelő sem tudja megnyitni a mappát",
   "open_files.open_with": "Megnyitás ezzel",
   "open_files.this_file_is_no_longer_on": "Ez a fájl már nincs ezen az eszközön.",
