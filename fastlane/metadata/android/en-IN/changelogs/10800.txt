@@ -1,0 +1,2 @@
+• Tap any file in a chat to open it, whether you sent it or received it.
+• Every type of file opens, including APKs and files of an unknown type. Android still asks before it installs an APK.
