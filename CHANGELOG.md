@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.8.0 (2026-12-29)
+
+### Added
+
+- **Open any file in a chat with a tap,** sent or received. Files you sent open from where you
+  picked them, also in Media and files. On computers, folders you sent open too.
+- **On Android, every type of file opens,** including APKs and files of an unknown type. Text files
+  such as `.md` are offered to text apps. Android still asks before it installs an APK.
+
+### Known limits
+
+- A file shared into GlideSend from another app opens only until GlideSend restarts. After
+  that, a line says it can no longer be opened.
+- On computers, programs, installers and archives open their folder, never themselves.
+- Tested with automated tests on computers. Opening files has not been tried on a phone.
+
 ## 1.7.0 (2026-12-27)
 
 ### Added
