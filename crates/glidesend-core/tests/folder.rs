@@ -29,13 +29,21 @@ struct Provider {
     calls: Mutex<Vec<String>>,
     /// Refuses to name files, as a provider may (a name the drive cannot hold, say).
     refuse_rename: AtomicBool,
+    /// Takes two seconds to make a file, as a drive that wakes up may.
+    slow_create: AtomicBool,
 }
 
 impl Provider {
     fn new(label: &str, free: Option<u64>) -> Arc<Self> {
         let store = std::env::temp_dir().join(format!("ss_docs_{label}_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&store).unwrap();
-        Arc::new(Self { store, free, calls: Mutex::new(Vec::new()), refuse_rename: AtomicBool::new(false) })
+        Arc::new(Self {
+            store,
+            free,
+            calls: Mutex::new(Vec::new()),
+            refuse_rename: AtomicBool::new(false),
+            slow_create: AtomicBool::new(false),
+        })
     }
 
     /// The document behind `path`, which must lie inside the tree.
@@ -67,6 +75,9 @@ impl Provider {
 impl DocumentFolder for Provider {
     fn create(&self, path: &Path) -> std::io::Result<std::fs::File> {
         self.note("create", path);
+        if self.slow_create.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_secs(2));
+        }
         let real = self.backing(path)?;
         std::fs::create_dir_all(real.parent().unwrap())?;
         std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(real)
@@ -347,6 +358,31 @@ async fn a_file_that_cannot_be_named_fails_the_send() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     let left: Vec<_> = std::fs::read_dir(&provider.store).unwrap().flatten().map(|e| e.file_name()).collect();
     assert!(left.is_empty(), "left behind: {left:?}");
+}
+
+/// While a slow drive makes the file of one transfer, the other transfers go on, and the parts
+/// that wait for it share the one file.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_slow_drive_holds_up_only_its_own_transfer() {
+    let provider = Provider::new("slow", Some(1 << 40));
+    provider.slow_create.store(true, Ordering::Relaxed);
+    let folder = Folder { dir: TREE.into(), documents: Some(provider.clone()) };
+    let (server, port) = receive_into(folder).await;
+
+    let film = [("film.mp4", bytes(40 * MIB + 5, 6))];
+    let meanwhile = async {
+        while provider.calls("create").is_empty() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        // Needs the sessions, as every upload of another transfer does.
+        let asked = std::time::Instant::now();
+        server.cancel_session("another").await;
+        assert!(asked.elapsed() < Duration::from_secs(1), "waited {:?} for the drive", asked.elapsed());
+    };
+    let (sent, ()) = tokio::join!(send(port, &film), meanwhile);
+    sent.expect("the transfer on the slow drive");
+    assert_eq!(provider.calls("create").len(), 1);
+    assert!(std::fs::read(provider.store.join("film.mp4")).unwrap() == film[0].1, "film differs");
 }
 
 /// A received file is dated like the sender's, whole or in parts, on disk or through a document

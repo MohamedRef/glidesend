@@ -33,7 +33,7 @@ use crate::crypto::{
     constant_time_hex_eq, constant_time_str_eq, TlsIdentity,
 };
 use crate::error::GlideSendError;
-use crate::io::{flush_many, flush_to_drive, FileWriter};
+use crate::io::{check_size_limit, flush_many, flush_to_drive, FileWriter};
 use crate::model::{
     DeviceType, FileDto, InfoResponseDto, PeerDevice, PrepareDownloadResponseDto, PrepareUploadRequestDto,
     PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
@@ -231,6 +231,8 @@ struct ActiveUploadSession {
     /// session waits for `flushes` (see [`finalize_received_file`]).
     named: usize,
     flushes: Arc<Flushes>,
+    /// Held while the file for the parts of one is made (see [`make_parted_file`]).
+    making: Arc<tokio::sync::Mutex<()>>,
     last_activity: Instant,
     cancelled: Arc<AtomicBool>,
     cancel_notify: Arc<Notify>,
@@ -618,7 +620,8 @@ struct SharedServerState {
     sessions: RwLock<HashMap<String, ActiveUploadSession>>,
     web_share_files: RwLock<Vec<QueuedFile>>,
     web_share_sessions: RwLock<HashMap<String, Instant>>,
-    rename_lock: std::sync::Mutex<()>,
+    /// One lock for each folder: a slow drive holds up only what goes to it.
+    rename_locks: std::sync::Mutex<HashMap<PathBuf, Arc<std::sync::Mutex<()>>>>,
     event_tx: mpsc::UnboundedSender<ServerEvent>,
     pin_failures: std::sync::Mutex<HashMap<IpAddr, (u32, Instant)>>,
     /// Wrong PINs from every address together, and when the count started.
@@ -1037,7 +1040,7 @@ impl GlideSendServer {
                 sessions: RwLock::new(HashMap::new()),
                 web_share_files: RwLock::new(Vec::new()),
                 web_share_sessions: RwLock::new(HashMap::new()),
-                rename_lock: std::sync::Mutex::new(()),
+                rename_locks: std::sync::Mutex::default(),
                 event_tx,
                 pin_failures: std::sync::Mutex::new(HashMap::new()),
                 pin_failures_all: std::sync::Mutex::new((0, Instant::now())),
@@ -1241,7 +1244,9 @@ impl GlideSendServer {
                 .await;
                 if now >= next_sweep {
                     next_sweep = now + SWEEP_EVERY;
-                    sweep_leftover_parts(&shared).await;
+                    // Beside this loop: a slow drive must not keep dead transfers open.
+                    let shared = shared.clone();
+                    tokio::spawn(async move { sweep_leftover_parts(&shared).await });
                 }
 
                 shared.web_share_sessions.write().await.retain(|_, exp| *exp > now);
@@ -1667,7 +1672,7 @@ async fn take_unfinished(
     // Still there, in the folder files go to now, with something on it and something missing.
     let usable = file.folder.same_as(folder)
         && file.temp_path.parent() == Some(folder.dir.as_path())
-        && file.file.metadata().is_ok_and(|m| m.len() == dto.size)
+        && file.file.metadata().is_ok_and(|m| have.last().is_some_and(|&(_, end)| m.len() >= end))
         && have_bytes > 0
         && have_bytes < dto.size;
     if !usable {
@@ -2110,6 +2115,7 @@ async fn handle_prepare_upload(
             failed: HashSet::new(),
             named: 0,
             flushes: Flushes::new(),
+            making: Arc::default(),
             last_activity: Instant::now(),
             cancelled: Arc::new(AtomicBool::new(false)),
             cancel_notify: Arc::new(Notify::new()),
@@ -2534,11 +2540,14 @@ async fn finalize_received_file(
 ) -> Response {
     // Pick the final name and rename in one blocking step. The lock keeps two uploads from
     // choosing the same "name (1).ext".
-    let rename_shared = shared.clone();
+    let rename_lock = {
+        let mut locks = shared.rename_locks.lock().unwrap_or_else(|p| p.into_inner());
+        locks.entry(folder.dir.clone()).or_default().clone()
+    };
     let (rename_folder, rename_temp, rename_name, changed) =
         (folder.clone(), temp_path.to_path_buf(), file.file_name.clone(), file.last_changed());
     let renamed = tokio::task::spawn_blocking(move || -> std::io::Result<PathBuf> {
-        let _guard = rename_shared.rename_lock.lock().unwrap_or_else(|p| p.into_inner());
+        let _guard = rename_lock.lock().unwrap_or_else(|p| p.into_inner());
         rename_folder.finish(&rename_temp, &rename_name, changed)
     })
     .await;
@@ -2613,8 +2622,95 @@ struct PartRequest {
     cancel_notify: Arc<Notify>,
 }
 
+/// Makes the temp file the parts of a file are written to, unless an earlier part has. A slow
+/// drive or document provider can take long over it, so the sessions are not locked meanwhile:
+/// only the other parts that need the file wait.
+#[cfg(any(unix, windows))]
+async fn make_parted_file(
+    shared: &Arc<SharedServerState>,
+    session_id: &str,
+    file_id: &str,
+    file: &FileDto,
+) -> Result<(), Response> {
+    let making = match shared.sessions.read().await.get(session_id) {
+        None => return Err(session_over(shared, session_id)),
+        Some(session) if session.parted.contains_key(file_id) => return Ok(()),
+        Some(session) => session.making.clone(),
+    };
+    let making = making.lock_owned().await;
+    let (folder, temp_path) = {
+        let mut guard = shared.sessions.write().await;
+        let Some(session) = guard.get_mut(session_id) else {
+            return Err(session_over(shared, session_id));
+        };
+        if session.parted.contains_key(file_id) {
+            return Ok(());
+        }
+        if session.failed.contains(file_id) {
+            return Err(StatusCode::GONE.into_response());
+        }
+        if session.in_flight_temp_paths.contains_key(file_id) || !session.tokens.contains_key(file_id) {
+            return Err(StatusCode::CONFLICT.into_response()); // arriving as one request, or come
+        }
+        let temp_path = session.folder.dir.join(temp_part_name(&file.file_name));
+        session.in_flight_temp_paths.insert(file_id.to_string(), temp_path.clone());
+        (session.folder.clone(), temp_path)
+    };
+    // A task of its own: this part's connection may break before the file is there, and then
+    // nobody would know of it.
+    let (shared, session_id, file_id, size) =
+        (shared.clone(), session_id.to_string(), file_id.to_string(), file.size);
+    let made = tokio::spawn(async move {
+        let _making = making;
+        let (create_folder, create_path) = (folder.clone(), temp_path.clone());
+        let created = tokio::task::spawn_blocking(move || -> std::io::Result<std::fs::File> {
+            let file = create_folder.create(&create_path)?;
+            if let Err(err) = check_size_limit(&file, size) {
+                create_folder.remove(&create_path);
+                return Err(err);
+            }
+            Ok(file)
+        })
+        .await
+        .unwrap_or_else(|e| Err(std::io::Error::other(e.to_string())));
+        let mut guard = shared.sessions.write().await;
+        let session = guard.get_mut(&session_id);
+        match (created, session) {
+            (Ok(file), Some(session)) => {
+                session.parted.insert(
+                    file_id,
+                    PartedFile {
+                        temp_path,
+                        file: Arc::new(file),
+                        done: Vec::new(),
+                        in_flight: Vec::new(),
+                        cut: Vec::new(),
+                        done_bytes: 0,
+                        progress: Arc::new(AtomicU64::new(0)),
+                    },
+                );
+                Ok(())
+            }
+            // The transfer ended meanwhile.
+            (Ok(_), None) => {
+                drop(guard);
+                remove_in(&folder, temp_path).await;
+                Err(session_over(&shared, &session_id))
+            }
+            (Err(err), session) => {
+                if let Some(session) = session {
+                    session.in_flight_temp_paths.remove(&file_id);
+                }
+                drop(guard);
+                Err(not_written(&shared, &session_id, &file_id, &folder, &err).await)
+            }
+        }
+    });
+    made.await.unwrap_or_else(|_| Err(StatusCode::INTERNAL_SERVER_ERROR.into_response()))
+}
+
 /// Receives bytes `offset..offset + length` of a file and writes them in place. The first part
-/// creates the temp file at full size; the part that completes the file renames it.
+/// creates the temp file; the part that completes the file renames it.
 #[cfg(any(unix, windows))]
 async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: Request) -> Response {
     let PartRequest { session_id, file_id, file_dto, offset, length, cancel_flag, cancel_notify } = part;
@@ -2633,6 +2729,9 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         }
     }
 
+    if let Err(refused) = make_parted_file(shared, &session_id, &file_id, &file_dto).await {
+        return refused;
+    }
     let (arrival, _ended) = Arrival::new();
     let (file, progress, folder, temp_path, written) = {
         let mut guard = shared.sessions.write().await;
@@ -2642,46 +2741,8 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         if session.cancelled.load(Ordering::Acquire) {
             return StatusCode::FORBIDDEN.into_response();
         }
-        if !session.parted.contains_key(&file_id) {
-            if session.in_flight_temp_paths.contains_key(&file_id) {
-                return StatusCode::CONFLICT.into_response(); // already arriving as one request
-            }
-            let temp_path = session.folder.dir.join(temp_part_name(&file_dto.file_name));
-            let (create_folder, create_path) = (session.folder.clone(), temp_path.clone());
-            let created = tokio::task::spawn_blocking(move || -> std::io::Result<std::fs::File> {
-                let file = create_folder.create(&create_path)?;
-                if let Err(err) = file.set_len(size) {
-                    create_folder.remove(&create_path);
-                    return Err(err);
-                }
-                Ok(file)
-            })
-            .await;
-            let file = match created {
-                Ok(Ok(file)) => file,
-                Ok(Err(err)) => {
-                    let folder = session.folder.clone();
-                    drop(guard);
-                    return not_written(shared, &session_id, &file_id, &folder, &err).await;
-                }
-                Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-            };
-            session.in_flight_temp_paths.insert(file_id.clone(), temp_path.clone());
-            session.parted.insert(
-                file_id.clone(),
-                PartedFile {
-                    temp_path,
-                    file: Arc::new(file),
-                    done: Vec::new(),
-                    in_flight: Vec::new(),
-                    cut: Vec::new(),
-                    done_bytes: 0,
-                    progress: Arc::new(AtomicU64::new(0)),
-                },
-            );
-        }
         let Some(parted) = session.parted.get_mut(&file_id) else {
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            return StatusCode::CONFLICT.into_response();
         };
         // Sent again because the answer to it was lost: it is here, so say so.
         if parted.has(offset, end) {
@@ -3162,6 +3223,7 @@ mod admission_tests {
             failed: HashSet::new(),
             named: 0,
             flushes: Flushes::new(),
+            making: Arc::default(),
             last_activity,
             cancelled: Arc::new(AtomicBool::new(false)),
             cancel_notify: Arc::new(Notify::new()),
