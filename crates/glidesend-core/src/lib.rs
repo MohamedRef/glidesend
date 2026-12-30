@@ -29,7 +29,8 @@ pub use client::{
 };
 pub use crypto::{generate_tls_identity, load_or_create_tls_identity, TlsIdentity};
 pub use discovery::{
-    scan_local_subnets, DiscoveryEvent, DiscoveryService, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+    scan_local_subnets, DiscoveryEvent, DiscoveryService, NetworkChange, NetworkWatch,
+    DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, WAKE_SETTLE,
 };
 pub use error::GlideSendError;
 pub use folder::{DocumentFolder, Folder};
