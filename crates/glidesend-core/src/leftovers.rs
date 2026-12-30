@@ -294,6 +294,8 @@ mod tests {
         alive.finish();
         assert!(!stays[0].exists());
         assert!(stays[1..].iter().all(|p| p.exists()));
+        // Windows deletes no file that is open.
+        drop((alive, me));
         std::fs::remove_dir_all(&base).unwrap();
     }
 

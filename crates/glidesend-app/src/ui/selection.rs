@@ -657,11 +657,11 @@ mod tests {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let st = served();
         let port = st.self_info.port;
-        let big = FileSource::Bytes {
-            data: vec![0u8; 64 << 20].into(),
-            display_name: "big.bin".into(),
-            mime_type: "application/octet-stream".into(),
-        };
+        // From a drive, as people share them: it goes in chunks. Bytes in memory go in one, which
+        // Windows takes whole, and nothing is left to send.
+        let path = std::env::temp_dir().join(format!("ss_big_{}.bin", uuid::Uuid::new_v4()));
+        std::fs::File::create(&path).unwrap().set_len(64 << 20).unwrap();
+        let big = FileSource::from_path(path.clone()).await.unwrap();
         let file = QueuedFile::new(big);
         let id = file.id.clone();
         st.server_handle.as_ref().unwrap().set_web_share_files(vec![file]).await;
@@ -680,11 +680,12 @@ mod tests {
         drop(browser);
         for _ in 0..100 {
             if !st.files_moving() {
-                return;
+                break;
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        panic!("the download ended but still counts");
+        assert!(!st.files_moving(), "the download ended but still counts");
+        let _ = std::fs::remove_file(path);
     }
 
     /// How many files a browser opening the link would list.

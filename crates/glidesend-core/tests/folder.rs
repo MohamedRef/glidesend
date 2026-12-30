@@ -414,7 +414,8 @@ async fn a_file_that_cannot_be_written_is_final_and_says_why() {
         (Some(Kind::ReadOnlyFilesystem), NotSavedReason::NotAllowed),
         (Some(Kind::NotFound), NotSavedReason::DriveGone),
         (Some(Kind::FileTooLarge), NotSavedReason::TooBig),
-        (None, NotSavedReason::Other),
+        // Writing to a file opened for reading: Windows calls that not allowed.
+        (None, if cfg!(windows) { NotSavedReason::NotAllowed } else { NotSavedReason::Other }),
     ] {
         *provider.refuse_create.lock().unwrap() = kind;
         provider.refuse_bytes.store(kind.is_none(), Ordering::Relaxed);
