@@ -727,7 +727,7 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
             // longer matters.
             if matches!(t.status, TransferStatus::Asking | TransferStatus::Running) {
                 let now = Instant::now();
-                pin_taken = pin.as_deref().filter(|_| !pin_refused(&result));
+                pin_taken = pin.as_deref().filter(|_| pin_confirmed(t.status, &result));
                 if pin_over(&result) {
                     t.pin = None;
                 }
@@ -945,6 +945,13 @@ fn pin_refused(result: &Result<(), GlideSendError>) -> bool {
     matches!(result, Err(GlideSendError::PinRequired | GlideSendError::TooManyPinAttempts))
 }
 
+/// Whether the receiver took the PIN of a send that was `before` when it ended: files went, or
+/// it answered something that comes after the PIN.
+fn pin_confirmed(before: TransferStatus, result: &Result<(), GlideSendError>) -> bool {
+    before == TransferStatus::Running
+        || matches!(result, Ok(()) | Err(GlideSendError::Rejected | GlideSendError::NoAnswer))
+}
+
 /// Whether a send needs its PIN no more: it is done, or was refused.
 fn pin_over(result: &Result<(), GlideSendError>) -> bool {
     pin_refused(result) || matches!(result, Ok(()) | Err(GlideSendError::Rejected))
@@ -1032,10 +1039,13 @@ pub fn close_pin_window(mut app_state: Signal<AppState>) {
 fn resume_send(mut app_state: Signal<AppState>, id: u64, pin: Option<String>) {
     let peer = {
         let mut st = app_state.write();
-        let Some(peer) = st.queue_again(id, pin) else {
+        let Some(peer) = st.transfer(id).map(|t| t.peer.clone()) else {
             return;
         };
-        sync_transfer_service(&st);
+        // Also when it cannot go again: others may have waited for its PIN.
+        if st.queue_again(id, pin) {
+            sync_transfer_service(&st);
+        }
         peer
     };
     start_next_send(app_state, &peer);
@@ -1188,23 +1198,15 @@ fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
         }
         GlideSendError::FilesFailed { unread, not_saved } => {
             // The first by name, and how many more.
-            let named = |names: &[String], one: &'static str, more: &'static str| {
-                let first = names.first()?.clone();
-                Some(match names.len() - 1 {
-                    0 => lang.format(one, &[("name", first)]),
-                    n => lang.format(more, &[("name", first), ("more", n.to_string())]),
-                })
+            let named = |names: &[String], key: &'static str| {
+                let mut name = names.first()?.clone();
+                if names.len() > 1 {
+                    name.push_str(&lang.plural("notice.and_more_files", names.len() as u64 - 1, &[]));
+                }
+                Some(lang.format(key, &[("name", name)]))
             };
-            let here = named(
-                unread,
-                "actions.name_could_not_be_read_here",
-                "actions.name_and_more_could_not_be_read_here",
-            );
-            let there = named(
-                not_saved,
-                "actions.the_other_device_could_not_save",
-                "actions.the_other_device_could_not_save_name_and_more",
-            );
+            let here = named(unread, "actions.name_could_not_be_read_here");
+            let there = named(not_saved, "actions.the_other_device_could_not_save");
             here.into_iter().chain(there).collect::<Vec<_>>().join(" ")
         }
         GlideSendError::ChecksumMismatch => text(lang, "actions.a_file_was_damaged_on_the_way"),
@@ -1292,6 +1294,28 @@ mod tests {
             let words = says(err);
             assert!(!words.contains("HTTP") && !words.contains("error"), "{words}");
         }
+        let failed = |unread: &[&str], not_saved: &[&str]| {
+            let names = |names: &[&str]| names.iter().map(|n| n.to_string()).collect();
+            GlideSendError::FilesFailed { unread: names(unread), not_saved: names(not_saved) }
+        };
+        let words = says(failed(&["a.jpg"], &["b.jpg", "c.jpg", "d.jpg"]));
+        assert!(words.starts_with("a.jpg couldn't be read on this device"), "{words}");
+        assert!(words.ends_with(". The other device couldn't save b.jpg and 2 more."), "{words}");
+        assert!(!broke_on_the_way(&failed(&["a.jpg"], &[])), "it would fail again by itself");
+    }
+
+    /// A PIN is kept while the send may go on, given to the other sends only once the receiver
+    /// took it, and forgotten when the send is done or refused.
+    #[test]
+    fn a_pin_is_kept_until_the_send_is_done_or_refused() {
+        use TransferStatus::{Asking, Running};
+        assert!(pin_over(&Ok(())) && pin_over(&Err(GlideSendError::Rejected)));
+        assert!(pin_over(&Err(GlideSendError::PinRequired)));
+        assert!(!pin_over(&Err(GlideSendError::BrokeOff)));
+        assert!(pin_confirmed(Running, &Err(GlideSendError::BrokeOff)));
+        assert!(pin_confirmed(Asking, &Ok(())));
+        assert!(!pin_confirmed(Asking, &Err(GlideSendError::PinRequired)));
+        assert!(!pin_confirmed(Asking, &Err(GlideSendError::BrokeOff)), "it may never have seen it");
     }
 
     #[tokio::test]

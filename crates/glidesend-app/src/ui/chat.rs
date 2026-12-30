@@ -1567,7 +1567,7 @@ pub(super) fn BubbleView(
                                 class: "text-btn plain",
                                 onclick: move |_| {
                                     if b.pin_required {
-                                        app_state.write().pin_for = Some(id);
+                                        app_state.write().ask_pin(id);
                                     } else {
                                         send_again(app_state, id, None);
                                     }

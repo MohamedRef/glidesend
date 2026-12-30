@@ -31,6 +31,7 @@
     "one": "{count} message deleted.",
     "other": "{count} messages deleted."
   },
+  "actions.name_could_not_be_read_here": "{name} couldn't be read on this device, or changed while it was being sent.",
   "actions.not_delivered_detail": "Not delivered: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 file is no longer on this device; sent the rest",

@@ -1331,6 +1331,10 @@ impl AppState {
             return;
         }
         let peer = t.peer.clone();
+        // Behind a send that runs, they wait for its PIN, not for this window.
+        if self.sending_to(&peer) {
+            return;
+        }
         for t in self.queued_sends(&peer) {
             t.status = TransferStatus::Failed;
             t.pin_required = true;
@@ -1351,20 +1355,22 @@ impl AppState {
     }
 
     /// Puts the send `id` back in the queue for another try, with `pin` if one was typed, and at
-    /// the end of the chat, as a new message would be. Its device, or `None` when it cannot go
-    /// again. While a try that was cancelled still winds down, it waits for that to end
-    /// ([`Self::next_send`]).
-    pub fn queue_again(&mut self, id: u64, pin: Option<String>) -> Option<String> {
+    /// the end of the chat, as a new message would be. False when it cannot go again. While a
+    /// try that was cancelled still winds down, it waits for that to end ([`Self::next_send`]).
+    pub fn queue_again(&mut self, id: u64, pin: Option<String>) -> bool {
         let typed = pin.is_some();
-        let pos = self.transfers.iter().position(|t| t.id == id)?;
+        let Some(pos) = self.transfers.iter().position(|t| t.id == id) else {
+            return false;
+        };
         let t = &mut self.transfers[pos];
+        t.pin_holds = false;
         if t.direction != TransferDirection::Sending || t.status.is_active() || t.sources.is_empty() {
-            return None;
+            return false;
         }
         t.status = TransferStatus::Queued;
         t.error = None;
+        t.broke_at = None;
         t.pin_required = false;
-        t.pin_holds = false;
         if typed {
             t.pin = pin;
         }
@@ -1384,21 +1390,27 @@ impl AppState {
             self.transfers = rest;
             self.transfers.extend(waiting);
         }
-        Some(peer)
+        true
     }
 
     /// The oldest queued send to `peer`, unless another send to it still runs or winds down (a
     /// receiver takes one transfer at a time from each device), or its PIN is being asked for.
     pub fn next_send(&self, peer: &str) -> Option<u64> {
-        let mut sends =
-            self.transfers.iter().filter(|t| t.peer == peer && t.direction == TransferDirection::Sending);
-        let busy = sends.clone().any(|t| {
-            t.cancel.is_some() || matches!(t.status, TransferStatus::Asking | TransferStatus::Running)
-        });
-        if busy || self.waits_for_pin(peer) {
+        if self.sending_to(peer) || self.waits_for_pin(peer) {
             return None;
         }
-        sends.find(|t| t.status == TransferStatus::Queued).map(|t| t.id)
+        self.sends_to(peer).find(|t| t.status == TransferStatus::Queued).map(|t| t.id)
+    }
+
+    fn sends_to<'a>(&'a self, peer: &'a str) -> impl Iterator<Item = &'a Transfer> {
+        self.transfers.iter().filter(move |t| t.peer == peer && t.direction == TransferDirection::Sending)
+    }
+
+    /// Whether a send to `peer` runs, or was cancelled and still winds down.
+    fn sending_to(&self, peer: &str) -> bool {
+        self.sends_to(peer).any(|t| {
+            t.cancel.is_some() || matches!(t.status, TransferStatus::Asking | TransferStatus::Running)
+        })
     }
 
     pub fn transfer_mut(&mut self, id: u64) -> Option<&mut Transfer> {
@@ -3613,6 +3625,186 @@ mod tests {
     /// A device that did not answer one send is not asked again, two minutes each, about the
     /// sends queued behind it: they end the same way, each with its Retry. Sends to another
     /// device and sends already under way are left alone.
+    fn queued_send(st: &mut AppState, peer: &str, files: usize) -> u64 {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        use glidesend_core::{FileSource, QueuedFile};
+        let source = |i| {
+            QueuedFile::new(FileSource::Bytes {
+                data: vec![1u8; 10].into(),
+                display_name: format!("{i}.bin"),
+                mime_type: "application/octet-stream".into(),
+            })
+        };
+        let sources: Vec<QueuedFile> = (0..files).map(source).collect();
+        let list = sources.iter().map(TransferFile::from_queued).collect();
+        let id = st.add_transfer(TransferDirection::Sending, peer.into(), list, TransferStatus::Queued);
+        st.transfer_mut(id).unwrap().sources = sources;
+        id
+    }
+
+    /// The receiver answers the send `id` that it wants a PIN.
+    fn wants_pin(st: &mut AppState, id: u64) {
+        let t = st.transfer_mut(id).unwrap();
+        t.status = super::TransferStatus::Failed;
+        t.pin_required = true;
+        st.ask_pin(id);
+    }
+
+    /// Photos and their caption to a device with a PIN: one window, and its PIN goes with all.
+    #[test]
+    fn one_pin_serves_every_send_that_waits_for_it() {
+        use super::TransferStatus;
+        let mut st = fresh_state();
+        let [photos, caption, last] = [(); 3].map(|()| queued_send(&mut st, "mac", 1));
+        assert_eq!(st.next_send("mac"), Some(photos));
+        wants_pin(&mut st, photos);
+        assert_eq!(st.next_send("mac"), None, "the others wait for the PIN");
+
+        // Another device asks meanwhile: its window comes after this one.
+        let other = queued_send(&mut st, "tablet", 1);
+        wants_pin(&mut st, other);
+        assert_eq!(st.pin_for, Some(photos), "the open window stays");
+        assert_eq!(st.next_send("tablet"), None);
+
+        // The PIN is typed: the send it was asked for goes first, still before the others.
+        st.next_pin();
+        assert_eq!(st.pin_for, Some(other));
+        assert!(st.queue_again(photos, Some("2468".into())));
+        assert_eq!(st.next_send("mac"), Some(photos));
+        st.transfer_mut(photos).unwrap().status = TransferStatus::Done;
+        st.share_pin("mac", "2468");
+        for id in [caption, last] {
+            assert_eq!(st.next_send("mac"), Some(id));
+            let t = st.transfer_mut(id).unwrap();
+            assert_eq!(t.pin.as_deref(), Some("2468"));
+            t.status = TransferStatus::Done;
+        }
+        assert_eq!(st.transfer(other).unwrap().pin, None, "another device's PIN is its own");
+    }
+
+    /// Closing the PIN window ends the sends that waited with it, each with its own button.
+    #[test]
+    fn a_closed_pin_window_leaves_no_send_waiting() {
+        use super::TransferStatus;
+        let mut st = fresh_state();
+        let first = queued_send(&mut st, "mac", 1);
+        let second = queued_send(&mut st, "mac", 1);
+        let other = queued_send(&mut st, "tablet", 1);
+        wants_pin(&mut st, first);
+        wants_pin(&mut st, other);
+        st.close_pin();
+        assert_eq!(st.pin_for, Some(other), "the next device's window opens");
+        let t = st.transfer(second).unwrap();
+        assert_eq!((t.status, t.pin_required), (TransferStatus::Failed, true));
+        let later = queued_send(&mut st, "mac", 1);
+        assert_eq!(st.next_send("mac"), Some(later), "a new send is not held");
+        // A message deleted with its question open holds nothing either.
+        st.delete_transfer(other);
+        let later = queued_send(&mut st, "tablet", 1);
+        assert_eq!(st.next_send("tablet"), Some(later));
+    }
+
+    /// A send that goes on by itself after its connection broke still has its PIN.
+    #[test]
+    fn a_send_that_goes_on_keeps_its_pin() {
+        let mut st = fresh_state();
+        let id = queued_send(&mut st, "mac", 1);
+        let t = st.transfer_mut(id).unwrap();
+        t.pin = Some("2468".into());
+        t.status = super::TransferStatus::Failed;
+        assert!(st.queue_again(id, None));
+        assert_eq!(st.transfer(id).unwrap().pin.as_deref(), Some("2468"));
+        assert!(!st.history_json().contains("2468"), "never on disk");
+    }
+
+    /// Retry tapped while the cancelled try winds down starts once that has ended.
+    #[test]
+    fn a_retry_waits_for_the_cancelled_try_to_end() {
+        use super::TransferStatus;
+        use glidesend_core::UploadProgressEvent;
+        let mut st = fresh_state();
+        let id = queued_send(&mut st, "mac", 1);
+        let t = st.transfer_mut(id).unwrap();
+        t.cancel = Some(Default::default());
+        t.status = TransferStatus::Cancelled;
+        assert!(st.queue_again(id, None));
+        assert_eq!(st.next_send("mac"), None, "the cancelled try still runs");
+        let t = st.transfer_mut(id).unwrap();
+        let file_id = t.files[0].id.clone();
+        t.apply_upload_event(
+            UploadProgressEvent::FileStarted { file_id, file_name: "f".into(), total_bytes: 10 },
+            std::time::Instant::now(),
+        );
+        assert_eq!(t.status, TransferStatus::Queued, "what the cancelled try says changes nothing");
+        t.cancel = None;
+        assert_eq!(st.next_send("mac"), Some(id));
+    }
+
+    /// A file that is gone here keeps its place in the message, and sizes are those of now.
+    #[test]
+    fn a_file_that_cannot_be_read_stays_for_retry() {
+        use super::TransferStatus;
+        use glidesend_core::UploadProgressEvent;
+        let mut st = fresh_state();
+        let id = queued_send(&mut st, "mac", 3);
+        let t = st.transfer_mut(id).unwrap();
+        t.begin_try();
+        t.status = TransferStatus::Asking;
+        let ids: Vec<String> = t.files.iter().map(|f| f.id.clone()).collect();
+        let now = std::time::Instant::now();
+        t.apply_upload_event(UploadProgressEvent::SizesChanged(vec![(ids[0].clone(), 70)]), now);
+        t.apply_upload_event(UploadProgressEvent::FilesUnread(vec![ids[1].clone()]), now);
+        let taken = UploadProgressEvent::ReceiverAccepted { file_ids: vec![ids[0].clone()], resumable: true };
+        t.apply_upload_event(taken, now);
+        let left: Vec<&str> = t.files.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(left, [&ids[0], &ids[1]], "only the declined one leaves");
+        assert_eq!((t.total_bytes(), t.skipped, t.sources.len()), (80, 1, 2));
+    }
+
+    /// The index and the count of finished files always say what a look through them all would.
+    #[test]
+    fn the_file_index_agrees_with_a_full_count() {
+        let mut st = fresh_state();
+        let id = queued_send(&mut st, "mac", 300);
+        let t = st.transfer_mut(id).unwrap();
+        let ids: Vec<String> = t.files.iter().map(|f| f.id.clone()).collect();
+        let mut seed = 7usize;
+        for step in 0..4000 {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345) % (1 << 31);
+            let wanted = &ids[(seed >> 8) % ids.len()];
+            let at = t.files.iter().position(|f| &f.id == wanted);
+            let found = t.file_mut(wanted);
+            assert_eq!(found.as_ref().map(|f| &f.id), at.map(|_| wanted), "step {step}");
+            if let Some(f) = found {
+                f.finished = true;
+            }
+            // Files leave: declined by the receiver, or deleted.
+            if step % 97 == 0 && t.files.len() > 5 {
+                t.files.remove((seed >> 4) % t.files.len());
+            }
+            assert_eq!(t.all_finished(), t.files.iter().all(|f| f.finished), "step {step}");
+        }
+        assert!(t.all_finished());
+    }
+
+    /// Events about 40,000 files take a moment, not half a minute of the screen's thread.
+    #[test]
+    fn many_files_are_followed_without_looking_through_them_all() {
+        use glidesend_core::UploadProgressEvent;
+        let mut st = fresh_state();
+        let id = queued_send(&mut st, "mac", 40_000);
+        let t = st.transfer_mut(id).unwrap();
+        t.status = super::TransferStatus::Running;
+        let ids: Vec<String> = t.files.iter().map(|f| f.id.clone()).collect();
+        let now = std::time::Instant::now();
+        for file_id in ids {
+            t.apply_upload_event(UploadProgressEvent::FileFinished { file_id }, now);
+            t.file_event_due(t.status, now);
+        }
+        assert!(t.all_finished() && t.finished.is_some());
+        assert!(now.elapsed() < std::time::Duration::from_secs(5), "took {:?}", now.elapsed());
+    }
+
     #[test]
     fn sends_queued_for_a_device_that_did_not_answer_end_with_it() {
         use super::{TransferDirection, TransferFile, TransferStatus};

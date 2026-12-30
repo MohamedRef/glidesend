@@ -370,7 +370,11 @@ async fn a_file_answered_500_does_not_stop_the_others() {
 
     let receiver = stand_in(Behaviour::CannotSave("")).await;
     let (result, _) = send_these(receiver.port, files(0..500), defaults(), Arc::default()).await;
-    assert!(matches!(result, Err(GlideSendError::FilesFailed { .. })), "{result:?}");
+    match result {
+        // Also those that were not tried any more: none of them arrived.
+        Err(GlideSendError::FilesFailed { not_saved, .. }) => assert_eq!(not_saved.len(), 500),
+        other => panic!("{other:?}"),
+    }
     assert!(count(&receiver, "/upload") < 30, "{} uploads", count(&receiver, "/upload"));
     assert_eq!(count(&receiver, "/cancel"), 1);
 }

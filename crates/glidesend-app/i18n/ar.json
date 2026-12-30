@@ -43,6 +43,7 @@
     "many": "اتمسحت {count} رسالة،",
     "other": "اتمسحت {count} رسالة،"
   },
+  "actions.name_could_not_be_read_here": "{name}: ماقدرتش أقراه من الجهاز ده، أو اتغيّر وهو بيتبعت.",
   "actions.not_delivered_detail": "ماوصلش: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "ملف مابقاش على الجهاز، واتبعت الباقي",

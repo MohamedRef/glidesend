@@ -786,6 +786,10 @@ impl GlideSendClient {
         let base_url = resolved_peer.base_url();
         let io_chunk = self.tuning.io_chunk_bytes.max(64 * 1024);
 
+        let mut names: HashMap<String, String> = accepted_files
+            .iter()
+            .map(|(qf, _)| (qf.id.clone(), qf.source.display_name().to_string()))
+            .collect();
         let mut jobs: Vec<UploadJob> = Vec::new();
         for (qf, token) in accepted_files {
             let size = qf.source.size();
@@ -878,16 +882,16 @@ impl GlideSendClient {
                                 ranged,
                             )
                             .await?;
-                            Ok((end, qf.source.display_name().to_string()))
+                            Ok((end, qf.id.clone()))
                         }
                         UploadJob::Part { file, offset, length } => {
-                            let name = file.qf.source.display_name().to_string();
+                            let file_id = file.qf.id.clone();
                             let end = upload_file_part(
                                 &client, &base, &sid, file, offset, length, false, io_chunk, cancel, prog,
                                 &pulse,
                             )
                             .await?;
-                            Ok((end, name))
+                            Ok((end, file_id))
                         }
                     }
                 })
@@ -912,13 +916,18 @@ impl GlideSendClient {
                 break;
             };
             match step_res {
-                Ok((FileEnd::Arrived, _)) => not_saved_in_a_row = 0,
+                Ok((FileEnd::Arrived, id)) => {
+                    names.remove(&id);
+                    not_saved_in_a_row = 0;
+                }
                 Ok((FileEnd::Part, _)) => {}
-                Ok((FileEnd::Unread, name)) => unread_on_the_way.push(name),
-                Ok((FileEnd::NotSaved, name)) => {
-                    not_saved.push(name);
+                Ok((FileEnd::Unread, id)) => unread_on_the_way.extend(names.remove(&id)),
+                Ok((FileEnd::NotSaved, id)) => {
+                    not_saved.extend(names.remove(&id));
                     not_saved_in_a_row += 1;
                     if not_saved_in_a_row >= MAX_NOT_SAVED_IN_A_ROW {
+                        // Those not tried any more did not arrive either.
+                        not_saved.extend(names.drain().map(|(_, name)| name));
                         cancel_flag.store(true, Ordering::Release);
                         break;
                     }

@@ -603,7 +603,7 @@ pub(super) fn PinDialog(mut app_state: Signal<AppState>) -> Element {
                         class: "text-btn",
                         "data-back": "2",
                         onclick: move |_| {
-                            close_pin_window(app_state);
+                            crate::actions::close_pin_window(app_state);
                             pin_input.set(String::new());
                         },
                         {tr(lang, "common.cancel")}
