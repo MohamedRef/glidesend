@@ -74,7 +74,7 @@ impl DocumentFolder for Provider {
 
     fn rename(&self, from: &Path, to: &Path) -> std::io::Result<PathBuf> {
         self.note("rename", to);
-        if self.refuse_rename.load(Ordering::Relaxed) {
+        if self.refuse_rename.load(Ordering::Relaxed) || to.ends_with("refused.jpg") {
             return Err(std::io::Error::other("the provider refused the name"));
         }
         let (real_from, real_to) = (self.backing(from)?, self.backing(to)?);
@@ -342,11 +342,30 @@ async fn a_file_that_cannot_be_named_fails_the_send() {
 
     for (name, len) in [("whole.bin", 1000), ("parts.bin", 40 * MIB + 3)] {
         let err = send(port, &[(name, bytes(len, 3))]).await.expect_err(name);
-        assert!(err.to_string().contains("could not save"), "{name}: {err}");
+        assert!(err.to_string().contains("could not be saved"), "{name}: {err}");
     }
     tokio::time::sleep(Duration::from_millis(300)).await;
     let left: Vec<_> = std::fs::read_dir(&provider.store).unwrap().flatten().map(|e| e.file_name()).collect();
     assert!(left.is_empty(), "left behind: {left:?}");
+}
+
+/// One file that cannot be given its name does not stop the others, also when it is the first to
+/// end. Its name is reported, and the receiver hears the end at once: it takes the next send.
+#[tokio::test]
+async fn a_file_that_cannot_be_named_does_not_stop_the_others() {
+    let provider = Provider::new("refuse_one", Some(1 << 40));
+    let (_server, port) = receive_into(Folder { dir: TREE.into(), documents: Some(provider.clone()) }).await;
+    for len in [1000, 17 * MIB] {
+        let names: Vec<String> = (0..20).map(|i| format!("{len}-{i}.jpg")).collect();
+        let mut files = vec![("refused.jpg", bytes(len, 3))];
+        files.extend(names.iter().map(|name| (name.as_str(), bytes(100_000, 4))));
+        let err = send(port, &files).await.expect_err("one was refused");
+        assert_eq!(err.to_string(), "refused.jpg could not be saved on the other device");
+        for name in &names {
+            assert!(provider.store.join(name).exists(), "{name}");
+        }
+    }
+    send(port, &[("next.jpg", bytes(10, 1))]).await.expect("the next send");
 }
 
 /// A received file is dated like the sender's, whole or in parts, on disk or through a document

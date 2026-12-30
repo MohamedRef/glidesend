@@ -54,9 +54,25 @@ pub enum GlideSendError {
     #[error("the other device could not save {0}")]
     NotSaved(String),
 
+    /// The other files arrived; these did not. By name: those that could not be read on this
+    /// device (gone, unreadable or changed on the way), and those the receiver could not save.
+    #[error("{}", failed_files(unread, not_saved))]
+    FilesFailed { unread: Vec<String>, not_saved: Vec<String> },
+
     #[error("Transfer cancelled")]
     Cancelled,
 
     #[error("Protocol error: {0}")]
     Protocol(String),
+}
+
+fn failed_files(unread: &[String], not_saved: &[String]) -> String {
+    let named = |names: &[String], what: &str| {
+        let more = names.len().saturating_sub(1);
+        let first = names.first()?;
+        Some(if more > 0 { format!("{first} and {more} more {what}") } else { format!("{first} {what}") })
+    };
+    let parts =
+        [named(unread, "could not be read here"), named(not_saved, "could not be saved on the other device")];
+    parts.into_iter().flatten().collect::<Vec<_>>().join("; ")
 }

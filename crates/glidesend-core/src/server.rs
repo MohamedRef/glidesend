@@ -74,6 +74,13 @@ pub const NO_ANSWER_HEADER: &str = "x-glidesend-no-answer";
 /// the sender is back at another address), which a sender may go on with. A 403 without it
 /// means that someone here cancelled.
 pub const BROKE_OFF_HEADER: &str = "x-glidesend-broke-off";
+/// Header on the 429 for messages that come too fast: the seconds until more are taken. A 429
+/// without it is about wrong PINs. LocalSend ignores it.
+pub const WAIT_HEADER: &str = "x-glidesend-wait";
+/// Header on the 410 for a file that could not be saved: this receiver takes the other files of
+/// the transfer all the same and waits for the sender to end it. Before, one whose other files
+/// had all come was closed without a word, and its message here never ended.
+pub const REST_GOES_ON_HEADER: &str = "x-glidesend-rest-goes-on";
 /// Header on a 507 (not enough space): the bytes this receiver can take, so a GlideSend sender
 /// can say how much fits. LocalSend ignores it.
 pub const ROOM_HEADER: &str = "x-glidesend-room";
@@ -778,6 +785,20 @@ fn message_allowed(shared: &SharedServerState, ip: IpAddr, now: Instant) -> bool
     }
     entry.1 += 1;
     entry.1 <= MESSAGES_PER_MINUTE
+}
+
+/// The answer to a message from `ip` that is one too many ([`message_allowed`]): 429 with the
+/// seconds until it can come again.
+fn messages_too_fast(shared: &SharedServerState, ip: IpAddr, now: Instant) -> Response {
+    let from = shared.messages_from.lock().unwrap_or_else(|p| p.into_inner());
+    let since = from.get(&ip).map_or(Duration::ZERO, |(start, _)| now.saturating_duration_since(*start));
+    let left = Duration::from_secs(60).saturating_sub(since).as_secs() + 1;
+    (StatusCode::TOO_MANY_REQUESTS, [(WAIT_HEADER, left.to_string())]).into_response()
+}
+
+/// The answer to an upload of a file that came whole but could not be saved.
+fn not_saved() -> Response {
+    (StatusCode::GONE, [(REST_GOES_ON_HEADER, "1")]).into_response()
 }
 
 /// An address's one request waiting for the user (see `SharedServerState::prompting`); the
@@ -1857,7 +1878,7 @@ async fn handle_prepare_upload(
     if auto_accept {
         if let Some(file) = message {
             if !message_allowed(&shared, peer_ip, Instant::now()) {
-                return StatusCode::TOO_MANY_REQUESTS.into_response();
+                return messages_too_fast(&shared, peer_ip, Instant::now());
             }
             let _ = shared.event_tx.send(ServerEvent::MessageReceived { peer, proven, file });
             return StatusCode::NO_CONTENT.into_response();
@@ -2226,7 +2247,7 @@ async fn receive_upload(
             return StatusCode::FORBIDDEN.into_response();
         }
         if session.failed.contains(&file_id) {
-            return StatusCode::GONE.into_response();
+            return not_saved();
         }
         let Some(expected_tok) = session.tokens.get(&file_id) else {
             return StatusCode::FORBIDDEN.into_response();
@@ -2475,7 +2496,7 @@ async fn finalize_received_file(
             session.whole.remove(file_id);
             session.tokens.remove(file_id);
             session.failed.insert(file_id.to_string());
-            return StatusCode::GONE.into_response();
+            return not_saved();
         }
     };
 
@@ -2494,7 +2515,8 @@ async fn finalize_received_file(
             if let Some(token) = session.tokens.remove(file_id) {
                 note_finished(shared, session_id, file_id, token, session.peer_ip);
             }
-            session.tokens.is_empty()
+            // With a file that could not be saved it is not complete: its sender ends it.
+            session.tokens.is_empty() && session.failed.is_empty()
         });
         if finished {
             guard.remove(session_id);
@@ -3109,6 +3131,9 @@ mod admission_tests {
             assert!(message_allowed(&server.shared, lan(5), now));
         }
         assert!(!message_allowed(&server.shared, lan(5), now));
+        let said = messages_too_fast(&server.shared, lan(5), now + Duration::from_secs(20));
+        assert_eq!(said.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(said.headers()[WAIT_HEADER], "41", "the sender hears when to try again");
         assert!(message_allowed(&server.shared, lan(6), now), "another address is its own");
         assert!(message_allowed(&server.shared, lan(5), now + Duration::from_secs(61)));
     }

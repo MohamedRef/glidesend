@@ -26,18 +26,44 @@ pub enum ReadSource {
     Positional(Arc<std::fs::File>),
 }
 
+/// What a file looked like when a send began. It changes when an app saves the file again, and
+/// the bytes read before and after no longer belong together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileState {
+    size: u64,
+    modified_ms: Option<u128>,
+}
+
+impl FileState {
+    /// `None` for what has no fixed content to compare: a pipe, a device.
+    pub(crate) fn of(meta: &std::fs::Metadata) -> Option<Self> {
+        let modified = meta.modified().ok().and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok());
+        meta.is_file().then(|| Self { size: meta.len(), modified_ms: modified.map(|d| d.as_millis()) })
+    }
+
+    fn check(self, file: &std::fs::File) -> io::Result<()> {
+        if Self::of(&file.metadata()?) == Some(self) {
+            return Ok(());
+        }
+        Err(io::Error::other("the file changed while it was being sent"))
+    }
+}
+
 /// Reads `len` bytes of `source`, starting at byte `start`, in chunks of `chunk` bytes on a
 /// blocking thread, keeping up to `depth` chunks queued ahead of the consumer. Dropping the
 /// stream stops the reader.
 ///
 /// The stream yields exactly `len` bytes or ends with an error (`UnexpectedEof` if the source
 /// is shorter than `start + len`), so it always matches the size announced to the receiver.
+/// With `expected`, a source that no longer looks like that fails before its last chunk is
+/// handed over, so the receiver never takes a mix of an old and a new file for a whole one.
 pub fn read_ahead_stream(
     source: ReadSource,
     start: u64,
     len: u64,
     chunk: usize,
     depth: usize,
+    expected: Option<FileState>,
 ) -> impl Stream<Item = io::Result<Bytes>> + Send + 'static {
     let chunk = chunk.max(16 * 1024);
     let (tx, rx) = mpsc::channel::<io::Result<Bytes>>(depth.max(1));
@@ -57,6 +83,11 @@ pub fn read_ahead_stream(
             #[cfg(unix)]
             ReadSource::Positional(f) => OpenedSource::Positional(f),
         };
+        let unchanged = |reader: &OpenedSource| expected.map_or(Ok(()), |state| state.check(reader.file()));
+        if let Err(e) = unchanged(&reader) {
+            let _ = tx.blocking_send(Err(e));
+            return;
+        }
         let mut pos: u64 = 0;
         while pos < len {
             let want = (len - pos).min(chunk as u64) as usize;
@@ -76,6 +107,12 @@ pub fn read_ahead_stream(
                 }
             }
             pos += want as u64;
+            if pos == len {
+                if let Err(e) = unchanged(&reader) {
+                    let _ = tx.blocking_send(Err(e));
+                    return;
+                }
+            }
             if tx.blocking_send(Ok(Bytes::from(buf))).is_err() {
                 return; // consumer dropped: transfer cancelled or finished early
             }
@@ -92,6 +129,14 @@ enum OpenedSource {
 }
 
 impl OpenedSource {
+    fn file(&self) -> &std::fs::File {
+        match self {
+            Self::Sequential(f) => f,
+            #[cfg(unix)]
+            Self::Positional(f) => f,
+        }
+    }
+
     /// Fills `buf` starting at file offset `pos`; returns fewer bytes only at end of file.
     fn fill(&mut self, buf: &mut [u8], _pos: u64) -> io::Result<usize> {
         let mut filled = 0;

@@ -1165,3 +1165,168 @@ async fn a_link_that_keeps_breaking_only_slows_a_send_down() {
         let _ = (std::fs::remove_dir_all(&dest), std::fs::remove_dir_all(&src));
     }
 }
+
+/// Sends `queued` and returns the outcome, the files reported as arrived and the sizes reported
+/// as changed.
+async fn send_queued(
+    client: &GlideSendClient,
+    me: &glidesend_core::TlsIdentity,
+    to: &PeerDevice,
+    queued: Vec<QueuedFile>,
+) -> (Result<(), glidesend_core::error::GlideSendError>, Vec<String>, Vec<u64>) {
+    let info = device("sender", 1, ProtocolType::Https, &me.fingerprint);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let names: HashMap<String, String> =
+        queued.iter().map(|q| (q.id.clone(), q.source.display_name().to_string())).collect();
+    let send = client.send_files(&info, to, queued, None, Arc::new(AtomicBool::new(false)), Some(tx));
+    let outcome = tokio::time::timeout(Duration::from_secs(90), send).await.expect("the transfer hung");
+    let (mut arrived, mut sizes) = (Vec::new(), Vec::new());
+    while let Ok(event) = rx.try_recv() {
+        match event {
+            UploadProgressEvent::FileFinished { file_id } => arrived.push(names[&file_id].clone()),
+            UploadProgressEvent::SizesChanged(list) => sizes.extend(list.into_iter().map(|(_, size)| size)),
+            _ => {}
+        }
+    }
+    arrived.sort();
+    (outcome, arrived, sizes)
+}
+
+async fn queue(paths: &[PathBuf]) -> Vec<QueuedFile> {
+    let mut queued = Vec::new();
+    for path in paths {
+        queued.push(QueuedFile::new(FileSource::from_path(path.clone()).await.unwrap()));
+    }
+    queued
+}
+
+/// The names in a `FilesFailed`: not read here, not saved there.
+fn failed(outcome: Result<(), glidesend_core::error::GlideSendError>) -> (Vec<String>, Vec<String>) {
+    match outcome {
+        Err(glidesend_core::error::GlideSendError::FilesFailed { unread, not_saved }) => (unread, not_saved),
+        other => panic!("outcome: {other:?}"),
+    }
+}
+
+/// A document saved again between picking and sending arrived cut to its old length, as Done.
+#[tokio::test]
+async fn a_file_saved_again_after_it_was_picked_arrives_whole() {
+    let (dest, src) = (scratch_dir("grown_dest"), scratch_dir("grown_src"));
+    let rx = receiver(&dest, ProtocolType::Https).await;
+    let me = generate_tls_identity("sender").unwrap();
+    for (mode, size) in [
+        (glidesend_core::ChecksumMode::Disabled, 5000),
+        (glidesend_core::ChecksumMode::VerifyIntegrity, 5000),
+        (glidesend_core::ChecksumMode::Disabled, 300),
+        (glidesend_core::ChecksumMode::Disabled, 20 * MIB),
+    ] {
+        let tuning = TransferTuningConfig { checksum_mode: mode, ..TransferTuningConfig::default() };
+        let client = GlideSendClient::new(tuning, Some(me.clone())).unwrap();
+        let path = src.join(format!("report-{mode:?}-{size}.docx"));
+        std::fs::write(&path, pattern(1000, 1)).unwrap();
+        let queued = queue(std::slice::from_ref(&path)).await;
+        let saved_again = pattern(size, 2);
+        std::fs::write(&path, &saved_again).unwrap();
+        let (outcome, arrived, sizes) = send_queued(&client, &me, &over_https(&rx, rx.port), queued).await;
+        outcome.unwrap();
+        assert_eq!((arrived.len(), sizes), (1, vec![size as u64]));
+        assert!(std::fs::read(dest.join(path.file_name().unwrap())).unwrap() == saved_again, "{size}");
+    }
+}
+
+/// An Android descriptor whose file grew sends all of it; a pipe, which has no size to ask for,
+/// is still refused by itself and the other file goes.
+#[cfg(unix)]
+#[tokio::test]
+async fn descriptors_are_looked_at_again_and_a_pipe_fails_alone() {
+    let (dest, src) = (scratch_dir("fd_dest"), scratch_dir("fd_src"));
+    let rx = receiver(&dest, ProtocolType::Https).await;
+    let me = generate_tls_identity("sender").unwrap();
+    let client = GlideSendClient::new(TransferTuningConfig::default(), Some(me.clone())).unwrap();
+    let path = src.join("clip.mp4");
+    std::fs::write(&path, pattern(9000, 1)).unwrap();
+    let from_fd = |fd: std::os::fd::OwnedFd, name: &str, size| {
+        QueuedFile::new(FileSource::AndroidFd {
+            fd: Arc::new(fd),
+            display_name: name.into(),
+            size,
+            mime_type: "video/mp4".into(),
+        })
+    };
+    let (read_end, _write_end) = std::io::pipe().unwrap();
+    let queued = vec![
+        // The provider gave no size.
+        from_fd(std::fs::File::open(&path).unwrap().into(), "clip.mp4", 0),
+        from_fd(read_end.into(), "live.mp4", 10),
+    ];
+    let (outcome, arrived, _) = send_queued(&client, &me, &over_https(&rx, rx.port), queued).await;
+    assert_eq!(failed(outcome), (vec!["live.mp4".to_string()], vec![]));
+    assert_eq!(arrived, ["clip.mp4"]);
+    assert!(std::fs::read(dest.join("clip.mp4")).unwrap() == pattern(9000, 1));
+}
+
+/// One of the photos was deleted before the send: the others arrive in a transfer that is
+/// complete for the receiver, and only its name is reported. Sent again on its own it fails here,
+/// without asking the receiver about nothing.
+#[tokio::test]
+async fn a_file_that_is_gone_does_not_stop_the_others() {
+    let (dest, src) = (scratch_dir("gone_dest"), scratch_dir("gone_src"));
+    let rx = receiver(&dest, ProtocolType::Https).await;
+    let me = generate_tls_identity("sender").unwrap();
+    let to = over_https(&rx, rx.port);
+    for mode in [glidesend_core::ChecksumMode::Disabled, glidesend_core::ChecksumMode::VerifyIntegrity] {
+        rx.sessions.lock().unwrap().clear();
+        let tuning = TransferTuningConfig { checksum_mode: mode, ..TransferTuningConfig::default() };
+        let client = GlideSendClient::new(tuning, Some(me.clone())).unwrap();
+        let paths = photos(&src, 40, MIB);
+        let queued = queue(&paths).await;
+        std::fs::remove_file(&paths[5]).unwrap();
+        let gone = queued[5].clone();
+        let (outcome, arrived, _) = send_queued(&client, &me, &to, queued).await;
+        assert_eq!(failed(outcome), (vec!["photo005.jpg".to_string()], vec![]));
+        assert_eq!(arrived.len(), 39);
+        let (outcome, ..) = send_queued(&client, &me, &to, vec![gone]).await;
+        assert_eq!(failed(outcome).0, ["photo005.jpg"]);
+        let sessions = rx.sessions.lock().unwrap().clone();
+        assert!(matches!(sessions[..], [Seen::Started { .. }]), "sessions: {sessions:?}");
+    }
+}
+
+/// A file cut short, or saved again with the same length, while its bytes go out: it fails
+/// alone, nothing of it is saved, and the receiver hears that the transfer stopped instead of
+/// waiting for it. A big file goes in parts, a small one whole.
+#[tokio::test]
+async fn a_file_that_changes_on_the_way_fails_alone() {
+    let me = generate_tls_identity("sender").unwrap();
+    for (size, connections, cut) in [(200 * MIB, 6, true), (200 * MIB, 6, false), (15 * MIB, 1, true)] {
+        let (dest, src) = (scratch_dir("changed_dest"), scratch_dir("changed_src"));
+        let rx = receiver(&dest, ProtocolType::Https).await;
+        let tuning = TransferTuningConfig { parallel_files: connections, ..TransferTuningConfig::default() };
+        let client = GlideSendClient::new(tuning, Some(me.clone())).unwrap();
+        let movie = src.join("movie.bin");
+        std::fs::File::create(&movie).unwrap().set_len(size as u64).unwrap();
+        let mut paths = vec![movie.clone()];
+        paths.extend(photos(&src, 10, MIB));
+        let port = freezing_link(rx.port, 3 * MIB, Duration::from_millis(1500)).await;
+        let changer = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(1000)).await;
+            let file = std::fs::File::options().write(true).open(&movie).unwrap();
+            if cut {
+                file.set_len(4 * MIB as u64).unwrap();
+            } else {
+                file.set_modified(std::time::SystemTime::now()).unwrap();
+            }
+        });
+        let started = std::time::Instant::now();
+        let queued = queue(&paths).await;
+        let (outcome, arrived, _) = send_queued(&client, &me, &over_https(&rx, port), queued).await;
+        changer.await.unwrap();
+        assert_eq!(failed(outcome), (vec!["movie.bin".to_string()], vec![]), "{size} {cut}");
+        assert_eq!(arrived.len(), 10, "{size} {cut}");
+        assert!(started.elapsed() < Duration::from_secs(30), "took {:?}", started.elapsed());
+        assert!(!dest.join("movie.bin").exists());
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(matches!(rx.sessions.lock().unwrap().last(), Some(Seen::Stopped(_))));
+        let _ = (std::fs::remove_dir_all(&dest), std::fs::remove_dir_all(&src));
+    }
+}
