@@ -1,9 +1,9 @@
 //! Settings, What's new, battery help, updates, the crash note and the log.
 
 use super::*;
-use crate::state::SettingsPage;
+use crate::state::{fold_for_search, SettingsPage};
 
-/// What the search in Settings looks for, in lower case. Inside it, an entry that does not
+/// What the search in Settings looks for, folded as chats' search does ([`fold_for_search`]). Inside it, an entry that does not
 /// hold those words in its name or its line hides, and so does a card left with none.
 #[derive(Clone, PartialEq)]
 pub(super) struct SettingsFilter(pub String);
@@ -12,7 +12,7 @@ pub(super) struct SettingsFilter(pub String);
 fn matches_filter(words: &[&str]) -> bool {
     match try_consume_context::<SettingsFilter>() {
         Some(SettingsFilter(query)) if !query.is_empty() => {
-            words.iter().any(|w| w.to_lowercase().contains(&query))
+            words.iter().any(|w| fold_for_search(w).contains(&query))
         }
         _ => true,
     }
@@ -92,7 +92,7 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
     };
     let pages = shown_pages();
     let shown = open.filter(|p| pages.contains(p)).unwrap_or(SettingsPage::Appearance);
-    let words = query.read().trim().to_lowercase();
+    let words = fold_for_search(query.read().trim());
     let searching = !words.is_empty();
     let open_now = open.is_some() && !searching;
 
@@ -134,8 +134,11 @@ pub(super) fn SettingsTab(mut app_state: Signal<AppState>) -> Element {
                     for page in pages {
                         {
                             let title = page_title(page, lang);
-                            // A page named by the words shows whole.
-                            let filter = if title.to_lowercase().contains(&words) { String::new() } else { words.clone() };
+                            // A page named by the words shows whole, also by the line under its name.
+                            let named = [title, page_about(page, lang)]
+                                .iter()
+                                .any(|text| fold_for_search(text).contains(&words));
+                            let filter = if named { String::new() } else { words.clone() };
                             rsx! {
                                 div { key: "{page.as_str()}-{filter}", class: "settings-group",
                                     button { class: "settings-group-title",
@@ -375,6 +378,7 @@ fn AppearancePage(mut app_state: Signal<AppState>) -> Element {
     rsx! {
             SettingsSection {
                 SettingsEntry { label: tr(lang, "settings_tab.brightness"),
+                    choices: vec![tr(lang, "settings_tab.light"), tr(lang, "settings_tab.dark")],
                     select {
                         class: "dropdown",
                         "aria-label": tr(lang, "settings_tab.brightness"),
@@ -394,6 +398,7 @@ fn AppearancePage(mut app_state: Signal<AppState>) -> Element {
                 // The app's color, and the app icon's with it.
                 SettingsEntry {
                     label: tr(lang, "settings_tab.color"),
+                    choices: UiAccent::ALL.iter().map(|a| accent_label(lang, *a)).collect(),
                     description: if cfg!(target_os = "android") {
                         Some(tr(lang, "settings_tab.color_icon_note"))
                     } else if cfg!(target_os = "macos") {
@@ -482,6 +487,7 @@ fn NotificationsPage(mut app_state: Signal<AppState>) -> Element {
                 if notifications {
                     SettingsEntry {
                         label: tr(lang, "settings_tab.notification_style"),
+                        choices: NoteStyle::ALL.iter().map(|s| note_style_name(*s, lang)).collect(),
                         description: note_style_hint(note_style, lang),
                         select {
                             class: "dropdown",
@@ -569,6 +575,10 @@ fn ReceivePage(mut app_state: Signal<AppState>) -> Element {
     let keep_history = st.keep_history;
     let dest = st.destination_dir.clone();
     let picked_folder = st.save_folder.is_some();
+    let away = st
+        .save_folder_away
+        .as_ref()
+        .map(|picked| crate::savefolder::away_text(picked, &st.default_destination, lang));
     drop(st);
 
     let dest_name = dest
@@ -647,6 +657,9 @@ fn ReceivePage(mut app_state: Signal<AppState>) -> Element {
                         div { class: "settings-entry-text",
                             div { {tr(lang, "settings_tab.save_to")} }
                             div { class: "body-small muted save-to-path", dir: "ltr", "{dest_full}" }
+                            if let Some(away) = &away {
+                                div { class: "body-small save-to-away", role: "status", "{away}" }
+                            }
                         }
                         div { class: "settings-entry-control save-to",
                             button {
@@ -659,7 +672,7 @@ fn ReceivePage(mut app_state: Signal<AppState>) -> Element {
                                 span { class: "save-to-name", "{dest_label}" }
                                 Icon { name: Ic::Folder, size: 18 }
                             }
-                            if picked_folder {
+                            if picked_folder || away.is_some() {
                                 button {
                                     class: "text-btn save-to-default",
                                     "data-save-default": "",
@@ -1062,9 +1075,14 @@ pub(super) fn AboutEntry(mut app_state: Signal<AppState>) -> Element {
 pub(super) fn SettingsEntry(
     label: &'static str,
     description: Option<&'static str>,
+    /// What can be chosen in it, for the search.
+    #[props(default)]
+    choices: Vec<&'static str>,
     children: Element,
 ) -> Element {
-    if !matches_filter(&[label, description.unwrap_or_default()]) {
+    let mut words = choices;
+    words.extend([label, description.unwrap_or_default()]);
+    if !matches_filter(&words) {
         return rsx! {};
     }
     rsx! {
@@ -1184,10 +1202,20 @@ pub(super) fn unsupported_folder(mut app_state: Signal<AppState>) {
 }
 
 /// Settings → Save to: the system folder picker, then received files go to the folder picked.
-pub(super) async fn change_save_folder(app_state: Signal<AppState>) {
+pub(super) async fn change_save_folder(mut app_state: Signal<AppState>) {
     use crate::savefolder::Pick;
     match crate::savefolder::pick().await {
-        Pick::Folder(picked) => set_save_folder(app_state, Some(picked)),
+        Pick::Folder(picked) => {
+            let tried = picked.clone();
+            let takes = tokio::task::spawn_blocking(move || crate::savefolder::takes_files(&tried)).await;
+            if takes.unwrap_or(true) {
+                set_save_folder(app_state, Some(picked));
+            } else {
+                let mut st = app_state.write();
+                let said = crate::savefolder::away_text(&picked, &st.destination_dir, st.lang);
+                st.status_banner = Some(said);
+            }
+        }
         Pick::Nothing => {}
         Pick::Unsupported => unsupported_folder(app_state),
     }
@@ -1210,10 +1238,57 @@ pub(super) fn set_save_folder(mut app_state: Signal<AppState>, picked: Option<cr
         let tree = picked.as_ref().and_then(|p| p.tree.as_deref());
         let folder = crate::savefolder::folder(&st.destination_dir, tree);
         st.save_folder = picked;
+        st.save_folder_away = None;
         (st.server_handle.clone(), folder)
     };
     if let Some(server) = server {
         crate::actions::spawn_detached(async move { server.update_folder(folder).await });
+    }
+}
+
+/// Moves to the default folder when the picked one is gone (its drive was unplugged), and back
+/// once it is there again. The pick itself stays.
+pub async fn follow_save_folder(mut app_state: Signal<AppState>) {
+    let (picked, away) = {
+        let st = app_state.peek();
+        match (&st.save_folder, &st.save_folder_away) {
+            (Some(picked), _) => (picked.clone(), false),
+            (None, Some(picked)) => (picked.clone(), true),
+            (None, None) => return,
+        }
+    };
+    let tried = picked.clone();
+    // A drive that is going away can take long to answer.
+    let Ok(there) = tokio::task::spawn_blocking(move || crate::savefolder::usable(&tried)).await else {
+        return;
+    };
+    if there != away {
+        return;
+    }
+    let (server, folder) = {
+        let mut st = app_state.write();
+        // Changed in Settings meanwhile.
+        if st.save_folder.as_ref().or(st.save_folder_away.as_ref()) != Some(&picked) {
+            return;
+        }
+        if there {
+            tracing::info!("the picked save folder is back");
+            st.destination_dir = picked.dir.clone();
+            st.save_folder_away = None;
+            st.save_folder = Some(picked);
+        } else {
+            tracing::warn!("the picked save folder is gone: files go to the default one");
+            let said = crate::savefolder::away_text(&picked, &st.default_destination, st.lang);
+            st.status_banner = Some(said);
+            st.destination_dir = st.default_destination.clone();
+            st.save_folder = None;
+            st.save_folder_away = Some(picked);
+        }
+        let tree = st.save_folder.as_ref().and_then(|p| p.tree.clone());
+        (st.server_handle.clone(), crate::savefolder::folder(&st.destination_dir, tree.as_deref()))
+    };
+    if let Some(server) = server {
+        server.update_folder(folder).await;
     }
 }
 
@@ -1403,13 +1478,25 @@ pub(super) fn BatteryDialog(mut app_state: Signal<AppState>) -> Element {
 }
 
 /// Root-scoped, so a tab switch never cancels a check. No background service or wake lock.
-pub(crate) async fn scheduled_updates(app_state: Signal<AppState>) {
+pub(crate) async fn scheduled_updates(mut app_state: Signal<AppState>) {
     use crate::update::{self, SCHEDULE_CHANGED};
     let offered = update::offered();
     if !offered {
         return;
     }
     let dir = app_state.peek().config_dir.clone();
+    let asked = crate::load_pref(&dir, update::ASKED_PERMISSION).and_then(|at| at.parse::<u64>().ok());
+    if let Some(asked) = asked {
+        save_pref(&dir, update::ASKED_PERMISSION, "");
+        if update::now().saturating_sub(asked) < 15 * 60 {
+            {
+                let mut st = app_state.write();
+                st.tab = ActiveTab::Settings;
+                st.settings_page = Some(SettingsPage::Updates);
+            }
+            check_for_update(app_state, true);
+        }
+    }
     let initial = app_state.peek().update_schedule;
     if initial.on_launch(&dir, offered) {
         check_for_update(app_state, true);
@@ -1440,7 +1527,6 @@ pub(super) fn check_for_update(mut app_state: Signal<AppState>, automatic: bool)
         return;
     }
     let dir = app_state.peek().config_dir.clone();
-    save_pref(&dir, update::LAST_CHECK, &update::now().to_string());
     let previous = {
         let mut st = app_state.write();
         st.update_unanswered = false;
@@ -1448,7 +1534,13 @@ pub(super) fn check_for_update(mut app_state: Signal<AppState>, automatic: bool)
     };
     crate::actions::spawn_detached(async move {
         let mut unanswered = false;
-        let view = match update::check().await {
+        let answer = update::check().await;
+        // Only an answer counts as a check: one that failed (no network yet after waking up) is
+        // due again within the hour, not a day or a week later.
+        if answer.is_ok() {
+            save_pref(&dir, update::LAST_CHECK, &update::now().to_string());
+        }
+        let view = match answer {
             Ok(None) => Some(View::UpToDate),
             Ok(Some(release)) => {
                 let cached = if let Some(file) = &release.file {
@@ -1585,11 +1677,30 @@ pub(super) fn install_update(
                 std::process::exit(0);
             }
             Ok(Done::Handed) => View::Handed(release),
-            Ok(Done::NeedsPermission) => View::Ready { release, file: path, needs_permission: true },
+            Ok(Done::NeedsPermission) => {
+                // Android closes GlideSend as the permission is given: the next start comes back
+                // to this page (scheduled_updates).
+                let dir = app_state.peek().config_dir.clone();
+                save_pref(&dir, crate::update::ASKED_PERMISSION, &crate::update::now().to_string());
+                View::Ready { release, file: path, needs_permission: true }
+            }
             Err(failure) => View::Failed(failure),
         };
         app_state.write().update = Some(view);
     });
+}
+
+/// Linux, after the system's installer: quits, and the program now installed opens.
+fn restart_after_installer(mut app_state: Signal<AppState>) {
+    match crate::update::reopen() {
+        Ok(_) => {
+            tracing::info!("update: quitting for the installed GlideSend");
+            crate::drafts::flush();
+            crate::keep::settle(Duration::from_secs(3));
+            std::process::exit(0);
+        }
+        Err(failure) => app_state.write().update = Some(crate::update::View::Failed(failure)),
+    }
 }
 
 pub(super) fn schedule_label(schedule: crate::update::Schedule, lang: UiLang) -> String {
@@ -1610,9 +1721,10 @@ pub(super) fn schedule_label(schedule: crate::update::Schedule, lang: UiLang) ->
 #[component]
 pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
     use crate::update::{self, transfer::Control, Failure, View};
-    let (lang, schedule, view, unanswered) = {
+    let (lang, schedule, view, unanswered, moving) = {
         let st = app_state.read();
-        (st.lang, st.update_schedule, st.update.clone(), st.update_unanswered)
+        let moving = st.transfers.iter().any(|t| t.status.is_active());
+        (st.lang, st.update_schedule, st.update.clone(), st.update_unanswered, moving)
     };
     // An update found earlier may not be the newest any more.
     let again = update::holds_update(view.as_ref());
@@ -1690,6 +1802,8 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
     };
     let style = if cfg!(target_os = "android") { "update-card android-update" } else { "update-card" };
     let transferring = progress.is_some();
+    // The system's installer replaces the program while this one goes on running.
+    let after_installer = cfg!(target_os = "linux") && matches!(view, Some(View::Handed(_)));
     let compact =
         matches!(view, Some(View::Paused { interrupted: false, .. } | View::Downloading { retry: 0, .. }));
     rsx! {
@@ -1703,6 +1817,14 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
                     if !compact && !text.is_empty() {
                         div { class: "update-status", role: "status", "{text}" }
                     }
+                    if moving && matches!(view, Some(View::Ready { .. })) {
+                        div { class: "update-status update-warning", role: "status",
+                            {tr(lang, "updates.installing_stops_the_files_moving_now")}
+                        }
+                    }
+                    if after_installer {
+                        div { class: "update-status", {tr(lang, "updates.once_it_is_installed_restart")} }
+                    }
                     if let Some((percent, got, total)) = progress {
                         div { class: "update-amount", dir: "ltr",
                             span { "{got} / {total}" }
@@ -1715,6 +1837,12 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
                     }
                 }
                 div { class: "update-actions",
+                    if after_installer {
+                        button { class: "text-btn", "data-update-restart": "1",
+                            onclick: move |_| restart_after_installer(app_state),
+                            {tr(lang, "updates.restart_glidesend")}
+                        }
+                    }
                     match view {
                         None | Some(View::UpToDate | View::Handed(_)) => rsx! {
                             button { class: "update-primary", "data-update": "1", onclick: check, {tr(lang, "settings_tab.check_now")} }

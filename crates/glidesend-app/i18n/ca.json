@@ -605,7 +605,7 @@
   "settings_tab.save_media_to_gallery": "Desa les fotos i els vídeos a la galeria",
   "settings_tab.save_to": "Desa a",
   "settings_tab.save_to_history": "Desa a l’historial",
-  "settings_tab.save_to_history_about": "Els últims 500 missatges de tots els xats junts. Els fitxers es queden al dispositiu en tots dos casos.",
+  "settings_tab.save_to_history_about": "Els últims 500 missatges de cada xat, fins a 2.000 en total. Els fitxers es queden al dispositiu en tots dos casos.",
   "settings_tab.send": "Envia",
   "settings_tab.show": "Mostra",
   "settings_tab.start_when_you_log_in": "Inicia en iniciar la sessió",
@@ -724,6 +724,9 @@
   "updates.disconnected": "S’ha perdut la connexió. Pots reprendre la baixada on s’ha aturat.",
   "updates.reconnecting": "S’està reconnectant…",
   "updates.download": "Baixa",
+  "updates.installing_stops_the_files_moving_now": "Ara s’estan transferint fitxers. La instal·lació els aturarà.",
+  "updates.once_it_is_installed_restart": "Quan estigui instal·lat, reinicieu GlideSend.",
+  "updates.restart_glidesend": "Reinicia GlideSend",
   "updates.what_changed_in_each_version": "Què ha canviat a cada versió",
   "whats_new.n_changes": {
     "one": "{count} canvi",

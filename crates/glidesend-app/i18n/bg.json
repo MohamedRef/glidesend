@@ -605,7 +605,7 @@
   "settings_tab.save_media_to_gallery": "Запазване на мултимедията в галерията",
   "settings_tab.save_to": "Запазване в",
   "settings_tab.save_to_history": "Запазване в историята",
-  "settings_tab.save_to_history_about": "Последните 500 съобщения от всички чатове общо. Файловете остават на устройството и в двата случая.",
+  "settings_tab.save_to_history_about": "Последните 500 съобщения от всеки чат, общо до 2000. Файловете остават на устройството и в двата случая.",
   "settings_tab.send": "Изпращане",
   "settings_tab.show": "Показване",
   "settings_tab.start_when_you_log_in": "Стартиране при влизане",
@@ -724,6 +724,9 @@
   "updates.disconnected": "Връзката прекъсна. Можете да продължите от същото място.",
   "updates.reconnecting": "Повторно свързване…",
   "updates.download": "Изтегляне",
+  "updates.installing_stops_the_files_moving_now": "В момента се прехвърлят файлове. Инсталирането ще ги спре.",
+  "updates.once_it_is_installed_restart": "След като се инсталира, рестартирайте GlideSend.",
+  "updates.restart_glidesend": "Рестартиране на GlideSend",
   "updates.what_changed_in_each_version": "Какво се промени във всяка версия",
   "whats_new.n_changes": {
     "one": "{count} промяна",

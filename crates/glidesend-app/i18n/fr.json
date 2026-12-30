@@ -611,7 +611,7 @@
   "settings_tab.save_media_to_gallery": "Enregistrer les médias dans la galerie",
   "settings_tab.save_to": "Enregistrer dans",
   "settings_tab.save_to_history": "Enregistrer dans l’historique",
-  "settings_tab.save_to_history_about": "Les 500 derniers messages de toutes les discussions réunies. Les fichiers restent sur l’appareil dans tous les cas.",
+  "settings_tab.save_to_history_about": "Les 500 derniers messages de chaque discussion, 2 000 au total. Les fichiers restent sur l’appareil dans tous les cas.",
   "settings_tab.send": "Envoyer",
   "settings_tab.show": "Afficher",
   "settings_tab.start_when_you_log_in": "Démarrer à l’ouverture de session",
@@ -730,6 +730,9 @@
   "updates.disconnected": "Connexion perdue. Vous pouvez reprendre le téléchargement là où il s’est arrêté.",
   "updates.reconnecting": "Reconnexion…",
   "updates.download": "Télécharger",
+  "updates.installing_stops_the_files_moving_now": "Des fichiers sont en cours de transfert. L’installation les arrêtera.",
+  "updates.once_it_is_installed_restart": "Une fois l’installation terminée, redémarrez GlideSend.",
+  "updates.restart_glidesend": "Redémarrer GlideSend",
   "updates.what_changed_in_each_version": "Ce qui a changé dans chaque version",
   "whats_new.n_changes": {
     "one": "{count} modification",

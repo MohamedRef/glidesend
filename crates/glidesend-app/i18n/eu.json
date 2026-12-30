@@ -605,7 +605,7 @@
   "settings_tab.save_media_to_gallery": "Gorde multimedia galerian",
   "settings_tab.save_to": "Gordetzeko kokapena",
   "settings_tab.save_to_history": "Gorde historian",
-  "settings_tab.save_to_history_about": "Txat guztien azken 500 mezuak, guztira. Fitxategiak gailuan geratzen dira bi kasuetan.",
+  "settings_tab.save_to_history_about": "Txat bakoitzaren azken 500 mezuak, guztira gehienez 2.000. Fitxategiak gailuan geratzen dira bi kasuetan.",
   "settings_tab.send": "Bidali",
   "settings_tab.show": "Erakutsi",
   "settings_tab.start_when_you_log_in": "Hasi saioa hastean",
@@ -724,6 +724,9 @@
   "updates.disconnected": "Konexioa galdu da. Jarraitu deskarga gelditu den lekutik.",
   "updates.reconnecting": "Berriro konektatzen…",
   "updates.download": "Deskargatu",
+  "updates.installing_stops_the_files_moving_now": "Fitxategiak transferitzen ari dira orain. Instalatzeak geldituko ditu.",
+  "updates.once_it_is_installed_restart": "Instalatutakoan, berrabiarazi GlideSend.",
+  "updates.restart_glidesend": "Berrabiarazi GlideSend",
   "updates.what_changed_in_each_version": "Zer aldatu den bertsio bakoitzean",
   "whats_new.n_changes": {
     "one": "{count} aldaketa",

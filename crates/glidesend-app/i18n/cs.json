@@ -170,7 +170,8 @@
   "common.message_from_alias": "Zpráva ze zařízení {alias}",
   "common.n_files": {
     "one": "{count} soubor",
-    "other": "{count} soubory"
+    "few": "{count} soubory",
+    "other": "{count} souborů"
   },
   "common.n_updates": {
     "one": "{count} aktualizace",
@@ -253,7 +254,8 @@
   "delete_message_dialog.it_goes_from_this_chat_only": "Zmizí jen z tohoto chatu. Soubory, které jste poslali, zůstanou, kde jsou: jsou to vaše originály.",
   "delete_message_dialog.its_files": {
     "one": "{count} soubor",
-    "other": "{count} soubory"
+    "few": "{count} soubory",
+    "other": "{count} souborů"
   },
   "delete_picked.all": "Vše",
   "delete_picked.also_from_this_device": "Smazat také z tohoto zařízení",
@@ -401,7 +403,8 @@
   "forward_dialog.forward_to": "Přeposlat do zařízení",
   "forward_dialog.n_texts": {
     "one": "{count} text",
-    "other": "{count} texty"
+    "few": "{count} texty",
+    "other": "{count} textů"
   },
   "forward_dialog.no_device_online_now": "Teď není v síti žádné zařízení.",
   "forward_dialog.this_chat": "Tento chat",
@@ -617,7 +620,7 @@
   "settings_tab.save_media_to_gallery": "Ukládat média do galerie",
   "settings_tab.save_to": "Ukládat do",
   "settings_tab.save_to_history": "Ukládat do historie",
-  "settings_tab.save_to_history_about": "Posledních 500 zpráv ze všech chatů dohromady. Soubory v zařízení zůstanou tak jako tak.",
+  "settings_tab.save_to_history_about": "Posledních 500 zpráv z každého chatu, celkem nejvýše 2 000. Soubory v zařízení zůstanou tak jako tak.",
   "settings_tab.send": "Odeslat",
   "settings_tab.show": "Zobrazit",
   "settings_tab.start_when_you_log_in": "Spustit po přihlášení",
@@ -736,10 +739,14 @@
   "updates.disconnected": "Spojení bylo přerušeno. Můžete pokračovat od místa přerušení.",
   "updates.reconnecting": "Obnovování spojení…",
   "updates.download": "Stáhnout",
+  "updates.installing_stops_the_files_moving_now": "Právě se přenášejí soubory. Instalace je zastaví.",
+  "updates.once_it_is_installed_restart": "Po instalaci GlideSend restartujte.",
+  "updates.restart_glidesend": "Restartovat GlideSend",
   "updates.what_changed_in_each_version": "Co se změnilo v každé verzi",
   "whats_new.n_changes": {
     "one": "{count} změna",
-    "other": "{count} změny"
+    "few": "{count} změny",
+    "other": "{count} změn"
   },
   "whats_new_dialog.got_it": "Rozumím"
 }

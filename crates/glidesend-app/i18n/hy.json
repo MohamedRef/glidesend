@@ -605,7 +605,7 @@
   "settings_tab.save_media_to_gallery": "Պահել մեդիան պատկերասրահում",
   "settings_tab.save_to": "Պահման պանակ",
   "settings_tab.save_to_history": "Պահել պատմության մեջ",
-  "settings_tab.save_to_history_about": "Բոլոր զրույցների վերջին 500 հաղորդագրությունները միասին։ Ֆայլերը երկու դեպքում էլ մնում են այս սարքում։",
+  "settings_tab.save_to_history_about": "Յուրաքանչյուր զրույցի վերջին 500 հաղորդագրությունները, ընդամենը մինչև 2000։ Ֆայլերը երկու դեպքում էլ մնում են այս սարքում։",
   "settings_tab.send": "Ուղարկել",
   "settings_tab.show": "Ցույց տալ",
   "settings_tab.start_when_you_log_in": "Գործարկել մուտք գործելիս",
@@ -724,6 +724,9 @@
   "updates.disconnected": "Կապն ընդհատվել է։ Կարող եք շարունակել ընդհատման տեղից։",
   "updates.reconnecting": "Կապը վերականգնվում է…",
   "updates.download": "Ներբեռնել",
+  "updates.installing_stops_the_files_moving_now": "Այժմ ֆայլեր են փոխանցվում։ Տեղադրումը կդադարեցնի դրանք։",
+  "updates.once_it_is_installed_restart": "Տեղադրվելուց հետո վերագործարկեք GlideSend-ը։",
+  "updates.restart_glidesend": "Վերագործարկել GlideSend-ը",
   "updates.what_changed_in_each_version": "Ինչ է փոխվել յուրաքանչյուր տարբերակում",
   "whats_new.n_changes": {
     "one": "{count} փոփոխություն",

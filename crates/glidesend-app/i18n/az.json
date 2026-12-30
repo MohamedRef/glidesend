@@ -605,7 +605,7 @@
   "settings_tab.save_media_to_gallery": "Medianı qalereyada saxlamaq",
   "settings_tab.save_to": "Saxlama yeri",
   "settings_tab.save_to_history": "Tarixçədə saxlamaq",
-  "settings_tab.save_to_history_about": "Bütün söhbətlərin birlikdə son 500 mesajı. Fayllar hər halda bu cihazda qalır.",
+  "settings_tab.save_to_history_about": "Hər söhbətin son 500 mesajı, cəmi 2 000-ə qədər. Fayllar hər halda bu cihazda qalır.",
   "settings_tab.send": "Göndərin",
   "settings_tab.show": "Göstərin",
   "settings_tab.start_when_you_log_in": "Daxil olanda başlasın",
@@ -724,6 +724,9 @@
   "updates.disconnected": "Bağlantı kəsildi. Qaldığınız yerdən davam edə bilərsiniz.",
   "updates.reconnecting": "Yenidən qoşulur…",
   "updates.download": "Endir",
+  "updates.installing_stops_the_files_moving_now": "Hazırda fayllar ötürülür. Quraşdırma onları dayandıracaq.",
+  "updates.once_it_is_installed_restart": "Quraşdırıldıqdan sonra GlideSend-i yenidən başladın.",
+  "updates.restart_glidesend": "GlideSend-i yenidən başlat",
   "updates.what_changed_in_each_version": "Hər versiyada nə dəyişdi",
   "whats_new.n_changes": {
     "one": "{count} dəyişiklik",

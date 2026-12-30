@@ -120,6 +120,9 @@ fn to_bin(path: &Path) -> io::Result<()> {
     const FOF_NOCONFIRMATION: u16 = 0x10;
     const FOF_ALLOWUNDO: u16 = 0x40;
     const FOF_NOERRORUI: u16 = 0x400;
+    // Windows asks before it deletes for good what the bin cannot take (a USB stick, a network
+    // drive, a file larger than the bin): the user was told the files can be put back.
+    const FOF_WANTNUKEWARNING: u16 = 0x4000;
     let full = std::path::absolute(path)?;
     // A list of paths, each ending in NUL, the list in one more.
     let from: Vec<u16> = full.as_os_str().encode_wide().chain([0, 0]).collect();
@@ -128,7 +131,7 @@ fn to_bin(path: &Path) -> io::Result<()> {
         func: FO_DELETE,
         from: from.as_ptr(),
         to: std::ptr::null(),
-        flags: FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI,
+        flags: FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING,
         any_aborted: 0,
         name_mappings: std::ptr::null_mut(),
         progress_title: std::ptr::null(),

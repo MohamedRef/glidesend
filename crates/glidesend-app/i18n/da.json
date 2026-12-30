@@ -605,7 +605,7 @@
   "settings_tab.save_media_to_gallery": "Gem medier i galleriet",
   "settings_tab.save_to": "Gem i",
   "settings_tab.save_to_history": "Gem i historik",
-  "settings_tab.save_to_history_about": "De seneste 500 beskeder fra alle chats tilsammen. Filerne bliver på enheden under alle omstændigheder.",
+  "settings_tab.save_to_history_about": "De seneste 500 beskeder i hver chat, højst 2.000 i alt. Filerne bliver på enheden under alle omstændigheder.",
   "settings_tab.send": "Send",
   "settings_tab.show": "Vis",
   "settings_tab.start_when_you_log_in": "Start, når du logger ind",
@@ -724,6 +724,9 @@
   "updates.disconnected": "Forbindelsen blev afbrudt. Du kan fortsætte, hvor du slap.",
   "updates.reconnecting": "Opretter forbindelse igen…",
   "updates.download": "Hent",
+  "updates.installing_stops_the_files_moving_now": "Der overføres filer lige nu. Installationen stopper dem.",
+  "updates.once_it_is_installed_restart": "Genstart GlideSend, når den er installeret.",
+  "updates.restart_glidesend": "Genstart GlideSend",
   "updates.what_changed_in_each_version": "Hvad der ændrede sig i hver version",
   "whats_new.n_changes": {
     "one": "{count} ændring",

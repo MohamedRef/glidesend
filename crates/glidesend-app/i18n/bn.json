@@ -605,7 +605,7 @@
   "settings_tab.save_media_to_gallery": "মিডিয়া গ্যালারিতে সেভ করুন",
   "settings_tab.save_to": "সেভ করার জায়গা",
   "settings_tab.save_to_history": "ইতিহাসে সেভ করুন",
-  "settings_tab.save_to_history_about": "সব চ্যাট মিলিয়ে শেষ ৫০০টি বার্তা। ফাইলগুলো দুই ক্ষেত্রেই এই ডিভাইসে থাকে।",
+  "settings_tab.save_to_history_about": "প্রতিটি চ্যাটের শেষ ৫০০টি বার্তা, সব মিলিয়ে সর্বোচ্চ ২,০০০টি। ফাইলগুলো দুই ক্ষেত্রেই এই ডিভাইসে থাকে।",
   "settings_tab.send": "পাঠান",
   "settings_tab.show": "দেখান",
   "settings_tab.start_when_you_log_in": "লগ ইন করলে চালু করুন",
@@ -724,6 +724,9 @@
   "updates.disconnected": "সংযোগ বিচ্ছিন্ন হয়েছে। যেখানে থেমেছিল সেখান থেকে চালিয়ে যান।",
   "updates.reconnecting": "আবার সংযোগ করা হচ্ছে…",
   "updates.download": "ডাউনলোড",
+  "updates.installing_stops_the_files_moving_now": "এখন ফাইল আদান-প্রদান হচ্ছে। ইনস্টল করলে তা থেমে যাবে।",
+  "updates.once_it_is_installed_restart": "ইনস্টল হয়ে গেলে GlideSend আবার চালু করুন।",
+  "updates.restart_glidesend": "GlideSend আবার চালু করুন",
   "updates.what_changed_in_each_version": "প্রতিটি সংস্করণে কী বদলেছে",
   "whats_new.n_changes": {
     "one": "{count} পরিবর্তন",

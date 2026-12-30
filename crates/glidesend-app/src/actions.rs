@@ -1337,13 +1337,35 @@ fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
         }
         GlideSendError::ChecksumMismatch => text(lang, "actions.a_file_was_damaged_on_the_way"),
         GlideSendError::Io(_) => text(lang, "actions.a_file_could_not_be_read_here"),
-        other => lang.format("actions.not_delivered_detail", &[("detail", other.to_string())]),
+        other => {
+            // Its words are English and for the log; the answer's number says enough here.
+            tracing::warn!("not delivered: {other}");
+            match http_code(&other.to_string()) {
+                Some(code) => {
+                    lang.format("actions.not_delivered_detail", &[("detail", format!("HTTP {code}"))])
+                }
+                None => text(lang, "actions.the_connection_to_the_device_broke"),
+            }
+        }
     }
+}
+
+/// The number of the HTTP answer an error's text names ("… failed with HTTP 500 Internal …").
+fn http_code(text: &str) -> Option<&str> {
+    let code = text.split("HTTP ").nth(1)?.get(..3)?;
+    code.bytes().all(|b| b.is_ascii_digit()).then_some(code)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_error_shows_the_code_the_other_device_answered() {
+        assert_eq!(http_code("Peer returned HTTP 507: disk"), Some("507"));
+        assert_eq!(http_code("HTTP abc"), None);
+        assert_eq!(http_code("connection reset"), None);
+    }
 
     #[test]
     fn a_broken_send_goes_on_by_itself_when_the_device_is_back() {

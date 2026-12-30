@@ -599,7 +599,7 @@
   "settings_tab.save_media_to_gallery": "Simpan media ke galeri",
   "settings_tab.save_to": "Simpan ke",
   "settings_tab.save_to_history": "Simpan ke riwayat",
-  "settings_tab.save_to_history_about": "500 pesan terakhir dari semua obrolan digabung. File tetap ada di perangkat ini, apa pun pilihannya.",
+  "settings_tab.save_to_history_about": "500 pesan terakhir dari setiap obrolan, paling banyak 2.000 seluruhnya. File tetap ada di perangkat ini, apa pun pilihannya.",
   "settings_tab.send": "Kirim",
   "settings_tab.show": "Tampilkan",
   "settings_tab.start_when_you_log_in": "Mulai saat masuk",
@@ -718,6 +718,9 @@
   "updates.disconnected": "Koneksi terputus. Lanjutkan unduhan dari posisi terakhir.",
   "updates.reconnecting": "Menghubungkan kembali…",
   "updates.download": "Unduh",
+  "updates.installing_stops_the_files_moving_now": "File sedang ditransfer. Pemasangan akan menghentikannya.",
+  "updates.once_it_is_installed_restart": "Setelah terpasang, mulai ulang GlideSend.",
+  "updates.restart_glidesend": "Mulai ulang GlideSend",
   "updates.what_changed_in_each_version": "Apa yang berubah di tiap versi",
   "whats_new.n_changes": {
     "one": "{count} perubahan",

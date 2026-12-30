@@ -599,7 +599,7 @@
   "settings_tab.save_media_to_gallery": "រក្សាទុកមេឌៀទៅវិចិត្រសាល",
   "settings_tab.save_to": "រក្សាទុកទៅ",
   "settings_tab.save_to_history": "រក្សាទុកក្នុងប្រវត្តិ",
-  "settings_tab.save_to_history_about": "សារ 500 ចុងក្រោយនៃការជជែកទាំងអស់រួមគ្នា។ ឯកសារនៅតែស្ថិតលើឧបករណ៍នេះក្នុងករណីទាំងពីរ។",
+  "settings_tab.save_to_history_about": "សារ 500 ចុងក្រោយនៃការជជែកនីមួយៗ សរុបយ៉ាងច្រើន 2,000។ ឯកសារនៅតែស្ថិតលើឧបករណ៍នេះក្នុងករណីទាំងពីរ។",
   "settings_tab.send": "ផ្ញើ",
   "settings_tab.show": "បង្ហាញ",
   "settings_tab.start_when_you_log_in": "ចាប់ផ្ដើមនៅពេលចូលគណនី",
@@ -718,6 +718,9 @@
   "updates.disconnected": "ដាច់ការតភ្ជាប់។ អ្នកអាចបន្តទាញយកពីកន្លែងដែលបានឈប់។",
   "updates.reconnecting": "កំពុងភ្ជាប់ឡើងវិញ…",
   "updates.download": "ទាញយក",
+  "updates.installing_stops_the_files_moving_now": "ឯកសារកំពុងផ្ទេរនៅពេលនេះ។ ការដំឡើងនឹងបញ្ឈប់វា។",
+  "updates.once_it_is_installed_restart": "ពេលដំឡើងរួច សូមចាប់ផ្ដើម GlideSend ឡើងវិញ។",
+  "updates.restart_glidesend": "ចាប់ផ្ដើម GlideSend ឡើងវិញ",
   "updates.what_changed_in_each_version": "អ្វីដែលបានផ្លាស់ប្ដូរក្នុងកំណែនីមួយៗ",
   "whats_new.n_changes": {
     "one": "{count} ការផ្លាស់ប្ដូរ",

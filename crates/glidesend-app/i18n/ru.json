@@ -170,6 +170,8 @@
   "common.message_from_alias": "Сообщение от {alias}",
   "common.n_files": {
     "one": "{count} файл",
+    "few": "{count} файла",
+    "many": "{count} файлов",
     "other": "{count} файлов"
   },
   "common.n_updates": {
@@ -253,6 +255,8 @@
   "delete_message_dialog.it_goes_from_this_chat_only": "Оно исчезнет только из этого чата. Отправленные вами файлы останутся на месте: это ваши оригиналы.",
   "delete_message_dialog.its_files": {
     "one": "{count} файл",
+    "few": "{count} файла",
+    "many": "{count} файлов",
     "other": "{count} файлов"
   },
   "delete_picked.all": "Все",
@@ -401,6 +405,8 @@
   "forward_dialog.forward_to": "Кому переслать",
   "forward_dialog.n_texts": {
     "one": "{count} текст",
+    "few": "{count} текста",
+    "many": "{count} текстов",
     "other": "{count} текстов"
   },
   "forward_dialog.no_device_online_now": "Сейчас нет устройств в сети.",
@@ -617,7 +623,7 @@
   "settings_tab.save_media_to_gallery": "Сохранять медиа в галерею",
   "settings_tab.save_to": "Папка для сохранения",
   "settings_tab.save_to_history": "Сохранять в истории",
-  "settings_tab.save_to_history_about": "Последние 500 сообщений из всех чатов вместе. Файлы в любом случае остаются на устройстве.",
+  "settings_tab.save_to_history_about": "Последние 500 сообщений каждого чата, всего до 2000. Файлы в любом случае остаются на устройстве.",
   "settings_tab.send": "Отправить",
   "settings_tab.show": "Показать",
   "settings_tab.start_when_you_log_in": "Запускать при входе в систему",
@@ -736,9 +742,14 @@
   "updates.disconnected": "Соединение прервано. Загрузку можно продолжить с места остановки.",
   "updates.reconnecting": "Повторное подключение…",
   "updates.download": "Скачать",
+  "updates.installing_stops_the_files_moving_now": "Сейчас передаются файлы. Установка остановит передачу.",
+  "updates.once_it_is_installed_restart": "После установки перезапустите GlideSend.",
+  "updates.restart_glidesend": "Перезапустить GlideSend",
   "updates.what_changed_in_each_version": "Что изменилось в каждой версии",
   "whats_new.n_changes": {
     "one": "{count} изменение",
+    "few": "{count} изменения",
+    "many": "{count} изменений",
     "other": "{count} изменений"
   },
   "whats_new_dialog.got_it": "Понятно"

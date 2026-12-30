@@ -78,6 +78,26 @@ pub fn usable(picked: &Picked) -> bool {
     picked.dir.is_dir()
 }
 
+/// Whether a file can be made in `picked`: a folder can be there and take none (a card with its
+/// lock on, a folder of another user).
+pub fn takes_files(picked: &Picked) -> bool {
+    if picked.tree.is_some() {
+        return usable(picked);
+    }
+    let probe = picked.dir.join(format!(".glidesend-{}", uuid::Uuid::new_v4()));
+    let made = std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(probe);
+    made
+}
+
+/// What is said while `picked` cannot be used and files go to `here`.
+pub fn away_text(picked: &Picked, here: &Path, lang: crate::state::UiLang) -> String {
+    lang.format(
+        "main.cant_save_to_gone_right_now",
+        &[("gone", picked.dir.display().to_string()), ("here", here.display().to_string())],
+    )
+}
+
 /// The most folders picked before whose access is kept; Android keeps only a limited number.
 const EARLIER_KEPT: usize = 20;
 
@@ -282,6 +302,17 @@ mod tests {
 
         store(&dir, None);
         assert_eq!(load(&dir), None);
+    }
+
+    #[test]
+    fn a_folder_that_is_gone_takes_no_files() {
+        let dir = std::env::temp_dir().join(format!("ss_savefolder_{}", uuid::Uuid::new_v4()));
+        let picked = Picked { dir: dir.clone(), tree: None };
+        assert!(!takes_files(&picked));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(takes_files(&picked));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "the try left a file");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

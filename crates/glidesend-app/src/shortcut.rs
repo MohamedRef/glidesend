@@ -211,6 +211,7 @@ fn read_copied() -> Copied {
 
 /// The paths in a `text/uri-list` (or GNOME's copied-files list, whose first line says copy or
 /// cut): only `file://` ones that are there.
+#[cfg(any(not(target_os = "macos"), test))]
 pub fn file_uris(list: &str) -> Vec<PathBuf> {
     list.lines()
         .map(str::trim)
@@ -220,17 +221,18 @@ pub fn file_uris(list: &str) -> Vec<PathBuf> {
         .collect()
 }
 
+#[cfg(any(not(target_os = "macos"), test))]
 fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(b) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(b);
-                i += 3;
-                continue;
-            }
+        // `get`: a bare % before a letter of two bytes is no code and no place to cut.
+        let code = (bytes[i] == b'%').then(|| s.get(i + 1..i + 3)).flatten();
+        if let Some(b) = code.and_then(|code| u8::from_str_radix(code, 16).ok()) {
+            out.push(b);
+            i += 3;
+            continue;
         }
         out.push(bytes[i]);
         i += 1;
@@ -298,7 +300,11 @@ fn copied_files() -> Option<Vec<PathBuf>> {
             ("xclip", &["-selection", "clipboard", "-t", "x-special/gnome-copied-files", "-o"][..]),
             ("xclip", &["-selection", "clipboard", "-t", "text/uri-list", "-o"][..]),
         ];
-        lists.iter().find_map(|(tool, args)| existing(file_uris(&String::from_utf8_lossy(&run(tool, args)?))))
+        let files = |list: Vec<u8>| existing(file_uris(&String::from_utf8_lossy(&list)));
+        lists
+            .iter()
+            .find_map(|(tool, args)| files(run(tool, args)?))
+            .or_else(|| files(crate::platform::linux_clipboard::contents("text/uri-list")?))
     }
     #[cfg(target_os = "android")]
     {
@@ -529,6 +535,12 @@ mod portal {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_with_a_bare_percent_sign_is_read_as_it_is() {
+        assert_eq!(file_uris("file:///a/50%aé.txt"), [PathBuf::from("/a/50%aé.txt")]);
+        assert_eq!(file_uris("file:///a/%D9%85.txt"), [PathBuf::from("/a/م.txt")]);
+    }
 
     #[test]
     fn copied_files_are_read_from_a_uri_list() {

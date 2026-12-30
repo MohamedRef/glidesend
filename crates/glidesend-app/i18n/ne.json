@@ -605,7 +605,7 @@
   "settings_tab.save_media_to_gallery": "मिडिया ग्यालरीमा सेभ गर्नुहोस्",
   "settings_tab.save_to": "सेभ गर्ने ठाउँ",
   "settings_tab.save_to_history": "इतिहासमा सेभ गर्नुहोस्",
-  "settings_tab.save_to_history_about": "सबै च्याटका गरी पछिल्ला ५०० सन्देश। फाइलहरू दुवै अवस्थामा यही डिभाइसमा रहन्छन्।",
+  "settings_tab.save_to_history_about": "हरेक च्याटका पछिल्ला ५०० सन्देश, जम्मा २,००० सम्म। फाइलहरू दुवै अवस्थामा यही डिभाइसमा रहन्छन्।",
   "settings_tab.send": "पठाउनुहोस्",
   "settings_tab.show": "देखाउनुहोस्",
   "settings_tab.start_when_you_log_in": "लग इन गर्दा सुरु गर्नुहोस्",
@@ -724,6 +724,9 @@
   "updates.disconnected": "जडान टुट्यो। रोकिएको ठाउँबाट जारी राख्न सक्नुहुन्छ।",
   "updates.reconnecting": "फेरि जोडिँदै छ…",
   "updates.download": "डाउनलोड गर्नुहोस्",
+  "updates.installing_stops_the_files_moving_now": "अहिले फाइलहरू स्थानान्तरण हुँदै छन्। इन्स्टल गर्दा ती रोकिनेछन्।",
+  "updates.once_it_is_installed_restart": "इन्स्टल भएपछि GlideSend फेरि सुरु गर्नुहोस्।",
+  "updates.restart_glidesend": "GlideSend फेरि सुरु गर्नुहोस्",
   "updates.what_changed_in_each_version": "हरेक संस्करणमा के बदलियो",
   "whats_new.n_changes": {
     "one": "{count} परिवर्तन",

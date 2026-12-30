@@ -1,4 +1,8 @@
 mod actions;
+#[cfg(target_os = "linux")]
+mod appdir;
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+mod awake;
 mod background;
 mod battery;
 mod clipsync;
@@ -131,6 +135,9 @@ fn main() {
             }
             crate::platform::hand_off_opened(crate::filemanager::take(&config_dir));
             crate::filemanager::offer(config_dir);
+            // After the paths above were read against the folder GlideSend was started in.
+            #[cfg(target_os = "linux")]
+            crate::appdir::enter();
         }
         use dioxus::desktop::{LogicalSize, WindowBuilder};
         // Started at login with "Keep running in the background" on: no window until the icon
@@ -158,9 +165,13 @@ fn main() {
         let mut config = shell_config().with_window(window).with_custom_event_handler(|event, _| {
             use dioxus::desktop::tao::event::{Event, WindowEvent};
             match event {
-                Event::Opened { urls } => crate::platform::hand_off_opened(
-                    urls.iter().filter_map(|url| url.to_file_path().ok()).collect(),
-                ),
+                Event::Opened { urls } => {
+                    crate::platform::hand_off_opened(
+                        urls.iter().filter_map(|url| url.to_file_path().ok()).collect(),
+                    );
+                    // The files wait on the Devices page: the window may be hidden or minimized.
+                    crate::platform::SHOW_WINDOW.notify_one();
+                }
                 Event::WindowEvent { event: WindowEvent::Focused(front), .. } => {
                     tracing::info!("window {}", if *front { "in front" } else { "behind other windows" });
                     crate::platform::set_in_front(*front)
@@ -176,6 +187,13 @@ fn main() {
                 _ => {}
             }
         });
+        // No menu bar: Dioxus's default one is in English in every language, and its Hide on
+        // Windows hides the window where nothing brings it back. Copying and pasting by keys
+        // belong to the page there. A Mac's menu bar is the system's, and Cmd+C needs it.
+        #[cfg(any(windows, target_os = "linux"))]
+        {
+            config = config.with_menu(None::<dioxus::desktop::muda::Menu>);
+        }
         #[cfg(any(windows, target_os = "linux"))]
         if let Some(icon) = window_icon(load_accent(&resolve_private_config_dir())) {
             config = config.with_icon(icon);
@@ -300,6 +318,10 @@ fn App() -> Element {
             }
         }
     });
+
+    // On a small or enlarged screen the window opens no taller than the room there is.
+    #[cfg(all(feature = "desktop", any(windows, target_os = "linux")))]
+    use_hook(crate::platform::fit_window);
 
     // GlideSend opened again on Windows or Linux: the second start quit, and this window comes
     // forward. On a Mac: the Dock icon clicked while the window is hidden in the background.
@@ -489,6 +511,17 @@ fn App() -> Element {
             if joined {
                 crate::platform::NETWORK_JOINED.notify_one();
             }
+        }
+    });
+
+    // Computers: a picked folder can go while GlideSend runs, and come back (a USB drive).
+    use_future(move || async move {
+        if cfg!(target_os = "android") {
+            return;
+        }
+        loop {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            crate::ui::follow_save_folder(app_state).await;
         }
     });
 
@@ -1648,11 +1681,8 @@ fn restore_save_folder(state: &mut AppState) {
         state.save_folder = Some(picked);
         return;
     }
-    let (gone, here) = (picked.dir.display(), state.default_destination.display());
-    state.status_banner = Some(state.lang.format(
-        "main.cant_save_to_gone_right_now",
-        &[("gone", gone.to_string()), ("here", here.to_string())],
-    ));
+    state.status_banner = Some(crate::savefolder::away_text(&picked, &state.default_destination, state.lang));
+    state.save_folder_away = Some(picked);
 }
 
 #[cfg(test)]

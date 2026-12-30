@@ -605,7 +605,7 @@
   "settings_tab.save_media_to_gallery": "Media opslaan in galerij",
   "settings_tab.save_to": "Opslaan in",
   "settings_tab.save_to_history": "Opslaan in geschiedenis",
-  "settings_tab.save_to_history_about": "De laatste 500 berichten van alle chats samen. De bestanden blijven hoe dan ook op dit apparaat.",
+  "settings_tab.save_to_history_about": "De laatste 500 berichten van elke chat, samen hoogstens 2.000. De bestanden blijven hoe dan ook op dit apparaat.",
   "settings_tab.send": "Verzenden",
   "settings_tab.show": "Tonen",
   "settings_tab.start_when_you_log_in": "Starten bij inloggen",
@@ -724,6 +724,9 @@
   "updates.disconnected": "Verbinding verbroken. Je kunt de download hervatten waar die is gestopt.",
   "updates.reconnecting": "Opnieuw verbinden…",
   "updates.download": "Downloaden",
+  "updates.installing_stops_the_files_moving_now": "Er worden nu bestanden overgezet. De installatie stopt dat.",
+  "updates.once_it_is_installed_restart": "Start GlideSend na de installatie opnieuw.",
+  "updates.restart_glidesend": "GlideSend opnieuw starten",
   "updates.what_changed_in_each_version": "Wat er in elke versie veranderde",
   "whats_new.n_changes": {
     "one": "{count} wijziging",

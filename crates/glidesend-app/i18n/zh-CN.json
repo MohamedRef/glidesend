@@ -599,7 +599,7 @@
   "settings_tab.save_media_to_gallery": "将媒体保存到图库",
   "settings_tab.save_to": "保存位置",
   "settings_tab.save_to_history": "保存到历史记录",
-  "settings_tab.save_to_history_about": "所有聊天合计最近 500 条消息。无论是否开启，文件都会保留在此设备上。",
+  "settings_tab.save_to_history_about": "每个聊天最近 500 条消息，总共最多 2,000 条。无论是否开启，文件都会保留在此设备上。",
   "settings_tab.send": "发送",
   "settings_tab.show": "显示",
   "settings_tab.start_when_you_log_in": "登录时启动",
@@ -718,6 +718,9 @@
   "updates.disconnected": "连接已断开，可以从中断处继续下载。",
   "updates.reconnecting": "正在重新连接…",
   "updates.download": "下载",
+  "updates.installing_stops_the_files_moving_now": "正在传输文件，安装会中断传输。",
+  "updates.once_it_is_installed_restart": "安装完成后，请重新启动 GlideSend。",
+  "updates.restart_glidesend": "重新启动 GlideSend",
   "updates.what_changed_in_each_version": "每个版本的变化",
   "whats_new.n_changes": {
     "one": "{count} 项更改",

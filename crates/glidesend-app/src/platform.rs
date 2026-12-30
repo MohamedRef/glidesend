@@ -414,6 +414,8 @@ mod desktop_alerts;
 #[cfg(target_os = "linux")]
 pub use desktop_alerts::icon_file as app_icon_file;
 #[cfg(target_os = "linux")]
+pub mod linux_clipboard;
+#[cfg(target_os = "linux")]
 mod linux_dock;
 
 /// Requests answered with a notification's own Accept or Decline, not yet passed to the app.
@@ -1009,10 +1011,48 @@ pub fn set_transfer_service_active(active: bool) {
         let method = if active { "startGlideSendTransferService" } else { "stopGlideSendTransferService" };
         call_activity_void_method(method);
     }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = active;
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+    if was != active {
+        crate::awake::keep(active);
     }
+}
+
+/// Makes the window no taller than the screen it opened on, with room for the taskbar and the
+/// title bar, and moves it up if its bottom would be off the screen: 680 points do not fit a
+/// 1080-pixel screen at 150%.
+#[cfg(all(feature = "desktop", any(windows, target_os = "linux")))]
+pub fn fit_window() {
+    use dioxus::desktop::tao::dpi::{LogicalPosition, LogicalSize};
+    let window = dioxus::desktop::window();
+    let Some(monitor) = window.current_monitor().or_else(|| window.primary_monitor()) else {
+        return;
+    };
+    if window.is_maximized() {
+        return;
+    }
+    let scale = window.scale_factor();
+    let screen: LogicalSize<f64> = monitor.size().to_logical(scale);
+    let size: LogicalSize<f64> = window.inner_size().to_logical(scale);
+    let Some(height) = height_that_fits(size.height, screen.height) else {
+        return;
+    };
+    tracing::info!("window: {height} points high, to fit a screen of {}", screen.height);
+    window.set_inner_size(LogicalSize::new(size.width.min(screen.width), height));
+    if let Ok(at) = window.outer_position() {
+        let top: LogicalPosition<f64> = monitor.position().to_logical(scale);
+        let at: LogicalPosition<f64> = at.to_logical(scale);
+        window.set_outer_position(LogicalPosition::new(at.x, top.y + 8.0));
+    }
+}
+
+/// The height a window of `height` gets on a screen of `screen` (both in points), or `None` when
+/// it fits as it is. 100 points go to the taskbar and the title bar.
+#[cfg(any(windows, target_os = "linux"))]
+fn height_that_fits(height: f64, screen: f64) -> Option<f64> {
+    const AROUND: f64 = 100.0;
+    // Never under the least the window may have (main.rs).
+    let room = (screen - AROUND).max(560.0);
+    (height > room).then_some(room)
 }
 
 pub fn init_platform_queue_channel() -> mpsc::UnboundedReceiver<PickedBatch> {
@@ -1727,6 +1767,7 @@ pub fn copy_text(text: &str) -> bool {
         ]
         .iter()
         .any(|(tool, args)| feed(tool, args, text))
+            || linux_clipboard::set_text(text)
     }
 }
 
@@ -2046,11 +2087,14 @@ pub fn clipboard_text() -> Option<String> {
             ("xclip", &["-selection", "clipboard", "-o"]),
             ("xsel", &["--clipboard", "--output"]),
         ];
-        tools.iter().find_map(|(tool, args)| {
-            let out = std::process::Command::new(tool).args(*args).output().ok()?;
-            let text = String::from_utf8(out.stdout).ok()?;
-            (out.status.success() && !text.trim().is_empty()).then_some(text)
-        })
+        tools
+            .iter()
+            .find_map(|(tool, args)| {
+                let out = std::process::Command::new(tool).args(*args).output().ok()?;
+                let text = String::from_utf8(out.stdout).ok()?;
+                (out.status.success() && !text.trim().is_empty()).then_some(text)
+            })
+            .or_else(|| linux_clipboard::text().filter(|text| !text.trim().is_empty()))
     }
 }
 
@@ -2074,7 +2118,7 @@ pub fn clipboard_is_secret() -> bool {
     // KeePassXC, KDE's own apps and others follow KDE's hint.
     #[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
     {
-        // Where nothing can say (only xsel is installed, which cannot list the types), it may be
+        // Where nothing can say (the types cannot be listed), it may be
         // a password: not synced rather than sent.
         linux_clipboard_types().is_none_or(|types| types.iter().any(|t| t == "x-kde-passwordManagerHint"))
     }
@@ -2106,11 +2150,14 @@ pub fn clipboard_holds_files() -> bool {
 fn linux_clipboard_types() -> Option<Vec<String>> {
     let tools: [(&str, &[&str]); 2] =
         [("wl-paste", &["--list-types"]), ("xclip", &["-selection", "clipboard", "-t", "TARGETS", "-o"])];
-    tools.iter().find_map(|(tool, args)| {
-        let out = std::process::Command::new(tool).args(*args).output().ok()?;
-        let types = String::from_utf8_lossy(&out.stdout).lines().map(|t| t.trim().to_owned()).collect();
-        out.status.success().then_some(types)
-    })
+    tools
+        .iter()
+        .find_map(|(tool, args)| {
+            let out = std::process::Command::new(tool).args(*args).output().ok()?;
+            let types = String::from_utf8_lossy(&out.stdout).lines().map(|t| t.trim().to_owned()).collect();
+            out.status.success().then_some(types)
+        })
+        .or_else(|| Some(linux_clipboard::types()).filter(|types| !types.is_empty()))
 }
 
 /// Whether what is on the clipboard came with one of `kinds` (pasteboard types).
@@ -2141,6 +2188,15 @@ fn mac_clipboard_has(kinds: &[&str]) -> bool {
     })
 }
 
+/// The copied text, asked for off the thread that draws: the answer may come through that one
+/// (Linux without clipboard tools).
+pub async fn clipboard_text_later() -> Option<String> {
+    if cfg!(target_os = "android") {
+        return clipboard_text();
+    }
+    tokio::task::spawn_blocking(clipboard_text).await.ok().flatten()
+}
+
 /// A picture on the system clipboard, as its file bytes and MIME type: where the WebView does
 /// not hand a pasted picture to the page (WebKitGTK on Linux). Elsewhere the page has it.
 #[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
@@ -2158,16 +2214,24 @@ pub fn clipboard_picture() -> Option<(Vec<u8>, String)> {
             &["-selection", "clipboard", "-o", "-t"],
         ),
     ];
-    tools.iter().find_map(|(tool, list, read)| {
-        let types = String::from_utf8(run(tool, list)?).ok()?;
+    let picture = |types: &str| -> Option<String> {
         let mut pictures: Vec<&str> =
             types.lines().map(str::trim).filter(|t| t.starts_with("image/")).collect();
         pictures.sort_by_key(|t| *t != "image/png");
-        let mime = pictures.first()?.to_string();
-        let mut args = read.to_vec();
-        args.push(&mime);
-        Some((run(tool, &args)?, mime))
-    })
+        pictures.first().map(|t| t.to_string())
+    };
+    tools
+        .iter()
+        .find_map(|(tool, list, read)| {
+            let mime = picture(&String::from_utf8(run(tool, list)?).ok()?)?;
+            let mut args = read.to_vec();
+            args.push(&mime);
+            Some((run(tool, &args)?, mime))
+        })
+        .or_else(|| {
+            let mime = picture(&linux_clipboard::types().join("\n"))?;
+            Some((linux_clipboard::contents(&mime)?, mime))
+        })
 }
 
 /// The link a message holds, when the whole message is one http(s) link.
@@ -3162,6 +3226,14 @@ pub fn free_path(dir: &Path, name: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(windows, target_os = "linux"))]
+    #[test]
+    fn a_window_too_tall_for_the_screen_is_made_to_fit() {
+        assert_eq!(super::height_that_fits(800.0, 1080.0), None);
+        assert_eq!(super::height_that_fits(800.0, 768.0), Some(668.0));
+        assert_eq!(super::height_that_fits(800.0, 600.0), Some(560.0));
+    }
+
     #[tokio::test]
     async fn notice_replies_skip_empty_input_and_keep_peer_order() {
         super::reply_from_notice("mac".into(), "  ".into());
