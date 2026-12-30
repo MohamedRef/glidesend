@@ -2336,9 +2336,34 @@ async fn send_pasted(mut app_state: Signal<AppState>, peer: &str, pasted: Pasted
     }
 }
 
+/// How long a request is on the banner before Accept counts. The one before it may go away
+/// (withdrawn, answered elsewhere) just as the finger comes down on its Accept.
+const BANNER_SETTLES: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// The request on the banner, and since when.
+#[derive(Clone, Copy)]
+struct OnBanner {
+    id: u64,
+    since: Instant,
+}
+
+impl OnBanner {
+    /// What the banner shows once `id` is on it at `now`.
+    fn next(before: Option<Self>, id: u64, now: Instant) -> Self {
+        before.filter(|shown| shown.id == id).unwrap_or(Self { id, since: now })
+    }
+
+    /// Whether Accept for request `id`, tapped at `now`, was meant for it.
+    fn accepts(self, id: u64, now: Instant) -> bool {
+        self.id == id && now.saturating_duration_since(self.since) >= BANNER_SETTLES
+    }
+}
+
 /// A request from another device, shown over any page except its own chat.
 #[component]
 pub(super) fn RequestBanner(app_state: Signal<AppState>) -> Element {
+    // Not a signal: it changes only as the banner is drawn, and draws nothing.
+    let on_banner = use_hook(|| std::rc::Rc::new(std::cell::Cell::new(None::<OnBanner>)));
     let st = app_state.read();
     let lang = st.lang;
     let on_screen = (st.tab == ActiveTab::Devices).then(|| st.open_chat.clone()).flatten();
@@ -2367,8 +2392,10 @@ pub(super) fn RequestBanner(app_state: Signal<AppState>) -> Element {
     drop(st);
     let Some((id, peer, alias, count, total, message, unverified, too_big, program)) = asks.first().cloned()
     else {
+        on_banner.set(None);
         return rsx! {};
     };
+    on_banner.set(Some(OnBanner::next(on_banner.get(), id, Instant::now())));
     let more = asks.len() - 1;
     // Accept here would take everything: a request that does not fit is answered in its chat,
     // where its card offers what fits.
@@ -2438,7 +2465,9 @@ pub(super) fn RequestBanner(app_state: Signal<AppState>) -> Element {
                         "data-accept": "1",
                         onclick: move |ev| {
                             ev.stop_propagation();
-                            answer_request(app_state, id, true);
+                            if on_banner.get().is_some_and(|shown| shown.accepts(id, Instant::now())) {
+                                answer_request(app_state, id, true);
+                            }
                         },
                         {tr(lang, "common.accept")}
                     }
@@ -2576,4 +2605,26 @@ pub(super) fn toggle_favorite(mut app_state: Signal<AppState>, key: &str) {
         st.status_banner = Some(note.to_string());
     }
     sync_quick_save(app_state);
+}
+
+#[cfg(test)]
+mod banner_tests {
+    use super::*;
+
+    /// A tap meant for the request that just left the banner does not accept the next one.
+    #[test]
+    fn accept_counts_once_the_request_has_been_there_a_moment() {
+        let start = Instant::now();
+        let at = |ms| start + std::time::Duration::from_millis(ms);
+        let first = OnBanner::next(None, 1, start);
+        assert!(!first.accepts(1, at(100)));
+        // Drawn again, it is still the same one.
+        let first = OnBanner::next(Some(first), 1, at(450));
+        assert!(first.accepts(1, at(500)));
+
+        let second = OnBanner::next(Some(first), 2, at(2000));
+        assert!(!second.accepts(2, at(2300)), "the tap was for the first");
+        assert!(!second.accepts(1, at(3000)));
+        assert!(second.accepts(2, at(2500)));
+    }
 }

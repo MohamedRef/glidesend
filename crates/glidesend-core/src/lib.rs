@@ -19,6 +19,7 @@ pub mod discovery;
 pub mod error;
 pub mod folder;
 pub mod io;
+pub mod leftovers;
 pub mod model;
 pub mod sanitize;
 pub mod server;
@@ -40,4 +41,4 @@ pub use model::{
     TransferTuningConfig,
 };
 pub use sanitize::latin_digits;
-pub use server::{GlideSendServer, IncomingSessionDecision, ServerConfig, ServerEvent};
+pub use server::{GlideSendServer, IncomingSessionDecision, NotSavedReason, ServerConfig, ServerEvent};

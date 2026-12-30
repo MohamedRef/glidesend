@@ -50,7 +50,7 @@ pub enum GlideSendError {
     #[error("SHA-256 checksum mismatch reported by receiver (HTTP 422)")]
     ChecksumMismatch,
 
-    /// The receiver got the file named here whole but could not save it (HTTP 410).
+    /// The receiver could not save the file named here (HTTP 410).
     #[error("the other device could not save {0}")]
     NotSaved(String),
 

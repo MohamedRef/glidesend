@@ -13,7 +13,6 @@ use std::io::{self, IoSlice, Read, Write};
 use std::path::PathBuf;
 #[cfg(any(unix, windows))]
 use std::sync::atomic::{AtomicU64, Ordering};
-#[cfg(any(unix, windows))]
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -170,11 +169,14 @@ impl OpenedSource {
 const WRITE_BATCH_BYTES: usize = 4 * 1024 * 1024;
 /// Upper bound of slices handed to one `write_vectored` call (below every platform's IOV_MAX).
 const WRITE_BATCH_SLICES: usize = 256;
+/// Bytes written to a file before they are flushed to the drive: a slow one (a USB stick) then
+/// holds the sender back as it goes, instead of keeping its last answer waiting for minutes.
+const FLUSH_EVERY: u64 = 64 * 1024 * 1024;
 
 /// A file being written by a blocking thread. Chunks are queued without copying.
 pub struct FileWriter {
     tx: Option<mpsc::Sender<Bytes>>,
-    handle: Option<tokio::task::JoinHandle<io::Result<()>>>,
+    handle: Option<tokio::task::JoinHandle<io::Result<Arc<std::fs::File>>>>,
 }
 
 impl FileWriter {
@@ -182,8 +184,9 @@ impl FileWriter {
     /// writing. `queue_chunks` bounds how many network chunks may wait for the disk.
     pub fn create(folder: crate::folder::Folder, path: PathBuf, queue_chunks: usize) -> Self {
         let (tx, mut rx) = mpsc::channel::<Bytes>(queue_chunks.max(1));
-        let handle = tokio::task::spawn_blocking(move || -> io::Result<()> {
+        let handle = tokio::task::spawn_blocking(move || -> io::Result<Arc<std::fs::File>> {
             let mut file = folder.create(&path)?;
+            let mut unflushed = 0;
             let mut batch: Vec<Bytes> = Vec::with_capacity(WRITE_BATCH_SLICES);
             while let Some(first) = rx.blocking_recv() {
                 let mut batch_bytes = first.len();
@@ -199,9 +202,14 @@ impl FileWriter {
                 }
                 write_all_vectored(&mut file, &batch)?;
                 batch.clear();
+                unflushed += batch_bytes as u64;
+                if unflushed >= FLUSH_EVERY {
+                    flush_to_drive(&file)?;
+                    unflushed = 0;
+                }
             }
             file.flush()?;
-            Ok(())
+            Ok(Arc::new(file))
         });
         Self { tx: Some(tx), handle: Some(handle) }
     }
@@ -231,7 +239,7 @@ impl FileWriter {
         #[cfg(unix)]
         use std::os::unix::fs::FileExt;
         let (tx, mut rx) = mpsc::channel::<Bytes>(queue_chunks.max(1));
-        let handle = tokio::task::spawn_blocking(move || -> io::Result<()> {
+        let handle = tokio::task::spawn_blocking(move || -> io::Result<Arc<std::fs::File>> {
             let mut pos = offset;
             while let Some(chunk) = rx.blocking_recv() {
                 #[cfg(unix)]
@@ -241,13 +249,24 @@ impl FileWriter {
                 pos += chunk.len() as u64;
                 written.fetch_add(chunk.len() as u64, Ordering::Release);
             }
-            Ok(())
+            Ok(file)
         });
         Self { tx: Some(tx), handle: Some(handle) }
     }
 
-    /// Waits until every queued chunk is on disk.
-    pub async fn finish(mut self) -> io::Result<()> {
+    /// Waits until every queued chunk has reached the drive. The drive may fail or turn out full
+    /// only then: the system takes the bytes into memory first.
+    pub async fn finish(self) -> io::Result<()> {
+        let file = self.finish_unflushed().await?;
+        match tokio::task::spawn_blocking(move || flush_to_drive(&file)).await {
+            Ok(flushed) => flushed,
+            Err(e) => Err(io::Error::other(e.to_string())),
+        }
+    }
+
+    /// Waits until the system has taken every queued chunk. The bytes are safe only after
+    /// [`flush_to_drive`] on the file returned.
+    pub async fn finish_unflushed(mut self) -> io::Result<Arc<std::fs::File>> {
         self.tx = None;
         self.join().await
     }
@@ -259,14 +278,137 @@ impl FileWriter {
         let _ = self.join().await;
     }
 
-    async fn join(&mut self) -> io::Result<()> {
+    async fn join(&mut self) -> io::Result<Arc<std::fs::File>> {
         let Some(handle) = self.handle.take() else {
-            return Ok(());
+            return Err(io::Error::other("writer already stopped"));
         };
         match handle.await {
             Ok(res) => res,
             Err(e) => Err(io::Error::other(e.to_string())),
         }
+    }
+}
+
+/// Blocks until what was written to `file` (or, for a folder, the names in it) has reached the
+/// drive. A place that knows no flushing (some network drives) is no failure.
+pub fn flush_to_drive(file: &std::fs::File) -> io::Result<()> {
+    // On a Mac this also empties the drive's own memory, which network drives refuse to do.
+    #[cfg(target_vendor = "apple")]
+    let flushed = file.sync_data().or_else(|_| flush_to_system(file));
+    #[cfg(not(target_vendor = "apple"))]
+    let flushed = file.sync_data();
+    flushed.or_else(|err| match err.kind() {
+        io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput => Ok(()),
+        _ => Err(err),
+    })
+}
+
+/// Blocks until the bytes of these small files of one folder have reached the drive, sooner
+/// than one flush after the other. On a Mac they may still be in the drive's own memory, as
+/// emptying that for each of them takes long: a [`flush_to_drive`] after the last does it for all.
+pub fn flush_many(files: &[Arc<std::fs::File>]) -> io::Result<()> {
+    #[cfg(target_os = "linux")]
+    if let Some(all) = files.first().and_then(|file| flush_file_system(file)) {
+        return all;
+    }
+    std::thread::scope(|threads| {
+        let flushing: Vec<_> = files
+            .chunks(files.len().div_ceil(8).max(1))
+            .map(|some| threads.spawn(move || some.iter().try_for_each(|file| flush_small(file))))
+            .collect();
+        let died = |_| Err(io::Error::other("flushing stopped"));
+        flushing.into_iter().map(|t| t.join().unwrap_or_else(died)).fold(Ok(()), io::Result::and)
+    })
+}
+
+fn flush_small(file: &std::fs::File) -> io::Result<()> {
+    #[cfg(target_vendor = "apple")]
+    return flush_to_system(file);
+    #[cfg(not(target_vendor = "apple"))]
+    flush_to_drive(file)
+}
+
+/// Flushes everything on `file`'s drive in one go, much quicker than file by file on a hard disk
+/// or a USB stick. `None` where the system does not promise that this reaches the drive: a
+/// network drive, or one served by another program (FUSE), and while another app writes much,
+/// as that would be waited for too.
+#[cfg(target_os = "linux")]
+fn flush_file_system(file: &std::fs::File) -> Option<io::Result<()>> {
+    use std::os::fd::AsRawFd;
+    const MUCH_KB: u64 = 512 * 1024;
+    let memory = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let unwritten = memory.lines().find_map(|line| line.strip_prefix("Dirty:"))?;
+    if unwritten.trim().trim_end_matches(" kB").parse::<u64>().ok()? > MUCH_KB {
+        return None;
+    }
+    // ext2 to ext4, btrfs, xfs, f2fs, FAT, exFAT and tmpfs.
+    const LOCAL: [u32; 7] = [0xEF53, 0x9123_683E, 0x5846_5342, 0xF2F5_2010, 0x4D44, 0x2011_BAB0, 0x0102_1994];
+    // SAFETY: statfs is plain data; the descriptor is open and `fs` is writable.
+    let (known, fs) = unsafe {
+        let mut fs: libc::statfs = std::mem::zeroed();
+        (libc::fstatfs(file.as_raw_fd(), &mut fs) == 0, fs)
+    };
+    #[allow(clippy::unnecessary_cast)]
+    if !known || !LOCAL.contains(&(fs.f_type as u32)) {
+        return None;
+    }
+    // SAFETY: the descriptor is open for as long as `file` is borrowed. It was open before
+    // anything was written to the files, so a write that failed since is reported.
+    match unsafe { libc::syncfs(file.as_raw_fd()) } {
+        0 => Some(Ok(())),
+        _ => Some(Err(io::Error::last_os_error())),
+    }
+}
+
+#[cfg(target_vendor = "apple")]
+fn flush_to_system(file: &std::fs::File) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
+    // SAFETY: the descriptor is open for as long as `file` is borrowed.
+    match unsafe { libc::fsync(file.as_raw_fd()) } {
+        0 => Ok(()),
+        _ => Err(io::Error::last_os_error()),
+    }
+}
+
+/// Fails when the drive cannot hold a file of `size` bytes (FAT32 ends at 4 GiB), where that can
+/// be told at once. Making the file its full size first would tell too, but on FAT and exFAT the
+/// system writes `size` zeros for it.
+pub fn check_size_limit(file: &std::fs::File, size: u64) -> io::Result<()> {
+    if size <= u64::from(u32::MAX) {
+        return Ok(());
+    }
+    #[cfg(target_vendor = "apple")]
+    let fits = {
+        use std::os::fd::AsRawFd;
+        // SAFETY: statfs is plain data; the descriptor is open and `fs` is writable.
+        let (known, fs) = unsafe {
+            let mut fs: libc::statfs = std::mem::zeroed();
+            (libc::fstatfs(file.as_raw_fd(), &mut fs) == 0, fs)
+        };
+        !known || !fs.f_fstypename.iter().take(5).map(|&c| c as u8).eq(*b"msdos")
+    };
+    // Linux refuses to look past the largest size the drive takes. Positional writes, which these
+    // files get, use no cursor.
+    #[cfg(all(unix, not(target_vendor = "apple")))]
+    let fits = {
+        use std::io::{Seek, SeekFrom};
+        let mut cursor = file;
+        cursor.seek(SeekFrom::Start(size)).is_ok()
+    };
+    // Windows sets the size without writing the zeros.
+    #[cfg(not(unix))]
+    let fits = match file.set_len(size) {
+        // "Invalid parameter" is how FAT32 refuses a size it cannot hold.
+        Err(err) if err.raw_os_error() == Some(87) => false,
+        sized => {
+            sized?;
+            true
+        }
+    };
+    if fits {
+        Ok(())
+    } else {
+        Err(io::ErrorKind::FileTooLarge.into())
     }
 }
 

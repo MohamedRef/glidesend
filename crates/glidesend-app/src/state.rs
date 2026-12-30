@@ -446,6 +446,9 @@ pub struct Transfer {
     /// Bytes of a send that were already on the receiver when this try began: files that
     /// arrived on an earlier try, and what it kept of a file whose transfer broke.
     pub carried: u64,
+    /// Files that came and are being moved to the gallery or the folder for their type: the
+    /// transfer is done once they are there.
+    pub putting_away: usize,
     /// A received transfer's server session.
     pub session_id: Option<String>,
     /// What a send sends, kept for another try.
@@ -1346,6 +1349,7 @@ impl AppState {
             finished: None,
             stored_speed: None,
             carried: 0,
+            putting_away: 0,
             session_id: None,
             sources: Vec::new(),
             cancel: None,

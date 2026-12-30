@@ -1012,12 +1012,18 @@ const FATE_WAIT: Duration = Duration::from_secs(5);
 /// An upload to a GlideSend receiver ended without an answer. A receiver that cancels answers
 /// and hangs up at once, and the answer can be lost while the file is still going out, which
 /// looks like a lost connection. An upload request without a body asks again: the receiver
-/// looks at the session first. `Ok` when the file had come whole, else why it did not.
-async fn upload_fate(client: &Client, url: &str, broke: GlideSendError) -> Result<(), GlideSendError> {
+/// looks at the session first. An error says why the file did not come whole.
+async fn upload_fate(
+    client: &Client,
+    url: &str,
+    name: &str,
+    broke: GlideSendError,
+) -> Result<FileEnd, GlideSendError> {
     match client.post(url).timeout(FATE_WAIT).header(reqwest::header::CONTENT_LENGTH, 0).send().await {
-        Ok(resp) if resp.status().is_success() => Ok(()),
+        Ok(resp) if resp.status().is_success() => Ok(FileEnd::Arrived),
         Ok(resp) if resp.status() == StatusCode::FORBIDDEN => Err(refused(&resp)),
         Ok(resp) if resp.status() == StatusCode::INSUFFICIENT_STORAGE => Err(no_room(&resp)),
+        Ok(resp) if resp.status() == StatusCode::GONE => not_saved(&resp, name),
         _ => Err(broke),
     }
 }
@@ -1325,8 +1331,9 @@ async fn upload_single_file_with_retry(
                 if !to_glidesend {
                     return Err(err.into());
                 }
-                match upload_fate(client, &url, err.into()).await {
-                    Ok(()) => {}
+                match upload_fate(client, &url, qf.source.display_name(), err.into()).await {
+                    Ok(FileEnd::Arrived) => {}
+                    Ok(end) => return Ok(end),
                     // Lost with its connection: the rest of the send need not end with it. The
                     // file goes on in pieces, as a large one does (one with a checksum only
                     // comes whole).
