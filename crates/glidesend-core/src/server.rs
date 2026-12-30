@@ -33,7 +33,7 @@ use crate::crypto::{
     constant_time_hex_eq, constant_time_str_eq, TlsIdentity,
 };
 use crate::error::GlideSendError;
-use crate::io::FileWriter;
+use crate::io::{flush_small, flush_to_drive, FileWriter};
 use crate::model::{
     DeviceType, FileDto, InfoResponseDto, PeerDevice, PrepareDownloadResponseDto, PrepareUploadRequestDto,
     PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
@@ -227,6 +227,10 @@ struct ActiveUploadSession {
     /// is answered 410 Gone, which the sender does not retry: a retried part must not start the
     /// file over and come back 200, as if it had been saved.
     failed: HashSet<String>,
+    /// Files that have their name and wait for nothing but their place in the count of
+    /// [`finalize_received_file`]: the last of a session waits for `flushes`.
+    named: usize,
+    flushes: Arc<Flushes>,
     last_activity: Instant,
     cancelled: Arc<AtomicBool>,
     cancel_notify: Arc<Notify>,
@@ -252,6 +256,56 @@ impl ActiveUploadSession {
     fn outstanding(&self) -> u64 {
         let unfinished = self.tokens.keys().filter_map(|id| self.files.get(id)).map(|f| f.size);
         unfinished.fold(0, u64::saturating_add).saturating_sub(self.received())
+    }
+}
+
+/// Files smaller than this reach the drive beside the uploads (see [`Flushes`]).
+const FLUSH_BESIDE_BELOW: u64 = 1024 * 1024;
+/// Files of a session that may still be on their way to the drive while others come in.
+const FLUSHES_AT_ONCE: u32 = 32;
+
+/// The small files of a session on their way from the system's memory to the drive. Waiting for
+/// each before its answer would slow a folder of many down. They are flushed beside the uploads
+/// instead, and the answer to the session's last file waits for all of them: power lost before
+/// that costs at most [`FLUSHES_AT_ONCE`] small files of a transfer that had not ended.
+struct Flushes {
+    places: Arc<tokio::sync::Semaphore>,
+    failed: Arc<std::sync::Mutex<Option<std::io::Error>>>,
+}
+
+impl Flushes {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            places: Arc::new(tokio::sync::Semaphore::new(FLUSHES_AT_ONCE as usize)),
+            failed: Arc::default(),
+        })
+    }
+
+    /// Flushes `file` in the background, once there is a place for it.
+    async fn add(&self, file: Arc<std::fs::File>) {
+        let Ok(place) = self.places.clone().acquire_owned().await else {
+            return;
+        };
+        let failed = self.failed.clone();
+        tokio::task::spawn_blocking(move || {
+            if let Err(err) = flush_small(&file) {
+                failed.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert(err);
+            }
+            drop((file, place));
+        });
+    }
+
+    /// Waits for every file added, and for the names in `dir` too when it is a folder on disk.
+    async fn finish(&self, dir: Option<PathBuf>) -> std::io::Result<()> {
+        let _all = self.places.acquire_many(FLUSHES_AT_ONCE).await;
+        if let Some(err) = self.failed.lock().unwrap_or_else(|p| p.into_inner()).take() {
+            return Err(err);
+        }
+        // Windows opens no folder this way, and its names are safe with the file's bytes.
+        if let Some(dir) = dir.filter(|_| cfg!(unix)) {
+            let _ = tokio::task::spawn_blocking(move || flush_to_drive(&std::fs::File::open(dir)?)).await;
+        }
+        Ok(())
     }
 }
 
@@ -2023,6 +2077,8 @@ async fn handle_prepare_upload(
             whole: HashMap::new(),
             no_room: HashSet::new(),
             failed: HashSet::new(),
+            named: 0,
+            flushes: Flushes::new(),
             last_activity: Instant::now(),
             cancelled: Arc::new(AtomicBool::new(false)),
             cancel_notify: Arc::new(Notify::new()),
@@ -2287,7 +2343,7 @@ async fn receive_upload(
     let temp_name = temp_part_name(&file_dto.file_name);
 
     let (arrival, _ended) = Arrival::new();
-    let (folder, temp_path) = {
+    let (folder, temp_path, flushes) = {
         let mut guard = shared.sessions.write().await;
         let Some(session) = guard.get_mut(&session_id) else {
             return session_over(&shared, &session_id);
@@ -2301,7 +2357,7 @@ async fn receive_upload(
         let temp_path = session.folder.dir.join(temp_name);
         session.in_flight_temp_paths.insert(file_id.clone(), temp_path.clone());
         session.whole.insert(file_id.clone(), arrival.clone());
-        (session.folder.clone(), temp_path)
+        (session.folder.clone(), temp_path, session.flushes.clone())
     };
 
     // Disk writes happen on a blocking thread fed through a bounded queue (no extra copies),
@@ -2406,7 +2462,18 @@ async fn receive_upload(
         };
     }
 
-    if let Err(err) = writer.finish().await {
+    let written = if file_dto.size < FLUSH_BESIDE_BELOW {
+        match writer.finish_unflushed().await {
+            Ok(file) => {
+                flushes.add(file).await;
+                Ok(())
+            }
+            Err(err) => Err(err),
+        }
+    } else {
+        writer.finish().await
+    };
+    if let Err(err) = written {
         cleanup_failed_upload_part(&shared, &session_id, &file_id, &folder, &temp_path).await;
         return not_written(&shared, &session_id, &file_id, &folder, &err).await;
     }
@@ -2465,6 +2532,21 @@ async fn finalize_received_file(
         }
     };
 
+    // The last file of a session is saved once every other one is safe on the drive too.
+    let flushes = {
+        let mut guard = shared.sessions.write().await;
+        guard.get_mut(session_id).and_then(|session| {
+            session.named += 1;
+            (session.named == session.tokens.len()).then(|| session.flushes.clone())
+        })
+    };
+    if let Some(flushes) = flushes {
+        let dir = folder.documents.is_none().then(|| final_path.parent().map(Path::to_path_buf)).flatten();
+        if let Err(err) = flushes.finish(dir).await {
+            return not_written(shared, session_id, file_id, folder, &err).await;
+        }
+    }
+
     let _ = shared.event_tx.send(ServerEvent::FileCompleted {
         session_id: session_id.to_string(),
         file_id: file_id.to_string(),
@@ -2477,6 +2559,7 @@ async fn finalize_received_file(
             session.last_activity = Instant::now();
             session.in_flight_temp_paths.remove(file_id);
             session.whole.remove(file_id);
+            session.named = session.named.saturating_sub(1);
             if let Some(token) = session.tokens.remove(file_id) {
                 note_finished(shared, session_id, file_id, token, session.peer_ip);
             }
@@ -3049,6 +3132,8 @@ mod admission_tests {
             whole: HashMap::new(),
             no_room: HashSet::new(),
             failed: HashSet::new(),
+            named: 0,
+            flushes: Flushes::new(),
             last_activity,
             cancelled: Arc::new(AtomicBool::new(false)),
             cancel_notify: Arc::new(Notify::new()),
