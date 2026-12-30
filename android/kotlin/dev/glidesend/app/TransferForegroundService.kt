@@ -72,6 +72,7 @@ class TransferForegroundService : Service() {
         } catch (e: Exception) {
             Log.w(TAG, "Could not start the transfer foreground service", e)
             startPending = false
+            stopOnceStarted = false
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -236,10 +237,11 @@ class TransferForegroundService : Service() {
 
         /**
          * Whether Android keeps this process once its screen is gone (GlideSend swiped out of
-         * Recents): it does for a foreground service, which this is from Android 8 on.
+         * Recents): it does for a foreground service, which this is from Android 8 on, also one
+         * about to start. Asked on the main thread.
          */
         fun outlivesScreen(): Boolean =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && running && !stopOnceStarted
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && (running || startPending) && !stopOnceStarted
 
         /** Exit, as the button under the notification does it. */
         fun exitFrom(context: Context) {

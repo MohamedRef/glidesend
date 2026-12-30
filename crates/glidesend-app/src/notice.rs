@@ -972,6 +972,7 @@ mod tests {
                 title: "Copied from Galaxy".into(),
                 body: "Meet at 6…".into(),
                 peer: "galaxy".into(),
+                request: None,
                 action: AlertAction::Reply,
             }]
         );

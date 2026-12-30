@@ -727,6 +727,8 @@ def patch_main_activity(main_kt_path: Path) -> None:
         runOnUiThread {
             if (glideSendMayStore()) {
                 glideSendStorageAnswer = "granted"
+            } else if (isDestroyed) {
+                glideSendStorageAnswer = "refused" // Swiped out of Recents: nobody to ask.
             } else {
                 requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 53320)
             }
@@ -813,8 +815,9 @@ def patch_main_activity(main_kt_path: Path) -> None:
         Thumbnails.make(fd.toIntOrNull() ?: -1, video == "1", size.toIntOrNull() ?: 160)
 
     override fun onDestroy() {
-        glideSendWaiting?.close()
-        glideSendGoesOn = glideSendOwnsUi() && TransferForegroundService.outlivesScreen()
+        glideSendWaiting?.end()
+        glideSendGoesOn = glideSendOwnsUi() &&
+            (TransferForegroundService.outlivesScreen() || WaitingScreen.isOpen())
         multicastLock?.let { if (it.isHeld) it.release() }
         if (::glideSendBridge.isInitialized) {
             glideSendBridge.shutdown()

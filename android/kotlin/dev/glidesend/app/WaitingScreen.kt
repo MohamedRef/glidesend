@@ -26,6 +26,10 @@ class WaitingScreen(private val activity: Activity) {
     private var answered = -1L
     private var answeredAt = 0L
 
+    init {
+        open++
+    }
+
     fun resume() {
         handler.removeCallbacks(look)
         look()
@@ -37,6 +41,12 @@ class WaitingScreen(private val activity: Activity) {
         pause()
         dialog?.dismiss()
         dialog = null
+    }
+
+    /** Its activity is destroyed. */
+    fun end() {
+        close()
+        open--
     }
 
     private fun look() {
@@ -67,13 +77,13 @@ class WaitingScreen(private val activity: Activity) {
         val accept = holding.optString("accept")
         // The words change every second, the buttons only from a request to a transfer.
         val shape = "$request $accept"
-        val open = dialog
-        if (open != null && open.isShowing && shape == buttons) {
-            open.setTitle(title)
-            open.setMessage(text)
+        val old = dialog
+        if (old != null && old.isShowing && shape == buttons) {
+            old.setTitle(title)
+            old.setMessage(text)
             return
         }
-        open?.dismiss()
+        old?.dismiss()
         buttons = shape
         val builder = AlertDialog.Builder(activity)
             .setTitle(title)
@@ -90,7 +100,7 @@ class WaitingScreen(private val activity: Activity) {
                 TransferForegroundService.exitFrom(activity)
             }
         }
-        dialog = builder.show()
+        dialog = builder.show().apply { setCanceledOnTouchOutside(false) }
     }
 
     private fun answer(request: Long, accept: Boolean) {
@@ -99,8 +109,14 @@ class WaitingScreen(private val activity: Activity) {
         Notifier.answer(request, accept)
     }
 
-    private companion object {
-        const val LOOK_EVERY_MS = 500L
-        const val SETTLE_MS = 1500L
+    companion object {
+        private const val LOOK_EVERY_MS = 500L
+        private const val SETTLE_MS = 1500L
+
+        // Screens not destroyed yet; main thread only.
+        private var open = 0
+
+        /** Whether one waits for the UI's work: that must not end with the UI's own screen. */
+        fun isOpen(): Boolean = open > 0
     }
 }

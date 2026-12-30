@@ -13,6 +13,12 @@ On Android, the app keeps running after you leave it in only two cases:
 
 With Receive off and no transfer running, nothing runs once you leave the app.
 
+Both also hold after you swipe GlideSend out of Recents, on Android 8 and later: it goes on
+without a screen for as long as its notification is there. **Exit** in that notification ends it.
+Opened again, it starts afresh; while a transfer runs or a request waits for an answer, it shows
+that first and starts once it is over. On Android 7, and on phones that close every app swiped
+away, swiping it away still ends it.
+
 ## What keeps the phone awake
 
 - **Wake lock.** GlideSend holds a partial wake lock only while bytes move. It is taken for
