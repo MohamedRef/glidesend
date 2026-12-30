@@ -452,6 +452,26 @@ pub fn request_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
     Alert { title, body, peer: t.peer.clone(), action }
 }
 
+/// Accept was tapped after the sender had given up.
+pub fn too_late_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
+    Alert {
+        body: lang.t("bubble_view.cancelled").to_owned(),
+        action: AlertAction::OpenOnly,
+        ..request_alert(alias, t, lang)
+    }
+}
+
+/// A text typed under a notification's Reply did not get there; a tap opens its chat, where
+/// Retry is.
+pub fn failed_reply_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
+    Alert {
+        title: alias.to_owned(),
+        body: lang.format("actions.not_delivered_detail", &[("detail", text_line(t, lang))]),
+        peer: t.peer.clone(),
+        action: AlertAction::OpenOnly,
+    }
+}
+
 /// Files or a text are all here.
 pub fn arrival_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
     if t.is_message() || t.is_long_text() {
@@ -564,6 +584,47 @@ mod tests {
         assert_eq!(alert.action_for(NoteStyle::Private), AlertAction::OpenOnly);
         alert.peer.clear();
         assert_eq!(alert.action_for(NoteStyle::Detailed), AlertAction::OpenOnly);
+    }
+
+    /// Accept tapped too late, and a typed reply that did not get there, are both said once.
+    #[test]
+    fn what_was_done_in_a_notification_and_failed_is_said_in_another() {
+        let mut st = state(UiLang::En);
+        let request = st.add_transfer(
+            TransferDirection::Receiving,
+            "mac".into(),
+            vec![file("a.jpg", 0, MIB)],
+            TransferStatus::Cancelled,
+        );
+        st.alert_too_late(request);
+        let alerts = st.take_alerts();
+        assert_eq!(alerts[0].title, "Mac wants to send you 1 file");
+        assert_eq!((alerts[0].body.as_str(), alerts[0].action), ("Cancelled", AlertAction::OpenOnly));
+
+        let reply = |text: &str| TransferFile { text: Some(text.into()), ..file("message.txt", 0, 5) };
+        let send = |st: &mut AppState, text: &str| {
+            let to = TransferDirection::Sending;
+            let id = st.add_transfer(to, "galaxy".into(), vec![reply(text)], TransferStatus::Running);
+            st.replies.insert(id);
+            id
+        };
+        let (there, lost) = (send(&mut st, "on my way"), send(&mut st, "running late"));
+        st.alert_failed_replies();
+        assert!(st.take_alerts().is_empty(), "still going");
+        st.transfer_mut(there).unwrap().status = TransferStatus::Done;
+        st.transfer_mut(lost).unwrap().status = TransferStatus::Failed;
+        st.alert_failed_replies();
+        assert_eq!(
+            st.take_alerts(),
+            [Alert {
+                title: "Galaxy".into(),
+                body: "Not delivered: running late".into(),
+                peer: "galaxy".into(),
+                action: AlertAction::OpenOnly,
+            }]
+        );
+        st.alert_failed_replies();
+        assert!(st.take_alerts().is_empty(), "said once");
     }
 
     fn file(name: &str, moved: u64, total: u64) -> TransferFile {

@@ -162,7 +162,7 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
     private fun walkTree(tree: Uri) {
         val resolver = activity.contentResolver
         // The picked folder kept open to the app keeps every file in it open too.
-        val kept = keep(tree, folder = true)
+        val kept = keep(tree)
         val rootId = DocumentsContract.getTreeDocumentId(tree)
         val rootName = queryDisplayName(DocumentsContract.buildDocumentUriUsingTree(tree, rootId))
         val columns = arrayOf(
@@ -275,7 +275,7 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
                 try {
                     // A picked item is kept open to the app where Android allows it, so that it
                     // can be forwarded after a restart; one shared from another app cannot be.
-                    val kept = fromPicker && keep(uri, folder = false)
+                    val kept = fromPicker && keep(uri)
                     handOffUriZeroCopyWorker(uri, origin = if (kept) uri.toString() else "")
                 } catch (e: Exception) {
                     Log.w(TAG, "Could not open $uri", e)
@@ -290,8 +290,8 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
     }
 
     /** [KeptFiles.keep], with why not in the app's log. */
-    private fun keep(uri: Uri, folder: Boolean): Boolean {
-        val why = KeptFiles.keep(activity, uri, folder)
+    private fun keep(uri: Uri): Boolean {
+        val why = KeptFiles.keep(activity, uri)
         if (why.isNotEmpty()) {
             try {
                 nativeNote("not kept open to forward later: $why")

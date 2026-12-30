@@ -324,6 +324,10 @@ fn MediaTile(
 
 /// Back to the chat, on the message the file came in.
 fn show_in_chat(mut app_state: Signal<AppState>, mut open: Signal<bool>, id: u64) {
-    app_state.write().focus_message = Some(id);
+    {
+        let mut st = app_state.write();
+        st.focus_message = Some(id);
+        st.focus_words.clear();
+    }
     open.set(false);
 }

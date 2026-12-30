@@ -197,6 +197,7 @@
   "composer.no_microphone_found": "ບໍ່ພົບໄມໂຄຣໂຟນ.",
   "composer.record_a_voice_message": "ບັນທຶກຂໍ້ຄວາມສຽງ",
   "composer.recording": "ກຳລັງບັນທຶກ…",
+  "composer.recording_stopped": "ການບັນທຶກຢຸດແລ້ວ. ມັນລໍຖ້າສົ່ງຢູ່ບ່ອນນີ້.",
   "composer.remove": "ລຶບອອກ",
   "composer.send_the_voice_message": "ສົ່ງຂໍ້ຄວາມສຽງ",
   "composer.starting_the_microphone": "ກຳລັງເປີດໄມໂຄຣໂຟນ…",

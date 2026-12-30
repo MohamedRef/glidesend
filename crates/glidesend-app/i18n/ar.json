@@ -238,6 +238,7 @@
   "composer.no_microphone_found": "مفيش ميكروفون.",
   "composer.record_a_voice_message": "سجّل رسالة صوتية",
   "composer.recording": "بيسجّل…",
+  "composer.recording_stopped": "التسجيل وقف. مستنيك هنا تبعته.",
   "composer.remove": "شيل",
   "composer.send_the_voice_message": "ابعت الرسالة الصوتية",
   "composer.starting_the_microphone": "بيشغّل الميكروفون…",

@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Mikrofon bulunamadı.",
   "composer.record_a_voice_message": "Sesli mesaj kaydet",
   "composer.recording": "Kaydediliyor…",
+  "composer.recording_stopped": "Kayıt durdu. Gönderilmek üzere burada bekliyor.",
   "composer.remove": "Kaldır",
   "composer.send_the_voice_message": "Sesli mesajı gönder",
   "composer.starting_the_microphone": "Mikrofon açılıyor…",

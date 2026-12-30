@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "میکروفونی پیدا نشد.",
   "composer.record_a_voice_message": "ضبط پیام صوتی",
   "composer.recording": "در حال ضبط…",
+  "composer.recording_stopped": "ضبط متوقف شد. همین‌جا منتظر فرستادن است.",
   "composer.remove": "حذف",
   "composer.send_the_voice_message": "فرستادن پیام صوتی",
   "composer.starting_the_microphone": "در حال روشن کردن میکروفون…",

@@ -53,9 +53,9 @@ use crate::ui::AppShell;
 use glidesend_core::discovery::local_ipv4_addresses;
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, FileSource, GlideSendClient,
-    GlideSendServer, ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent, TlsIdentity,
-    TransferTuningConfig, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+    load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, GlideSendClient,
+    GlideSendServer, ProtocolType, RegisterDto, ServerConfig, ServerEvent, TlsIdentity, TransferTuningConfig,
+    DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
 };
 
 /// The page's look. It goes into the page's head so the first paint already has it: a stylesheet
@@ -141,6 +141,8 @@ fn main() {
             crate::background::started_in_background() && crate::background::keep_running(&config_dir);
         if hidden {
             tracing::info!("started at login: waiting in the background");
+            // No window, so none ever loses the focus: what comes is announced from the start.
+            crate::platform::set_in_front(false);
         }
         let window = WindowBuilder::new()
             .with_visible(!hidden)
@@ -229,6 +231,7 @@ fn App() -> Element {
     use_future(move || async move {
         crate::actions::restore_drafts(app_state, crate::drafts::saved()).await;
         crate::actions::recover_recordings(app_state).await;
+        crate::actions::sweep_copies(app_state);
     });
     #[cfg(feature = "desktop")]
     crate::background::use_background(app_state);
@@ -316,7 +319,7 @@ fn App() -> Element {
     use_future(move || async move {
         loop {
             for (id, accept) in crate::platform::notice_answers().await {
-                crate::actions::answer_request(app_state, id, accept);
+                crate::actions::answer_from_notice(app_state, id, accept);
             }
         }
     });
@@ -326,7 +329,7 @@ fn App() -> Element {
     use_future(move || async move {
         loop {
             for (peer, text) in crate::platform::notice_replies().await {
-                send_files(app_state, peer, vec![QueuedFile::new(FileSource::from_text_message(text))]);
+                crate::actions::send_reply(app_state, peer, text);
             }
         }
     });
@@ -612,7 +615,7 @@ fn App() -> Element {
                         if batch.pasted {
                             let (dir, unsent) = {
                                 let st = app_state.peek();
-                                (crate::paste::folder(&st.config_dir), st.unsent_places())
+                                (crate::paste::folder(&st.config_dir), st.own_copies())
                             };
                             tokio::task::spawn_blocking(move || crate::paste::tidy(&dir, &unsent));
                         }
@@ -1240,6 +1243,19 @@ fn note_event(ev: &ServerEvent) {
     }
 }
 
+/// Saves the history while files keep arriving, at most every [`SAVE_WHILE_RECEIVING`]: if the app
+/// ends in the middle, the chat still shows what came.
+fn save_history_now_and_then(st: &AppState, now: std::time::Instant) {
+    static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|p| p.into_inner());
+    if last.is_none_or(|at| now.saturating_duration_since(at) >= SAVE_WHILE_RECEIVING) {
+        *last = Some(now);
+        save_history(st);
+    }
+}
+
+const SAVE_WHILE_RECEIVING: Duration = Duration::from_secs(10);
+
 fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
     note_event(&ev);
     let now = std::time::Instant::now();
@@ -1314,6 +1330,8 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 }
             }
             sync_transfer_service(st);
+            // Kept from now on: the files that came are not without a message if the app ends.
+            save_history(st);
         }
         ServerEvent::FileResumed { session_id, file_id, from_bytes } => {
             // Bytes a broken transfer of this file had left here: shown as there already, and
@@ -1356,7 +1374,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
         }
         ServerEvent::FileCompleted { session_id, file_id, saved_path } => {
             let lang = st.lang;
-            let open_chat = st.open_chat.clone();
+            let open_chat = st.chat_on_screen().map(str::to_string);
             let Some(t) = st.received_mut(&session_id) else {
                 return;
             };
@@ -1383,11 +1401,13 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 }),
             }
             if !t.files.iter().all(|f| f.finished) {
+                save_history_now_and_then(st, now);
                 return;
             }
             t.status = TransferStatus::Done;
             t.finished = Some(now);
             let (id, peer, count, is_text) = (t.id, t.peer.clone(), t.files.len(), t.is_text());
+            st.take_places(id);
             st.note_text_arrived(id);
             st.alert_arrival(id);
             // Said once the files are there, unless their chat is on screen anyway.
@@ -1420,7 +1440,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             }
             st.note_text_arrived(id);
             st.alert_arrival(id);
-            if st.open_chat.as_deref() != Some(key.as_str()) {
+            if st.chat_on_screen() != Some(key.as_str()) {
                 let alias = st.alias_of(&key);
                 let msg = st.lang.format("common.message_from_alias", &[("alias", alias.to_string())]);
                 st.say_about(&key, msg);
@@ -1438,6 +1458,8 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 t.error = None;
                 t.answer = None;
                 t.finished = None;
+                let id = t.id;
+                st.take_places(id);
                 sync_transfer_service(st);
                 save_history(st);
             }
@@ -1469,6 +1491,8 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 t.status = TransferStatus::Cancelled;
                 t.answer = None;
                 t.finished = None;
+                let id = t.id;
+                st.take_places(id);
                 sync_transfer_service(st);
                 save_history(st);
             }
@@ -1607,6 +1631,7 @@ fn bootstrap_initial_state() -> AppState {
     if state.keep_history {
         crate::actions::load_history(&mut state);
     }
+    crate::savefolder::keep_needed(&mut state);
     crate::drafts::init(&state.config_dir, state.keep_history);
     state
 }
@@ -1615,9 +1640,7 @@ fn bootstrap_initial_state() -> AppState {
 /// unplugged, access taken back on Android) stays picked, so it is used again once it is back;
 /// files go to the default folder meanwhile, and the user is told.
 fn restore_save_folder(state: &mut AppState) {
-    let picked = crate::savefolder::load(&state.config_dir);
-    crate::savefolder::keep_only(picked.as_ref());
-    let Some(picked) = picked else {
+    let Some(picked) = crate::savefolder::load(&state.config_dir) else {
         return;
     };
     if crate::savefolder::usable(&picked) {

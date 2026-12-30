@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "કોઈ માઇક્રોફોન મળ્યો નથી.",
   "composer.record_a_voice_message": "વૉઇસ મેસેજ રેકોર્ડ કરો",
   "composer.recording": "રેકોર્ડ થઈ રહ્યું છે…",
+  "composer.recording_stopped": "રેકોર્ડિંગ અટકી ગયું. મોકલવા માટે તે અહીં છે.",
   "composer.remove": "દૂર કરો",
   "composer.send_the_voice_message": "વૉઇસ મેસેજ મોકલો",
   "composer.starting_the_microphone": "માઇક્રોફોન ચાલુ થઈ રહ્યો છે…",

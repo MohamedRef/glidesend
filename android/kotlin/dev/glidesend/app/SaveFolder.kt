@@ -86,13 +86,16 @@ class SaveFolder(private val activity: ComponentActivity) {
         }
 
         /**
-         * Gives back the lasting access to every storage folder picked before except `tree`
-         * ("" keeps none). Called at start, while nothing is being received into them.
+         * Gives back the lasting access to every folder picked to save into except `trees` (one
+         * per line). Called at start, while nothing is being received into them. Files and
+         * folders picked to send are open only for reading ([KeptFiles]) and stay as they are.
          */
-        fun keepOnly(context: Context, tree: String): String = attempt("release") {
+        fun keepOnly(context: Context, trees: String): String = attempt("release") {
             val resolver = context.contentResolver
+            val needed = trees.split('\n').toSet()
             for (grant in resolver.persistedUriPermissions) {
-                if (grant.uri.authority == EXTERNAL_STORAGE && grant.uri.toString() != tree) {
+                val saves = grant.uri.authority == EXTERNAL_STORAGE && grant.isWritePermission
+                if (saves && grant.uri.toString() !in needed) {
                     resolver.releasePersistableUriPermission(grant.uri, READ_WRITE)
                 }
             }
@@ -224,7 +227,8 @@ class SaveFolder(private val activity: ComponentActivity) {
         fun documentAt(context: Context, path: String): Uri? {
             val resolver = context.contentResolver
             for (grant in resolver.persistedUriPermissions) {
-                if (grant.uri.authority != EXTERNAL_STORAGE) continue
+                // A single picked file is no tree, and asking it for its tree's id throws.
+                if (grant.uri.authority != EXTERNAL_STORAGE || !DocumentsContract.isTreeUri(grant.uri)) continue
                 val id = docId(grant.uri, path) ?: continue
                 if (isFolder(resolver, grant.uri, id) == false) {
                     return DocumentsContract.buildDocumentUriUsingTree(grant.uri, id)

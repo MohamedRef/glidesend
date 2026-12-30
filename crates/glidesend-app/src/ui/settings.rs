@@ -1170,7 +1170,8 @@ pub(super) fn set_request_folder(
     match picked {
         Some(picked) => {
             t.room = room;
-            t.save_to = Some((picked, usual_room));
+            t.save_to = Some((picked.clone(), usual_room));
+            crate::savefolder::note_used(&st.config_dir, &picked);
         }
         None => t.room = usual_room,
     }
@@ -1200,6 +1201,12 @@ pub(super) fn set_save_folder(mut app_state: Signal<AppState>, picked: Option<cr
         st.destination_dir =
             picked.as_ref().map_or_else(|| st.default_destination.clone(), |p| p.dir.clone());
         crate::savefolder::store(&st.config_dir, picked.as_ref());
+        // The files saved in the folder used until now still open through it.
+        let until_now = st.save_folder.clone();
+        for folder in until_now.iter().chain(&picked) {
+            crate::savefolder::note_used(&st.config_dir, folder);
+        }
+        st.earlier_folders.extend(until_now);
         let tree = picked.as_ref().and_then(|p| p.tree.as_deref());
         let folder = crate::savefolder::folder(&st.destination_dir, tree);
         st.save_folder = picked;

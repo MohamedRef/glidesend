@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "මයික්‍රෆෝනයක් හමු නොවීය.",
   "composer.record_a_voice_message": "හඬ පණිවිඩයක් පටිගත කරන්න",
   "composer.recording": "පටිගත වෙමින්…",
+  "composer.recording_stopped": "පටිගත කිරීම නැවතුණා. එය යැවීමට මෙහි ඇත.",
   "composer.remove": "ඉවත් කරන්න",
   "composer.send_the_voice_message": "හඬ පණිවිඩය යවන්න",
   "composer.starting_the_microphone": "මයික්‍රෆෝනය ආරම්භ වෙමින්…",

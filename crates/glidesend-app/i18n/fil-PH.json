@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Walang nakitang mikropono.",
   "composer.record_a_voice_message": "Mag-record ng voice message",
   "composer.recording": "Nagre-record…",
+  "composer.recording_stopped": "Huminto ang pag-record. Narito ito at naghihintay na ipadala.",
   "composer.remove": "Alisin",
   "composer.send_the_voice_message": "Ipadala ang voice message",
   "composer.starting_the_microphone": "Binubuksan ang mikropono…",

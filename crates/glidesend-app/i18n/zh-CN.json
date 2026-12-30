@@ -197,6 +197,7 @@
   "composer.no_microphone_found": "未找到麦克风。",
   "composer.record_a_voice_message": "录制语音消息",
   "composer.recording": "正在录音…",
+  "composer.recording_stopped": "录音已停止，正在此处等待发送。",
   "composer.remove": "移除",
   "composer.send_the_voice_message": "发送语音消息",
   "composer.starting_the_microphone": "正在打开麦克风…",

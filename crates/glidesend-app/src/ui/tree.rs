@@ -27,6 +27,14 @@ pub(super) enum TreeRow {
 }
 
 impl TreeRow {
+    /// The file on this row; `None` for a folder.
+    pub(super) fn file_id(&self) -> Option<&str> {
+        match self {
+            TreeRow::Folder { .. } => None,
+            TreeRow::File { file, .. } => Some(&file.id),
+        }
+    }
+
     pub(super) fn key(&self) -> String {
         match self {
             TreeRow::Folder { path, .. } => format!("d:{path}"),
@@ -192,6 +200,9 @@ pub(super) fn TreeLine(
     /// The tree lines beside the row, as [`tree_guides`] gives them.
     #[props(default)]
     guides: Vec<bool>,
+    /// The words a search found the message by (folded), to mark names; empty for none.
+    #[props(default)]
+    lit: String,
 ) -> Element {
     let indent = format!("margin-inline-start: {}px;", row.drawn_depth() * TREE_STEP);
     let lines = guide_lines(&guides);
@@ -205,6 +216,7 @@ pub(super) fn TreeLine(
                 style: indent,
                 running,
                 lang,
+                lit,
             }
         },
         TreeRow::Folder { path, name, ids, size, moved, done, saved, .. } => {
@@ -503,6 +515,9 @@ pub(super) fn FileLine(
     /// Its indent in a folder tree.
     #[props(default)]
     style: String,
+    /// The words a search found it by (folded), to mark its name; empty for none.
+    #[props(default)]
+    lit: String,
 ) -> Element {
     let pct = if f.size > 0 { (f.transferred as f64 * 100.0 / f.size as f64).clamp(0.0, 100.0) } else { 0.0 };
     let icon = icon_for_name(&f.name);
@@ -517,6 +532,7 @@ pub(super) fn FileLine(
         _ => "file-line",
     };
     let shown_name = label.unwrap_or_else(|| f.name.clone());
+    let found = crate::state::found_in(&f.name, &lit);
     let thumb = use_thumbnail(app_state, &f);
     let video = crate::thumbs::visual(&f.name) == Some(crate::thumbs::Visual::Video);
     // A voice message or other audio file plays here: read once the play button is pressed.
@@ -576,7 +592,7 @@ pub(super) fn FileLine(
                 }
             }
             span { class: "file-body",
-                span { class: "file-name", "{shown_name}" }
+                span { class: if found { "file-name find-hit" } else { "file-name" }, "{shown_name}" }
                 span { class: "file-size", "{format_size(f.size)}" }
                 if is_voice {
                     SoundBar { app_state, sound, name: f.name.clone() }

@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Δεν βρέθηκε μικρόφωνο.",
   "composer.record_a_voice_message": "Ηχογράφηση φωνητικού μηνύματος",
   "composer.recording": "Ηχογράφηση…",
+  "composer.recording_stopped": "Η ηχογράφηση σταμάτησε. Περιμένει εδώ για αποστολή.",
   "composer.remove": "Αφαίρεση",
   "composer.send_the_voice_message": "Αποστολή φωνητικού μηνύματος",
   "composer.starting_the_microphone": "Άνοιγμα μικροφώνου…",

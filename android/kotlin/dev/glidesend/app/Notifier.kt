@@ -48,8 +48,11 @@ object Notifier {
     /** A reply that could not be sent, in the intent that opens its chat. */
     private const val EXTRA_UNSENT = "dev.glidesend.app.UNSENT_REPLY"
 
-    // Clear of the transfer service's own notification id.
-    private val nextId = AtomicInteger(2000)
+    // Clear of the transfer service's own notification id, and of an earlier run's: a
+    // notification of that run (a reply that was not sent among them) stays until it is seen. The
+    // seconds since 1970 move on faster than notifications come; halved range, as the buttons'
+    // codes are twice the id.
+    private val nextId = AtomicInteger(2000 + (System.currentTimeMillis() / 1000 % 500_000_000).toInt())
 
     /**
      * `how` lists words: "expand" lets a long body open up to several lines, "popup" sends it on

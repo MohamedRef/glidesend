@@ -87,6 +87,14 @@ notification, not the timer that stops the service.
   marker is added only when it is sent. One shared timer thread wakes the app when the time
   is up. Test: `a_page_that_stops_answering_does_not_hold_the_app`.
 
+## GlideSend's change for the microphone on Windows
+
+`dioxus-desktop/src/protocol.rs` and `src/webview.rs` (marked "GlideSend patch"): the page
+comes from `https://dioxus.index.html/` on Windows, as on Android, instead of `http://`.
+WebView2 gives the microphone only to a secure page, so no voice message could be recorded.
+The socket the page's changes come over stays `ws://127.0.0.1`, which Chromium lets a secure
+page open (tried in Chromium with both schemes).
+
 ## tao 0.34.8: the app stopped after a permission prompt (Android)
 
 `tao/` is the published tao 0.34.8 (Apache-2.0, © The Tauri Programme in the Commons

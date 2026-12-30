@@ -197,6 +197,7 @@
   "composer.no_microphone_found": "Mikrofon tidak ditemukan.",
   "composer.record_a_voice_message": "Rekam pesan suara",
   "composer.recording": "Merekam…",
+  "composer.recording_stopped": "Perekaman berhenti. Hasilnya menunggu di sini untuk dikirim.",
   "composer.remove": "Hapus",
   "composer.send_the_voice_message": "Kirim pesan suara",
   "composer.starting_the_microphone": "Menyalakan mikrofon…",

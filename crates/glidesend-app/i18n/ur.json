@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "کوئی مائیکروفون نہیں ملا۔",
   "composer.record_a_voice_message": "صوتی پیغام ریکارڈ کریں",
   "composer.recording": "ریکارڈ ہو رہا ہے…",
+  "composer.recording_stopped": "ریکارڈنگ رک گئی۔ بھیجنے کے لیے یہیں موجود ہے۔",
   "composer.remove": "ہٹائیں",
   "composer.send_the_voice_message": "صوتی پیغام بھیجیں",
   "composer.starting_the_microphone": "مائیکروفون چالو ہو رہا ہے…",

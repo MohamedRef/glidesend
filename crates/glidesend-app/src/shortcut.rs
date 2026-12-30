@@ -135,12 +135,25 @@ fn OwnShortcut(app_state: Signal<AppState>, peer: String) -> Element {
 /// What was copied last, as files to send: copied files and folders, a picture (kept with the
 /// pasted ones, see paste.rs) or a text. Empty when there is nothing to send.
 pub async fn copied_items(app_state: Signal<AppState>) -> Vec<QueuedFile> {
+    queue_copied(app_state, tokio::task::spawn_blocking(read_copied).await.unwrap_or(Copied::Nothing)).await
+}
+
+/// The files or the picture copied last; empty for a text. For a paste of what the page's message
+/// field cannot take itself.
+pub async fn copied_but_text(app_state: Signal<AppState>) -> Vec<QueuedFile> {
     match tokio::task::spawn_blocking(read_copied).await.unwrap_or(Copied::Nothing) {
+        Copied::Text(_) => Vec::new(),
+        copied => queue_copied(app_state, copied).await,
+    }
+}
+
+async fn queue_copied(app_state: Signal<AppState>, copied: Copied) -> Vec<QueuedFile> {
+    match copied {
         Copied::Files(paths) => crate::platform::queue_dropped(paths).await,
         Copied::Picture(bytes, mime) => {
             let (dir, unsent) = {
                 let st = app_state.peek();
-                (crate::paste::folder(&st.config_dir), st.unsent_places())
+                (crate::paste::folder(&st.config_dir), st.own_copies())
             };
             let name = crate::paste::name_for("", &mime, crate::state::unix_now());
             tokio::task::spawn_blocking(move || crate::paste::keep(&dir, &name, &mime, &bytes, &unsent))
@@ -180,17 +193,19 @@ pub async fn send_copied(mut app_state: Signal<AppState>, peer: String) {
     }
 }
 
-/// What is on the clipboard: files first, then a picture, then text.
+/// What is on the clipboard: files first, then text, then a picture. Words copied with a picture
+/// of themselves (cells of a sheet, a slide's text) are words; a picture copied on its own comes
+/// without any.
 fn read_copied() -> Copied {
     if let Some(files) = copied_files().filter(|f| !f.is_empty()) {
         return Copied::Files(files);
     }
-    if let Some((bytes, mime)) = copied_picture() {
-        return Copied::Picture(bytes, mime);
+    if let Some(text) = crate::platform::clipboard_text().filter(|text| !text.trim().is_empty()) {
+        return Copied::Text(text);
     }
-    match crate::platform::clipboard_text() {
-        Some(text) if !text.trim().is_empty() => Copied::Text(text),
-        _ => Copied::Nothing,
+    match copied_picture() {
+        Some((bytes, mime)) => Copied::Picture(bytes, mime),
+        None => Copied::Nothing,
     }
 }
 

@@ -5538,7 +5538,8 @@ button.part-row:disabled {
 }
 
 /* The words the search inside a chat found, in every text. */
-.find-mark {
+.find-mark,
+.find-hit {
   background: color-mix(in srgb, var(--primary) 30%, transparent);
   color: inherit;
   border-radius: 3px;

@@ -366,12 +366,57 @@ async fn kept_source(
     saved_source(std::path::PathBuf::from(origin), name, folders).await
 }
 
-/// Puts `files` in the chat with `peer` and sends them as soon as that device is free.
-pub fn send_files(mut app_state: Signal<AppState>, peer: String, files: Vec<QueuedFile>) {
-    if files.is_empty() {
-        return;
+/// Sends a text typed under a notification's Reply. Nobody looks at the chat then, so a
+/// notification says when it could not be delivered ([`AppState::alert_failed_replies`]).
+pub fn send_reply(mut app_state: Signal<AppState>, peer: String, text: String) {
+    let message = vec![QueuedFile::new(FileSource::from_text_message(text))];
+    if let Some(id) = queue_files(app_state, &peer, message) {
+        app_state.write().replies.insert(id);
+        start_next_send(app_state, &peer);
     }
-    {
+}
+
+/// Sends a text copied here to `peer` ([`crate::clipsync`]). An earlier copy, the message
+/// `earlier`, that still waits for its turn behind other sends becomes this one: only the newest
+/// is worth having. The message that carries it.
+pub fn send_copy(
+    mut app_state: Signal<AppState>,
+    peer: &str,
+    text: String,
+    earlier: Option<u64>,
+) -> Option<u64> {
+    let file = QueuedFile::new(FileSource::from_text_message(text));
+    if let Some(id) = earlier {
+        let mut st = app_state.write();
+        // Without a cancel flag it has not started.
+        if let Some(t) =
+            st.transfer_mut(id).filter(|t| t.status == TransferStatus::Queued && t.cancel.is_none())
+        {
+            t.files = vec![TransferFile::from_queued(&file)];
+            t.sources = vec![file];
+            t.created = crate::state::unix_now();
+            save_history(&st);
+            return Some(id);
+        }
+    }
+    let id = queue_files(app_state, peer, vec![file])?;
+    start_next_send(app_state, peer);
+    Some(id)
+}
+
+/// Puts `files` in the chat with `peer` and sends them as soon as that device is free.
+pub fn send_files(app_state: Signal<AppState>, peer: String, files: Vec<QueuedFile>) {
+    if queue_files(app_state, &peer, files).is_some() {
+        start_next_send(app_state, &peer);
+    }
+}
+
+/// Puts `files` in the chat with `peer` as one message waiting for its turn.
+fn queue_files(mut app_state: Signal<AppState>, peer: &str, files: Vec<QueuedFile>) -> Option<u64> {
+    if files.is_empty() {
+        return None;
+    }
+    let id = {
         let mut st = app_state.write();
         let mut files = files;
         let mut list: Vec<TransferFile> = files.iter().map(TransferFile::from_queued).collect();
@@ -386,7 +431,7 @@ pub fn send_files(mut app_state: Signal<AppState>, peer: String, files: Vec<Queu
             }
         }
         let smaller = st.smaller_photos && list.iter().any(|f| crate::smaller::shrinks(&f.name));
-        let id = st.add_transfer(TransferDirection::Sending, peer.clone(), list, TransferStatus::Queued);
+        let id = st.add_transfer(TransferDirection::Sending, peer.to_owned(), list, TransferStatus::Queued);
         if let Some(t) = st.transfer_mut(id) {
             t.sources = files;
             t.smaller_photos = smaller;
@@ -394,8 +439,9 @@ pub fn send_files(mut app_state: Signal<AppState>, peer: String, files: Vec<Queu
         sync_transfer_service(&st);
         // Kept from now on, so a message still waiting is not lost when the app ends.
         save_history(&st);
-    }
-    start_next_send(app_state, &peer);
+        id
+    };
+    Some(id)
 }
 
 /// Adds pasted or picked files to the chat with `peer`, above its message field, to go when
@@ -409,14 +455,19 @@ pub fn stage_files(mut app_state: Signal<AppState>, peer: String, files: Vec<Que
 /// Takes one file back out of the chat's draft.
 pub fn unstage_file(mut app_state: Signal<AppState>, peer: &str, id: &str) {
     let mut st = app_state.write();
+    let before = st.own_copies();
     st.unstage(peer, id);
     crate::drafts::set_files(peer, st.drafts.get(peer).map(Vec::as_slice).unwrap_or_default());
+    forget_copies(&st, before);
 }
 
 /// Takes every file back out of the chat's draft.
 pub fn unstage_all(mut app_state: Signal<AppState>, peer: &str) {
-    app_state.write().drafts.remove(peer);
+    let mut st = app_state.write();
+    let before = st.own_copies();
+    st.drafts.remove(peer);
     crate::drafts::set_files(peer, &[]);
+    forget_copies(&st, before);
 }
 
 /// Puts back the files that waited above each chat's message field when the app last closed
@@ -447,7 +498,7 @@ pub async fn restore_drafts(
 pub async fn recover_recordings(app_state: Signal<AppState>) {
     let (dir, unsent) = {
         let st = app_state.peek();
-        (st.config_dir.clone(), st.unsent_places())
+        (st.config_dir.clone(), st.own_copies())
     };
     let found =
         tokio::task::spawn_blocking(move || crate::voice::recover(&dir, &unsent)).await.unwrap_or_default();
@@ -455,6 +506,28 @@ pub async fn recover_recordings(app_state: Signal<AppState>) {
         tracing::info!("a voice message cut short is back ({} bytes)", file.source.size());
         stage_files(app_state, peer, vec![file]);
     }
+}
+
+/// At start, once drafts and recordings are back: deletes the voice messages and pasted pictures
+/// that nothing shows any more, left by messages that were not kept.
+pub fn sweep_copies(app_state: Signal<AppState>) {
+    let st = app_state.peek();
+    // A history that should be there and is not may only have failed to load.
+    if st.keep_history && st.transfers.is_empty() {
+        return;
+    }
+    let folders = [crate::voice::folder(&st.config_dir), crate::paste::folder(&st.config_dir)];
+    let in_use = st.own_copies();
+    std::thread::spawn(move || {
+        let found = folders.iter().filter_map(|dir| std::fs::read_dir(dir).ok()).flatten().flatten();
+        for file in found.filter(|file| !in_use.contains(&file.path())) {
+            // One made since the start is still on its way into a chat.
+            let age = file.metadata().and_then(|m| m.modified()).ok().and_then(|at| at.elapsed().ok());
+            if age.is_some_and(|age| age > std::time::Duration::from_secs(3600)) {
+                let _ = std::fs::remove_file(file.path());
+            }
+        }
+    });
 }
 
 /// After messages went: deletes GlideSend's own copies (voice messages, pasted pictures) among
@@ -598,18 +671,72 @@ pub fn start_next_send(mut app_state: Signal<AppState>, peer: &str) {
     }
 }
 
+/// Opens again what a send sends, after the app started again: its texts from the message, its
+/// files where they were picked. The files that are gone leave the message; false, with the send
+/// failed, when none is left.
+async fn reopen_sources(mut app_state: Signal<AppState>, id: u64) -> bool {
+    let (wanted, folders) = {
+        let st = app_state.peek();
+        let Some(t) = st.transfer(id).filter(|t| t.sources.is_empty()) else {
+            return true;
+        };
+        let wanted: Vec<TransferFile> = t.files.iter().filter(|f| !f.finished).cloned().collect();
+        (wanted, st.save_folders())
+    };
+    let mut found = Vec::new();
+    let mut gone = HashSet::new();
+    for f in wanted {
+        let source = match (&f.text, &f.origin) {
+            (Some(text), _) => Some(FileSource::from_text_message(text.clone())),
+            (None, Some(origin)) => kept_source(origin, f.name.clone(), &folders).await.ok(),
+            (None, None) => None,
+        };
+        match source {
+            // The same id: a GlideSend receiver goes on with what it kept of the file.
+            Some(source) => found.push(QueuedFile { id: f.id, source, sha256: None, origin: f.origin }),
+            None => {
+                gone.insert(f.id);
+            }
+        }
+    }
+    let mut st = app_state.write();
+    let lang = st.lang;
+    let smaller = st.smaller_photos;
+    let Some(t) = st.transfer_mut(id) else {
+        return false;
+    };
+    if found.is_empty() {
+        t.status = TransferStatus::Failed;
+        t.error = Some(text(lang, "actions.files_no_longer_here"));
+        t.cancel = None;
+        return false;
+    }
+    t.files.retain(|f| !gone.contains(&f.id));
+    for q in &found {
+        if let Some(f) = t.files.iter_mut().find(|f| f.id == q.id) {
+            f.size = q.source.size();
+        }
+    }
+    t.smaller_photos = smaller && found.iter().any(|q| crate::smaller::shrinks(q.source.display_name()));
+    t.sources = found;
+    if !gone.is_empty() {
+        st.status_banner = Some(lang.plural("actions.some_files_no_longer_here", gone.len() as u64, &[]));
+    }
+    true
+}
+
 /// Puts the smaller copies of a send's photos in place of them, once, before it first goes
 /// (Settings → Send → Smaller photos). The chat then shows their names and sizes.
 async fn make_photos_smaller(mut app_state: Signal<AppState>, id: u64, cancel: &Arc<AtomicBool>) {
-    let (sources, dir) = {
+    let (sources, dir, in_use) = {
         let mut st = app_state.write();
-        let dir = st.config_dir.clone();
+        let (dir, in_use) = (st.config_dir.clone(), st.own_copies());
         let Some(t) = st.transfer_mut(id).filter(|t| t.smaller_photos) else {
             return;
         };
-        (t.sources.clone(), dir)
+        (t.sources.clone(), dir, in_use)
     };
-    let made = crate::smaller::shrink(sources, dir, cancel.clone()).await;
+    let made = crate::smaller::shrink(sources, dir, in_use, cancel.clone()).await;
     // Cancelled part way: a Retry makes them again.
     if cancel.load(Ordering::Acquire) {
         return;
@@ -642,6 +769,18 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
             return;
         };
         t.cancel = Some(cancel.clone());
+    }
+    if !reopen_sources(app_state, id).await {
+        let peer = {
+            let st = app_state.read();
+            sync_transfer_service(&st);
+            save_history(&st);
+            st.transfer(id).map(|t| t.peer.clone())
+        };
+        if let Some(peer) = peer {
+            start_next_send(app_state, &peer);
+        }
+        return;
     }
     make_photos_smaller(app_state, id, &cancel).await;
     if cancel.load(Ordering::Acquire) {
@@ -689,9 +828,13 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
         }
     };
     let Some((self_info, tuning, identity, device, files, pin, peer_key)) = prepared else {
-        let st = app_state.read();
-        sync_transfer_service(&st);
-        save_history(&st);
+        {
+            let mut st = app_state.write();
+            st.alert_failed_replies();
+            sync_transfer_service(&st);
+            save_history(&st);
+        }
+        post_alerts(app_state);
         return;
     };
     let alias = device.alias.clone();
@@ -795,9 +938,11 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
         if let Some(text) = unanswered {
             st.end_queued_sends(&peer_key, &text);
         }
+        st.alert_failed_replies();
         sync_transfer_service(&st);
         save_history(&st);
     }
+    post_alerts(app_state);
     start_next_send(app_state, &peer_key);
 }
 
@@ -834,6 +979,27 @@ fn apply_send_progress(mut app_state: Signal<AppState>, id: u64, event: UploadPr
 /// Answers a request waiting here.
 pub fn answer_request(app_state: Signal<AppState>, id: u64, accept: bool) {
     answer_request_for(app_state, id, if accept { None } else { Some(HashSet::new()) });
+}
+
+/// Answers a request with its notification's own Accept or Decline. The notification stays when
+/// the sender gives up, so a tap can come too late: another one then says so, instead of leaving
+/// an Accept without any answer. A text taken this way is announced with Reply under it.
+pub fn answer_from_notice(mut app_state: Signal<AppState>, id: u64, accept: bool) {
+    let waited = app_state.peek().transfer(id).is_some_and(|t| t.status == TransferStatus::Asking);
+    answer_request(app_state, id, accept);
+    if !accept {
+        return;
+    }
+    {
+        let mut st = app_state.write();
+        match st.transfer(id).map(|t| t.status) {
+            Some(TransferStatus::Cancelled | TransferStatus::Failed) => st.alert_too_late(id),
+            Some(TransferStatus::Done) if waited => st.alert_arrival(id),
+            _ => {}
+        }
+    }
+    copy_arrived_texts(app_state);
+    post_alerts(app_state);
 }
 
 /// Answers a request: `None` takes every file, `Some(ids)` only those (none declines).
@@ -1004,12 +1170,7 @@ fn resume_send(mut app_state: Signal<AppState>, id: u64, pin: Option<String>) {
         let Some(t) = st.transfer_mut(id) else {
             return;
         };
-        // Not while the cancelled try is still winding down.
-        if t.direction != TransferDirection::Sending
-            || t.status.is_active()
-            || t.sources.is_empty()
-            || t.cancel.is_some()
-        {
+        if !t.can_go_again() {
             return;
         }
         t.status = TransferStatus::Queued;

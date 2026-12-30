@@ -12,8 +12,8 @@ use tokio::sync::oneshot;
 use crate::fastmode::{FastJoin, FastMode};
 
 use glidesend_core::{
-    ChecksumMode, DeviceType, FileDto, GlideSendServer, IncomingSessionDecision, PeerDevice, ProtocolType,
-    QueuedFile, RegisterDto, TlsIdentity, TransferTuningConfig, UploadProgressEvent,
+    ChecksumMode, DeviceType, FileDto, FileSource, GlideSendServer, IncomingSessionDecision, PeerDevice,
+    ProtocolType, QueuedFile, RegisterDto, TlsIdentity, TransferTuningConfig, UploadProgressEvent,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -217,8 +217,23 @@ impl TransferFile {
             transferred: 0,
             finished: false,
             saved_path: None,
-            text: q.to_dto().preview,
+            text: Self::typed_text(&q.source).or_else(|| q.to_dto().preview),
             origin: q.origin.clone(),
+        }
+    }
+
+    /// The words of a typed text, also one too long to ride in its request ([`LONG_TEXT_NAME`]):
+    /// its message here keeps them, to read, copy, find and send again.
+    fn typed_text(source: &FileSource) -> Option<String> {
+        match source {
+            FileSource::Bytes { data, display_name, mime_type }
+                if mime_type == "text/plain"
+                    && display_name == LONG_TEXT_NAME
+                    && data.len() <= KEPT_TEXT_MAX =>
+            {
+                std::str::from_utf8(data).ok().map(str::to_string)
+            }
+            _ => None,
         }
     }
 
@@ -272,28 +287,65 @@ pub struct SearchHit {
 }
 
 /// Text as a search compares it: lower case, Arabic hamza and taa marbuta forms made one,
-/// vowel marks and the tatweel left out.
+/// vowel marks and the tatweel left out, Persian and Urdu yeh and kaf as the Arabic ones, digits
+/// of any of these scripts as 0 to 9, any run of spaces and line breaks as one space, and letters
+/// without their accents (a Mac writes "é" in file names as "e" and an accent).
 pub fn fold_for_search(text: &str) -> String {
     folded_chars(text).map(|(c, _)| c).collect()
 }
 
+/// Whether `words` hold `wanted` (already folded); nothing is held by none.
+pub fn found_in(words: &str, wanted: &str) -> bool {
+    !wanted.is_empty() && fold_for_search(words).contains(wanted)
+}
+
 /// Each searched character with the index (in chars) of the one it came from.
 fn folded_chars(text: &str) -> impl Iterator<Item = (char, usize)> + '_ {
+    let mut after_space = false;
     text.chars()
         .enumerate()
-        .filter_map(|(i, c)| {
+        .filter_map(move |(i, c)| {
+            if c.is_whitespace() {
+                return (!std::mem::replace(&mut after_space, true)).then_some((' ', i));
+            }
             // Combining hamza and madda must match their precomposed forms too.
             let c = match c {
                 '\u{064B}'..='\u{065F}' | '\u{0670}' | '\u{0640}' => return None,
+                // Marks of the writing direction, there but not seen.
+                '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' => return None,
                 'أ' | 'إ' | 'آ' | 'ٱ' => 'ا',
                 'ؤ' => 'و',
-                'ئ' | 'ى' => 'ي',
+                'ئ' | 'ى' | 'ی' => 'ي',
+                'ک' => 'ك',
                 'ة' => 'ه',
+                '٠'..='٩' => char::from(b'0' + (c as u32 - '٠' as u32) as u8),
+                '۰'..='۹' => char::from(b'0' + (c as u32 - '۰' as u32) as u8),
                 _ => c,
             };
+            after_space = false;
             Some((c, i))
         })
-        .flat_map(|(c, i)| c.to_lowercase().map(move |l| (l, i)))
+        .flat_map(|(c, i)| {
+            c.to_lowercase().flat_map(unaccented).filter(|l| !is_accent(*l)).map(move |l| (l, i))
+        })
+}
+
+/// `c` as its letter and the accents on it, each a character of its own.
+fn unaccented(c: char) -> impl Iterator<Item = char> {
+    let mut parts = [Some(c), None, None, None];
+    // Plain Latin letters and the Arabic ones have none: most of what is searched.
+    if !c.is_ascii() && !matches!(c, '\u{0600}'..='\u{06FF}') {
+        let apart = icu_normalizer::DecomposingNormalizerBorrowed::new_nfd();
+        for (part, letter) in parts.iter_mut().zip(apart.normalize_iter(std::iter::once(c))) {
+            *part = Some(letter);
+        }
+    }
+    parts.into_iter().flatten()
+}
+
+/// An accent written after its letter, as a character of its own.
+fn is_accent(c: char) -> bool {
+    matches!(c, '\u{0300}'..='\u{036F}')
 }
 
 /// The part of `words` around the first match of `wanted` (already folded), on one line;
@@ -338,9 +390,9 @@ pub fn mark_matches(words: &str, wanted: &str) -> Vec<(String, bool)> {
             if start > done {
                 parts.push((chars[done..start].iter().collect(), false));
             }
-            // Vowel marks right after the last letter belong to it.
+            // Vowel marks and accents right after the last letter belong to it.
             let end = (end..chars.len())
-                .find(|&k| !matches!(chars[k], '\u{064B}'..='\u{065F}' | '\u{0670}'))
+                .find(|&k| !matches!(chars[k], '\u{064B}'..='\u{065F}' | '\u{0670}') && !is_accent(chars[k]))
                 .unwrap_or(chars.len());
             parts.push((chars[start..end].iter().collect(), true));
             done = end;
@@ -564,6 +616,10 @@ pub const RETURN_SCAN_AFTER: u64 = 60;
 /// its request).
 pub const LONG_TEXT_NAME: &str = "message.txt";
 
+/// The longest sent text, in bytes, whose words stay in its message; a longer one stays there as
+/// a file. The history holds them all, and is written again with each message.
+const KEPT_TEXT_MAX: usize = 256 * 1024;
+
 /// The longest text sent as a file that is taken without asking to be copied; a longer one asks.
 pub const AUTO_COPY_MAX: u64 = 32 * 1024 * 1024;
 
@@ -778,6 +834,21 @@ impl Transfer {
         }
     }
 
+    /// Whether it can be sent again: from what it was sent from, or, after the app started
+    /// again, from the texts it holds and the places its files were picked in
+    /// ([`crate::actions::send_again`]). Not while a cancelled try is still winding down (its task
+    /// clears `cancel`).
+    pub fn can_go_again(&self) -> bool {
+        self.direction == TransferDirection::Sending
+            && self.cancel.is_none()
+            && matches!(
+                self.status,
+                TransferStatus::Failed | TransferStatus::Cancelled | TransferStatus::Declined
+            )
+            && (!self.sources.is_empty()
+                || self.files.iter().any(|f| !f.finished && (f.text.is_some() || f.origin.is_some())))
+    }
+
     /// Whether it can be forwarded (see [`Self::forwardable`]).
     pub fn can_forward(&self) -> bool {
         self.status == TransferStatus::Done
@@ -904,6 +975,8 @@ pub struct AppState {
     pub destination_dir: PathBuf,
     /// The folder picked in Settings → Save to; `None` for the default.
     pub save_folder: Option<crate::savefolder::Picked>,
+    /// Android: folders picked before that still hold files of the chats, opened through them.
+    pub earlier_folders: Vec<crate::savefolder::Picked>,
     /// Where received files go when no folder is picked (the Downloads folder).
     pub default_destination: PathBuf,
     pub receive_pin: Option<String>,
@@ -934,6 +1007,8 @@ pub struct AppState {
     pub note_popup: bool,
     /// Notifications waiting to go out (see [`AppState::alert_request`]); never kept.
     pub alerts: Vec<crate::notice::Alert>,
+    /// Texts typed under a notification's Reply and not delivered yet, by transfer; never kept.
+    pub replies: HashSet<u64>,
     /// The "What's new" window, while it is open.
     pub whats_new: Option<crate::whatsnew::WhatsNew>,
     /// The battery log's window is open.
@@ -995,10 +1070,13 @@ pub struct AppState {
     /// All transfers, oldest first.
     pub transfers: Vec<Transfer>,
     pub next_transfer_id: u64,
-    /// The device whose chat is open.
+    /// The device whose chat is open (it is on screen only on the Devices tab, see
+    /// [`AppState::chat_on_screen`]).
     pub open_chat: Option<String>,
     /// The message a search result opened its chat on: the chat scrolls to it once.
     pub focus_message: Option<u64>,
+    /// The words that result was found by, lit in that message; empty for none.
+    pub focus_words: String,
     /// The chat that opened the Android picker: what it picks goes there.
     pub pick_target: Option<String>,
     /// The send that waits for the user to type the receiver's PIN.
@@ -1085,6 +1163,7 @@ impl AppState {
             default_destination: destination_dir.clone(),
             destination_dir,
             save_folder: None,
+            earlier_folders: Vec::new(),
             receive_pin: None,
             quick_save: QuickSave::Off,
             send_mode: SendMode::Single,
@@ -1099,6 +1178,7 @@ impl AppState {
             note_style: crate::notice::NoteStyle::Detailed,
             note_popup: true,
             alerts: Vec::new(),
+            replies: HashSet::new(),
             whats_new: None,
             battery_open: false,
             diag_open: false,
@@ -1125,6 +1205,7 @@ impl AppState {
             next_transfer_id: 1,
             open_chat: None,
             focus_message: None,
+            focus_words: String::new(),
             pick_target: None,
             pin_for: None,
             wrong_pin_for: None,
@@ -1300,15 +1381,22 @@ impl AppState {
             }
         }
         for t in self.transfers.iter().rev() {
+            // One row for its files and one for its texts: a folder of photos named alike would
+            // otherwise take every row there is.
+            let mut has = [false; 2];
             for f in &t.files {
                 if hits.len() >= SEARCH_HITS {
                     return hits;
+                }
+                if has[usize::from(f.text.is_some())] {
+                    continue;
                 }
                 let (kind, words) = match &f.text {
                     Some(text) => (HitKind::Text, text.as_str()),
                     None => (HitKind::File, f.name.as_str()),
                 };
                 if let Some(label) = search_snippet(words, &wanted) {
+                    has[usize::from(f.text.is_some())] = true;
                     hits.push(SearchHit {
                         peer: t.peer.clone(),
                         transfer: Some(t.id),
@@ -1348,22 +1436,14 @@ impl AppState {
         }
     }
 
-    /// Where the files are that wait above a message field or for a device, or in a send that has not gone
-    /// through (it may be tried again): GlideSend's own copies of these are not cleared away.
-    pub fn unsent_places(&self) -> HashSet<PathBuf> {
-        let waiting = self.drafts.values().flatten().chain(&self.queue).filter_map(|f| f.origin.as_deref());
-        let sends = self
-            .transfers
-            .iter()
-            .filter(|t| t.direction == TransferDirection::Sending && t.status != TransferStatus::Done)
-            .flat_map(|t| t.files.iter().filter_map(|f| f.origin.as_deref()));
-        waiting.chain(sends).map(PathBuf::from).collect()
-    }
-
-    /// The voice messages and pasted pictures GlideSend keeps its own copy of that a message, a
-    /// draft or the queue still shows.
+    /// GlideSend's own copies (voice messages, pasted pictures, photos made smaller) that a message,
+    /// a draft or the queue still shows: these are never cleared away.
     pub fn own_copies(&self) -> HashSet<PathBuf> {
-        let folders = [crate::voice::folder(&self.config_dir), crate::paste::folder(&self.config_dir)];
+        let folders = [
+            crate::voice::folder(&self.config_dir),
+            crate::paste::folder(&self.config_dir),
+            crate::smaller::folder(&self.config_dir),
+        ];
         let shown = self.transfers.iter().flat_map(|t| {
             let files = t.files.iter().filter_map(|f| f.origin.as_deref());
             files.chain(t.sources.iter().filter_map(|f| f.origin.as_deref()))
@@ -2030,6 +2110,11 @@ impl AppState {
         }
     }
 
+    /// The device whose chat is on screen now: an open one stays open behind the other tabs.
+    pub fn chat_on_screen(&self) -> Option<&str> {
+        self.open_chat.as_deref().filter(|_| self.tab == ActiveTab::Devices)
+    }
+
     /// The most notifications kept waiting; the oldest go first past it.
     const ALERTS_KEPT: usize = 20;
 
@@ -2066,6 +2151,33 @@ impl AppState {
         }
         let alert = crate::notice::arrival_alert(&self.alias_of(&t.peer), t, self.lang);
         self.queue_alert(alert);
+    }
+
+    /// Accept was tapped in the notification of a request that is over by now.
+    pub fn alert_too_late(&mut self, id: u64) {
+        if let Some(t) = self.transfer(id) {
+            let alert = crate::notice::too_late_alert(&self.alias_of(&t.peer), t, self.lang);
+            self.queue_alert(alert);
+        }
+    }
+
+    /// Announces the texts typed under a notification's Reply that could not be delivered, each
+    /// once, and forgets those that are over.
+    pub fn alert_failed_replies(&mut self) {
+        let over: Vec<u64> = self
+            .replies
+            .iter()
+            .copied()
+            .filter(|&id| self.transfer(id).is_none_or(|t| !t.status.is_active()))
+            .collect();
+        for id in over {
+            self.replies.remove(&id);
+            let Some(t) = self.transfer(id) else { continue };
+            if matches!(t.status, TransferStatus::Failed | TransferStatus::Declined) {
+                let alert = crate::notice::failed_reply_alert(&self.alias_of(&t.peer), t, self.lang);
+                self.queue_alert(alert);
+            }
+        }
     }
 
     /// The notifications waiting to go out, taken off the queue.
@@ -2177,6 +2289,18 @@ impl AppState {
                 t.unverified = s.unverified;
             }
         }
+        // Two messages saved with one place: only the newer one's file can be there.
+        let mut taken = HashSet::new();
+        for t in self.transfers.iter_mut().rev() {
+            let mut here = Vec::new();
+            for f in &mut t.files {
+                if f.saved_path.as_ref().is_some_and(|path| taken.contains(path)) {
+                    f.saved_path = None;
+                }
+                here.extend(f.saved_path.clone());
+            }
+            taken.extend(here);
+        }
         // Sent before their place was kept, or shared in by another app: those this device
         // received itself go on from its own copy.
         let copies = self.saved_copies();
@@ -2236,6 +2360,26 @@ impl AppState {
             }
         }
         copies
+    }
+
+    /// The files of the received transfer `id` are saved. A name freed by deleting or moving a file
+    /// is used again, so an older message may point to where one of these is now: it lets go of
+    /// that place, or it would open, or delete, a file that is not its own.
+    pub fn take_places(&mut self, id: u64) {
+        let new: HashSet<PathBuf> = match self.transfer(id) {
+            Some(t) => t.files.iter().filter_map(|f| f.saved_path.clone()).collect(),
+            None => return,
+        };
+        if new.is_empty() {
+            return;
+        }
+        for t in self.transfers.iter_mut().filter(|t| t.id != id) {
+            for f in &mut t.files {
+                if f.saved_path.as_ref().is_some_and(|path| new.contains(path)) {
+                    f.saved_path = None;
+                }
+            }
+        }
     }
 
     /// Forgets the finished transfers with one device (the files stay where they are). A device
@@ -2303,8 +2447,8 @@ impl AppState {
         (files, bytes)
     }
 
-    /// The save folders received files may be in (see [`crate::trash::discard`]): the usual one
-    /// and those picked for single requests.
+    /// The save folders received files may be in (see [`crate::trash::discard`]): the usual one,
+    /// those picked for single requests, and those picked before.
     pub fn save_folders(&self) -> Vec<crate::savefolder::Picked> {
         let mut folders: Vec<crate::savefolder::Picked> = self.save_folder.iter().cloned().collect();
         for t in &self.transfers {
@@ -2312,6 +2456,11 @@ impl AppState {
                 if !folders.contains(picked) {
                     folders.push(picked.clone());
                 }
+            }
+        }
+        for picked in &self.earlier_folders {
+            if !folders.contains(picked) {
+                folders.push(picked.clone());
             }
         }
         folders
@@ -3199,6 +3348,76 @@ mod tests {
         assert_eq!(super::search_snippet(words, &wanted).as_deref(), Some(words));
         assert_eq!(super::fold_for_search("آثار"), super::fold_for_search("ا\u{0653}ثار"));
         assert_eq!(super::search_snippet("anything", ""), None);
+    }
+
+    #[test]
+    fn a_search_finds_digits_accents_and_spaces_however_they_are_written() {
+        use super::{fold_for_search as fold, found_in};
+        assert_eq!(fold("٢٠٢٦ ۲۰۲۶"), "2026 2026");
+        assert_eq!(fold("کتاب علی"), fold("كتاب علي"));
+        assert_eq!(fold("Re\u{0301}sume\u{0301}.pdf"), fold("résumé.pdf"));
+        assert_eq!(fold("Tiếng Việt"), "tieng viet");
+        assert_eq!(fold("one\n  two\u{00A0}three"), "one two three");
+        assert!(found_in("Invoice ٣.pdf", &fold("invoice 3")));
+        assert!(!found_in("anything", ""));
+        let parts = super::mark_matches("cafe\u{0301} at 6", &fold("café"));
+        assert_eq!(parts, [("cafe\u{0301}".to_string(), true), (" at 6".to_string(), false)]);
+    }
+
+    /// A message shows once for its files, so a folder of photos leaves room for the others.
+    #[test]
+    fn a_folder_is_one_row_of_the_search() {
+        use super::{HitKind, TransferDirection, TransferFile, TransferStatus};
+        let mut st = fresh_state();
+        let file = |name: String| TransferFile {
+            origin: None,
+            id: name.clone(),
+            name,
+            size: 1,
+            transferred: 1,
+            finished: true,
+            saved_path: None,
+            text: None,
+        };
+        let to = TransferDirection::Sending;
+        let old = st.add_transfer(to, "aa".into(), vec![file("img plan.png".into())], TransferStatus::Done);
+        let many = (0..300).map(|n| file(format!("IMG_{n}.jpg"))).collect();
+        let folder = st.add_transfer(to, "aa".into(), many, TransferStatus::Done);
+        let hits = st.search("img");
+        assert_eq!(hits.iter().map(|h| h.transfer).collect::<Vec<_>>(), [Some(folder), Some(old)]);
+        assert!(hits.iter().all(|h| h.kind == HitKind::File));
+    }
+
+    /// A long text stays readable in its message, and a send can go again after a restart from
+    /// its words and the places its files were picked in.
+    #[test]
+    fn a_send_that_did_not_go_can_go_again_after_a_restart() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        use glidesend_core::{FileSource, QueuedFile};
+        let words = "كلمة ".repeat(3000);
+        let long = QueuedFile::new(FileSource::from_text_message(words.clone()));
+        assert_eq!(long.to_dto().preview, None, "too long for its request");
+        let mut st = fresh_state();
+        let to = TransferDirection::Sending;
+        let add = |st: &mut AppState, q: &QueuedFile, status| {
+            st.add_transfer(to, "aa".into(), vec![TransferFile::from_queued(q)], status)
+        };
+        add(&mut st, &long, TransferStatus::Queued);
+        let photo = FileSource::Bytes {
+            data: vec![1u8; 9].into(),
+            display_name: "a.jpg".into(),
+            mime_type: "image/jpeg".into(),
+        };
+        add(&mut st, &QueuedFile::new(photo.clone()).with_origin("/p/a.jpg".into()), TransferStatus::Failed);
+        add(&mut st, &QueuedFile::new(photo.clone()), TransferStatus::Failed);
+        add(&mut st, &long, TransferStatus::Done);
+
+        let mut again = fresh_state();
+        again.load_history(&st.history_json());
+        assert_eq!(again.transfers[0].message_text(), Some(words.as_str()));
+        let can: Vec<bool> = again.transfers.iter().map(|t| t.can_go_again()).collect();
+        // Shared in by another app, the third has no place to be opened from any more.
+        assert_eq!(can, [true, true, false, false]);
     }
 
     #[test]

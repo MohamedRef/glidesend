@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Ingen mikrofon hittades.",
   "composer.record_a_voice_message": "Spela in ett röstmeddelande",
   "composer.recording": "Spelar in…",
+  "composer.recording_stopped": "Inspelningen stoppades. Den väntar här på att skickas.",
   "composer.remove": "Ta bort",
   "composer.send_the_voice_message": "Skicka röstmeddelandet",
   "composer.starting_the_microphone": "Startar mikrofonen…",

@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Ingen mikrofon fundet.",
   "composer.record_a_voice_message": "Optag en talebesked",
   "composer.recording": "Optager…",
+  "composer.recording_stopped": "Optagelsen stoppede. Den venter her på at blive sendt.",
   "composer.remove": "Fjern",
   "composer.send_the_voice_message": "Send talebeskeden",
   "composer.starting_the_microphone": "Starter mikrofonen…",

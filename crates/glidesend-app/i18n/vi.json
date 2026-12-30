@@ -197,6 +197,7 @@
   "composer.no_microphone_found": "Không tìm thấy micrô.",
   "composer.record_a_voice_message": "Ghi tin nhắn thoại",
   "composer.recording": "Đang ghi…",
+  "composer.recording_stopped": "Đã dừng ghi. Bản ghi đang chờ gửi ở đây.",
   "composer.remove": "Xóa",
   "composer.send_the_voice_message": "Gửi tin nhắn thoại",
   "composer.starting_the_microphone": "Đang bật micrô…",

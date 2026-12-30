@@ -83,6 +83,12 @@ mod linux {
         actions
     }
 
+    /// `text` as plain words in a body read as markup: the specification has only these three
+    /// escaped.
+    fn markup(text: &str) -> String {
+        text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    }
+
     fn post_on(
         connection: &Connection,
         title: &str,
@@ -101,10 +107,12 @@ mod linux {
             Some(NoteButtons::Reply(r)) => Some(r),
             _ => None,
         };
-        let text_field = reply.is_some()
-            && service
-                .call::<_, _, Vec<String>>("GetCapabilities", &())
-                .is_ok_and(|can| can.iter().any(|c| c == INLINE_REPLY));
+        let can = service.call::<_, _, Vec<String>>("GetCapabilities", &()).unwrap_or_default();
+        let text_field = reply.is_some() && can.iter().any(|c| c == INLINE_REPLY);
+        // Where the body is read as markup (GNOME, KDE and most others), "a < b" or a link with an
+        // "&" would lose words or not show at all.
+        let escaped = can.iter().any(|c| c == "body-markup").then(|| markup(body));
+        let body = escaped.as_deref().unwrap_or(body);
 
         let mut hints: HashMap<&str, Value<'_>> = HashMap::new();
         if popup {
@@ -170,7 +178,7 @@ mod linux {
         use zbus::blocking::connection::Builder;
         use zbus::zvariant::OwnedValue;
 
-        type Shown = Arc<Mutex<Vec<(Vec<String>, Option<String>)>>>;
+        type Shown = Arc<Mutex<Vec<(Vec<String>, Option<String>, String)>>>;
 
         /// A desktop's notification service whose person types a reply at once, or taps the
         /// button where it has no text field.
@@ -183,7 +191,7 @@ mod linux {
         impl Desktop {
             fn get_capabilities(&self) -> Vec<&'static str> {
                 if self.text_field {
-                    vec!["body", "actions", "inline-reply"]
+                    vec!["body", "body-markup", "actions", "inline-reply"]
                 } else {
                     vec!["body", "actions"]
                 }
@@ -198,7 +206,7 @@ mod linux {
                 _replaces: u32,
                 _icon: String,
                 _title: String,
-                _body: String,
+                body: String,
                 actions: Vec<String>,
                 hints: std::collections::HashMap<String, OwnedValue>,
                 _timeout: i32,
@@ -207,7 +215,7 @@ mod linux {
                     .get("x-kde-reply-placeholder-text")
                     .and_then(|v| v.downcast_ref::<&str>().ok())
                     .map(str::to_string);
-                self.shown.lock().unwrap().push((actions, hint));
+                self.shown.lock().unwrap().push((actions, hint, body));
                 // To the app that asked only, as Plasma does.
                 let app = header.sender().unwrap().to_owned();
                 let (connection, text_field) = (connection.clone(), self.text_field);
@@ -258,7 +266,7 @@ mod linux {
             }
         }
 
-        fn reply_shown_on(text_field: bool) -> (Vec<String>, Option<String>) {
+        fn reply_shown_on(text_field: bool) -> (Vec<String>, Option<String>, String) {
             let bus = Bus::start();
             let shown = Shown::default();
             let _desktop = Builder::address(bus.1.as_str())
@@ -272,7 +280,7 @@ mod linux {
             let app = Builder::address(bus.1.as_str()).unwrap().build().unwrap();
             let buttons = NoteButtons::Reply(ReplyButton { label: "Reply", hint: "Type a message" });
             // The peer names the test, since the replies wait in one list for the whole app.
-            post_on(&app, "Phone", "hello", "linux-reply-test", true, Some(&buttons)).unwrap();
+            post_on(&app, "Phone", "a < b & <i>c</i>", "linux-reply-test", true, Some(&buttons)).unwrap();
             std::thread::sleep(Duration::from_millis(900));
             let one = shown.lock().unwrap().pop().unwrap();
             one
@@ -281,7 +289,8 @@ mod linux {
         #[test]
         #[ignore = "needs dbus-daemon; CI runs it"]
         fn a_reply_is_typed_in_the_notification_where_the_desktop_can() {
-            let (actions, hint) = reply_shown_on(true);
+            let (actions, hint, body) = reply_shown_on(true);
+            assert_eq!(body, "a &lt; b &amp; &lt;i&gt;c&lt;/i&gt;");
             assert_eq!(actions, ["default", "Phone", "inline-reply", "Reply"]);
             assert_eq!(hint.as_deref(), Some("Type a message"));
             let ours: Vec<_> = super::super::super::NOTICE_REPLIES
@@ -292,7 +301,8 @@ mod linux {
             assert_eq!(ours, [("linux-reply-test".to_string(), "أهلا & <hi>".to_string())]);
 
             // GNOME and others: the button opens the chat to write.
-            let (actions, hint) = reply_shown_on(false);
+            let (actions, hint, body) = reply_shown_on(false);
+            assert_eq!(body, "a < b & <i>c</i>");
             assert_eq!(actions, ["default", "Phone", "reply", "Reply"]);
             assert_eq!(hint, None);
             assert_eq!(super::super::super::chat_requests().borrow().as_deref(), Some("linux-reply-test"));

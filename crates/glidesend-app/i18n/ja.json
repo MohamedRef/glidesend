@@ -197,6 +197,7 @@
   "composer.no_microphone_found": "マイクが見つかりません。",
   "composer.record_a_voice_message": "ボイスメッセージを録音",
   "composer.recording": "録音中…",
+  "composer.recording_stopped": "録音が停止しました。ここから送信できます。",
   "composer.remove": "削除",
   "composer.send_the_voice_message": "ボイスメッセージを送信",
   "composer.starting_the_microphone": "マイクを起動中…",
