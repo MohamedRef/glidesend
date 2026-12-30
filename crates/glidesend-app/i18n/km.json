@@ -197,6 +197,7 @@
   "composer.no_microphone_found": "រកមិនឃើញមីក្រូហ្វូន។",
   "composer.record_a_voice_message": "ថតសារជាសំឡេង",
   "composer.recording": "កំពុងថត…",
+  "composer.recording_stopped": "ការថតបានឈប់។ វារង់ចាំការផ្ញើនៅទីនេះ។",
   "composer.remove": "ដកចេញ",
   "composer.send_the_voice_message": "ផ្ញើសារជាសំឡេង",
   "composer.starting_the_microphone": "កំពុងបើកមីក្រូហ្វូន…",

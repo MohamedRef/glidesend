@@ -28,10 +28,10 @@ use glidesend_core::model::QueuedFile;
 use serde::{Deserialize, Serialize};
 
 /// How many recorded voice messages are kept; older ones go when a new one comes, but none that
-/// still waits to be sent.
+/// a message, a draft or the queue still shows.
 const KEPT: usize = 300;
 
-/// The longest voice message; recording stops and it is sent when it gets there.
+/// The longest voice message; recording stops there, and what was said waits to be sent.
 pub const LONGEST_SECS: u64 = 15 * 60;
 
 /// A voice message larger than this is not played in the chat (it can still be opened).
@@ -150,10 +150,10 @@ impl Recording {
     }
 
     /// The recording is over: keeps it among the voice messages and returns it as a file to send.
-    pub fn finish(self, config_dir: &Path, unsent: &HashSet<PathBuf>) -> Option<QueuedFile> {
+    pub fn finish(self, config_dir: &Path, in_use: &HashSet<PathBuf>) -> Option<QueuedFile> {
         let Self { note, sound, beside, file } = self;
         drop(file);
-        let kept = keep(&folder(config_dir), &note, &sound, unsent);
+        let kept = keep(&folder(config_dir), &note, &sound, in_use);
         if kept.is_some() {
             let _ = std::fs::remove_file(beside);
         }
@@ -171,7 +171,7 @@ impl Recording {
 
 /// Brings back the recordings the app was closed in the middle of, each with the chat it was made
 /// in. Called once, at the start, before anything records.
-pub fn recover(config_dir: &Path, unsent: &HashSet<PathBuf>) -> Vec<(String, QueuedFile)> {
+pub fn recover(config_dir: &Path, in_use: &HashSet<PathBuf>) -> Vec<(String, QueuedFile)> {
     let Ok(entries) = std::fs::read_dir(unfinished(config_dir)) else {
         return Vec::new();
     };
@@ -184,7 +184,7 @@ pub fn recover(config_dir: &Path, unsent: &HashSet<PathBuf>) -> Vec<(String, Que
         let note = std::fs::read(&beside).ok().and_then(|b| serde_json::from_slice::<Note>(&b).ok());
         let enough = std::fs::metadata(&sound).is_ok_and(|m| m.len() >= LEAST_KEPT);
         if let (Some(note), true) = (note, enough) {
-            let Some(file) = keep(&folder(config_dir), &note, &sound, unsent) else {
+            let Some(file) = keep(&folder(config_dir), &note, &sound, in_use) else {
                 // Not now (no room, say): it stays for the next start.
                 continue;
             };
@@ -198,14 +198,14 @@ pub fn recover(config_dir: &Path, unsent: &HashSet<PathBuf>) -> Vec<(String, Que
 }
 
 /// Moves the recorded `sound` into `dir` under a voice message's name.
-fn keep(dir: &Path, note: &Note, sound: &Path, unsent: &HashSet<PathBuf>) -> Option<QueuedFile> {
+fn keep(dir: &Path, note: &Note, sound: &Path, in_use: &HashSet<PathBuf>) -> Option<QueuedFile> {
     if extension(&note.mime) == "wav" {
         finish_wav(sound).ok()?;
     }
     std::fs::create_dir_all(dir).ok()?;
     let path = crate::platform::free_path(dir, &name_for(&note.mime, note.started))?;
     std::fs::rename(sound, &path).ok()?;
-    crate::paste::prune(dir, KEPT, unsent);
+    crate::paste::prune(dir, KEPT, in_use);
     Some(crate::paste::as_file(path, sent_mime(&note.mime)))
 }
 
@@ -330,7 +330,8 @@ pub async fn data_url(
 pub struct Said {
     /// `recording`, `part`, `failed`, `done` or `cancelled`.
     pub event: String,
-    /// `failed`: the browser's error name (`NotAllowedError`, `NotFoundError`, …).
+    /// `failed`: the browser's error name (`NotAllowedError`, `NotFoundError`, …). `done`: what
+    /// ended it, when Send did not (`lost`, `hidden`, `long`); it then waits to be sent.
     #[serde(default)]
     pub reason: String,
     /// `recording`: the MIME type of what follows.
@@ -341,8 +342,9 @@ pub struct Said {
     pub data: String,
 }
 
-/// Records from the microphone until Rust sends `"stop"` or `"cancel"`, handing over each second
-/// as it is recorded; `done` comes after the last of them. The microphone is let go either way.
+/// Records from the microphone until Rust sends `"stop"`, `"long"` or `"cancel"`, the microphone
+/// goes away, or Android takes the app off the screen, handing over each second as it is recorded;
+/// `done` comes after the last of them. The microphone is let go in every case.
 /// Meanwhile it draws the sound's level on the canvas `rec-wave`, the newest on the right.
 pub const RECORDER: &str = r#"
 const say = (m) => dioxus.send(m);
@@ -355,7 +357,18 @@ try {
     say({ event: 'failed', reason: (e && e.name) || 'Error' });
 }
 if (stream) {
+    let drawing = 0;
+    let ctx = null;
+    try {
     let sent = 0;
+    // What ends it other than an order: the microphone went away, or Android took the app off the
+    // screen, where a microphone hears only silence.
+    const over = new Promise((r) => {
+        stream.getTracks().forEach((t) => t.addEventListener('ended', () => r('lost')));
+        if (/Android/.test(navigator.userAgent)) {
+            document.addEventListener('visibilitychange', () => { if (document.hidden) r('hidden'); });
+        }
+    });
     // Parts go over one after another, in the order they were recorded.
     let sending = Promise.resolve();
     const part = (blob) => {
@@ -370,10 +383,9 @@ if (stream) {
             reader.readAsDataURL(blob);
         }));
     };
-    const types = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus'];
+    const types = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];
     const type = (window.MediaRecorder && types.find((t) => MediaRecorder.isTypeSupported(t))) || '';
     const Ctx = window.AudioContext || window.webkitAudioContext;
-    let ctx = null;
     let source = null;
     try {
         ctx = new Ctx();
@@ -431,7 +443,6 @@ if (stream) {
         drop = end;
     }
     // The level, about 14 times a second.
-    let drawing = 0;
     if (source) {
         const meter = ctx.createAnalyser();
         meter.fftSize = 2048;
@@ -461,23 +472,22 @@ if (stream) {
             }
         }, 70);
     }
-    const order = await dioxus.recv();
-    clearInterval(drawing);
-    let whole = true;
-    if (order === 'stop') {
-        try { await finish(); await sending; } catch (_) { whole = false; }
-    } else {
+    const order = await Promise.race([dioxus.recv(), over]);
+    if (order === 'cancel') {
         drop();
+        say({ event: 'cancelled' });
+    } else {
+        await finish();
+        await sending;
+        if (sent) say({ event: 'done', reason: order === 'stop' ? '' : order });
+        else say({ event: 'failed', reason: 'Empty' });
     }
+    } catch (e) {
+        say({ event: 'failed', reason: 'Recorder' });
+    }
+    clearInterval(drawing);
     stream.getTracks().forEach((t) => t.stop());
     if (ctx) { try { ctx.close(); } catch (_) {} }
-    if (order !== 'stop') {
-        say({ event: 'cancelled' });
-    } else if (sent && whole) {
-        say({ event: 'done' });
-    } else {
-        say({ event: 'failed', reason: 'Empty' });
-    }
 }
 await new Promise(() => {});
 "#;

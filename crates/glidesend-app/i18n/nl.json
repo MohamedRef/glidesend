@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Geen microfoon gevonden.",
   "composer.record_a_voice_message": "Spraakbericht opnemen",
   "composer.recording": "Opnemen…",
+  "composer.recording_stopped": "De opname is gestopt. Hij wacht hier om verstuurd te worden.",
   "composer.remove": "Verwijderen",
   "composer.send_the_voice_message": "Spraakbericht versturen",
   "composer.starting_the_microphone": "Microfoon wordt gestart…",

@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Микрофон табылган жок.",
   "composer.record_a_voice_message": "Үн билдирүүсүн жаздыруу",
   "composer.recording": "Жазылууда…",
+  "composer.recording_stopped": "Жазуу токтоду. Ал бул жерде жөнөтүүнү күтүп турат.",
   "composer.remove": "Алып салуу",
   "composer.send_the_voice_message": "Үн билдирүүсүн жөнөтүү",
   "composer.starting_the_microphone": "Микрофон күйгүзүлүүдө…",

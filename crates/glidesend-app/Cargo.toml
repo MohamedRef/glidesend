@@ -51,6 +51,8 @@ base64 = "0.22"
 reqwest.workspace = true
 sha2.workspace = true
 pulldown-cmark = { version = "0.13", default-features = false }
+# Letters without their accents, for the search. The same crate web addresses (url) already use.
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

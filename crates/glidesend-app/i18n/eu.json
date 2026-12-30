@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Ez da mikrofonorik aurkitu.",
   "composer.record_a_voice_message": "Grabatu ahots-mezu bat",
   "composer.recording": "Grabatzen…",
+  "composer.recording_stopped": "Grabazioa gelditu da. Hemen dago, bidaltzeko zain.",
   "composer.remove": "Kendu",
   "composer.send_the_voice_message": "Bidali ahots-mezua",
   "composer.starting_the_microphone": "Mikrofonoa pizten…",

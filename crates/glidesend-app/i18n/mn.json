@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Микрофон олдсонгүй.",
   "composer.record_a_voice_message": "Дуут мессеж бичих",
   "composer.recording": "Бичиж байна…",
+  "composer.recording_stopped": "Бичлэг зогслоо. Энд илгээхийг хүлээж байна.",
   "composer.remove": "Хасах",
   "composer.send_the_voice_message": "Дуут мессежийг илгээх",
   "composer.starting_the_microphone": "Микрофон асааж байна…",

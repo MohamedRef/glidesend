@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// How many pasted pictures are kept; older ones go when a new one comes, but none that still
-/// waits to be sent ([`crate::state::AppState::unsent_places`]).
+/// waits to be sent ([`crate::state::AppState::in_use_places`]).
 const KEPT: usize = 40;
 
 /// The folder pasted pictures are kept in.
@@ -47,25 +47,25 @@ pub fn name_for(given: &str, mime: &str, now: u64) -> String {
 }
 
 /// Keeps a pasted picture in `dir` under `name` (or `name (2)` and so on) and returns it as a
-/// file to send. The oldest pictures past [`KEPT`] go, except those `unsent`.
+/// file to send. The oldest pictures past [`KEPT`] go, except those `in_use`.
 pub fn keep(
     dir: &Path,
     name: &str,
     mime: &str,
     bytes: &[u8],
-    unsent: &HashSet<PathBuf>,
+    in_use: &HashSet<PathBuf>,
 ) -> Option<QueuedFile> {
     std::fs::create_dir_all(dir).ok()?;
     let path = crate::platform::free_path(dir, name)?;
     std::fs::write(&path, bytes).ok()?;
-    prune(dir, KEPT, unsent);
+    prune(dir, KEPT, in_use);
     Some(as_file(path, mime))
 }
 
 /// Lets the oldest pictures in `dir` go after Android's keyboard path added one.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-pub fn tidy(dir: &Path, unsent: &HashSet<PathBuf>) {
-    prune(dir, KEPT, unsent);
+pub fn tidy(dir: &Path, in_use: &HashSet<PathBuf>) {
+    prune(dir, KEPT, in_use);
 }
 
 /// A picture already kept (Android's keyboard path) as a file to send.
@@ -75,8 +75,8 @@ pub fn as_file(path: PathBuf, mime: &str) -> QueuedFile {
     QueuedFile::new(FileSource::Path { path, display_name, size, mime_type: mime.to_string() })
 }
 
-/// Leaves the `keep` newest files in `dir`, and every one of `unsent`.
-pub(crate) fn prune(dir: &Path, keep: usize, unsent: &HashSet<PathBuf>) {
+/// Leaves the `keep` newest files in `dir`, and every one of `in_use`.
+pub(crate) fn prune(dir: &Path, keep: usize, in_use: &HashSet<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
@@ -89,7 +89,7 @@ pub(crate) fn prune(dir: &Path, keep: usize, unsent: &HashSet<PathBuf>) {
         return;
     }
     files.sort_by(|a, b| b.0.cmp(&a.0));
-    for (_, old) in files.into_iter().skip(keep).filter(|(_, path)| !unsent.contains(path)) {
+    for (_, old) in files.into_iter().skip(keep).filter(|(_, path)| !in_use.contains(path)) {
         let _ = std::fs::remove_file(old);
     }
 }

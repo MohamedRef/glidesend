@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "No s'ha trobat cap micròfon.",
   "composer.record_a_voice_message": "Grava un missatge de veu",
   "composer.recording": "S'està gravant…",
+  "composer.recording_stopped": "La gravació s'ha aturat. Espera aquí per enviar-la.",
   "composer.remove": "Treu",
   "composer.send_the_voice_message": "Envia el missatge de veu",
   "composer.starting_the_microphone": "S'està engegant el micròfon…",

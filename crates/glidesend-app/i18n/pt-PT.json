@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Nenhum microfone encontrado.",
   "composer.record_a_voice_message": "Gravar mensagem de voz",
   "composer.recording": "A gravar…",
+  "composer.recording_stopped": "A gravação parou. Fica aqui à espera de ser enviada.",
   "composer.remove": "Remover",
   "composer.send_the_voice_message": "Enviar a mensagem de voz",
   "composer.starting_the_microphone": "A ligar o microfone…",

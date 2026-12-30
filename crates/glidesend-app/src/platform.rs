@@ -129,7 +129,8 @@ pub fn system_device_name() -> Option<String> {
 /// strictly while a send or receive transfer is active.
 /// Whether the app last asked for the transfer service to run.
 /// Whether a window of the app is in front, as the desktop shell reports focus changes. It
-/// starts true, so nothing is announced before the window has said otherwise. Android asks its
+/// starts true, so nothing is announced before the window has said otherwise; a start without a
+/// window (at login, in the background) says so itself (main.rs). Android asks its
 /// activity instead, when a notification is about to go out.
 static IN_FRONT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
@@ -662,11 +663,12 @@ mod mac_alerts {
     use objc2::{define_class, msg_send, AllocAnyThread};
     use objc2_foundation::{NSArray, NSBundle, NSError, NSSet, NSString};
     use objc2_user_notifications::{
-        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationAction,
+        UNAuthorizationOptions, UNMutableNotificationContent, UNNotification, UNNotificationAction,
         UNNotificationActionOptions, UNNotificationCategory, UNNotificationCategoryOptions,
-        UNNotificationDefaultActionIdentifier, UNNotificationInterruptionLevel, UNNotificationRequest,
-        UNNotificationResponse, UNNotificationSound, UNTextInputNotificationAction,
-        UNTextInputNotificationResponse, UNUserNotificationCenter, UNUserNotificationCenterDelegate,
+        UNNotificationDefaultActionIdentifier, UNNotificationInterruptionLevel,
+        UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse,
+        UNNotificationSound, UNTextInputNotificationAction, UNTextInputNotificationResponse,
+        UNUserNotificationCenter, UNUserNotificationCenterDelegate,
     };
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::Mutex;
@@ -724,6 +726,27 @@ mod mac_alerts {
         unsafe impl NSObjectProtocol for AlertTaps {}
 
         unsafe impl UNUserNotificationCenterDelegate for AlertTaps {
+            // With its window closed or in the background, GlideSend can still be the active app,
+            // whose notifications macOS keeps to itself unless told to show them. One goes out
+            // only while no window of GlideSend has the focus (`in_front`), so it is always news.
+            #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
+            fn will_present(
+                &self,
+                _center: &UNUserNotificationCenter,
+                notification: &UNNotification,
+                completion_handler: &block2::DynBlock<dyn Fn(UNNotificationPresentationOptions)>,
+            ) {
+                // A quiet one, without a sound, goes only to the list, as elsewhere.
+                let quiet = notification.request().content().sound().is_none();
+                completion_handler.call((if quiet {
+                    UNNotificationPresentationOptions::List
+                } else {
+                    UNNotificationPresentationOptions::List
+                        | UNNotificationPresentationOptions::Banner
+                        | UNNotificationPresentationOptions::Sound
+                },));
+            }
+
             #[unsafe(method(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:))]
             fn did_receive(
                 &self,
@@ -2041,7 +2064,8 @@ pub fn clipboard_is_secret() -> bool {
     }
     #[cfg(target_os = "macos")]
     {
-        mac_clipboard_is_secret()
+        // The marks of nspasteboard.org, which password managers on the Mac follow.
+        mac_clipboard_has(&["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"])
     }
     #[cfg(windows)]
     {
@@ -2050,26 +2074,52 @@ pub fn clipboard_is_secret() -> bool {
     // KeePassXC, KDE's own apps and others follow KDE's hint.
     #[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
     {
-        let tools: [(&str, &[&str]); 2] =
-            [("wl-paste", &["--list-types"]), ("xclip", &["-selection", "clipboard", "-t", "TARGETS", "-o"])];
-        tools
-            .iter()
-            .find_map(|(tool, args)| {
-                let out = std::process::Command::new(tool).args(*args).output().ok()?;
-                out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-            })
-            .is_some_and(|types| types.lines().any(|t| t.trim() == "x-kde-passwordManagerHint"))
+        // Where nothing can say (only xsel is installed, which cannot list the types), it may be
+        // a password: not synced rather than sent.
+        linux_clipboard_types().is_none_or(|types| types.iter().any(|t| t == "x-kde-passwordManagerHint"))
     }
 }
 
-/// The marks of nspasteboard.org, which password managers on the Mac follow.
+/// Whether the clipboard holds files copied in a file manager. Their names or places come along
+/// as text there, which is not a text somebody copied.
+pub fn clipboard_holds_files() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        mac_clipboard_has(&["public.file-url", "NSFilenamesPboardType"])
+    }
+    #[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
+    {
+        const FILES: [&str; 3] =
+            ["text/uri-list", "x-special/gnome-copied-files", "application/x-kde-cutselection"];
+        linux_clipboard_types().is_some_and(|types| types.iter().any(|t| FILES.contains(&t.as_str())))
+    }
+    // Windows gives no text for copied files, and Android's reading leaves them out
+    // (`android_clipboard_text`).
+    #[cfg(any(windows, target_os = "android"))]
+    {
+        false
+    }
+}
+
+/// The types of what is on the clipboard; `None` where no tool here can list them.
+#[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
+fn linux_clipboard_types() -> Option<Vec<String>> {
+    let tools: [(&str, &[&str]); 2] =
+        [("wl-paste", &["--list-types"]), ("xclip", &["-selection", "clipboard", "-t", "TARGETS", "-o"])];
+    tools.iter().find_map(|(tool, args)| {
+        let out = std::process::Command::new(tool).args(*args).output().ok()?;
+        let types = String::from_utf8_lossy(&out.stdout).lines().map(|t| t.trim().to_owned()).collect();
+        out.status.success().then_some(types)
+    })
+}
+
+/// Whether what is on the clipboard came with one of `kinds` (pasteboard types).
 #[cfg(target_os = "macos")]
-fn mac_clipboard_is_secret() -> bool {
+fn mac_clipboard_has(kinds: &[&str]) -> bool {
     use objc2::rc::{autoreleasepool, Retained};
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};
     use objc2_foundation::NSString;
-    const MARKS: [&str; 2] = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"];
     autoreleasepool(|_| {
         // SAFETY: `generalPasteboard` and `types` take nothing and return an object or nil;
         // `types` is an NSArray of NSString, which `containsObject:` may be asked about.
@@ -2082,7 +2132,7 @@ fn mac_clipboard_is_secret() -> bool {
             let Some(types) = types else {
                 return false;
             };
-            MARKS.iter().any(|mark| {
+            kinds.iter().any(|mark| {
                 let mark = NSString::from_str(mark);
                 let held: bool = msg_send![&*types, containsObject: &*mark];
                 held
@@ -2093,37 +2143,31 @@ fn mac_clipboard_is_secret() -> bool {
 
 /// A picture on the system clipboard, as its file bytes and MIME type: where the WebView does
 /// not hand a pasted picture to the page (WebKitGTK on Linux). Elsewhere the page has it.
+#[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
 pub fn clipboard_picture() -> Option<(Vec<u8>, String)> {
-    #[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
-    {
-        let run = |tool: &str, args: &[&str]| -> Option<Vec<u8>> {
-            let out = std::process::Command::new(tool).args(args).output().ok()?;
-            (out.status.success() && !out.stdout.is_empty()).then_some(out.stdout)
-        };
-        // What the clipboard offers, then the first picture type in it, PNG first.
-        let tools: [(&str, &[&str], &[&str]); 2] = [
-            ("wl-paste", &["--list-types"], &["--no-newline", "--type"]),
-            (
-                "xclip",
-                &["-selection", "clipboard", "-t", "TARGETS", "-o"],
-                &["-selection", "clipboard", "-o", "-t"],
-            ),
-        ];
-        tools.iter().find_map(|(tool, list, read)| {
-            let types = String::from_utf8(run(tool, list)?).ok()?;
-            let mut pictures: Vec<&str> =
-                types.lines().map(str::trim).filter(|t| t.starts_with("image/")).collect();
-            pictures.sort_by_key(|t| *t != "image/png");
-            let mime = pictures.first()?.to_string();
-            let mut args = read.to_vec();
-            args.push(&mime);
-            Some((run(tool, &args)?, mime))
-        })
-    }
-    #[cfg(not(all(unix, not(target_os = "android"), not(target_os = "macos"))))]
-    {
-        None
-    }
+    let run = |tool: &str, args: &[&str]| -> Option<Vec<u8>> {
+        let out = std::process::Command::new(tool).args(args).output().ok()?;
+        (out.status.success() && !out.stdout.is_empty()).then_some(out.stdout)
+    };
+    // What the clipboard offers, then the first picture type in it, PNG first.
+    let tools: [(&str, &[&str], &[&str]); 2] = [
+        ("wl-paste", &["--list-types"], &["--no-newline", "--type"]),
+        (
+            "xclip",
+            &["-selection", "clipboard", "-t", "TARGETS", "-o"],
+            &["-selection", "clipboard", "-o", "-t"],
+        ),
+    ];
+    tools.iter().find_map(|(tool, list, read)| {
+        let types = String::from_utf8(run(tool, list)?).ok()?;
+        let mut pictures: Vec<&str> =
+            types.lines().map(str::trim).filter(|t| t.starts_with("image/")).collect();
+        pictures.sort_by_key(|t| *t != "image/png");
+        let mime = pictures.first()?.to_string();
+        let mut args = read.to_vec();
+        args.push(&mime);
+        Some((run(tool, &args)?, mime))
+    })
 }
 
 /// The link a message holds, when the whole message is one http(s) link.
@@ -2288,14 +2332,29 @@ fn android_clipboard_text() -> Option<String> {
         let item = env
             .call_method(&clip, "getItemAt", "(I)Landroid/content/ClipData$Item;", &[JValue::Int(0)])?
             .l()?;
-        let chars = env
-            .call_method(
-                &item,
-                "coerceToText",
-                "(Landroid/content/Context;)Ljava/lang/CharSequence;",
-                &[JValue::Object(activity)],
-            )?
-            .l()?;
+        // The text itself. An item without one is a link to what was copied: a long text is read
+        // through it, but a file or a picture would only give its address as if it were a text.
+        let mut chars = env.call_method(&item, "getText", "()Ljava/lang/CharSequence;", &[])?.l()?;
+        if chars.is_null() {
+            let about =
+                env.call_method(&clip, "getDescription", "()Landroid/content/ClipDescription;", &[])?.l()?;
+            let plain = env.new_string("text/plain")?;
+            let is_text = !about.is_null()
+                && env
+                    .call_method(&about, "hasMimeType", "(Ljava/lang/String;)Z", &[JValue::Object(&plain)])?
+                    .z()?;
+            if !is_text {
+                return Ok(None);
+            }
+            chars = env
+                .call_method(
+                    &item,
+                    "coerceToText",
+                    "(Landroid/content/Context;)Ljava/lang/CharSequence;",
+                    &[JValue::Object(activity)],
+                )?
+                .l()?;
+        }
         if chars.is_null() {
             return Ok(None);
         }
@@ -2387,6 +2446,10 @@ static MIC_WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 /// Says whether a voice message is being recorded (see [`MIC_WANTED`]).
 pub fn want_microphone(on: bool) {
     MIC_WANTED.store(on, std::sync::atomic::Ordering::SeqCst);
+    // The screen stays on meanwhile: nobody touches it while talking, and once it is off Android
+    // gives the app only silence.
+    #[cfg(target_os = "android")]
+    let _ = call_activity_strings("glideSendKeepScreenOn", &[if on { "1" } else { "0" }]);
 }
 
 /// Linux: turns on WebKitGTK's media stream for the page and answers its microphone requests:

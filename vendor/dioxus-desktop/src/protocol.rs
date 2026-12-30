@@ -15,8 +15,9 @@ use wry::{
 #[cfg(target_os = "android")]
 const BASE_URI: &str = "https://dioxus.index.html/";
 
+// GlideSend patch: https here too, or the page gets no microphone (see webview.rs).
 #[cfg(target_os = "windows")]
-const BASE_URI: &str = "http://dioxus.index.html/";
+const BASE_URI: &str = "https://dioxus.index.html/";
 
 #[cfg(not(any(target_os = "android", target_os = "windows")))]
 const BASE_URI: &str = "dioxus://index.html/";

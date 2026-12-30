@@ -209,6 +209,7 @@
   "composer.no_microphone_found": "Мікрофон не знайдено.",
   "composer.record_a_voice_message": "Записати голосове повідомлення",
   "composer.recording": "Триває запис…",
+  "composer.recording_stopped": "Запис зупинився. Він чекає тут на надсилання.",
   "composer.remove": "Прибрати",
   "composer.send_the_voice_message": "Надіслати голосове повідомлення",
   "composer.starting_the_microphone": "Вмикається мікрофон…",

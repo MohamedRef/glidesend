@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Mikrofoni ei leitud.",
   "composer.record_a_voice_message": "Salvesta häälsõnum",
   "composer.recording": "Salvestab…",
+  "composer.recording_stopped": "Salvestamine peatus. Salvestis ootab siin saatmist.",
   "composer.remove": "Eemalda",
   "composer.send_the_voice_message": "Saada häälsõnum",
   "composer.starting_the_microphone": "Mikrofon käivitub…",

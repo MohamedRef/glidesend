@@ -15,6 +15,7 @@
 //! PNG and GIF go as they are (screenshots, drawings and moving pictures lose more than they
 //! gain as a JPEG), and so does a photo the smaller copy would not make at least a tenth smaller.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -27,8 +28,13 @@ pub const LONGEST: u32 = 2048;
 /// JPEG quality of a smaller photo (the phone's decoders on Android use their own 80).
 const QUALITY: u8 = 82;
 
-/// Smaller copies kept this long, then removed.
+/// Smaller copies kept this long, then removed, except those a message still needs.
 const KEPT_DAYS: u64 = 30;
+
+/// The folder the smaller copies are kept in.
+pub fn folder(config_dir: &Path) -> PathBuf {
+    config_dir.join("smaller")
+}
 
 /// Whether a file of this name is a photo made smaller on this platform.
 pub fn shrinks(name: &str) -> bool {
@@ -54,11 +60,16 @@ pub fn jpeg_name(name: &str) -> String {
 
 /// Puts a smaller copy in place of each photo in `files` that gets one, keeping its id; the rest
 /// stay as they are. `dir` is the app's private folder. Once `cancel` is set, no other photo is
-/// started and the rest stay as they are.
-pub async fn shrink(files: Vec<QueuedFile>, dir: PathBuf, cancel: Arc<AtomicBool>) -> Vec<QueuedFile> {
+/// started and the rest stay as they are. The copies `in_use` are kept however old.
+pub async fn shrink(
+    files: Vec<QueuedFile>,
+    dir: PathBuf,
+    in_use: HashSet<PathBuf>,
+    cancel: Arc<AtomicBool>,
+) -> Vec<QueuedFile> {
     let as_they_are = files.clone();
     let work = tokio::task::spawn_blocking(move || {
-        prune(&dir.join("smaller"));
+        prune(&folder(&dir), &in_use);
         let one = |q| if cancel.load(Ordering::Acquire) { q } else { smaller_file(q, &dir) };
         files.into_iter().map(one).collect()
     });
@@ -82,7 +93,7 @@ fn smaller_file(q: QueuedFile, dir: &Path) -> QueuedFile {
     if bytes.len() as u64 >= size / 10 * 9 {
         return q;
     }
-    let folder = dir.join("smaller");
+    let folder = folder(dir);
     // Named after when it was made ([`prune`]), as its date is the photo's own.
     let path = folder.join(format!("{}-{}.jpg", crate::state::unix_now(), uuid::Uuid::new_v4()));
     if let Err(e) = std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&path, &bytes)) {
@@ -100,7 +111,11 @@ fn smaller_file(q: QueuedFile, dir: &Path) -> QueuedFile {
         size: bytes.len() as u64,
         mime_type: "image/jpeg".to_string(),
     };
-    QueuedFile { id: q.id, source, sha256: None, origin: Some(path.to_string_lossy().into_owned()) }
+    // Opened and sent again later from the photo itself, which outlives the copy; from the copy
+    // when there is no such place, or when the copy is another kind of file (HEIC made JPEG).
+    let origin =
+        q.origin.filter(|_| jpeg_name(&name) == name).unwrap_or_else(|| path.to_string_lossy().into_owned());
+    QueuedFile { id: q.id, source, sha256: None, origin: Some(origin) }
 }
 
 /// The photo in `source` as a smaller JPEG; `None` when it cannot be decoded here.
@@ -209,8 +224,8 @@ fn jpeg(picture: &image::DynamicImage) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Removes the smaller copies older than [`KEPT_DAYS`].
-fn prune(folder: &Path) {
+/// Removes the smaller copies older than [`KEPT_DAYS`] that are not `in_use`.
+fn prune(folder: &Path, in_use: &HashSet<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
     };
@@ -225,7 +240,7 @@ fn prune(folder: &Path) {
             _ => entry.metadata().and_then(|m| m.modified()).ok(),
         };
         let old = made.and_then(|t| t.elapsed().ok()).is_some_and(|age| age > limit);
-        if old {
+        if old && !in_use.contains(&entry.path()) {
             let _ = std::fs::remove_file(entry.path());
         }
     }
@@ -285,7 +300,7 @@ mod tests {
         let words = QueuedFile::new(FileSource::from_text_message("hi"));
         let (photo_id, words_id) = (photo.id.clone(), words.id.clone());
 
-        let out = shrink(vec![photo, words], dir.as_path().to_path_buf(), going()).await;
+        let out = shrink(vec![photo, words], dir.as_path().to_path_buf(), HashSet::new(), going()).await;
         assert_eq!(out.len(), 2);
         assert_eq!(out[0].id, photo_id);
         assert_eq!(out[1].id, words_id);
@@ -295,13 +310,17 @@ mod tests {
         };
         assert_eq!(display_name, "IMG_9.jpeg");
         assert!(path.starts_with(dir.as_path().join("smaller")));
-        assert_eq!(out[0].origin.as_deref(), Some(path.to_string_lossy().as_ref()));
+        assert_eq!(
+            out[0].origin.as_deref(),
+            Some(original.to_string_lossy().as_ref()),
+            "opened from the photo itself"
+        );
         assert!(*small < size / 2, "{small} of {size}");
         let made = image::open(path).unwrap();
         assert_eq!((made.width(), made.height()), (LONGEST, 1536));
         assert_eq!(std::fs::metadata(path).unwrap().modified().unwrap(), taken);
         // An old photo's copy is as new as any other: it is not cleared away.
-        prune(path.parent().unwrap());
+        prune(path.parent().unwrap(), &HashSet::new());
         assert!(path.exists());
         // The original is untouched.
         assert_eq!(std::fs::metadata(&original).unwrap().len(), size);
@@ -318,7 +337,7 @@ mod tests {
         std::fs::write(&original, big_photo(1200, 900)).unwrap();
         let photo = QueuedFile::new(FileSource::from_path(original).await.unwrap());
         let cancelled = Arc::new(AtomicBool::new(true));
-        let out = shrink(vec![photo.clone()], dir.as_path().to_path_buf(), cancelled).await;
+        let out = shrink(vec![photo.clone()], dir.as_path().to_path_buf(), HashSet::new(), cancelled).await;
         assert_eq!(out[0].source, photo.source);
         assert!(!dir.as_path().join("smaller").exists());
     }
@@ -338,7 +357,7 @@ mod tests {
             size: out.len() as u64,
             mime_type: "image/jpeg".into(),
         });
-        let kept = shrink(vec![photo.clone()], dir.as_path().to_path_buf(), going()).await;
+        let kept = shrink(vec![photo.clone()], dir.as_path().to_path_buf(), HashSet::new(), going()).await;
         assert_eq!(kept[0].source, photo.source);
     }
 }

@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "மைக்ரோஃபோன் எதுவும் இல்லை.",
   "composer.record_a_voice_message": "குரல் செய்தியைப் பதிவுசெய்",
   "composer.recording": "பதிவாகிறது…",
+  "composer.recording_stopped": "பதிவு நின்றுவிட்டது. அனுப்புவதற்காக இங்கே உள்ளது.",
   "composer.remove": "அகற்று",
   "composer.send_the_voice_message": "குரல் செய்தியை அனுப்பு",
   "composer.starting_the_microphone": "மைக்ரோஃபோன் தொடங்குகிறது…",

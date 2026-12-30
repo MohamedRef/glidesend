@@ -209,6 +209,7 @@
   "composer.no_microphone_found": "Mikrofona ni mogoče najti.",
   "composer.record_a_voice_message": "Posnemi glasovno sporočilo",
   "composer.recording": "Snemanje…",
+  "composer.recording_stopped": "Snemanje se je ustavilo. Posnetek tukaj čaka na pošiljanje.",
   "composer.remove": "Odstrani",
   "composer.send_the_voice_message": "Pošlji glasovno sporočilo",
   "composer.starting_the_microphone": "Zaganjanje mikrofona…",

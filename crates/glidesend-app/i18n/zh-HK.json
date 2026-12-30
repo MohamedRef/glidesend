@@ -197,6 +197,7 @@
   "composer.no_microphone_found": "搵唔到咪高峰。",
   "composer.record_a_voice_message": "錄製語音訊息",
   "composer.recording": "錄音中…",
+  "composer.recording_stopped": "錄音停咗，喺呢度等你傳送。",
   "composer.remove": "移除",
   "composer.send_the_voice_message": "傳送語音訊息",
   "composer.starting_the_microphone": "開緊咪高峰…",

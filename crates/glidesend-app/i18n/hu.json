@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Nem található mikrofon.",
   "composer.record_a_voice_message": "Hangüzenet felvétele",
   "composer.recording": "Felvétel…",
+  "composer.recording_stopped": "A felvétel leállt. Itt vár az elküldésre.",
   "composer.remove": "Eltávolítás",
   "composer.send_the_voice_message": "Hangüzenet küldése",
   "composer.starting_the_microphone": "A mikrofon indul…",

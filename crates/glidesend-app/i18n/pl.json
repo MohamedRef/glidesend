@@ -209,6 +209,7 @@
   "composer.no_microphone_found": "Nie znaleziono mikrofonu.",
   "composer.record_a_voice_message": "Nagraj wiadomość głosową",
   "composer.recording": "Nagrywanie…",
+  "composer.recording_stopped": "Nagrywanie zostało zatrzymane. Nagranie czeka tu na wysłanie.",
   "composer.remove": "Usuń",
   "composer.send_the_voice_message": "Wyślij wiadomość głosową",
   "composer.starting_the_microphone": "Uruchamianie mikrofonu…",

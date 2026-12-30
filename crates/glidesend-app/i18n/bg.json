@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Не е намерен микрофон.",
   "composer.record_a_voice_message": "Запиши гласово съобщение",
   "composer.recording": "Записва се…",
+  "composer.recording_stopped": "Записът спря. Чака тук да бъде изпратен.",
   "composer.remove": "Премахване",
   "composer.send_the_voice_message": "Изпрати гласовото съобщение",
   "composer.starting_the_microphone": "Микрофонът се включва…",

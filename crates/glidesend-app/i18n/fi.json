@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Mikrofonia ei löytynyt.",
   "composer.record_a_voice_message": "Nauhoita ääniviesti",
   "composer.recording": "Nauhoitetaan…",
+  "composer.recording_stopped": "Nauhoitus pysähtyi. Se odottaa tässä lähettämistä.",
   "composer.remove": "Poista",
   "composer.send_the_voice_message": "Lähetä ääniviesti",
   "composer.starting_the_microphone": "Mikrofonia käynnistetään…",

@@ -205,6 +205,7 @@
   "composer.no_microphone_found": "Nu s-a găsit niciun microfon.",
   "composer.record_a_voice_message": "Înregistrează un mesaj vocal",
   "composer.recording": "Se înregistrează…",
+  "composer.recording_stopped": "Înregistrarea s-a oprit. Așteaptă aici să fie trimisă.",
   "composer.remove": "Elimină",
   "composer.send_the_voice_message": "Trimite mesajul vocal",
   "composer.starting_the_microphone": "Se pornește microfonul…",

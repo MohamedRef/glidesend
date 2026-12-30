@@ -78,15 +78,61 @@ pub fn usable(picked: &Picked) -> bool {
     picked.dir.is_dir()
 }
 
-/// Gives back the access to folders picked before, except `picked` (Android keeps only a limited
-/// number of them). Done at start, while nothing is being received into them: a folder changed
-/// in Settings may still be finishing a transfer.
-pub fn keep_only(picked: Option<&Picked>) {
-    let tree = picked.and_then(|p| p.tree.as_deref()).unwrap_or("");
+/// The most folders picked before whose access is kept; Android keeps only a limited number.
+const EARLIER_KEPT: usize = 20;
+
+const EARLIER_PREF: &str = "earlier_save_folders";
+
+/// Notes an Android folder files are about to be saved in, so that those files can still be opened
+/// once another folder is picked.
+pub fn note_used(config_dir: &Path, picked: &Picked) {
+    let Some(tree) = &picked.tree else { return };
+    let mut list = earlier(config_dir);
+    list.retain(|p| p.tree.as_ref() != Some(tree));
+    list.insert(0, picked.clone());
+    store_earlier(config_dir, &list);
+}
+
+fn earlier(config_dir: &Path) -> Vec<Picked> {
+    let list: Vec<(String, String)> = load_pref(config_dir, EARLIER_PREF)
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .unwrap_or_default();
+    list.into_iter().map(|(dir, tree)| Picked { dir: dir.into(), tree: Some(tree) }).collect()
+}
+
+fn store_earlier(config_dir: &Path, list: &[Picked]) {
+    let list: Vec<(String, &str)> = list
+        .iter()
+        .filter_map(|p| Some((p.dir.to_string_lossy().into_owned(), p.tree.as_deref()?)))
+        .collect();
+    save_pref(config_dir, EARLIER_PREF, &serde_json::to_string(&list).unwrap_or_default());
+}
+
+/// Keeps the access to the folder files are saved in now and to those picked before that still hold
+/// files of the chats, and gives back the rest. Done at start, while nothing is being received
+/// into them: a folder changed in Settings may still be finishing a transfer.
+pub fn keep_needed(st: &mut crate::state::AppState) {
+    let now = load(&st.config_dir);
+    let mut needed = earlier(&st.config_dir);
+    needed.retain(|p| {
+        let holds =
+            |f: &crate::state::TransferFile| f.saved_path.as_ref().is_some_and(|at| at.starts_with(&p.dir));
+        st.transfers.iter().any(|t| t.files.iter().any(holds))
+    });
+    needed.truncate(EARLIER_KEPT);
     #[cfg(target_os = "android")]
-    let _ = crate::platform::call_activity_strings("keepOnlyGlideSendSaveFolder", &[tree]);
-    #[cfg(not(target_os = "android"))]
-    let _ = tree;
+    {
+        let trees: Vec<&str> = needed.iter().chain(&now).filter_map(|p| p.tree.as_deref()).collect();
+        let _ = crate::platform::call_activity_strings("keepOnlyGlideSendSaveFolders", &[&trees.join("\n")]);
+    }
+    // The one in use is noted too: files may be left in it when another is picked.
+    if let Some(now) = now.filter(|p| p.tree.is_some() && !needed.contains(p)) {
+        needed.insert(0, now);
+    }
+    if needed != earlier(&st.config_dir) {
+        store_earlier(&st.config_dir, &needed);
+    }
+    st.earlier_folders = needed;
 }
 
 /// What the folder picker gave.

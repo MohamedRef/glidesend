@@ -209,6 +209,7 @@
   "composer.no_microphone_found": "Nebyl nalezen žádný mikrofon.",
   "composer.record_a_voice_message": "Nahrát hlasovou zprávu",
   "composer.recording": "Nahrává se…",
+  "composer.recording_stopped": "Nahrávání se zastavilo. Nahrávka tu čeká na odeslání.",
   "composer.remove": "Odebrat",
   "composer.send_the_voice_message": "Odeslat hlasovou zprávu",
   "composer.starting_the_microphone": "Zapíná se mikrofon…",

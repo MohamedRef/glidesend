@@ -401,6 +401,15 @@ impl WebviewInstance {
             webview = webview.with_https_scheme(true);
         };
 
+        // GlideSend patch: on Windows too. An http page is no secure context, so it has no
+        // `navigator.mediaDevices` and cannot record.
+        #[cfg(target_os = "windows")]
+        {
+            use wry::WebViewBuilderExtWindows as _;
+
+            webview = webview.with_https_scheme(true);
+        };
+
         // Disable the webview default shortcuts to disable the reload shortcut
         #[cfg(target_os = "windows")]
         {

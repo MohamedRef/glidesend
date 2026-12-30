@@ -19,7 +19,7 @@ Automatically patches Dioxus's generated Android Gradle project (`MainActivity.k
   the transfer service overrides for Android 15's `dataSync` limit, exists from API 35 on. The target SDK is unchanged.
 - Saving received files to a folder the user picks (`SaveFolder`): `pickGlideSendSaveFolder` /
   `glideSendSaveFolderAnswer`, and the file work Rust does there through the folder's document
-  provider (`glideSendSaveFolderUsable`, `keepOnlyGlideSendSaveFolder`, `glideSendDocCreate`,
+  provider (`glideSendSaveFolderUsable`, `keepOnlyGlideSendSaveFolders`, `glideSendDocCreate`,
   `glideSendDocRename`, `glideSendDocRemove`, `glideSendDocOpen`, `glideSendDocList`, `glideSendDocFree`)
 - Sharing the app itself (`shareGlideSendApp` / `glideSendAppShareAnswer`, `AppSharer`): its own
   APK copied to the cache and offered to the system share sheet through a `FileProvider`
@@ -95,7 +95,8 @@ PROGUARD_RULES = """
     public void pickGlideSendSaveFolder();
     public java.lang.String glideSendSaveFolderAnswer();
     public java.lang.String glideSendSaveFolderUsable(java.lang.String);
-    public java.lang.String keepOnlyGlideSendSaveFolder(java.lang.String);
+    public java.lang.String keepOnlyGlideSendSaveFolders(java.lang.String);
+    public java.lang.String glideSendKeepScreenOn(java.lang.String);
     public java.lang.String glideSendDocCreate(java.lang.String, java.lang.String);
     public java.lang.String glideSendDocRename(java.lang.String, java.lang.String, java.lang.String);
     public java.lang.String glideSendDocRemove(java.lang.String, java.lang.String);
@@ -666,6 +667,15 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     fun glideSendMicAnswer(): String = glideSendMicAnswer
 
+    // While a voice message is recorded: with the screen off Android gives the app only silence.
+    fun glideSendKeepScreenOn(on: String): String {
+        runOnUiThread {
+            val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            if (on == "1") window.addFlags(flag) else window.clearFlags(flag)
+        }
+        return "ok"
+    }
+
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -702,7 +712,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     fun glideSendSaveFolderUsable(tree: String): String = SaveFolder.usable(this, tree)
 
-    fun keepOnlyGlideSendSaveFolder(tree: String): String = SaveFolder.keepOnly(this, tree)
+    fun keepOnlyGlideSendSaveFolders(trees: String): String = SaveFolder.keepOnly(this, trees)
 
     fun glideSendDocCreate(tree: String, path: String): String = SaveFolder.create(this, tree, path)
 

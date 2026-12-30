@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Խոսափող չի գտնվել։",
   "composer.record_a_voice_message": "Ձայնագրել ձայնային հաղորդագրություն",
   "composer.recording": "Ձայնագրվում է…",
+  "composer.recording_stopped": "Ձայնագրումը կանգ առավ։ Այն այստեղ սպասում է ուղարկման։",
   "composer.remove": "Հեռացնել",
   "composer.send_the_voice_message": "Ուղարկել ձայնային հաղորդագրությունը",
   "composer.starting_the_microphone": "Խոսափողը միանում է…",

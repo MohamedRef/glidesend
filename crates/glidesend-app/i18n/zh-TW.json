@@ -197,6 +197,7 @@
   "composer.no_microphone_found": "找不到麥克風。",
   "composer.record_a_voice_message": "錄製語音訊息",
   "composer.recording": "正在錄音…",
+  "composer.recording_stopped": "錄音已停止，正在這裡等待傳送。",
   "composer.remove": "移除",
   "composer.send_the_voice_message": "傳送語音訊息",
   "composer.starting_the_microphone": "正在開啟麥克風…",

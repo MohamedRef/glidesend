@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "कुनै माइक्रोफोन भेटिएन।",
   "composer.record_a_voice_message": "भ्वाइस म्यासेज रेकर्ड गर्नुहोस्",
   "composer.recording": "रेकर्ड हुँदैछ…",
+  "composer.recording_stopped": "रेकर्डिङ रोकियो। पठाउनका लागि यहीँ छ।",
   "composer.remove": "हटाउनुहोस्",
   "composer.send_the_voice_message": "भ्वाइस म्यासेज पठाउनुहोस्",
   "composer.starting_the_microphone": "माइक्रोफोन सुरु हुँदैछ…",

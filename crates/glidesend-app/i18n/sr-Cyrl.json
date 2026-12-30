@@ -205,6 +205,7 @@
   "composer.no_microphone_found": "Није пронађен микрофон.",
   "composer.record_a_voice_message": "Сними гласовну поруку",
   "composer.recording": "Снима се…",
+  "composer.recording_stopped": "Снимање је заустављено. Снимак овде чека да буде послат.",
   "composer.remove": "Уклони",
   "composer.send_the_voice_message": "Пошаљи гласовну поруку",
   "composer.starting_the_microphone": "Покреће се микрофон…",

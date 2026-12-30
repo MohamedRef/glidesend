@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "Mikrofon topilmadi.",
   "composer.record_a_voice_message": "Ovozli xabar yozish",
   "composer.recording": "Yozilmoqda…",
+  "composer.recording_stopped": "Yozish to'xtadi. U shu yerda yuborilishini kutmoqda.",
   "composer.remove": "Olib tashlash",
   "composer.send_the_voice_message": "Ovozli xabarni yuborish",
   "composer.starting_the_microphone": "Mikrofon yoqilmoqda…",

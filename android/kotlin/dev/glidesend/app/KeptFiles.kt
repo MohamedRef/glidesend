@@ -3,6 +3,7 @@ package dev.glidesend.app
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.util.Log
@@ -16,34 +17,33 @@ import java.util.UUID
  * then, unless the app asks to keep it.
  *
  * Android keeps at most 512 such items for an app (128 before Android 11) and lets go of the
- * oldest past that, the save folder among them. So GlideSend keeps only the latest [MAX_FILES]
- * files it sent, and lets go of older ones itself. A picked folder is kept as it is: there are
- * few, and one may also be the save folder.
+ * oldest past that, the save folder among them. So GlideSend keeps only the latest [MAX_ITEMS]
+ * files and folders it sent, and lets go of older ones itself, but never of a folder it also
+ * saves into.
  */
 object KeptFiles {
     private const val TAG = "GlideSend"
     private const val PREFS = "glidesend_kept_files"
     private const val KEY = "files"
-    private const val MAX_FILES = 200
+    private val MAX_ITEMS = if (Build.VERSION.SDK_INT >= 30) 200 else 80
 
     /**
      * Asks Android to keep `uri` open to the app: "" when it does, else why not (for the log).
      */
     @Synchronized
-    fun keep(context: Context, uri: Uri, folder: Boolean): String {
+    fun keep(context: Context, uri: Uri): String {
         try {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (e: Exception) {
             Log.w(TAG, "Could not keep a picked item open", e)
             return "${e.javaClass.simpleName}: ${e.message.orEmpty().take(200)} (${uri.authority})"
         }
-        if (folder) return ""
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val kept = prefs.getString(KEY, "").orEmpty().split('\n').filter { it.isNotEmpty() }.toMutableList()
         val item = uri.toString()
         kept.remove(item)
         kept.add(item)
-        while (kept.size > MAX_FILES) {
+        while (kept.size > MAX_ITEMS) {
             release(context, kept.removeAt(0))
         }
         prefs.edit().putString(KEY, kept.joinToString("\n")).apply()
@@ -52,7 +52,10 @@ object KeptFiles {
 
     private fun release(context: Context, item: String) {
         try {
-            context.contentResolver.releasePersistableUriPermission(Uri.parse(item), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val uri = Uri.parse(item)
+            // Also a folder files are saved in: that access goes with it (SaveFolder.keepOnly).
+            if (context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }) return
+            context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (e: Exception) {
             // Already let go of, or gone with its file.
         }

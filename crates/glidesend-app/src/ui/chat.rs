@@ -75,14 +75,7 @@ impl Bubble {
             save_to: t.save_to.as_ref().map(|(p, _)| folder_name(&p.dir)),
             clip: t.clip,
             can_forward: t.can_forward(),
-            // Not while the cancelled try is still winding down (its task clears `cancel`).
-            can_retry: t.direction == TransferDirection::Sending
-                && !t.sources.is_empty()
-                && t.cancel.is_none()
-                && matches!(
-                    t.status,
-                    TransferStatus::Failed | TransferStatus::Cancelled | TransferStatus::Declined
-                ),
+            can_retry: t.can_go_again(),
         }
     }
 }
@@ -196,6 +189,8 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
     let found_at = use_signal(|| 0usize);
     // The chat's Media and files page (chat_files.rs), in place of the chat while open.
     let mut files_open = use_signal(|| false);
+    // The message a search result opened the chat on, and the words that found it.
+    let mut focused = use_signal(|| None::<(u64, String)>);
     // How many of its newest messages are drawn: more as its top is reached.
     let mut shown = use_signal(|| CHAT_PAGE);
     let st = app_state.read();
@@ -241,7 +236,14 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
     use_effect(move || {
         let focus = app_state.read().focus_message;
         if let Some(id) = focus {
-            app_state.write().focus_message = None;
+            let words = {
+                let mut st = app_state.write();
+                st.focus_message = None;
+                std::mem::take(&mut st.focus_words)
+            };
+            focused.set((!words.is_empty()).then_some((id, words)));
+            // It is in the chat, not on its Media and files page.
+            files_open.set(false);
             shown.set(CHAT_WHOLE);
             show_focused_message(id);
         }
@@ -574,8 +576,14 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                     match item {
                         ChatItem::Bubble(b) => {
                             let on = chosen.as_ref().map(|ids| ids.contains(&b.id));
+                            // The search inside the chat lights every message; a result that
+                            // opened the chat, its own.
+                            let lit = match focused.read().as_ref() {
+                                Some((id, words)) if lit.is_empty() && *id == b.id => words.clone(),
+                                _ => lit.clone(),
+                            };
                             rsx! {
-                                BubbleView { key: "{b.id}", app_state, b, lang, alias: alias.clone(), picking: on, picked, lit: lit.clone() }
+                                BubbleView { key: "{b.id}", app_state, b, lang, alias: alias.clone(), picking: on, picked, lit }
                             }
                         }
                         ChatItem::Link(n, line) => {
@@ -1018,6 +1026,12 @@ pub(super) fn LinkLine(
     }
 }
 
+/// How much of a long text a message shows before "… more", in characters.
+const TEXT_SHOWN: usize = 4000;
+
+/// How many files a search found are drawn below the first ones of their message.
+const FOUND_SHOWN: usize = 12;
+
 #[component]
 pub(super) fn BubbleView(
     app_state: Signal<AppState>,
@@ -1052,7 +1066,13 @@ pub(super) fn BubbleView(
     let is_text = !b.files.is_empty() && b.files.iter().all(|f| f.text.is_some());
     let message: String = b.files.iter().filter_map(|f| f.text.as_deref()).collect::<Vec<_>>().join("\n");
     let hidden = b.files.len().saturating_sub(drawn());
-    let shown: Vec<TransferFile> = b.files.iter().take(b.files.len() - hidden).cloned().collect();
+    let mut shown: Vec<TransferFile> = b.files.iter().take(b.files.len() - hidden).cloned().collect();
+    // A long text shows its beginning, unless a search looks for something in it.
+    let mut whole_text = use_signal(|| false);
+    let cut_text = is_text
+        && lit.is_empty()
+        && !whole_text()
+        && b.files.iter().any(|f| f.text.as_deref().is_some_and(|t| t.chars().nth(TEXT_SHOWN).is_some()));
     let saved: Vec<PathBuf> = b.files.iter().filter_map(|f| f.saved_path.clone()).collect();
     // One file that opens in its own app: its folder gets a button of its own.
     let opens = matches!(saved.as_slice(), [only] if crate::platform::opens_itself(only));
@@ -1152,6 +1172,28 @@ pub(super) fn BubbleView(
         let guides = tree_guides(&tree_top.iter().map(TreeRow::drawn_depth).collect::<Vec<_>>());
         tree_top.into_iter().zip(guides).collect()
     };
+    // Those a search found among the files not drawn come after the others, as far as they fit.
+    let found_below: Vec<TransferFile> = if is_text || lit.is_empty() {
+        Vec::new()
+    } else {
+        let drawn_ids: HashSet<&str> = match &tree {
+            Some(_) => tree_top.iter().filter_map(|(row, _)| row.file_id()).collect(),
+            None => shown.iter().map(|f| f.id.as_str()).collect(),
+        };
+        b.files
+            .iter()
+            .filter(|f| !drawn_ids.contains(f.id.as_str()) && crate::state::found_in(&f.name, &lit))
+            .take(FOUND_SHOWN)
+            .cloned()
+            .collect()
+    };
+    let hidden = if tree.is_some() { hidden } else { hidden - found_below.len() };
+    let in_tree = if tree.is_some() {
+        found_below
+    } else {
+        shown.extend(found_below);
+        Vec::new()
+    };
     // Where received files went, for the line under the status.
     let saved_where = (!b.sending && b.status == TransferStatus::Done)
         .then(|| {
@@ -1250,13 +1292,18 @@ pub(super) fn BubbleView(
                 if is_text {
                     for f in b.files.iter() {
                         div { class: "bubble-text selectable", dir: "auto",
-                            for (n, (part, hit)) in crate::state::mark_matches(f.text.as_deref().unwrap_or_default(), &lit).into_iter().enumerate() {
+                            for (n, (part, hit)) in crate::state::mark_matches(&if cut_text { first_chars(f.text.as_deref().unwrap_or_default(), TEXT_SHOWN) } else { f.text.clone().unwrap_or_default() }, &lit).into_iter().enumerate() {
                                 if hit {
                                     mark { key: "{n}", class: "find-mark", "{part}" }
                                 } else {
                                     span { key: "{n}", "{part}" }
                                 }
                             }
+                        }
+                    }
+                    if cut_text {
+                        button { class: "more-files", onclick: move |_| whole_text.set(true),
+                            {tr(lang, "bubble_view.more")}
                         }
                     }
                 } else if tree.is_some() {
@@ -1270,6 +1317,18 @@ pub(super) fn BubbleView(
                                 running,
                                 lang,
                                 left_out: if choosing { Some(left_out) } else { None },
+                                lit: lit.clone(),
+                            }
+                        }
+                        for f in in_tree {
+                            FileLine {
+                                key: "found:{f.id}",
+                                app_state,
+                                left_out: if choosing && !f.finished { Some(left_out) } else { None },
+                                f,
+                                running,
+                                lang,
+                                lit: lit.clone(),
                             }
                         }
                         if tree_hidden > 0 {
@@ -1291,6 +1350,7 @@ pub(super) fn BubbleView(
                                 f,
                                 running,
                                 lang,
+                                lit: lit.clone(),
                             }
                         }
                         if hidden > 0 {
@@ -1645,10 +1705,16 @@ pub(super) fn open_files(mut app_state: Signal<AppState>, paths: &[PathBuf], lan
     let [only] = paths else {
         return show_folder(app_state, paths, lang);
     };
+    let gone = tr(lang, "open_files.this_file_is_no_longer_on");
     if !crate::platform::opens_itself(only) {
+        // A folder opened without the file looked for in it says nothing. Android reads its files
+        // through the folder picked, so there only opening tells.
+        if cfg!(not(target_os = "android")) && std::fs::symlink_metadata(only).is_err() {
+            app_state.write().status_banner = Some(gone.to_string());
+            return;
+        }
         return show_folder(app_state, paths, lang);
     }
-    let gone = tr(lang, "open_files.this_file_is_no_longer_on");
     let no_manager = tr(lang, "open_files.no_file_manager_can_open_the");
     let name = only.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     match crate::platform::open_saved_file(only, &name, tr(lang, "open_files.open_with"), gone, no_manager) {
@@ -1779,6 +1845,7 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
     let mut send_text = move |peer: String| {
         let text = draft.read().trim().to_string();
         if send_draft(app_state, peer, &text) {
+            show_newest();
             draft.set(String::new());
             // The field is not bound to `draft` (a write-back erases keys typed meanwhile), so it
             // is emptied here; it keeps its focus and keyboard.
@@ -1827,7 +1894,7 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
                 tick.set(since.elapsed().as_secs());
                 if since.elapsed().as_secs() >= crate::voice::LONGEST_SECS {
                     if let Some((eval, _)) = recording.peek().as_ref() {
-                        let _ = eval.send("stop");
+                        let _ = eval.send("long");
                     }
                 }
             }
@@ -1956,6 +2023,14 @@ pub(super) fn Composer(app_state: Signal<AppState>, peer: String) -> Element {
     }
 }
 
+/// Scrolls the open chat to its newest message, for one just sent from it: the reader may have
+/// gone up to older ones.
+fn show_newest() {
+    // Laid out from the bottom up, so 0 is the bottom, where it stays as the message comes in.
+    let _ =
+        document::eval("const list = document.querySelector('.chat-scroll'); if (list) list.scrollTop = 0;");
+}
+
 /// What a chat's message field and the task that records there tell each other.
 #[derive(Default)]
 struct VoiceTask {
@@ -2027,7 +2102,7 @@ async fn record_voice(
                 show(None);
                 crate::platform::want_microphone(false);
                 let Some(file) = on_disk.take() else { break };
-                let unsent = app_state.peek().unsent_places();
+                let unsent = app_state.peek().own_copies();
                 let dir = config_dir.clone();
                 match tokio::task::spawn_blocking(move || file.finish(&dir, &unsent)).await {
                     Ok(Some(file)) => {
@@ -2038,8 +2113,15 @@ async fn record_voice(
                         );
                         if task.left.get() {
                             stage_files(app_state, peer.clone(), vec![file]);
+                        } else if !said.reason.is_empty() {
+                            // Nobody pressed Send: it waits above the message field.
+                            tracing::info!("the recording ended by itself: {}", said.reason);
+                            stage_files(app_state, peer.clone(), vec![file]);
+                            app_state.write().status_banner =
+                                Some(tr(lang, "composer.recording_stopped").to_string());
                         } else {
                             send_files(app_state, peer.clone(), vec![file]);
+                            show_newest();
                         }
                     }
                     _ => said_wrong = Some("keep".to_string()),
@@ -2149,8 +2231,8 @@ fn DraftTile(app_state: Signal<AppState>, peer: String, f: QueuedFile, lang: UiL
     }
 }
 
-/// A picture the message field was given by a paste, as the page reads it. A paste with
-/// neither text nor a picture the page can read only asks Rust to look on the clipboard
+/// A picture the message field was given by a paste, as the page reads it. A paste of copied files,
+/// or with neither text nor a picture the page can read, only asks Rust to look on the clipboard
 /// (`probe`).
 #[derive(serde::Deserialize, Default)]
 #[serde(default)]
@@ -2176,14 +2258,28 @@ window.__fitComposer = () => {
 // Only the newest listeners: older ones answer a chat no longer open.
 if (window.__offComposer) window.__offComposer();
 const onInput = (e) => { if (e.target.id === FIELD) window.__fitComposer(); };
+// The Enter that ends a composed word (Japanese, Chinese) is no Enter to WebKit's page only by its
+// code: it comes after the composition is over, and would send the message.
+const onKey = (e) => {
+    if (e.target.id === FIELD && e.key === 'Enter' && e.keyCode === 229) e.stopImmediatePropagation();
+};
 const onPaste = async (e) => {
-    if (e.target.id !== FIELD) return;
-    const items = e.clipboardData ? [...e.clipboardData.items] : [];
-    const pictures = items.filter((i) => i.kind === 'file' && i.type.startsWith('image/'))
+    if (e.target.id !== FIELD || !e.clipboardData) return;
+    const files = [...e.clipboardData.items].filter((i) => i.kind === 'file')
         .map((i) => i.getAsFile()).filter(Boolean);
-    if (!pictures.length) {
-        // WebKitGTK hands a page no pasted picture: Rust looks on the clipboard itself.
-        if (!(e.clipboardData && e.clipboardData.getData('text/plain'))) dioxus.send({ probe: true });
+    const text = e.clipboardData.getData('text/plain').trim();
+    const types = [...e.clipboardData.types];
+    // Files copied in a file manager: their names or places may come along as the text.
+    const named = files.some((f) => f.name && text.split('\n').some((l) => l.trim().endsWith(f.name)))
+        || (types.includes('text/uri-list') && text.split('\n').every((l) => l.startsWith('file://') || l.startsWith('/')));
+    // Words copied with a picture of themselves (cells of a sheet) paste as words.
+    if (text && !named) return;
+    const pictures = files.filter((f) => f.type.startsWith('image/'));
+    if (!pictures.length || pictures.length < files.length) {
+        // Files and folders, which Rust opens where they are; and WebKitGTK hands a page no pasted
+        // picture. Rust looks on the clipboard itself.
+        if (text || files.length) e.preventDefault();
+        dioxus.send({ probe: true });
         return;
     }
     e.preventDefault();
@@ -2198,31 +2294,33 @@ const onPaste = async (e) => {
 };
 document.addEventListener('input', onInput);
 document.addEventListener('paste', onPaste);
+document.addEventListener('keydown', onKey, true);
 window.__offComposer = () => {
     document.removeEventListener('input', onInput);
     document.removeEventListener('paste', onPaste);
+    document.removeEventListener('keydown', onKey, true);
 };
 window.__fitComposer();
 await new Promise(() => {});
 "#;
 
-/// Keeps a pasted picture and sends it to `peer`, off the UI thread.
+/// Puts what was pasted, a picture or copied files, above the message field of the chat with
+/// `peer`, off the UI thread.
 async fn send_pasted(mut app_state: Signal<AppState>, peer: &str, pasted: PastedPicture) {
     use base64::Engine as _;
-    let (bytes, mime) = if pasted.probe {
-        match tokio::task::spawn_blocking(crate::platform::clipboard_picture).await {
-            Ok(Some(found)) => found,
-            _ => return,
-        }
-    } else {
-        let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(pasted.data.as_bytes()) else {
-            return;
-        };
-        (bytes, pasted.mime)
+    if pasted.probe {
+        let files = crate::shortcut::copied_but_text(app_state).await;
+        tracing::info!("{} file(s) pasted into a chat", files.len());
+        stage_files(app_state, peer.to_string(), files);
+        return;
+    }
+    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(pasted.data.as_bytes()) else {
+        return;
     };
+    let mime = pasted.mime;
     let dir = crate::paste::folder(&app_state.peek().config_dir);
     let name = crate::paste::name_for(&pasted.name, &mime, crate::state::unix_now());
-    let unsent = app_state.peek().unsent_places();
+    let unsent = app_state.peek().own_copies();
     let kept =
         tokio::task::spawn_blocking(move || crate::paste::keep(&dir, &name, &mime, &bytes, &unsent)).await;
     match kept {

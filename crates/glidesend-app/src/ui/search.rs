@@ -75,7 +75,10 @@ pub(super) fn SearchResults(app_state: Signal<AppState>, query: String) -> Eleme
                     key: "{n}",
                     class: "device-row search-hit",
                     role: "listitem",
-                    onclick: move |_| open_hit(app_state, &hit),
+                    onclick: {
+                        let words = query.clone();
+                        move |_| open_hit(app_state, &hit, &words)
+                    },
                     span { class: "device-avatar",
                         Icon { name: icon, size: 24 }
                     }
@@ -94,9 +97,13 @@ pub(super) fn SearchResults(app_state: Signal<AppState>, query: String) -> Eleme
     }
 }
 
-/// Opens the chat a result is in, on its message.
-fn open_hit(mut app_state: Signal<AppState>, hit: &SearchHit) {
-    app_state.write().focus_message = hit.transfer;
+/// Opens the chat a result is in, on its message, where the words searched for are lit.
+fn open_hit(mut app_state: Signal<AppState>, hit: &SearchHit, words: &str) {
+    {
+        let mut st = app_state.write();
+        st.focus_message = hit.transfer;
+        st.focus_words = crate::state::fold_for_search(words.trim());
+    }
     open_chat(app_state, hit.peer.clone());
 }
 
@@ -107,7 +114,8 @@ pub(super) fn show_focused_message(id: u64) {
             const row = document.querySelector('[data-msg=\"{id}\"]');
             // An older message is drawn only once it is asked for.
             if (!row) {{ if (n > 0) setTimeout(() => show(n - 1), 50); return; }}
-            row.scrollIntoView({{ block: 'center' }});
+            // In a long message, to the words found in it.
+            (row.querySelector('.find-mark, .find-hit') || row).scrollIntoView({{ block: 'center' }});
             row.classList.add('found');
             setTimeout(() => row.classList.remove('found'), 1600);
         }}, 120);"
@@ -245,7 +253,10 @@ fn show_found_message(id: u64) {
             const row = document.querySelector('[data-msg=\"{id}\"]');
             if (!row) {{ if (n > 0) setTimeout(() => show(n - 1), 50); return; }}
             row.classList.add('found-now');
-            row.scrollIntoView({{ block: 'center', behavior: 'smooth' }});
+            // To the words found in it, which are lit a moment later; without them, to the message.
+            const mark = row.querySelector('.find-mark, .find-hit');
+            if (!mark && n > 30) {{ setTimeout(() => show(n - 1), 50); return; }}
+            (mark || row).scrollIntoView({{ block: 'center', behavior: 'smooth' }});
         }}, 30);"
     ));
 }

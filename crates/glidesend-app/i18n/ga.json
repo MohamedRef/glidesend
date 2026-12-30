@@ -213,6 +213,7 @@
   "composer.no_microphone_found": "Níor aimsíodh micreafón.",
   "composer.record_a_voice_message": "Taifead teachtaireacht ghutha",
   "composer.recording": "Ag taifeadadh…",
+  "composer.recording_stopped": "Stad an taifeadadh. Tá sé ag fanacht anseo lena sheoladh.",
   "composer.remove": "Bain",
   "composer.send_the_voice_message": "Seol an teachtaireacht ghutha",
   "composer.starting_the_microphone": "Ag tosú an mhicreafóin…",

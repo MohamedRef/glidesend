@@ -197,6 +197,7 @@
   "composer.no_microphone_found": "ไม่พบไมโครโฟน",
   "composer.record_a_voice_message": "อัดข้อความเสียง",
   "composer.recording": "กำลังอัด…",
+  "composer.recording_stopped": "การอัดหยุดแล้ว รอส่งอยู่ที่นี่",
   "composer.remove": "นำออก",
   "composer.send_the_voice_message": "ส่งข้อความเสียง",
   "composer.starting_the_microphone": "กำลังเปิดไมโครโฟน…",

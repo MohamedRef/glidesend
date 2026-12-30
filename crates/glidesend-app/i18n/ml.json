@@ -201,6 +201,7 @@
   "composer.no_microphone_found": "മൈക്രോഫോൺ കണ്ടെത്തിയില്ല.",
   "composer.record_a_voice_message": "വോയ്‌സ് മെസേജ് റെക്കോർഡ് ചെയ്യുക",
   "composer.recording": "റെക്കോർഡ് ചെയ്യുന്നു…",
+  "composer.recording_stopped": "റെക്കോർഡിംഗ് നിന്നു. അയയ്ക്കാനായി അത് ഇവിടെയുണ്ട്.",
   "composer.remove": "നീക്കം ചെയ്യുക",
   "composer.send_the_voice_message": "വോയ്‌സ് മെസേജ് അയയ്ക്കുക",
   "composer.starting_the_microphone": "മൈക്രോഫോൺ ഓണാക്കുന്നു…",
