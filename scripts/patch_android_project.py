@@ -34,6 +34,12 @@ Automatically patches Dioxus's generated Android Gradle project (`MainActivity.k
 - `RestartActivity` (its own `:restart` process) for the second MainActivity Android still makes
   when a launch clears the task (Samsung does after an update): that activity opens GlideSend
   again in a fresh process instead of aborting on the assert above.
+- Swiped out of Recents while the transfer service runs, GlideSend goes on without a screen: the
+  activity is destroyed but tao and wry are not told (`patch_wry_activity`), so the Rust side
+  neither ends nor lets go of the activity it calls. Opened again, it starts afresh as above, once
+  nothing is under way (`WaitingScreen`).
+- Android 10 and older: the Storage permission, asked by the app (`askGlideSendStorage`) as
+  Receive goes on, to save into Download/GlideSend.
 - The launcher icon in the app's color: an activity-alias per color (`glideSendShowColor`
   enables the chosen one), so MainActivity has no launcher entry of its own.
 - Thumbnails of photos and videos for the chat (`glideSendThumbnail`, `Thumbnails`), made with
@@ -89,6 +95,9 @@ PROGUARD_RULES = """
     public java.lang.String glideSendCameraAnswer();
     public void askGlideSendMic();
     public java.lang.String glideSendMicAnswer();
+    public void askGlideSendStorage();
+    public java.lang.String glideSendStorageAnswer();
+    public java.lang.String glideSendStorageAllowed();
     public void shareGlideSendApp(java.lang.String, java.lang.String);
     public void shareGlideSendLog(java.lang.String, java.lang.String);
     public java.lang.String glideSendAppShareAnswer();
@@ -105,6 +114,7 @@ PROGUARD_RULES = """
     public java.lang.String glideSendCopyLongText(java.lang.String);
     public java.lang.String glideSendCopiedPicture();
     public java.lang.String glideSendNotify(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
+    public void glideSendRequestEnded(java.lang.String);
     public java.lang.String glideSendDocFree(java.lang.String);
     public java.lang.String glideSendKeptHere(java.lang.String);
     public java.lang.String glideSendKeptOpen(java.lang.String);
@@ -155,6 +165,9 @@ PERMISSIONS_WITH_ATTRIBUTES = {
         '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />',
     "android.permission.ACCESS_COARSE_LOCATION":
         '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />',
+    # Saving into Download/GlideSend on Android 10 and older; from 11 on an app needs none for it.
+    "android.permission.WRITE_EXTERNAL_STORAGE":
+        '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
 }
 
 SHARE_INTENT_FILTERS = """
@@ -319,6 +332,11 @@ def patch_manifest(manifest_path: Path) -> None:
             1,
         )
 
+    # Android 10 alone: without this it lets no app write into Download by path, whatever the
+    # person allows. Later versions ignore it, and allow Download by themselves.
+    if "android:requestLegacyExternalStorage=" not in xml:
+        xml = xml.replace("<application", '<application android:requestLegacyExternalStorage="true"', 1)
+
     if "android.intent.action.SEND" not in xml and "</activity>" in xml:
         xml = xml.replace("</activity>", f"{SHARE_INTENT_FILTERS}\n        </activity>", 1)
 
@@ -472,6 +490,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
         "import dev.glidesend.app.Thumbnails",
         "import dev.glidesend.app.TransferForegroundService",
         "import dev.glidesend.app.Updater",
+        "import dev.glidesend.app.WaitingScreen",
         "import dev.glidesend.app.ZeroCopyPickerBridge",
     ]
     lines = src.splitlines()
@@ -487,6 +506,18 @@ def patch_main_activity(main_kt_path: Path) -> None:
     private lateinit var glideSendSaveFolder: SaveFolder
     private var multicastLock: WifiManager.MulticastLock? = null
     @Volatile private var glideSendResumed = false
+
+    // Set in a second MainActivity only: the UI belongs to an earlier one (RestartActivity).
+    private var glideSendWaiting: WaitingScreen? = null
+
+    override fun glideSendOwnsUi(): Boolean = glideSendWaiting == null
+
+    // Swiped out of Recents while the service runs, the Rust side goes on without a screen: it
+    // receives, and its transfers go on. It keeps calling this activity, which stays in memory;
+    // what it calls here needs only the app's context.
+    private var glideSendGoesOn = false
+
+    override fun glideSendUiEnds(): Boolean = !glideSendGoesOn
 
     // The launcher icon in the app's color (Settings › General › Color, from Rust): one
     // activity-alias per color opens this activity, and only the chosen one is enabled. Switching
@@ -539,19 +570,30 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     override fun onStop() {
         super.onStop()
-        if (glideSendLeftByUser()) glideSendApplyIconColor()
+        if (glideSendOwnsUi() && glideSendLeftByUser()) glideSendApplyIconColor()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         CrashNote.install(this)
+        val fromHistory = ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         // The Rust UI belongs to the first MainActivity of this process. Android makes a second
         // one before destroying the first when a launch clears the task (Samsung does after an
-        // update); super.onCreate would abort the process there, so open the app afresh instead.
+        // update), or after it when the service kept GlideSend running without a screen. Starting
+        // the UI again would abort the process, so open the app afresh instead, but only once no
+        // transfer or request would end with it.
         if (!RestartActivity.claimUi()) {
-            RestartActivity.restart(this) // ends this process: does not return
+            // An old share is not taken a second time (see below).
+            if (savedInstanceState != null || fromHistory) setIntent(Intent(Intent.ACTION_MAIN))
+            if (Notifier.holding() == null) {
+                RestartActivity.restart(this) // ends this process: does not return
+                return
+            }
+            glideSendWaiting = WaitingScreen(this)
+            super.onCreate(null)
             return
         }
         super.onCreate(savedInstanceState)
+        Notifier.clearOldRequests(this)
         if (Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 53317)
@@ -562,7 +604,6 @@ def patch_main_activity(main_kt_path: Path) -> None:
         glideSendSaveFolder = SaveFolder(this)
         // A share is taken once: not again when Android re-creates the activity from saved
         // state or the user reopens GlideSend from Recents (both hand back the old intent).
-        val fromHistory = ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (savedInstanceState == null && !fromHistory) {
             glideSendBridge.handleIncomingShareIntent(intent)
             Notifier.openChatFrom(intent)
@@ -606,12 +647,17 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     override fun onResume() {
         super.onResume()
+        glideSendWaiting?.let {
+            it.resume()
+            return
+        }
         glideSendResumed = true
         holdGlideSendMulticast()
         Notifier.onScreen()
     }
 
     override fun onPause() {
+        glideSendWaiting?.pause()
         glideSendResumed = false
         multicastLock?.let { if (it.isHeld) it.release() }
         super.onPause()
@@ -676,6 +722,31 @@ def patch_main_activity(main_kt_path: Path) -> None:
         return "ok"
     }
 
+    // Download/GlideSend on Android 10 and older (Rust, platform.rs `ask_storage`), asked as the
+    // camera is. Later versions let every app save into Download.
+    @Volatile private var glideSendStorageAnswer = ""
+
+    private fun glideSendMayStore(): Boolean = Build.VERSION.SDK_INT > Build.VERSION_CODES.Q ||
+        checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+    fun glideSendStorageAllowed(): String = if (glideSendMayStore()) "yes" else "no"
+
+    fun askGlideSendStorage() {
+        if (glideSendStorageAnswer == "asking") return // The question is still open.
+        glideSendStorageAnswer = "asking"
+        runOnUiThread {
+            if (glideSendMayStore()) {
+                glideSendStorageAnswer = "granted"
+            } else if (isDestroyed) {
+                glideSendStorageAnswer = "refused" // Swiped out of Recents: nobody to ask.
+            } else {
+                requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 53320)
+            }
+        }
+    }
+
+    fun glideSendStorageAnswer(): String = glideSendStorageAnswer
+
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -685,6 +756,10 @@ def patch_main_activity(main_kt_path: Path) -> None:
         }
         if (requestCode == 53319) {
             glideSendMicAnswer =
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "granted" else "refused"
+        }
+        if (requestCode == 53320) {
+            glideSendStorageAnswer =
                 if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "granted" else "refused"
         }
     }
@@ -733,6 +808,10 @@ def patch_main_activity(main_kt_path: Path) -> None:
     fun glideSendNotify(title: String, body: String, peer: String, how: String, answer: String, reply: String): String =
         Notifier.post(this, title, body, peer, how, answer, reply)
 
+    fun glideSendRequestEnded(request: String) {
+        request.toLongOrNull()?.let { Notifier.requestEnded(this, it) }
+    }
+
     fun glideSendDocFree(tree: String): String = SaveFolder.freeSpace(this, tree)
 
     // A sent file opened again where it was picked, to forward it after a restart (Rust,
@@ -746,11 +825,15 @@ def patch_main_activity(main_kt_path: Path) -> None:
         Thumbnails.make(fd.toIntOrNull() ?: -1, video == "1", size.toIntOrNull() ?: 160)
 
     override fun onDestroy() {
+        glideSendWaiting?.end()
+        glideSendGoesOn = glideSendOwnsUi() &&
+            (TransferForegroundService.outlivesScreen() || WaitingScreen.isOpen())
         multicastLock?.let { if (it.isHeld) it.release() }
         if (::glideSendBridge.isInitialized) {
             glideSendBridge.shutdown()
         }
-        if (::glideSendFastMode.isInitialized) {
+        // A transfer may run over Fast Mode's network.
+        if (::glideSendFastMode.isInitialized && !glideSendGoesOn) {
             glideSendFastMode.shutdown()
         }
         super.onDestroy()
@@ -759,6 +842,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (!glideSendOwnsUi()) return // It goes along when GlideSend opens afresh.
         if (::glideSendBridge.isInitialized) {
             glideSendBridge.handleIncomingShareIntent(intent)
         }
@@ -913,6 +997,43 @@ def patch_rust_webview(kt_path: Path) -> None:
     kt_path.write_text(src[: head.end()] + WEBVIEW_INPUT + src[head.end() :], encoding="utf-8")
 
 
+WRY_ACTIVITY_MARKER = "glideSendOwnsUi"
+WRY_ACTIVITY_HOOKS = """
+    /** GlideSend: false for an activity made while the UI belongs to an earlier one. */
+    open fun glideSendOwnsUi(): Boolean = true
+
+    /** GlideSend: whether the UI ends with this activity; else it runs on without a screen. */
+    open fun glideSendUiEnds(): Boolean = true
+"""
+
+
+def patch_wry_activity(kt_path: Path) -> None:
+    """Lets MainActivity (above) keep tao and wry from hearing of an activity: of a second one, and
+    of the end of the first one while the UI goes on. `destroy` has Dioxus end the process, and
+    `onActivityDestroy` has wry drop the reference that every JNI call goes through; without them
+    both stay as they are while the app is in the background. Wry writes WryActivity.kt during the
+    Rust build. Every call must be found: a missed one would start the UI twice, or end it."""
+    src = kt_path.read_text(encoding="utf-8")
+    if WRY_ACTIVITY_MARKER in src:
+        return
+
+    def once(old: str, new: str) -> None:
+        nonlocal src
+        if src.count(old) != 1:
+            raise RuntimeError(f"{old!r} found {src.count(old)} times in {kt_path}")
+        src = src.replace(old, new)
+
+    indent = "\n        "
+    for call in ("create(this)", "start()", "resume()", "pause()", "stop()", "save()", "memory()", "focus(hasFocus)"):
+        once(f"{indent}{call}\n", f"{indent}if (glideSendOwnsUi()) {call}\n")
+    for call in ("destroy()", "onActivityDestroy()"):
+        once(f"{indent}{call}\n", f"{indent}if (glideSendOwnsUi() && glideSendUiEnds()) {call}\n")
+    once("if (handleBackNavigation &&", "if (glideSendOwnsUi() && handleBackNavigation &&")
+    once("abstract class WryActivity : AppCompatActivity() {\n",
+         "abstract class WryActivity : AppCompatActivity() {" + WRY_ACTIVITY_HOOKS + "\n")
+    kt_path.write_text(src, encoding="utf-8")
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         print("Usage: patch_android_project.py <repo_root> <generated_src_main_or_gradle_dir>")
@@ -948,6 +1069,12 @@ def main() -> None:
         raise FileNotFoundError(f"RustWebView.kt not found under {src_main} (build the Rust library first)")
     for webview_kt in webviews:
         patch_rust_webview(webview_kt)
+
+    wry_activities = list(src_main.rglob("WryActivity.kt"))
+    if not wry_activities:
+        raise FileNotFoundError(f"WryActivity.kt not found under {src_main} (build the Rust library first)")
+    for wry_kt in wry_activities:
+        patch_wry_activity(wry_kt)
 
     print(f"[OK] Patched Android src/main at {src_main}")
 

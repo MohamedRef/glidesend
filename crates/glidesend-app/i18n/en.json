@@ -31,6 +31,7 @@
     "one": "{count} message deleted.",
     "other": "{count} messages deleted."
   },
+  "actions.name_could_not_be_read_here": "{name} couldn't be read on this device, or changed while it was being sent.",
   "actions.not_delivered_detail": "Not delivered: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 file is no longer on this device; sent the rest",
@@ -434,6 +435,12 @@
     "other": "{count} files from {alias}"
   },
   "main.not_enough_space_here_these_files": "Not enough space here: these files need {value}, {value2} is free",
+  "main.not_saved": "Couldn't save {name} here",
+  "main.not_saved_drive_gone": "Couldn't save {name}: the folder is gone, or its drive was unplugged",
+  "main.not_saved_not_allowed": "Couldn't save {name}: this folder can't be written to. Pick another one in Settings",
+  "main.not_saved_too_big": "Couldn't save {name}: this drive takes no file this big",
+  "main.only_the_first_files_of_the_folder": "The folder is too big: only its first {count} files were taken.",
+  "main.files_stay_inside_glidesend": "Received files stay inside GlideSend. To find them in Downloads, allow Storage in this app's settings, or pick a folder in Settings › Receive.",
   "note_style_hint.only_that_something_came_not_who": "Only that something came: not who, not what",
   "note_style_hint.who_sent_it_and_one_short": "Who sent it and one short line",
   "note_style_hint.who_sent_it_file_names_and": "Who sent it, file names and sizes, the text itself; it opens up to more lines",
@@ -624,6 +631,7 @@
   "settings_tab.walkthrough": "Walkthrough",
   "settings_tab.where_files_go": "Where files go",
   "settings_tab.while_glidesend_is_in_the_background": "While GlideSend is in the background: requests, files and texts that arrive",
+  "settings_tab.inside_glidesend": "Inside GlideSend",
   "share_app_dialog.by_link_and_qr_code": "By link and QR code",
   "share_app_dialog.close": "Close",
   "share_app_dialog.not_on_the_same_wi_fi": "Not on the same Wi-Fi? Start Fast Mode first and have them scan its code with their camera to join, then use the link.",

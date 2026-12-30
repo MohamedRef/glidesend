@@ -43,7 +43,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 use crate::actions::{save_history, send_files, sync_transfer_service};
-use crate::fastmode::{gained_address, new_credentials, Action, FastInput, FastModeGuest, FastModeHost};
+use crate::fastmode::{new_credentials, Action, FastInput, FastModeGuest, FastModeHost};
 use crate::platform::{
     device_model, fast_mode_on_phone, init_platform_queue_channel, load_persisted_alias, load_pref,
     move_to_gallery, resolve_private_config_dir, set_transfer_service_active, show_transfer_notice,
@@ -58,8 +58,8 @@ use glidesend_core::discovery::local_ipv4_addresses;
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
     load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, GlideSendClient,
-    GlideSendServer, ProtocolType, RegisterDto, ServerConfig, ServerEvent, TlsIdentity, TransferTuningConfig,
-    DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+    GlideSendServer, NetworkChange, NetworkWatch, NotSavedReason, ProtocolType, RegisterDto, ServerConfig,
+    ServerEvent, TlsIdentity, TransferTuningConfig, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, WAKE_SETTLE,
 };
 
 /// The page's look. It goes into the page's head so the first paint already has it: a stylesheet
@@ -179,6 +179,8 @@ fn main() {
                 // What was typed or sent a moment ago is saved before the app ends.
                 Event::LoopDestroyed => {
                     crate::drafts::flush();
+                    // Nobody can go on with what was half received once this run is gone.
+                    glidesend_core::leftovers::finish(Duration::from_secs(2));
                     crate::keep::settle(Duration::from_secs(3));
                 }
                 // A click on the Dock icon while the window is hidden in the background.
@@ -464,7 +466,7 @@ fn App() -> Element {
                     None => break,
                 },
                 _ = tick.tick() => {
-                    let transferring = app_state.peek().transfers.iter().any(|t| t.status.is_active());
+                    let transferring = app_state.peek().files_moving();
                     host.tick(Instant::now(), transferring)
                 }
             };
@@ -472,14 +474,16 @@ fn App() -> Element {
     });
 
     // This device's addresses, every 3 s on screen and every 15 s off it. Any change has the
-    // devices on the network checked at once (see check_devices_now). A new one means it
-    // joined another network (a phone's Fast Mode network, a hotspot), where multicast often does
-    // not get through, so that network is scanned at once.
+    // devices on the network checked at once (see check_devices_now), and discovery starts again
+    // (NetworkWatch). A new one means it joined another network (a phone's Fast Mode network, a
+    // hotspot), where multicast often does not get through, so that network is scanned at once.
     use_future(move || async move {
+        let mut watch = NetworkWatch::new();
         loop {
             let on_screen = crate::platform::app_on_screen();
+            let every = if on_screen { ADDRESSES_EVERY } else { ADDRESSES_EVERY_OFF_SCREEN };
             tokio::select! {
-                () = tokio::time::sleep(if on_screen { ADDRESSES_EVERY } else { ADDRESSES_EVERY_OFF_SCREEN }) => {}
+                () = tokio::time::sleep(every) => {}
                 // Back on screen: looked at now, not up to 15 s later. Off screen a phone hears no
                 // announcements, so it also asks around for devices that came meanwhile.
                 () = crate::platform::ON_SCREEN_AGAIN.notified() => {
@@ -489,27 +493,38 @@ fn App() -> Element {
                     }
                 }
             }
+            // A computer that slept on the same address: who is there may have changed, and nothing
+            // else would ask. A phone sleeps between two looks all the time; it asks around when
+            // the app comes back on screen (above).
+            let woke = watch.woke(every) && !cfg!(target_os = "android");
+            if woke {
+                tracing::info!("this computer slept: the devices are checked again");
+                tokio::time::sleep(WAKE_SETTLE).await;
+            }
             crate::battery::count(crate::battery::Job::AddressCheck);
-            let Ok(now) = tokio::task::spawn_blocking(|| {
-                local_ipv4_addresses().into_iter().map(|ip| ip.to_string()).collect::<Vec<_>>()
+            let Ok((now, networks)) = tokio::task::spawn_blocking(|| {
+                let addresses = local_ipv4_addresses().into_iter().map(|ip| ip.to_string());
+                (addresses.collect::<Vec<_>>(), NetworkWatch::networks())
             })
             .await
             else {
                 continue;
             };
-            let before = app_state.peek().local_ips.clone();
-            if now == before {
-                continue;
+            let moved = now != app_state.peek().local_ips;
+            if moved {
+                app_state.write().local_ips = now;
             }
-            let joined = gained_address(&before, &now);
-            app_state.write().local_ips = now;
             // Wi-Fi lost or changed: the devices listed are asked now, and with no local
             // network left they all leave at once, instead of at the next presence round.
-            crate::actions::check_devices_now(app_state);
-            // Discovery starts again there and scans it (see run_receiving). A scan already
-            // running covers the old network only: start_network_scan then runs another after it.
-            if joined {
-                crate::platform::NETWORK_JOINED.notify_one();
+            if moved || woke {
+                crate::actions::check_devices_now(app_state);
+            }
+            // Discovery starts again (see run_receiving), and scans a new network. A scan already
+            // running covers the old one only: start_network_scan then runs another after it.
+            match watch.note(networks, woke, Instant::now()) {
+                Some(NetworkChange::Joined) => crate::platform::NETWORK_JOINED.notify_one(),
+                Some(NetworkChange::Left) => crate::platform::NETWORK_LEFT.notify_one(),
+                None => {}
             }
         }
     });
@@ -627,6 +642,10 @@ fn App() -> Element {
                     batch.files.extend(opened);
                     batch
                 };
+                let problem = crate::notice::pick_problem(batch.failed, batch.cut_at, app_state.peek().lang);
+                if problem.is_some() {
+                    app_state.write().status_banner = problem;
+                }
                 // A picture the keyboard pasted goes to the chat on screen.
                 let on_screen = {
                     let st = app_state.peek();
@@ -668,8 +687,8 @@ fn App() -> Element {
                     }
                     (None, _) if batch.files.is_empty() => {}
                     (None, _) => {
+                        crate::ui::change_selection(app_state, |queue| queue.extend(batch.files));
                         let mut st = app_state.write();
-                        st.queue.extend(batch.files);
                         st.tab = crate::state::ActiveTab::Devices;
                         if !batch.from_picker {
                             st.open_chat = None;
@@ -697,6 +716,7 @@ fn App() -> Element {
                     }
                     crate::battery::count(crate::battery::Job::NoticeTick);
                     following = false;
+                    crate::actions::follow_requests(&app_state.peek());
                     if !transfer_service_active() {
                         shown = None;
                         continue;
@@ -772,10 +792,31 @@ fn App() -> Element {
             });
         }
 
-        while let Some(mut ev) = srv_rx.recv().await {
-            // Photos and videos move to the gallery (Android, when on) before the chat shows
-            // where they are; the move runs off the UI thread.
-            if let ServerEvent::FileCompleted { session_id, saved_path, .. } = &mut ev {
+        // Files on their way to the gallery or the folder for their type, a few at a time. A big
+        // one going to another drive takes minutes, in which other transfers go on.
+        let (moved_tx, mut moved_rx) = mpsc::unbounded_channel::<(String, PathBuf, Option<PathBuf>)>();
+        let moves = std::sync::Arc::new(tokio::sync::Semaphore::new(2));
+        loop {
+            let ev = tokio::select! {
+                ev = srv_rx.recv() => ev,
+                Some((file_id, from, to)) = moved_rx.recv() => {
+                    #[allow(deprecated)]
+                    let (over, due) =
+                        file_put_away(&mut app_state.write_silent(), &file_id, &from, to, Instant::now());
+                    if due {
+                        drop(app_state.write());
+                    }
+                    if over {
+                        crate::actions::copy_arrived_texts(app_state);
+                        crate::actions::post_alerts(app_state);
+                    }
+                    continue;
+                }
+            };
+            let Some(ev) = ev else { break };
+            // Photos and videos move to the gallery (Android, when on) before their transfer
+            // counts as done; the move runs off the UI thread.
+            if let ServerEvent::FileCompleted { session_id, file_id, saved_path } = &ev {
                 // Not into a folder the user picked (in Settings or for this request): the user
                 // chose where these go.
                 let (to_gallery, sort_into) = {
@@ -786,25 +827,30 @@ fn App() -> Element {
                         .any(|t| t.session_id.as_deref() == Some(session_id.as_str()) && t.save_to.is_some());
                     let ours = st.save_folder.is_none() && !own_folder;
                     (
-                        st.save_to_gallery && ours,
+                        CAN_SAVE_TO_GALLERY && st.save_to_gallery && ours,
+                        // On a computer, into Pictures, Videos, Music or Documents (Settings,
+                        // Receive).
                         (st.sort_by_type && ours).then(|| st.destination_dir.clone()),
                     )
                 };
-                if CAN_SAVE_TO_GALLERY && to_gallery {
-                    let from = saved_path.clone();
-                    if let Ok(Some(moved)) = tokio::task::spawn_blocking(move || move_to_gallery(&from)).await
-                    {
-                        *saved_path = moved;
+                if to_gallery || sort_into.is_some() {
+                    #[allow(deprecated)]
+                    if let Some(t) = app_state.write_silent().received_mut(session_id) {
+                        t.putting_away += 1;
                     }
-                }
-                // On a computer, into Pictures, Videos, Music or Documents (Settings, Receive).
-                if let Some(root) = sort_into {
-                    let from = saved_path.clone();
-                    if let Ok(Some(moved)) =
-                        tokio::task::spawn_blocking(move || crate::platform::sort_by_type(&from, &root)).await
-                    {
-                        *saved_path = moved;
-                    }
+                    let (id, from) = (file_id.clone(), saved_path.clone());
+                    let (moved_tx, moves) = (moved_tx.clone(), moves.clone());
+                    tokio::spawn(async move {
+                        let _turn = moves.acquire_owned().await;
+                        let file = from.clone();
+                        let moved = tokio::task::spawn_blocking(move || {
+                            let to = to_gallery.then(|| move_to_gallery(&file)).flatten();
+                            let Some(root) = sort_into else { return to };
+                            let now_at = to.clone().unwrap_or(file);
+                            crate::platform::sort_by_type(&now_at, &root).or(to)
+                        });
+                        let _ = moved_tx.send((id, from, moved.await.ok().flatten()));
+                    });
                 }
             }
             // What happens to a transfer's files is drawn at its own pace
@@ -908,9 +954,12 @@ async fn run_receiving(
     // The discovery running now, and whether it announces this device.
     let mut discovering: Option<(bool, Option<tokio::task::JoinHandle<()>>)> = None;
     let mut discovery_ran = false;
+    let mut starting = true;
     loop {
         let on = *wanted.borrow_and_update();
+        let turned_on = !std::mem::take(&mut starting);
         if on && serving.is_none() {
+            crate::actions::save_into_downloads(app_state, turned_on);
             app_state.write().server_error = None;
             // Another app (LocalSend) may have taken the port while Receive was off, or let the
             // standard one go: looked at each time, not only when GlideSend starts.
@@ -967,29 +1016,35 @@ async fn run_receiving(
             discovery_ran = true;
             discovering = Some((on, start_discovery(app_state, on, scan, &tuning, &identity, &disc_tx)));
         }
-        tokio::select! {
+        let joined = tokio::select! {
             changed = wanted.changed() => {
                 if changed.is_err() {
                     return;
                 }
+                continue;
             }
             // Multicast is joined network by network as discovery starts, and with no network
-            // it cannot start at all: on a new one it starts again.
-            () = crate::platform::NETWORK_JOINED.notified() => {
-                tracing::info!("a new network: discovery starts again");
-                if let Some((announcing, task)) = discovering.take() {
-                    if let Some(task) = task {
-                        task.abort();
-                        let _ = task.await;
-                    }
-                    let task = start_discovery(app_state, announcing, true, &tuning, &identity, &disc_tx);
-                    discovering = Some((announcing, task));
-                }
-            }
+            // it cannot start at all: on a new one it starts again. So it does when one is gone,
+            // as it may have been announcing from that address.
+            () = crate::platform::NETWORK_JOINED.notified() => true,
+            () = crate::platform::NETWORK_LEFT.notified() => false,
             Some(err) = err_rx.recv() => {
                 app_state.write().server_error = Some(err);
                 note_me(app_state, false);
+                continue;
             }
+        };
+        tracing::info!(
+            "{}: discovery starts again",
+            if joined { "a new network" } else { "an address is gone" }
+        );
+        if let Some((announcing, task)) = discovering.take() {
+            if let Some(task) = task {
+                task.abort();
+                let _ = task.await;
+            }
+            let task = start_discovery(app_state, announcing, joined, &tuning, &identity, &disc_tx);
+            discovering = Some((announcing, task));
         }
     }
 }
@@ -1269,6 +1324,9 @@ fn note_event(ev: &ServerEvent) {
         ServerEvent::SessionCancelled { session_id } => {
             tracing::info!("session {}: cancelled", id(session_id))
         }
+        ServerEvent::FileNotSaved { session_id, reason, .. } => {
+            tracing::warn!("session {}: a file could not be saved: {reason:?}", id(session_id))
+        }
         ServerEvent::NoRoom { session_id, needed, room } => {
             tracing::info!("session {}: no room ({needed} bytes needed, {room} free)", id(session_id))
         }
@@ -1372,7 +1430,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             let Some(t) = st.received_mut(&session_id) else {
                 return;
             };
-            if let Some(f) = t.files.iter_mut().find(|f| f.id == file_id) {
+            if let Some(f) = t.file_mut(&file_id) {
                 f.transferred = f.transferred.max(from_bytes);
                 t.carried += from_bytes;
             }
@@ -1386,7 +1444,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             }
             // Normally set when the session started; a transfer from before then counts from here.
             t.started.get_or_insert(now);
-            match t.files.iter_mut().find(|f| f.id == file_id) {
+            match t.file_mut(&file_id) {
                 // A file sent in parts reports from several connections at once, so an older,
                 // smaller count can arrive after a newer one: keep the largest.
                 Some(f) => {
@@ -1406,13 +1464,11 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             }
         }
         ServerEvent::FileCompleted { session_id, file_id, saved_path } => {
-            let lang = st.lang;
-            let open_chat = st.chat_on_screen().map(str::to_string);
             let Some(t) = st.received_mut(&session_id) else {
                 return;
             };
             t.started.get_or_insert(now);
-            match t.files.iter_mut().find(|f| f.id == file_id) {
+            match t.file_mut(&file_id) {
                 Some(f) => {
                     f.transferred = f.size;
                     f.finished = true;
@@ -1433,28 +1489,8 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                     text: None,
                 }),
             }
-            if !t.files.iter().all(|f| f.finished) {
-                save_history_now_and_then(st, now);
-                return;
-            }
-            t.status = TransferStatus::Done;
-            t.finished = Some(now);
-            let (id, peer, count, is_text) = (t.id, t.peer.clone(), t.files.len(), t.is_text());
-            st.take_places(id);
-            st.note_text_arrived(id);
-            st.alert_arrival(id);
-            // Said once the files are there, unless their chat is on screen anyway.
-            if open_chat.as_deref() != Some(peer.as_str()) {
-                let alias = st.alias_of(&peer);
-                let msg = if is_text {
-                    lang.format("common.message_from_alias", &[("alias", alias.to_string())])
-                } else {
-                    lang.plural("main.files_from_alias", count as u64, &[("alias", alias.to_string())])
-                };
-                st.say_about(&peer, msg);
-            }
-            sync_transfer_service(st);
-            save_history(st);
+            let id = t.id;
+            all_here(st, id, now);
         }
         ServerEvent::MessageReceived { peer, proven, file } => {
             // Quick Save took a message: it is in the chat at once, and nothing was saved.
@@ -1487,14 +1523,21 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 return;
             };
             if t.status.is_active() {
+                // An error already there says why it stopped (`FileNotSaved`).
                 t.status = TransferStatus::Failed;
-                t.error = None;
                 t.answer = None;
                 t.finished = None;
                 let id = t.id;
                 st.take_places(id);
                 sync_transfer_service(st);
                 save_history(st);
+            }
+        }
+        ServerEvent::FileNotSaved { session_id, file_name, reason, .. } => {
+            // Shown once the transfer is over: a sender may go on with its other files.
+            let lang = st.lang;
+            if let Some(t) = st.received_mut(&session_id).filter(|t| t.status.is_active()) {
+                t.error.get_or_insert_with(|| not_saved_text(lang, &file_name, reason));
             }
         }
         ServerEvent::NoRoom { session_id, needed, room } => {
@@ -1507,10 +1550,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             t.answer = None;
             t.finished = None;
             t.room = Some(room);
-            t.error = Some(lang.format(
-                "main.not_enough_space_here_these_files",
-                &[("value", crate::ui::format_size(needed)), ("value2", crate::ui::format_size(room))],
-            ));
+            t.error = Some(no_room_text(lang, needed, room));
             sync_transfer_service(st);
             save_history(st);
         }
@@ -1521,7 +1561,8 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 return;
             };
             if t.status.is_active() {
-                t.status = TransferStatus::Cancelled;
+                // With files that could not be saved it failed, and says why.
+                t.status = if t.error.is_some() { TransferStatus::Failed } else { TransferStatus::Cancelled };
                 t.answer = None;
                 t.finished = None;
                 let id = t.id;
@@ -1531,6 +1572,88 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             }
         }
     }
+}
+
+/// Ends a received transfer once all of its files are here and in their place. Returns whether
+/// it did.
+fn all_here(st: &mut AppState, id: u64, now: Instant) -> bool {
+    let lang = st.lang;
+    let open_chat = st.chat_on_screen().map(str::to_string);
+    let Some(t) = st.transfer_mut(id) else {
+        return false;
+    };
+    if t.putting_away > 0 || !t.all_finished() {
+        // One that broke off meanwhile: what came of it is kept with the history.
+        if t.status.is_active() {
+            save_history_now_and_then(st, now);
+        } else {
+            save_history(st);
+        }
+        return false;
+    }
+    t.status = TransferStatus::Done;
+    t.finished = Some(now);
+    let (id, peer, count, is_text) = (t.id, t.peer.clone(), t.files.len(), t.is_text());
+    st.take_places(id);
+    st.note_text_arrived(id);
+    st.alert_arrival(id);
+    // Said once the files are there, unless their chat is on screen anyway.
+    if open_chat.as_deref() != Some(peer.as_str()) {
+        let alias = st.alias_of(&peer);
+        let msg = if is_text {
+            lang.format("common.message_from_alias", &[("alias", alias.to_string())])
+        } else {
+            lang.plural("main.files_from_alias", count as u64, &[("alias", alias.to_string())])
+        };
+        st.say_about(&peer, msg);
+    }
+    sync_transfer_service(st);
+    save_history(st);
+    true
+}
+
+/// A file that came was moved from `from`, where it was received, to `to`, or stays there.
+/// Returns whether that ended its transfer, and whether to draw it now. The transfer may be
+/// going on in another session by now, so it is found by the file.
+fn file_put_away(
+    st: &mut AppState,
+    file_id: &str,
+    from: &std::path::Path,
+    to: Option<PathBuf>,
+    now: Instant,
+) -> (bool, bool) {
+    let of_it = |f: &TransferFile| f.id == file_id && f.saved_path.as_deref() == Some(from);
+    let Some(t) = st.transfers.iter_mut().rev().find(|t| t.putting_away > 0 && t.files.iter().any(of_it))
+    else {
+        return (false, false);
+    };
+    t.putting_away -= 1;
+    if let (Some(to), Some(f)) = (to, t.files.iter_mut().find(|f| of_it(f))) {
+        f.saved_path = Some(to);
+    }
+    let (id, due) = (t.id, t.progress_due(now) || !t.status.is_active());
+    let over = all_here(st, id, now);
+    (over, over || due)
+}
+
+fn no_room_text(lang: crate::locale::UiLang, needed: u64, room: u64) -> String {
+    lang.format(
+        "main.not_enough_space_here_these_files",
+        &[("value", crate::ui::format_size(needed)), ("value2", crate::ui::format_size(room))],
+    )
+}
+
+/// Why a file that was coming in is not here, for its transfer.
+fn not_saved_text(lang: crate::locale::UiLang, file: &str, reason: NotSavedReason) -> String {
+    let key = match reason {
+        NotSavedReason::NoRoom { needed, room } => return no_room_text(lang, needed, room),
+        NotSavedReason::NotAllowed => "main.not_saved_not_allowed",
+        NotSavedReason::DriveGone => "main.not_saved_drive_gone",
+        NotSavedReason::TooBig => "main.not_saved_too_big",
+        NotSavedReason::Other => "main.not_saved",
+    };
+    let name = file.rsplit('/').next().unwrap_or(file);
+    lang.format(key, &[("name", name.to_string())])
 }
 
 /// A device type as Settings saves it ("mobile", "desktop", ...).
@@ -1575,12 +1698,7 @@ fn bootstrap_initial_state() -> AppState {
     let ips: Vec<String> = local_ipv4_addresses().into_iter().map(|ip| ip.to_string()).collect();
     let dest_dir = dirs::download_dir().unwrap_or_else(|| {
         if cfg!(target_os = "android") {
-            let public_dl = PathBuf::from("/storage/emulated/0/Download/GlideSend");
-            if std::fs::create_dir_all(&public_dl).is_ok() {
-                public_dl
-            } else {
-                cfg_dir.join("downloads")
-            }
+            crate::platform::public_downloads().unwrap_or_else(|| cfg_dir.join("downloads"))
         } else {
             // Linux without xdg-user-dirs has no Downloads folder on record: the one in the home
             // folder, not one beside wherever the app was started from (`/` from a launcher).
@@ -1629,6 +1747,7 @@ fn bootstrap_initial_state() -> AppState {
     state.sort_by_type = load_pref(&state.config_dir, "sort_by_type").as_deref() == Some("on");
     state.smaller_photos = load_pref(&state.config_dir, "smaller_photos").as_deref() == Some("on");
     state.shortcut_peer = load_pref(&state.config_dir, "shortcut_peer");
+    sweep_leftovers(&state.config_dir);
     restore_save_folder(&mut state);
     state.keep_history = load_pref(&state.config_dir, "keep_history").as_deref() != Some("off");
     state.notifications = load_pref(&state.config_dir, "notifications").as_deref() != Some("off");
@@ -1667,6 +1786,20 @@ fn bootstrap_initial_state() -> AppState {
     crate::savefolder::keep_needed(&mut state);
     crate::drafts::init(&state.config_dir, state.keep_history);
     state
+}
+
+/// Deletes what earlier runs left half received in any folder, whether Receive is on or not.
+fn sweep_leftovers(config_dir: &std::path::Path) {
+    glidesend_core::leftovers::start(config_dir, crate::savefolder::folder);
+    let sweeping = std::thread::spawn(glidesend_core::leftovers::sweep);
+    // On Android the access to a folder picked for one request ends as the save folder is
+    // restored: until then, for a moment.
+    if cfg!(target_os = "android") {
+        let until = Instant::now() + Duration::from_secs(1);
+        while !sweeping.is_finished() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
 }
 
 /// The folder picked in Settings → Save to, when it can still be used. One that cannot (a drive
@@ -1931,6 +2064,119 @@ mod tests {
         let t = st.transfers.last().expect("a transfer");
         assert_eq!((t.id, t.status, t.moved_bytes()), (id, TransferStatus::Done, 1100));
         assert!(t.files.iter().all(|f| f.finished));
+    }
+
+    fn state_with_a_receive(files: &[(&str, &str)]) -> AppState {
+        let me = RegisterDto {
+            alias: "me".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "mine".into(),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let mut st = AppState::new(PathBuf::from("cfg"), me, Vec::new(), PathBuf::from("dl"));
+        st.keep_history = false;
+        started(&mut st, "s1", files, None);
+        st
+    }
+
+    /// `files` as (id, name), 100 bytes each.
+    fn started(st: &mut AppState, session: &str, files: &[(&str, &str)], continues: Option<&str>) {
+        let peer = PeerDevice {
+            alias: "Lab Mac".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "abc".into(),
+            ip: IpAddr::V4(Ipv4Addr::new(192, 168, 1, 4)),
+            port: 53317,
+            protocol: ProtocolType::Https,
+            download: false,
+        };
+        let files = files.iter().map(|(id, name)| FileDto {
+            id: id.to_string(),
+            file_name: name.to_string(),
+            size: 100,
+            file_type: "application/octet-stream".into(),
+            sha256: None,
+            preview: None,
+            modified: None,
+            metadata: None,
+        });
+        handle_server_event(
+            st,
+            ServerEvent::SessionStarted {
+                session_id: session.into(),
+                peer,
+                proven: true,
+                files: files.collect(),
+                continues: continues.map(str::to_string),
+            },
+        );
+    }
+
+    fn came(st: &mut AppState, session: &str, id: &str, at: &str) {
+        let (session_id, file_id) = (session.to_string(), id.to_string());
+        handle_server_event(st, ServerEvent::FileCompleted { session_id, file_id, saved_path: at.into() });
+    }
+
+    /// A transfer whose files could not be saved fails and says why, however its session ends.
+    #[test]
+    fn a_file_that_was_not_saved_fails_its_transfer_with_the_reason() {
+        for stopped in [false, true] {
+            let mut st = state_with_a_receive(&[("a", "notes.pdf"), ("b", "trip/film.mp4")]);
+            let session_id = "s1".to_string();
+            handle_server_event(
+                &mut st,
+                ServerEvent::FileNotSaved {
+                    session_id: session_id.clone(),
+                    file_id: "b".into(),
+                    file_name: "trip/film.mp4".into(),
+                    reason: NotSavedReason::TooBig,
+                },
+            );
+            assert_eq!(st.transfers[0].status, TransferStatus::Running, "its other file may still come");
+            came(&mut st, "s1", "a", "dl/notes.pdf");
+            handle_server_event(
+                &mut st,
+                if stopped {
+                    ServerEvent::SessionStopped { session_id }
+                } else {
+                    ServerEvent::SessionCancelled { session_id }
+                },
+            );
+            let t = &st.transfers[0];
+            assert_eq!(t.status, TransferStatus::Failed);
+            let error = t.error.as_deref().unwrap_or_default();
+            assert!(error.contains("film.mp4") && !error.contains("trip"), "{error}");
+            assert!(t.files[0].finished);
+        }
+    }
+
+    /// Files move to the folder for their type while other events go on: the transfer is done
+    /// once they are all there, also when it broke off and went on in a new session meanwhile.
+    #[test]
+    fn a_transfer_is_done_once_its_files_are_put_away() {
+        let mut st = state_with_a_receive(&[("a", "a.pdf"), ("b", "b.pdf")]);
+        st.transfers[0].putting_away += 1;
+        came(&mut st, "s1", "a", "dl/a.pdf");
+        handle_server_event(&mut st, ServerEvent::SessionStopped { session_id: "s1".into() });
+        started(&mut st, "s2", &[("b", "b.pdf")], Some("s1"));
+        came(&mut st, "s2", "b", "dl/b.pdf");
+        assert_eq!(st.transfers.len(), 1);
+        assert_eq!(st.transfers[0].status, TransferStatus::Running, "a.pdf is still on its way");
+
+        let now = Instant::now();
+        let mut put_away =
+            |id: &str| file_put_away(&mut st, id, "dl/a.pdf".as_ref(), Some("Documents/a.pdf".into()), now).0;
+        assert!(!put_away("b"), "not where that file was");
+        assert!(put_away("a"));
+        let t = &st.transfers[0];
+        assert_eq!(t.status, TransferStatus::Done);
+        assert_eq!(t.files[0].saved_path.as_deref(), Some("Documents/a.pdf".as_ref()));
     }
 
     /// A transfer that the receiver cancels stays cancelled, and a later send of the same file

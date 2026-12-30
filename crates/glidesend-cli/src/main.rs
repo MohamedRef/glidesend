@@ -8,10 +8,10 @@ use tokio::sync::mpsc;
 
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    load_or_create_tls_identity, ChecksumMode, DeviceType, DiscoveryEvent, DiscoveryService, FileSource,
-    GlideSendClient, GlideSendServer, PeerDevice, ProtocolType, QueuedFile, RegisterDto, ServerConfig,
-    ServerEvent, TransferTuningConfig, UploadProgressEvent, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
-    MAX_PARALLEL_UPLOADS,
+    leftovers, load_or_create_tls_identity, ChecksumMode, DeviceType, DiscoveryEvent, DiscoveryService,
+    FileSource, Folder, GlideSendClient, GlideSendServer, NetworkChange, NetworkWatch, PeerDevice,
+    ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent, TransferTuningConfig,
+    UploadProgressEvent, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, MAX_PARALLEL_UPLOADS, WAKE_SETTLE,
 };
 
 #[derive(Debug, Parser)]
@@ -158,6 +158,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .or_else(dirs::download_dir)
                 .or_else(|| dirs::home_dir().map(|home| home.join("Downloads")))
                 .unwrap_or_else(|| PathBuf::from("./downloads"));
+            // What an earlier run left half received when it was stopped.
+            leftovers::start(&cli_config_dir(), |dir, _| Folder::on_disk(dir));
+            std::thread::spawn(leftovers::sweep);
             let tuning = TransferTuningConfig::default();
             let client = make_client(tuning.clone(), Some(identity.clone()))?;
             let (srv_tx, mut srv_rx) = mpsc::unbounded_channel();
@@ -179,17 +182,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             );
 
             // Multicast always uses the standard port; the announcement carries `cli.port`.
-            match DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, self_info) {
-                Ok(disc) => {
-                    let disc_client = client.clone();
-                    tokio::spawn(async move {
-                        disc.run_loop(disc_tx, disc_client).await;
-                    });
-                }
-                Err(err) => eprintln!(
-                    "[LAN] Discovery is off ({err}); other devices can still send to this IP and port."
-                ),
-            }
+            tokio::spawn(keep_discovering(self_info, client.clone(), disc_tx));
 
             println!("GlideSend listening on port {} -> saving to {}", cli.port, dest.display());
             if receive_link {
@@ -207,6 +200,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                     match ev {
                         ServerEvent::FileCompleted { saved_path, .. } => {
                             println!("[SAVED] {}", shown(&saved_path.display().to_string()));
+                        }
+                        ServerEvent::FileNotSaved { file_name, reason, .. } => {
+                            println!("[NOT SAVED] {}: {reason:?}", shown(&file_name));
                         }
                         ServerEvent::MessageReceived { peer, file, .. } => {
                             println!(
@@ -374,6 +370,56 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     Ok(())
+}
+
+/// How often `receive` looks at this device's own addresses.
+const ADDRESSES_EVERY: Duration = Duration::from_secs(3);
+
+/// Runs discovery for as long as the program does. Multicast is joined network by network as it
+/// starts, so it starts again when they change, and as soon as there is one when there was none
+/// (a service started at boot).
+async fn keep_discovering(
+    me: RegisterDto,
+    client: GlideSendClient,
+    found: mpsc::UnboundedSender<DiscoveryEvent>,
+) {
+    let mut watch = NetworkWatch::new();
+    let mut running: Option<tokio::task::JoinHandle<()>> = None;
+    let (mut start, mut scan, mut said_off) = (true, true, false);
+    loop {
+        if start {
+            if let Some(task) = running.take() {
+                task.abort();
+                // Its socket is closed before the next one opens.
+                let _ = task.await;
+            }
+            match DiscoveryService::bind(DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, me.clone()) {
+                Ok(disc) => {
+                    let disc = if scan { disc } else { disc.without_scan() };
+                    scan = false;
+                    running = Some(tokio::spawn(disc.run_loop(found.clone(), client.clone())));
+                    if std::mem::take(&mut said_off) {
+                        eprintln!("[LAN] Discovery is on.");
+                    }
+                }
+                Err(err) => {
+                    if !std::mem::replace(&mut said_off, true) {
+                        eprintln!(
+                            "[LAN] Discovery is off for now ({err}); other devices can still send to this IP and port."
+                        );
+                    }
+                }
+            }
+        }
+        tokio::time::sleep(ADDRESSES_EVERY).await;
+        let woke = watch.woke(ADDRESSES_EVERY);
+        if woke {
+            tokio::time::sleep(WAKE_SETTLE).await;
+        }
+        let change = watch.note(NetworkWatch::networks(), woke, std::time::Instant::now());
+        scan |= change == Some(NetworkChange::Joined);
+        start = change.is_some() || running.is_none();
+    }
 }
 
 /// What another device sent (its name, a file name, a message), made safe to print: a control

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 
-use crate::fastmode::{FastJoin, FastMode};
+use crate::fastmode::{is_fast_mode_address, on_fast_mode_network, FastJoin, FastMode};
 
 use glidesend_core::{
     ChecksumMode, DeviceType, FileDto, FileSource, GlideSendServer, IncomingSessionDecision, PeerDevice,
@@ -428,8 +428,14 @@ pub struct Transfer {
     pub error: Option<String>,
     /// The receiver asked for a PIN.
     pub pin_required: bool,
-    /// The PIN to send with the next try.
+    /// The PIN to send with the next try. Kept in memory only, until the send is done or the
+    /// receiver refuses it, so that a broken send can go on by itself.
     pub pin: Option<String>,
+    /// The receiver refused the last PIN: the window that asks again says so.
+    pub pin_wrong: bool,
+    /// The receiver asked for a PIN and its window is open or comes next: the other sends to
+    /// that device wait for it ([`AppState::waits_for_pin`]).
+    pub pin_holds: bool,
     /// When it was created, in seconds since 1970 (shown as a clock time).
     pub created: u64,
     /// When its first bytes moved, and when its last file finished.
@@ -440,6 +446,9 @@ pub struct Transfer {
     /// Bytes of a send that were already on the receiver when this try began: files that
     /// arrived on an earlier try, and what it kept of a file whose transfer broke.
     pub carried: u64,
+    /// Files that came and are being moved to the gallery or the folder for their type: the
+    /// transfer is done once they are there.
+    pub putting_away: usize,
     /// A received transfer's server session.
     pub session_id: Option<String>,
     /// What a send sends, kept for another try.
@@ -473,8 +482,24 @@ pub struct Transfer {
     pub broke_at: Option<Instant>,
     /// How many times it went on by itself since it last broke while the user was watching.
     pub auto_tries: u32,
+    /// Files of this try that could not be read here: they stay in the message, for Retry.
+    pub unread: HashSet<String>,
+    /// Finds its files by id (see [`Transfer::file_mut`]).
+    pub index: FileIndex,
     /// Its photos go as smaller copies ([`crate::smaller`]), made when it starts; cleared then.
     pub smaller_photos: bool,
+}
+
+/// Where each file of a transfer is, so that an event about one does not look through them all:
+/// for 40,000 files that kept the screen's thread busy for half a minute.
+#[derive(Debug, Default)]
+pub struct FileIndex {
+    at: HashMap<String, usize>,
+    /// How many files the transfer had when `at` was made.
+    indexed: usize,
+    /// The files before this one have all finished, among `counted` files.
+    done: usize,
+    counted: usize,
 }
 
 /// Where a received text is on its way to the clipboard, for a device whose texts are copied
@@ -646,11 +671,40 @@ impl Transfer {
     /// progress otherwise. A folder of small files starts and finishes hundreds of them a
     /// second, and drawing the message again for each one took five times the processor time.
     pub fn file_event_due(&mut self, before: TransferStatus, now: Instant) -> bool {
-        if self.status != before || self.files.iter().all(|f| f.finished) {
+        if self.status != before || self.all_finished() {
             self.shown_at = Some(now);
             return true;
         }
         self.progress_due(now)
+    }
+
+    /// The file `id`. The index is made again when files came or left.
+    pub fn file_mut(&mut self, id: &str) -> Option<&mut TransferFile> {
+        let known = self.index.at.get(id).copied();
+        let right = known.filter(|&at| self.files.get(at).is_some_and(|f| f.id == id));
+        let at = match right {
+            Some(at) => at,
+            None if known.is_none() && self.index.indexed == self.files.len() => return None,
+            None => {
+                self.index.at = self.files.iter().enumerate().map(|(at, f)| (f.id.clone(), at)).collect();
+                self.index.indexed = self.files.len();
+                *self.index.at.get(id)?
+            }
+        };
+        self.files.get_mut(at)
+    }
+
+    /// Whether every file has finished. A file that did stays so, so each call goes on from
+    /// where the last one stopped.
+    pub fn all_finished(&mut self) -> bool {
+        if self.index.counted != self.files.len() {
+            self.index.counted = self.files.len();
+            self.index.done = 0;
+        }
+        while self.files.get(self.index.done).is_some_and(|f| f.finished) {
+            self.index.done += 1;
+        }
+        self.index.done == self.files.len()
     }
 
     /// Bytes a request here asks about: its files that have not arrived (a continued transfer
@@ -663,6 +717,7 @@ impl Transfer {
     /// arrived. Files that did are not sent twice, and a GlideSend receiver continues a file
     /// whose transfer broke from where it stopped (`UploadProgressEvent::FileResumed`).
     pub fn begin_try(&mut self) -> Vec<QueuedFile> {
+        self.unread.clear();
         for f in &mut self.files {
             if !f.finished {
                 f.transferred = 0;
@@ -690,30 +745,40 @@ impl Transfer {
         }
         merged.extend(sent.into_iter().flatten());
         self.files = merged;
+        self.index = FileIndex::default();
         self.carried = self.files.iter().filter(|f| f.finished).map(|f| f.size).sum();
     }
 
     /// Follows a running send. Events that arrive after it ended change nothing.
     pub fn apply_upload_event(&mut self, event: UploadProgressEvent, now: Instant) {
-        if !self.status.is_active() {
+        // Waiting for its next try: this is still about the one that was cancelled.
+        if !self.status.is_active() || self.status == TransferStatus::Queued {
             return;
         }
         match event {
+            UploadProgressEvent::SizesChanged(sizes) => {
+                for (id, size) in sizes {
+                    if let Some(f) = self.file_mut(&id) {
+                        f.size = size;
+                    }
+                }
+            }
+            UploadProgressEvent::FilesUnread(ids) => self.unread.extend(ids),
             UploadProgressEvent::FileStarted { file_id, total_bytes, .. } => {
                 self.status = TransferStatus::Running;
                 self.started.get_or_insert(now);
-                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                if let Some(f) = self.file_mut(&file_id) {
                     f.size = total_bytes;
                 }
             }
             UploadProgressEvent::FileResumed { file_id, from_bytes } => {
-                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                if let Some(f) = self.file_mut(&file_id) {
                     f.transferred = from_bytes;
                     self.carried += from_bytes;
                 }
             }
             UploadProgressEvent::FileProgress { file_id, sent_bytes, total_bytes } => {
-                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                if let Some(f) = self.file_mut(&file_id) {
                     // Parts of one file report from several connections: keep the largest.
                     f.transferred = f.transferred.max(sent_bytes);
                     f.size = total_bytes;
@@ -722,20 +787,21 @@ impl Transfer {
             UploadProgressEvent::ReceiverAccepted { file_ids, resumable } => {
                 self.resumable = resumable;
                 // The receiver took only some files: the others leave this send. Files that
-                // arrived on an earlier try were not asked about again and stay.
+                // arrived on an earlier try were not asked about again and stay, and so do
+                // those that could not be read here.
                 let before = self.files.len();
                 let taken: HashSet<String> = file_ids.into_iter().collect();
-                self.files.retain(|f| f.finished || taken.contains(&f.id));
+                self.files.retain(|f| f.finished || taken.contains(&f.id) || self.unread.contains(&f.id));
                 self.skipped += before - self.files.len();
                 let kept: HashSet<&str> = self.files.iter().map(|f| f.id.as_str()).collect();
                 self.sources.retain(|q| kept.contains(q.id.as_str()));
             }
             UploadProgressEvent::FileFinished { file_id } => {
-                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                if let Some(f) = self.file_mut(&file_id) {
                     f.transferred = f.size;
                     f.finished = true;
                 }
-                if self.files.iter().all(|f| f.finished) {
+                if self.all_finished() {
                     self.finished = Some(now);
                 }
             }
@@ -836,11 +902,10 @@ impl Transfer {
 
     /// Whether it can be sent again: from what it was sent from, or, after the app started
     /// again, from the texts it holds and the places its files were picked in
-    /// ([`crate::actions::send_again`]). Not while a cancelled try is still winding down (its task
-    /// clears `cancel`).
+    /// ([`crate::actions::send_again`]). While a cancelled try still winds down, the new one waits
+    /// for that to end ([`AppState::next_send`]).
     pub fn can_go_again(&self) -> bool {
         self.direction == TransferDirection::Sending
-            && self.cancel.is_none()
             && matches!(
                 self.status,
                 TransferStatus::Failed | TransferStatus::Cancelled | TransferStatus::Declined
@@ -1084,8 +1149,9 @@ pub struct AppState {
     pub pick_target: Option<String>,
     /// The send that waits for the user to type the receiver's PIN.
     pub pin_for: Option<u64>,
-    /// The send whose last PIN the receiver refused: the window that asks again says so.
-    pub wrong_pin_for: Option<u64>,
+    /// The sends to other devices that ask for a PIN while that window is open: their turn
+    /// comes after it.
+    pub pin_next: Vec<u64>,
     /// Why receiving is off (for example the port could not be opened).
     pub server_error: Option<String>,
     /// Why multicast discovery is off; the network scan still finds devices.
@@ -1112,11 +1178,13 @@ pub struct AppState {
     /// the Devices page closes the code and opens its chat, as SHAREit does.
     pub guest_arrived: Option<String>,
     /// The devices that have joined the Fast Mode network open now (its name, then theirs). Each
-    /// opens its chat once: a device on the home Wi-Fi too announces itself from both networks,
-    /// so its address keeps changing between them.
+    /// opens its chat once: a device on the home Wi-Fi too announces itself from both networks.
     pub fast_guests: (String, HashSet<String>),
     /// The devices linked to this one by Fast Mode now, and whether this one showed the code.
     pub fast_links: Vec<(String, bool)>,
+    /// Where else a device kept at its Fast Mode address was found (the home Wi-Fi both are on
+    /// too), by its key: it is reached there once that address no longer answers.
+    pub fast_spares: HashMap<String, PeerDevice>,
     /// Connected and Disconnected lines of the chats, oldest first.
     pub link_events: Vec<LinkEvent>,
     /// Joined and Left lines of the chats, oldest first.
@@ -1135,6 +1203,21 @@ pub struct AppState {
 const HELD_SENT_FILES: usize = 300;
 
 impl AppState {
+    /// What "Share via link" shares: the files chosen, while it is on.
+    pub fn link_files(&self) -> Vec<QueuedFile> {
+        if self.web_share_active {
+            self.queue.clone()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Whether files move now, to or from devices or to a browser: Fast Mode's network stays.
+    pub fn files_moving(&self) -> bool {
+        self.transfers.iter().any(|t| t.status.is_active())
+            || self.server_handle.as_ref().is_some_and(|server| server.active_downloads() > 0)
+    }
+
     /// Shows the language that `lang_choice` and `system_lang` call for.
     pub fn refresh_lang(&mut self) {
         self.lang = self.lang_choice.resolve(self.system_lang.as_deref());
@@ -1212,7 +1295,7 @@ impl AppState {
             focus_words: String::new(),
             pick_target: None,
             pin_for: None,
-            wrong_pin_for: None,
+            pin_next: Vec::new(),
             server_error: None,
             discovery_error: None,
             status_banner: None,
@@ -1226,6 +1309,7 @@ impl AppState {
             guest_arrived: None,
             fast_guests: (String::new(), HashSet::new()),
             fast_links: Vec::new(),
+            fast_spares: HashMap::new(),
             link_events: Vec::new(),
             presence_events: Vec::new(),
             my_presence: Vec::new(),
@@ -1262,11 +1346,14 @@ impl AppState {
             error: None,
             pin_required: false,
             pin: None,
+            pin_wrong: false,
+            pin_holds: false,
             created: unix_now(),
             started: None,
             finished: None,
             stored_speed: None,
             carried: 0,
+            putting_away: 0,
             session_id: None,
             sources: Vec::new(),
             cancel: None,
@@ -1282,6 +1369,8 @@ impl AppState {
             resumable: false,
             broke_at: None,
             auto_tries: 0,
+            unread: HashSet::new(),
+            index: FileIndex::default(),
             smaller_photos: false,
         });
         id
@@ -1304,6 +1393,130 @@ impl AppState {
             ended += 1;
         }
         ended
+    }
+
+    /// The receiver of the send `id` wants its PIN: asks for it now, or once the window open for
+    /// another device is over. The other sends to that device wait meanwhile.
+    pub fn ask_pin(&mut self, id: u64) {
+        if let Some(t) = self.transfer_mut(id) {
+            t.pin_holds = true;
+        }
+        match self.pin_for {
+            Some(open) if open != id => {
+                if !self.pin_next.contains(&id) {
+                    self.pin_next.push(id);
+                }
+            }
+            _ => self.pin_for = Some(id),
+        }
+    }
+
+    /// Whether the sends to `peer` wait for a PIN the user is asked for.
+    pub fn waits_for_pin(&self, peer: &str) -> bool {
+        self.transfers.iter().any(|t| t.pin_holds && t.peer == peer)
+    }
+
+    /// The PIN window is over: the next send that asks for one gets it.
+    pub fn next_pin(&mut self) {
+        self.pin_for = None;
+        while self.pin_for.is_none() && !self.pin_next.is_empty() {
+            let id = self.pin_next.remove(0);
+            self.pin_for = self.transfer(id).filter(|t| t.pin_required).map(|t| t.id);
+        }
+    }
+
+    /// The PIN window was closed without one. The sends that waited with it want the same PIN:
+    /// they stop too, each with a button to enter it, instead of asking one after the other.
+    pub fn close_pin(&mut self) {
+        let open = self.pin_for;
+        self.next_pin();
+        let Some(t) = open.and_then(|id| self.transfer_mut(id)) else {
+            return;
+        };
+        if !std::mem::take(&mut t.pin_holds) {
+            return;
+        }
+        let peer = t.peer.clone();
+        // Behind a send that runs, they wait for its PIN, not for this window.
+        if self.sending_to(&peer) {
+            return;
+        }
+        for t in self.queued_sends(&peer) {
+            t.status = TransferStatus::Failed;
+            t.pin_required = true;
+        }
+    }
+
+    /// The receiver `peer` took `pin`: the sends queued for it go with the same one.
+    pub fn share_pin(&mut self, peer: &str, pin: &str) {
+        for t in self.queued_sends(peer) {
+            t.pin.get_or_insert_with(|| pin.to_string());
+        }
+    }
+
+    fn queued_sends<'a>(&'a mut self, peer: &'a str) -> impl Iterator<Item = &'a mut Transfer> {
+        self.transfers.iter_mut().filter(move |t| {
+            t.peer == peer && t.direction == TransferDirection::Sending && t.status == TransferStatus::Queued
+        })
+    }
+
+    /// Puts the send `id` back in the queue for another try, with `pin` if one was typed, and at
+    /// the end of the chat, as a new message would be. False when it cannot go again. While a
+    /// try that was cancelled still winds down, it waits for that to end ([`Self::next_send`]).
+    pub fn queue_again(&mut self, id: u64, pin: Option<String>) -> bool {
+        let typed = pin.is_some();
+        let Some(pos) = self.transfers.iter().position(|t| t.id == id) else {
+            return false;
+        };
+        let t = &mut self.transfers[pos];
+        t.pin_holds = false;
+        if !t.can_go_again() {
+            return false;
+        }
+        t.status = TransferStatus::Queued;
+        t.error = None;
+        t.broke_at = None;
+        t.pin_required = false;
+        if typed {
+            t.pin = pin;
+        }
+        t.created = unix_now();
+        let peer = t.peer.clone();
+        let moved = self.transfers.remove(pos);
+        self.transfers.push(moved);
+        // The sends that waited for this PIN stay behind it, in the order they were sent.
+        if typed {
+            let (waiting, rest): (Vec<_>, Vec<_>) =
+                std::mem::take(&mut self.transfers).into_iter().partition(|t| {
+                    t.id != id
+                        && t.peer == peer
+                        && t.direction == TransferDirection::Sending
+                        && t.status == TransferStatus::Queued
+                });
+            self.transfers = rest;
+            self.transfers.extend(waiting);
+        }
+        true
+    }
+
+    /// The oldest queued send to `peer`, unless another send to it still runs or winds down (a
+    /// receiver takes one transfer at a time from each device), or its PIN is being asked for.
+    pub fn next_send(&self, peer: &str) -> Option<u64> {
+        if self.sending_to(peer) || self.waits_for_pin(peer) {
+            return None;
+        }
+        self.sends_to(peer).find(|t| t.status == TransferStatus::Queued).map(|t| t.id)
+    }
+
+    fn sends_to<'a>(&'a self, peer: &'a str) -> impl Iterator<Item = &'a Transfer> {
+        self.transfers.iter().filter(move |t| t.peer == peer && t.direction == TransferDirection::Sending)
+    }
+
+    /// Whether a send to `peer` runs, or was cancelled and still winds down.
+    fn sending_to(&self, peer: &str) -> bool {
+        self.sends_to(peer).any(|t| {
+            t.cancel.is_some() || matches!(t.status, TransferStatus::Asking | TransferStatus::Running)
+        })
     }
 
     pub fn transfer_mut(&mut self, id: u64) -> Option<&mut Transfer> {
@@ -1585,6 +1798,10 @@ impl AppState {
             self.found(peer);
             return true;
         }
+        // Its other network, proven before.
+        if self.fast_spares.get(key) == Some(&peer) && self.kept_on_fast_mode(&peer) {
+            return false;
+        }
         let now = Instant::now();
         let asked = self.proof_asked.get(key).is_some_and(|at| now.duration_since(*at) < PROOF_EVERY);
         if !asked && self.to_prove.len() < MAX_PROOFS_WAITING {
@@ -1615,6 +1832,48 @@ impl AppState {
             self.guest_arrived = Some(peer.fingerprint.clone());
             self.link_up(&peer.fingerprint, true);
         }
+        if self.kept_on_fast_mode(&peer) {
+            self.fast_spares.insert(peer.fingerprint.clone(), peer);
+            return;
+        }
+        if let Some(before) = self.peers.get(&peer.fingerprint) {
+            if is_fast_mode_address(peer.ip) && !is_fast_mode_address(before.ip) {
+                self.fast_spares.insert(peer.fingerprint.clone(), before.clone());
+            }
+        }
+        self.move_to(peer);
+    }
+
+    /// Whether `peer`, found on another network, stays at its Fast Mode address. A device on the
+    /// home Wi-Fi too is found on both networks in turn, and what is sent to it would go through
+    /// the router instead of straight there. Its being heard on the other one does not count as
+    /// an answer from this one ([`Self::heard`]): so it is still asked there when quiet, and
+    /// moves once it does not answer ([`Self::went_away`]) or the link ends.
+    fn kept_on_fast_mode(&self, peer: &PeerDevice) -> bool {
+        // A computer joins from its Wi-Fi menu: only its own address tells.
+        (self.link_with(&peer.fingerprint).is_some() || on_fast_mode_network(&self.local_ips))
+            && !is_fast_mode_address(peer.ip)
+            && self.peers.get(&peer.fingerprint).is_some_and(|now| is_fast_mode_address(now.ip))
+    }
+
+    /// Moves a device whose Fast Mode address is of no more use to where else it was found, if
+    /// anywhere. It is asked there at the next presence round.
+    fn off_fast_mode(&mut self, key: &str) -> bool {
+        let spare = self.fast_spares.remove(key);
+        if !self.peers.get(key).is_some_and(|now| is_fast_mode_address(now.ip)) {
+            return false;
+        }
+        let moved = spare.is_some();
+        if let Some(spare) = spare {
+            tracing::info!("{:?} is no longer on Fast Mode: reached at {}", spare.alias, spare.ip);
+            self.move_to(spare);
+        }
+        self.heard.remove(key);
+        moved
+    }
+
+    /// Lists `peer` as it is now, and notes it in the contacts and favorites it is in.
+    fn move_to(&mut self, peer: PeerDevice) {
         if let Some(known) = self.contacts.get_mut(&peer.fingerprint) {
             *known = peer.clone();
         }
@@ -1632,7 +1891,11 @@ impl AppState {
     /// `key` stopped answering: it leaves the devices on the network, and its chat says it left.
     /// A device with a chat to keep (transfers, link lines, a heart, or its chat open now) stays
     /// in the list as last seen. Returns whether it was there.
+    /// One that stopped answering on Fast Mode but is on another network too stays, there.
     pub fn went_away(&mut self, key: &str) -> bool {
+        if self.off_fast_mode(key) {
+            return false;
+        }
         self.heard.remove(key);
         let Some(peer) = self.peers.remove(key) else {
             return false;
@@ -1782,6 +2045,7 @@ impl AppState {
         let (ended, kept): (Vec<_>, Vec<_>) = self.fast_links.drain(..).partition(|(_, h)| *h == hosted);
         self.fast_links = kept;
         for (peer, hosted) in ended {
+            self.off_fast_mode(&peer);
             self.link_events.push(LinkEvent { peer, connected: false, hosted, created });
         }
     }
@@ -2182,6 +2446,12 @@ impl AppState {
                 self.queue_alert(alert);
             }
         }
+    }
+
+    /// Whether received files go into GlideSend's private folder, where file managers and the
+    /// gallery do not see them: Android 10 and older without the Storage permission.
+    pub fn saves_inside_app(&self) -> bool {
+        self.save_folder.is_none() && self.destination_dir == self.config_dir.join("downloads")
     }
 
     /// The notifications waiting to go out, taken off the queue.
@@ -2908,6 +3178,77 @@ mod tests {
         assert_eq!(st.guest_arrived, None);
         st.found(guest.clone());
         assert_eq!(st.guest_arrived.as_deref(), Some("guest"));
+    }
+
+    /// A device linked by Fast Mode and on the home Wi-Fi too was moved to its address there and
+    /// back every 30 s, so half of what was sent went through the router. It stays at its Fast
+    /// Mode address, and leaves it as soon as that one is of no use.
+    #[test]
+    fn a_device_linked_by_fast_mode_stays_at_that_address_while_it_answers() {
+        use crate::fastmode::{FastJoin, FastMode};
+        let home = device("Phone", "host", 5);
+        let mut fast = home.clone();
+        fast.ip = IpAddr::V4(Ipv4Addr::new(192, 168, 49, 1));
+        let at = |st: &AppState| (st.device("host").unwrap().ip, st.contacts["host"].ip);
+        let linked = || {
+            let mut st = fresh_state();
+            st.remember(home.clone());
+            let host = Ipv4Addr::new(192, 168, 49, 1);
+            st.fast_mode_changed(FastMode::Off, FastJoin::Joined { ssid: "DIRECT-ab".into(), host });
+            // As find_fast_mode_host does.
+            st.probed(fast.clone());
+            st.link_up("host", false);
+            st.heard.clear();
+            st.found(home.clone());
+            st
+        };
+
+        let mut st = linked();
+        assert_eq!(at(&st), (fast.ip, fast.ip), "sends still go straight there");
+        assert!(st.heard.is_empty(), "that address is still asked whether it answers");
+        assert!(!st.claim(home.clone()));
+        assert!(st.to_prove.is_empty(), "no new proof of what is known, at every announcement");
+
+        // Its Fast Mode address stops answering (a failed send, a presence round) with the link
+        // still said to be up: it is reached on the Wi-Fi, and has not left.
+        let mut st = linked();
+        let lines = st.presence_events.len();
+        assert!(!st.went_away("host"));
+        assert_eq!(at(&st), (home.ip, home.ip));
+        assert_eq!(st.presence_events.len(), lines);
+        assert!(!st.heard.contains_key("host"), "asked there at the next round");
+        assert!(st.went_away("host"), "not there either: it left");
+        // Back on Fast Mode, it is reached there again.
+        st.found(home.clone());
+        st.found(fast.clone());
+        assert_eq!(at(&st).0, fast.ip);
+        assert!(!st.went_away("host"), "the address it had before is tried without hearing it again");
+        assert_eq!(at(&st).0, home.ip);
+
+        // The link ends.
+        let mut st = linked();
+        st.fast_mode_changed(FastMode::Off, FastJoin::Off);
+        assert_eq!(at(&st), (home.ip, home.ip));
+        st.found(home.clone());
+        assert_eq!(at(&st).0, home.ip);
+
+        // Found nowhere else: asked at once whether it is still there, and any address is taken.
+        let mut st = linked();
+        st.fast_spares.clear();
+        st.fast_mode_changed(FastMode::Off, FastJoin::Off);
+        assert!(!st.heard.contains_key("host"));
+        st.found(home.clone());
+        assert_eq!(at(&st).0, home.ip);
+
+        // A computer that joined from its Wi-Fi menu knows of no link, only its own address.
+        let mut st = fresh_state();
+        st.found(fast.clone());
+        st.found(home.clone());
+        assert_eq!(st.device("host").unwrap().ip, home.ip, "not on that network");
+        st.local_ips = vec!["192.168.1.20".into(), "192.168.49.23".into()];
+        st.found(fast.clone());
+        st.found(home.clone());
+        assert_eq!(st.device("host").unwrap().ip, fast.ip);
     }
 
     /// A Fast Mode link shows in its chat: Connected when the device joins (or this phone joins
@@ -3656,6 +3997,186 @@ mod tests {
     /// A device that did not answer one send is not asked again, two minutes each, about the
     /// sends queued behind it: they end the same way, each with its Retry. Sends to another
     /// device and sends already under way are left alone.
+    fn queued_send(st: &mut AppState, peer: &str, files: usize) -> u64 {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        use glidesend_core::{FileSource, QueuedFile};
+        let source = |i| {
+            QueuedFile::new(FileSource::Bytes {
+                data: vec![1u8; 10].into(),
+                display_name: format!("{i}.bin"),
+                mime_type: "application/octet-stream".into(),
+            })
+        };
+        let sources: Vec<QueuedFile> = (0..files).map(source).collect();
+        let list = sources.iter().map(TransferFile::from_queued).collect();
+        let id = st.add_transfer(TransferDirection::Sending, peer.into(), list, TransferStatus::Queued);
+        st.transfer_mut(id).unwrap().sources = sources;
+        id
+    }
+
+    /// The receiver answers the send `id` that it wants a PIN.
+    fn wants_pin(st: &mut AppState, id: u64) {
+        let t = st.transfer_mut(id).unwrap();
+        t.status = super::TransferStatus::Failed;
+        t.pin_required = true;
+        st.ask_pin(id);
+    }
+
+    /// Photos and their caption to a device with a PIN: one window, and its PIN goes with all.
+    #[test]
+    fn one_pin_serves_every_send_that_waits_for_it() {
+        use super::TransferStatus;
+        let mut st = fresh_state();
+        let [photos, caption, last] = [(); 3].map(|()| queued_send(&mut st, "mac", 1));
+        assert_eq!(st.next_send("mac"), Some(photos));
+        wants_pin(&mut st, photos);
+        assert_eq!(st.next_send("mac"), None, "the others wait for the PIN");
+
+        // Another device asks meanwhile: its window comes after this one.
+        let other = queued_send(&mut st, "tablet", 1);
+        wants_pin(&mut st, other);
+        assert_eq!(st.pin_for, Some(photos), "the open window stays");
+        assert_eq!(st.next_send("tablet"), None);
+
+        // The PIN is typed: the send it was asked for goes first, still before the others.
+        st.next_pin();
+        assert_eq!(st.pin_for, Some(other));
+        assert!(st.queue_again(photos, Some("2468".into())));
+        assert_eq!(st.next_send("mac"), Some(photos));
+        st.transfer_mut(photos).unwrap().status = TransferStatus::Done;
+        st.share_pin("mac", "2468");
+        for id in [caption, last] {
+            assert_eq!(st.next_send("mac"), Some(id));
+            let t = st.transfer_mut(id).unwrap();
+            assert_eq!(t.pin.as_deref(), Some("2468"));
+            t.status = TransferStatus::Done;
+        }
+        assert_eq!(st.transfer(other).unwrap().pin, None, "another device's PIN is its own");
+    }
+
+    /// Closing the PIN window ends the sends that waited with it, each with its own button.
+    #[test]
+    fn a_closed_pin_window_leaves_no_send_waiting() {
+        use super::TransferStatus;
+        let mut st = fresh_state();
+        let first = queued_send(&mut st, "mac", 1);
+        let second = queued_send(&mut st, "mac", 1);
+        let other = queued_send(&mut st, "tablet", 1);
+        wants_pin(&mut st, first);
+        wants_pin(&mut st, other);
+        st.close_pin();
+        assert_eq!(st.pin_for, Some(other), "the next device's window opens");
+        let t = st.transfer(second).unwrap();
+        assert_eq!((t.status, t.pin_required), (TransferStatus::Failed, true));
+        let later = queued_send(&mut st, "mac", 1);
+        assert_eq!(st.next_send("mac"), Some(later), "a new send is not held");
+        // A message deleted with its question open holds nothing either.
+        st.delete_transfer(other);
+        let later = queued_send(&mut st, "tablet", 1);
+        assert_eq!(st.next_send("tablet"), Some(later));
+    }
+
+    /// A send that goes on by itself after its connection broke still has its PIN.
+    #[test]
+    fn a_send_that_goes_on_keeps_its_pin() {
+        let mut st = fresh_state();
+        let id = queued_send(&mut st, "mac", 1);
+        let t = st.transfer_mut(id).unwrap();
+        t.pin = Some("2468".into());
+        t.status = super::TransferStatus::Failed;
+        assert!(st.queue_again(id, None));
+        assert_eq!(st.transfer(id).unwrap().pin.as_deref(), Some("2468"));
+        assert!(!st.history_json().contains("2468"), "never on disk");
+    }
+
+    /// Retry tapped while the cancelled try winds down starts once that has ended.
+    #[test]
+    fn a_retry_waits_for_the_cancelled_try_to_end() {
+        use super::TransferStatus;
+        use glidesend_core::UploadProgressEvent;
+        let mut st = fresh_state();
+        let id = queued_send(&mut st, "mac", 1);
+        let t = st.transfer_mut(id).unwrap();
+        t.cancel = Some(Default::default());
+        t.status = TransferStatus::Cancelled;
+        assert!(st.queue_again(id, None));
+        assert_eq!(st.next_send("mac"), None, "the cancelled try still runs");
+        let t = st.transfer_mut(id).unwrap();
+        let file_id = t.files[0].id.clone();
+        t.apply_upload_event(
+            UploadProgressEvent::FileStarted { file_id, file_name: "f".into(), total_bytes: 10 },
+            std::time::Instant::now(),
+        );
+        assert_eq!(t.status, TransferStatus::Queued, "what the cancelled try says changes nothing");
+        t.cancel = None;
+        assert_eq!(st.next_send("mac"), Some(id));
+    }
+
+    /// A file that is gone here keeps its place in the message, and sizes are those of now.
+    #[test]
+    fn a_file_that_cannot_be_read_stays_for_retry() {
+        use super::TransferStatus;
+        use glidesend_core::UploadProgressEvent;
+        let mut st = fresh_state();
+        let id = queued_send(&mut st, "mac", 3);
+        let t = st.transfer_mut(id).unwrap();
+        t.begin_try();
+        t.status = TransferStatus::Asking;
+        let ids: Vec<String> = t.files.iter().map(|f| f.id.clone()).collect();
+        let now = std::time::Instant::now();
+        t.apply_upload_event(UploadProgressEvent::SizesChanged(vec![(ids[0].clone(), 70)]), now);
+        t.apply_upload_event(UploadProgressEvent::FilesUnread(vec![ids[1].clone()]), now);
+        let taken = UploadProgressEvent::ReceiverAccepted { file_ids: vec![ids[0].clone()], resumable: true };
+        t.apply_upload_event(taken, now);
+        let left: Vec<&str> = t.files.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(left, [&ids[0], &ids[1]], "only the declined one leaves");
+        assert_eq!((t.total_bytes(), t.skipped, t.sources.len()), (80, 1, 2));
+    }
+
+    /// The index and the count of finished files always say what a look through them all would.
+    #[test]
+    fn the_file_index_agrees_with_a_full_count() {
+        let mut st = fresh_state();
+        let id = queued_send(&mut st, "mac", 300);
+        let t = st.transfer_mut(id).unwrap();
+        let ids: Vec<String> = t.files.iter().map(|f| f.id.clone()).collect();
+        let mut seed = 7usize;
+        for step in 0..4000 {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345) % (1 << 31);
+            let wanted = &ids[(seed >> 8) % ids.len()];
+            let at = t.files.iter().position(|f| &f.id == wanted);
+            let found = t.file_mut(wanted);
+            assert_eq!(found.as_ref().map(|f| &f.id), at.map(|_| wanted), "step {step}");
+            if let Some(f) = found {
+                f.finished = true;
+            }
+            // Files leave: declined by the receiver, or deleted.
+            if step % 97 == 0 && t.files.len() > 5 {
+                t.files.remove((seed >> 4) % t.files.len());
+            }
+            assert_eq!(t.all_finished(), t.files.iter().all(|f| f.finished), "step {step}");
+        }
+        assert!(t.all_finished());
+    }
+
+    /// Events about 40,000 files take a moment, not half a minute of the screen's thread.
+    #[test]
+    fn many_files_are_followed_without_looking_through_them_all() {
+        use glidesend_core::UploadProgressEvent;
+        let mut st = fresh_state();
+        let id = queued_send(&mut st, "mac", 40_000);
+        let t = st.transfer_mut(id).unwrap();
+        t.status = super::TransferStatus::Running;
+        let ids: Vec<String> = t.files.iter().map(|f| f.id.clone()).collect();
+        let now = std::time::Instant::now();
+        for file_id in ids {
+            t.apply_upload_event(UploadProgressEvent::FileFinished { file_id }, now);
+            t.file_event_due(t.status, now);
+        }
+        assert!(t.all_finished() && t.finished.is_some());
+        assert!(now.elapsed() < std::time::Duration::from_secs(5), "took {:?}", now.elapsed());
+    }
+
     #[test]
     fn sends_queued_for_a_device_that_did_not_answer_end_with_it() {
         use super::{TransferDirection, TransferFile, TransferStatus};

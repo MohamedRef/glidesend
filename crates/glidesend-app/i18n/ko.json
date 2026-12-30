@@ -31,6 +31,7 @@
   "actions.messages_deleted_then": {
     "other": "메시지 {count}개를 삭제했습니다."
   },
+  "actions.name_could_not_be_read_here": "이 기기에서 {name}을(를) 읽을 수 없거나, 보내는 동안 변경되었습니다.",
   "actions.not_delivered_detail": "전달되지 않음: {detail}",
   "actions.some_files_no_longer_here": {
     "other": "파일 {count}개가 더 이상 이 기기에 없어 나머지만 보냈습니다"
@@ -421,6 +422,12 @@
     "other": "{alias}에서 보낸 파일 {count}개"
   },
   "main.not_enough_space_here_these_files": "공간이 부족합니다: 이 파일들에 필요한 공간은 {value}, 여유 공간은 {value2}입니다",
+  "main.not_saved": "{name}을(를) 여기에 저장할 수 없습니다",
+  "main.not_saved_drive_gone": "{name}을(를) 저장할 수 없습니다: 폴더가 없거나 드라이브가 분리되었습니다",
+  "main.not_saved_not_allowed": "{name}을(를) 저장할 수 없습니다: 이 폴더에는 쓸 수 없습니다. 설정에서 다른 폴더를 선택하세요",
+  "main.not_saved_too_big": "{name}을(를) 저장할 수 없습니다: 이 드라이브는 이렇게 큰 파일을 지원하지 않습니다",
+  "main.only_the_first_files_of_the_folder": "폴더가 너무 큽니다. 처음 {count}개 파일만 추가했습니다.",
+  "main.files_stay_inside_glidesend": "받은 파일은 GlideSend 안에 보관됩니다. 다운로드에서 찾으려면 앱 설정에서 저장공간을 허용하거나 설정 › 수신에서 폴더를 선택하세요.",
   "note_style_hint.only_that_something_came_not_who": "무언가 도착했다는 사실만 표시하고, 보낸 사람과 내용은 숨깁니다",
   "note_style_hint.who_sent_it_and_one_short": "보낸 사람과 짧은 한 줄",
   "note_style_hint.who_sent_it_file_names_and": "보낸 사람, 파일 이름과 크기, 텍스트 내용. 펼치면 더 많은 줄이 표시됩니다",
@@ -612,6 +619,7 @@
   "settings_tab.walkthrough": "둘러보기",
   "settings_tab.where_files_go": "파일 저장 위치",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend가 백그라운드에 있을 때 도착하는 요청, 파일, 텍스트",
+  "settings_tab.inside_glidesend": "GlideSend 내부",
   "share_app_dialog.by_link_and_qr_code": "링크 및 QR 코드로",
   "share_app_dialog.close": "닫기",
   "share_app_dialog.not_on_the_same_wi_fi": "같은 Wi-Fi에 있지 않나요? 먼저 고속 모드를 시작하고 상대방이 카메라로 코드를 스캔해 연결하게 한 다음 링크를 사용하세요.",

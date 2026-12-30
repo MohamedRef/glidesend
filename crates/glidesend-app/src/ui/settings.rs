@@ -575,6 +575,7 @@ fn ReceivePage(mut app_state: Signal<AppState>) -> Element {
     let keep_history = st.keep_history;
     let dest = st.destination_dir.clone();
     let picked_folder = st.save_folder.is_some();
+    let inside_app = st.saves_inside_app();
     let away = st
         .save_folder_away
         .as_ref()
@@ -586,7 +587,13 @@ fn ReceivePage(mut app_state: Signal<AppState>) -> Element {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| dest.display().to_string());
     let dest_full = dest.display().to_string();
-    let dest_label = if picked_folder { dest_name } else { tr(lang, "common.downloads").to_string() };
+    let dest_label = if picked_folder {
+        dest_name
+    } else if inside_app {
+        tr(lang, "settings_tab.inside_glidesend").to_string()
+    } else {
+        tr(lang, "common.downloads").to_string()
+    };
     rsx! {
             SettingsSection {
                 SettingsEntry {
@@ -1244,6 +1251,8 @@ pub(super) fn set_save_folder(mut app_state: Signal<AppState>, picked: Option<cr
     if let Some(server) = server {
         crate::actions::spawn_detached(async move { server.update_folder(folder).await });
     }
+    // Back to Downloads, which Android 10 and older may not have allowed yet.
+    crate::actions::save_into_downloads(app_state, true);
 }
 
 /// Moves to the default folder when the picked one is gone (its drive was unplugged), and back
@@ -1673,6 +1682,7 @@ pub(super) fn install_update(
                 tracing::info!("update: quitting for GlideSend {}", release.version);
                 tokio::time::sleep(Duration::from_millis(300)).await;
                 crate::drafts::flush();
+                glidesend_core::leftovers::finish(Duration::from_secs(2));
                 crate::keep::settle(Duration::from_secs(3));
                 std::process::exit(0);
             }

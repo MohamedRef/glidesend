@@ -37,6 +37,7 @@
     "many": "Odstránené správy: {count}.",
     "other": "Odstránené správy: {count}."
   },
+  "actions.name_could_not_be_read_here": "Súbor {name} sa na tomto zariadení nepodarilo prečítať alebo sa počas odosielania zmenil.",
   "actions.not_delivered_detail": "Nedoručené: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 súbor už na tomto zariadení nie je; zvyšok sa odoslal",
@@ -442,6 +443,12 @@
     "other": "Súbory zo zariadenia {alias}: {count}"
   },
   "main.not_enough_space_here_these_files": "Nedostatok miesta: tieto súbory potrebujú {value}, voľné je {value2}",
+  "main.not_saved": "Súbor {name} sa sem nepodarilo uložiť",
+  "main.not_saved_drive_gone": "Súbor {name} sa nepodarilo uložiť: priečinok neexistuje alebo bol disk odpojený",
+  "main.not_saved_not_allowed": "Súbor {name} sa nepodarilo uložiť: do tohto priečinka sa nedá zapisovať. Vyberte iný v nastaveniach",
+  "main.not_saved_too_big": "Súbor {name} sa nepodarilo uložiť: tento disk neprijíma také veľké súbory",
+  "main.only_the_first_files_of_the_folder": "Priečinok je príliš veľký: vzalo sa len prvých {count} súborov.",
+  "main.files_stay_inside_glidesend": "Prijaté súbory zostávajú vnútri GlideSendu. Ak ich chcete nájsť v priečinku Stiahnuté súbory, povoľte úložisko v nastaveniach aplikácie alebo vyberte priečinok v Nastavenia › Príjem.",
   "note_style_hint.only_that_something_came_not_who": "Iba to, že niečo prišlo – nie od koho ani čo",
   "note_style_hint.who_sent_it_and_one_short": "Kto poslal a jeden krátky riadok",
   "note_style_hint.who_sent_it_file_names_and": "Kto poslal, názvy a veľkosti súborov aj samotný text; po rozbalení viac riadkov",
@@ -633,6 +640,7 @@
   "settings_tab.walkthrough": "Sprievodca",
   "settings_tab.where_files_go": "Kam idú súbory",
   "settings_tab.while_glidesend_is_in_the_background": "Keď GlideSend beží na pozadí: prijaté požiadavky, súbory a texty",
+  "settings_tab.inside_glidesend": "Vnútri GlideSendu",
   "share_app_dialog.by_link_and_qr_code": "Odkazom a QR kódom",
   "share_app_dialog.close": "Zavrieť",
   "share_app_dialog.not_on_the_same_wi_fi": "Nie ste v tej istej sieti Wi-Fi? Najprv zapnite rýchly režim – druhá strana sa pripojí naskenovaním jeho kódu fotoaparátom – a potom použite odkaz.",

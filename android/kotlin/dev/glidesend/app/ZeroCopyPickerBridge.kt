@@ -24,6 +24,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -146,20 +147,31 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
     /** Opens every file under `tree` on the IO thread, then reports the batch as done. */
     private fun handOffTree(tree: Uri) {
         runOnIo {
+            val walked = Walked()
             try {
-                walkTree(tree)
+                walkTree(tree, walked)
             } catch (e: Exception) {
                 Log.w(TAG, "Could not read the folder $tree", e)
+                walked.failed++
             }
             try {
-                nativeOnBatchDone(true, "")
+                nativeOnBatchDone(true, "", walked.failed, if (walked.cut) MAX_FOLDER_FILES else 0)
             } catch (e: UnsatisfiedLinkError) {
                 Log.w(TAG, "Native library missing", e)
             }
         }
     }
 
-    private fun walkTree(tree: Uri) {
+    /** How reading a picked folder went. */
+    private class Walked {
+        var files = 0
+        /** Files, and folders, that could not be opened. */
+        var failed = 0
+        /** It holds more than [MAX_FOLDER_FILES] files: the rest was left out. */
+        var cut = false
+    }
+
+    private fun walkTree(tree: Uri, walked: Walked) {
         val resolver = activity.contentResolver
         // The picked folder kept open to the app keeps every file in it open too.
         val kept = keep(tree)
@@ -173,20 +185,35 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
         // Folders still to read: (document id, path from the picked folder's name).
         val pending = ArrayDeque<Pair<String, String>>()
         pending.addLast(rootId to safeName(rootName ?: "Folder"))
-        var files = 0
-        while (pending.isNotEmpty() && files < MAX_FOLDER_FILES) {
+        while (pending.isNotEmpty() && !walked.cut) {
             val (dirId, dirPath) = pending.removeLast()
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, dirId)
-            resolver.query(children, columns, null, null, null)?.use { cursor ->
-                while (cursor.moveToNext() && files < MAX_FOLDER_FILES) {
+            val listed = try {
+                resolver.query(children, columns, null, null, null)
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not list $dirPath", e)
+                null
+            }
+            if (listed == null) {
+                walked.failed++
+                continue
+            }
+            listed.use { cursor ->
+                while (cursor.moveToNext()) {
                     val id = cursor.getString(0)
                     val name = cursor.getString(1)
                     if (id == null || name == null) {
                         // A provider row without an id or a name cannot be opened.
+                        walked.failed++
                     } else if (cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
                         if (dirPath.count { it == '/' } < MAX_FOLDER_DEPTH) {
                             pending.addLast(id to "$dirPath/${safeName(name)}")
+                        } else {
+                            walked.failed++
                         }
+                    } else if (walked.files >= MAX_FOLDER_FILES) {
+                        walked.cut = true
+                        break
                     } else {
                         try {
                             val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
@@ -195,9 +222,10 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
                                 "$dirPath/${safeName(name)}",
                                 origin = if (kept) uri.toString() else "",
                             )
-                            files++
+                            walked.files++
                         } catch (e: Exception) {
                             Log.w(TAG, "Could not open $name", e)
+                            walked.failed++
                         }
                     }
                 }
@@ -269,6 +297,7 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
     private fun handOffUris(uris: List<Uri>, fromPicker: Boolean, target: String = "") {
         if (uris.isEmpty() && !fromPicker) return
         runOnIo {
+            var failed = 0
             uris.forEach { uri ->
                 // One unreadable item (revoked grant, deleted file, cloud error) must not stop
                 // the others, and an exception escaping an executor task would close the app.
@@ -279,10 +308,11 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
                     handOffUriZeroCopyWorker(uri, origin = if (kept) uri.toString() else "")
                 } catch (e: Exception) {
                     Log.w(TAG, "Could not open $uri", e)
+                    failed++
                 }
             }
             try {
-                nativeOnBatchDone(fromPicker, target)
+                nativeOnBatchDone(fromPicker, target, failed, 0)
             } catch (e: UnsatisfiedLinkError) {
                 Log.w(TAG, "Native library missing", e)
             }
@@ -310,27 +340,23 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
         }
     }
 
-    /** `origin`: the item kept open to the app, for Rust to open it again later; "" for none. */
+    /** `origin`: the item kept open to the app, for Rust to open it again later; "" for none.
+     *  Throws when the item cannot be opened. */
     private fun handOffUriZeroCopyWorker(uri: Uri, pathInFolder: String? = null, origin: String = "") {
         val resolver = activity.contentResolver
         var displayName = "media_${System.currentTimeMillis()}"
-        var sizeBytes = -1L
 
         resolver.query(
             uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+            arrayOf(OpenableColumns.DISPLAY_NAME),
             null,
             null,
             null
         )?.use { cursor ->
             if (cursor.moveToFirst()) {
                 val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
                 if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
                     displayName = cursor.getString(nameIdx)
-                }
-                if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
-                    sizeBytes = cursor.getLong(sizeIdx)
                 }
             }
         }
@@ -339,34 +365,33 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
             displayName = pathInFolder
         }
         val mimeType = resolver.getType(uri) ?: "application/octet-stream"
-        val rawPfd = resolver.openFileDescriptor(uri, "r") ?: return
+        val rawPfd = resolver.openFileDescriptor(uri, "r") ?: throw IOException("the provider gave no file")
 
+        val sizeBytes: Long
         val seekablePfd = if (isSeekableDescriptor(rawPfd)) {
-            if (sizeBytes < 0L && rawPfd.statSize >= 0L) {
-                sizeBytes = rawPfd.statSize
-            }
+            // The opened file knows its size. The provider's SIZE may be of an earlier version of
+            // it (an edited photo not indexed again), and a size too small cuts the file short.
+            sizeBytes = rawPfd.statSize
             rawPfd
         } else {
             // Rare virtual/pipe provider (`statSize == -1` or `ESPIPE`): copy on background thread
             // to an immediately-unlinked cache file so storage reclaims automatically on close.
             rawPfd.use { pipePfd ->
                 val staged = File(activity.cacheDir, "pipe_${UUID.randomUUID()}.tmp")
-                ParcelFileDescriptor.AutoCloseInputStream(pipePfd).use { input ->
-                    FileOutputStream(staged).use { output ->
-                        input.copyTo(output, 128 * 1024)
+                try {
+                    ParcelFileDescriptor.AutoCloseInputStream(pipePfd).use { input ->
+                        FileOutputStream(staged).use { output ->
+                            input.copyTo(output, 128 * 1024)
+                        }
                     }
-                }
-                sizeBytes = staged.length()
-                val reopened =
+                    sizeBytes = staged.length()
                     ParcelFileDescriptor.open(staged, ParcelFileDescriptor.MODE_READ_ONLY)
-                staged.delete()
-                reopened
+                } finally {
+                    // Also when the copy failed (no room, a provider that stopped): the opened
+                    // file stays readable without its name.
+                    staged.delete()
+                }
             }
-        }
-
-        if (sizeBytes < 0L) {
-            seekablePfd.close()
-            return
         }
 
         val detachedFd = seekablePfd.detachFd()
@@ -455,9 +480,13 @@ class ZeroCopyPickerBridge(private val activity: ComponentActivity) {
         @JvmStatic
         external fun nativeOnLanguageChanged(tag: String)
 
-        /** The items opened since the last batch are complete; `target` as in [handOffUris]. */
+        /**
+         * The items opened since the last batch are complete; `target` as in [handOffUris].
+         * `failed` items could not be opened, and with `cutAt` above 0 only that many files of
+         * the folder were taken.
+         */
         @JvmStatic
-        external fun nativeOnBatchDone(fromPicker: Boolean, target: String)
+        external fun nativeOnBatchDone(fromPicker: Boolean, target: String, failed: Int, cutAt: Int)
 
         @JvmStatic
         external fun nativeNote(text: String)

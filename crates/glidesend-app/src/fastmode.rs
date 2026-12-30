@@ -364,16 +364,9 @@ impl FastModeHost {
                 self.group_tries = 0;
                 vec![Action::QueryGroup { after: Duration::ZERO }]
             }
-            HostEvent::Failed(reason) if starting => match (self.next_bands.first().copied(), &self.wanted) {
-                (Some(band), Some(wanted)) => {
-                    self.next_bands.remove(0);
-                    vec![Action::Create {
-                        ssid: wanted.ssid.clone(),
-                        passphrase: wanted.passphrase.clone(),
-                        band,
-                    }]
-                }
-                _ => {
+            HostEvent::Failed(reason) if starting => match self.next_band() {
+                Some(create) => vec![create],
+                None => {
                     self.state = FastMode::Stopped(match reason {
                         1 => StopReason::Unsupported,
                         2 => StopReason::Busy,
@@ -402,6 +395,10 @@ impl FastModeHost {
                 self.group_tries += 1;
                 if self.group_tries < GROUP_TRIES {
                     vec![Action::QueryGroup { after: GROUP_RETRY }]
+                } else if let Some(create) = self.next_band() {
+                    // Android said yes to this band and made nothing (a channel this country or
+                    // its radio does not allow): as good as a no. Creating removes what is left.
+                    vec![create]
                 } else {
                     self.state = FastMode::Stopped(StopReason::NoGroup);
                     vec![Action::Remove]
@@ -432,6 +429,15 @@ impl FastModeHost {
             return vec![Action::Remove];
         }
         Vec::new()
+    }
+
+    /// Asks for the next band of the plan; `None` when every one was tried.
+    fn next_band(&mut self) -> Option<Action> {
+        let wanted = self.wanted.as_ref()?;
+        let band = *self.next_bands.first()?;
+        self.next_bands.remove(0);
+        self.created = false;
+        Some(Action::Create { ssid: wanted.ssid.clone(), passphrase: wanted.passphrase.clone(), band })
     }
 
     fn stopped(&mut self, reason: StopReason) -> Vec<Action> {
@@ -683,15 +689,13 @@ pub fn qr_svg(text: &str) -> Option<String> {
 /// Android's Wi-Fi Direct network gives out 192.168.49.x addresses, and the phone that opened it
 /// takes 192.168.49.1.
 pub fn on_fast_mode_network(local_ips: &[String]) -> bool {
-    local_ips.iter().filter_map(|ip| ip.parse::<Ipv4Addr>().ok()).any(|ip| {
-        let [a, b, c, d] = ip.octets();
-        (a, b, c) == (192, 168, 49) && d != 1
-    })
+    let mut ips = local_ips.iter().filter_map(|ip| ip.parse::<Ipv4Addr>().ok());
+    ips.any(|ip| is_fast_mode_address(ip.into()) && ip.octets()[3] != 1)
 }
 
-/// Whether `now` has an address `before` did not: this device joined another network.
-pub fn gained_address(before: &[String], now: &[String]) -> bool {
-    now.iter().any(|ip| !before.contains(ip))
+/// Whether `ip` is on a Fast Mode network, the phone that opened it included.
+pub fn is_fast_mode_address(ip: std::net::IpAddr) -> bool {
+    matches!(ip, std::net::IpAddr::V4(ip) if ip.octets()[..3] == [192, 168, 49])
 }
 
 /// What reaches the Fast Mode task: the buttons, and the phone's answers.
@@ -846,17 +850,27 @@ mod tests {
         assert_eq!(network(0).band_label(), Some("5 GHz"));
     }
 
+    /// Android says yes and shows no network: the next band is tried, as after a no, and only when
+    /// none is left does Fast Mode give up.
     #[test]
-    fn a_network_that_never_shows_is_closed() {
-        let now = Instant::now();
+    fn a_network_that_never_shows_gives_way_to_the_next_band() {
         let mut host = FastModeHost::default();
-        host.start(creds(), None, now);
-        host.on_event(HostEvent::Created);
-        let mut last = Vec::new();
-        for _ in 0..GROUP_TRIES {
-            last = host.on_event(HostEvent::Group(None));
+        host.start(creds(), Some(5180), Instant::now());
+        let never_shows = |host: &mut FastModeHost| {
+            host.on_event(HostEvent::Created);
+            let mut last = Vec::new();
+            for _ in 0..GROUP_TRIES {
+                last = host.on_event(HostEvent::Group(None));
+            }
+            last
+        };
+        for band in [Band::Ghz5, Band::Any] {
+            let Credentials { ssid, passphrase } = creds();
+            assert_eq!(never_shows(&mut host), vec![Action::Create { ssid, passphrase, band }]);
+            assert_eq!(host.state(), &FastMode::Starting);
+            assert!(host.on_event(HostEvent::Group(None)).is_empty(), "a late answer about the band before");
         }
-        assert_eq!(last, vec![Action::Remove]);
+        assert_eq!(never_shows(&mut host), vec![Action::Remove]);
         assert_eq!(host.state(), &FastMode::Stopped(StopReason::NoGroup));
     }
 
@@ -1136,11 +1150,5 @@ mod tests {
         assert!(!on_fast_mode_network(&home));
         assert!(on_fast_mode_network(&direct));
         assert!(!on_fast_mode_network(&["192.168.49.1".to_string()]), "the phone hosting it");
-        assert!(gained_address(&home, &direct));
-        assert!(!gained_address(&home, &home));
-        assert!(
-            !gained_address(&[home[0].clone(), direct[0].clone()], &home),
-            "leaving one is no new network"
-        );
     }
 }

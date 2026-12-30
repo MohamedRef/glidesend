@@ -33,6 +33,7 @@
     "one": "{count} mesaj silindi.",
     "other": "{count} mesaj silindi."
   },
+  "actions.name_could_not_be_read_here": "{name} bu cihazda okunamadı veya gönderilirken değişti.",
   "actions.not_delivered_detail": "Teslim edilmedi: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 dosya artık bu cihazda yok; kalanlar gönderildi",
@@ -427,6 +428,12 @@
     "other": "{alias} cihazından {count} dosya"
   },
   "main.not_enough_space_here_these_files": "Burada yeterli alan yok: Bu dosyalar için {value} gerekiyor, {value2} boş",
+  "main.not_saved": "{name} buraya kaydedilemedi",
+  "main.not_saved_drive_gone": "{name} kaydedilemedi: klasör yok veya sürücü çıkarıldı",
+  "main.not_saved_not_allowed": "{name} kaydedilemedi: bu klasöre yazılamıyor. Ayarlardan başka bir klasör seçin",
+  "main.not_saved_too_big": "{name} kaydedilemedi: bu sürücü bu kadar büyük dosya kabul etmiyor",
+  "main.only_the_first_files_of_the_folder": "Klasör çok büyük: yalnızca ilk {count} dosya alındı.",
+  "main.files_stay_inside_glidesend": "Alınan dosyalar GlideSend içinde kalır. Onları İndirilenler içinde bulmak için uygulama ayarlarından depolamaya izin verin veya Ayarlar › Alım bölümünden bir klasör seçin.",
   "note_style_hint.only_that_something_came_not_who": "Yalnızca bir şeyin geldiği; kimden ya da ne olduğu değil",
   "note_style_hint.who_sent_it_and_one_short": "Gönderen ve kısa bir satır",
   "note_style_hint.who_sent_it_file_names_and": "Gönderen, dosya adları ve boyutları, metnin kendisi; daha fazla satıra genişler",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Tanıtım turu",
   "settings_tab.where_files_go": "Dosyalar nereye gider",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend arka plandayken: gelen istekler, dosyalar ve metinler",
+  "settings_tab.inside_glidesend": "GlideSend içinde",
   "share_app_dialog.by_link_and_qr_code": "Bağlantı ve QR koduyla",
   "share_app_dialog.close": "Kapat",
   "share_app_dialog.not_on_the_same_wi_fi": "Aynı Wi-Fi ağında değil misiniz? Önce Hızlı Mod'u başlatın, katılmaları için kodunu kameralarıyla taramalarını sağlayın, sonra bağlantıyı kullanın.",

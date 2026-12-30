@@ -33,6 +33,7 @@
     "one": "{count} Nachricht gelöscht.",
     "other": "{count} Nachrichten gelöscht."
   },
+  "actions.name_could_not_be_read_here": "{name} konnte auf diesem Gerät nicht gelesen werden oder hat sich beim Senden geändert.",
   "actions.not_delivered_detail": "Nicht zugestellt: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 Datei ist nicht mehr auf diesem Gerät; der Rest wurde gesendet",
@@ -427,6 +428,12 @@
     "other": "{count} Dateien von {alias}"
   },
   "main.not_enough_space_here_these_files": "Nicht genug Speicher hier: Diese Dateien benötigen {value}, frei sind {value2}",
+  "main.not_saved": "{name} konnte hier nicht gespeichert werden",
+  "main.not_saved_drive_gone": "{name} konnte nicht gespeichert werden: Der Ordner ist weg oder das Laufwerk wurde getrennt",
+  "main.not_saved_not_allowed": "{name} konnte nicht gespeichert werden: In diesen Ordner kann nicht geschrieben werden. Wähle in den Einstellungen einen anderen",
+  "main.not_saved_too_big": "{name} konnte nicht gespeichert werden: Dieses Laufwerk nimmt keine so großen Dateien",
+  "main.only_the_first_files_of_the_folder": "Der Ordner ist zu groß: Nur die ersten {count} Dateien wurden genommen.",
+  "main.files_stay_inside_glidesend": "Empfangene Dateien bleiben in GlideSend. Um sie unter „Downloads“ zu finden, erlaube den Speicherzugriff in den App-Einstellungen oder wähle unter Einstellungen › Empfang einen Ordner.",
   "note_style_hint.only_that_something_came_not_who": "Nur, dass etwas angekommen ist – nicht von wem und nicht was",
   "note_style_hint.who_sent_it_and_one_short": "Wer es gesendet hat und eine kurze Zeile",
   "note_style_hint.who_sent_it_file_names_and": "Wer es gesendet hat, Dateinamen und -größen, der Text selbst; lässt sich auf mehr Zeilen aufklappen",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Einführung",
   "settings_tab.where_files_go": "Wo Dateien landen",
   "settings_tab.while_glidesend_is_in_the_background": "Während GlideSend im Hintergrund ist: eingehende Anfragen, Dateien und Texte",
+  "settings_tab.inside_glidesend": "In GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Per Link und QR-Code",
   "share_app_dialog.close": "Schließen",
   "share_app_dialog.not_on_the_same_wi_fi": "Nicht im selben Wi-Fi? Starte zuerst den Schnellmodus und lass die anderen seinen Code mit ihrer Kamera scannen, um beizutreten. Dann klappt es auch mit dem Link.",

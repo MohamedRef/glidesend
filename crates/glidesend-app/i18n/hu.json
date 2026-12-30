@@ -33,6 +33,7 @@
     "one": "{count} üzenet törölve.",
     "other": "{count} üzenet törölve."
   },
+  "actions.name_could_not_be_read_here": "A(z) {name} nem olvasható ezen az eszközön, vagy küldés közben megváltozott.",
   "actions.not_delivered_detail": "Nem kézbesítve: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 fájl már nincs ezen az eszközön; a többi elküldve",
@@ -427,6 +428,12 @@
     "other": "{alias} {count} fájlt küldött"
   },
   "main.not_enough_space_here_these_files": "Nincs elég hely: ezekhez a fájlokhoz {value} kell, de csak {value2} szabad",
+  "main.not_saved": "A(z) {name} nem menthető ide",
+  "main.not_saved_drive_gone": "A(z) {name} nem menthető: a mappa nincs meg, vagy a meghajtót leválasztották",
+  "main.not_saved_not_allowed": "A(z) {name} nem menthető: ebbe a mappába nem lehet írni. Válassz másikat a beállításokban",
+  "main.not_saved_too_big": "A(z) {name} nem menthető: ez a meghajtó nem fogad ekkora fájlt",
+  "main.only_the_first_files_of_the_folder": "A mappa túl nagy: csak az első {count} fájl került be.",
+  "main.files_stay_inside_glidesend": "A fogadott fájlok a GlideSenden belül maradnak. Ha itt szeretnéd megtalálni őket: Letöltések, engedélyezd a tárhelyet az alkalmazás beállításaiban, vagy válassz mappát itt: Beállítások › Fogadás.",
   "note_style_hint.only_that_something_came_not_who": "Csak az, hogy érkezett valami – sem a feladó, sem a tartalom",
   "note_style_hint.who_sent_it_and_one_short": "A feladó és egy rövid sor",
   "note_style_hint.who_sent_it_file_names_and": "A feladó, a fájlnevek és -méretek, maga a szöveg; több sorra kinyitható",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Bemutató",
   "settings_tab.where_files_go": "Hová kerülnek a fájlok",
   "settings_tab.while_glidesend_is_in_the_background": "Amíg a GlideSend a háttérben fut: beérkező kérések, fájlok és szövegek",
+  "settings_tab.inside_glidesend": "A GlideSenden belül",
   "share_app_dialog.by_link_and_qr_code": "Linkkel és QR-kóddal",
   "share_app_dialog.close": "Bezárás",
   "share_app_dialog.not_on_the_same_wi_fi": "Nem ugyanazon a Wi-Fi-hálózaton vannak? Előbb kapcsolja be a gyors módot – a másik fél a kódját a kamerájával beolvasva csatlakozik –, majd használja a linket.",

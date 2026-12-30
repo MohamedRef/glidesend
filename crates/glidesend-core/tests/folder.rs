@@ -12,7 +12,8 @@ use std::time::{Duration, SystemTime};
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
     DeviceType, DocumentFolder, FileSource, Folder, GlideSendClient, GlideSendError, GlideSendServer,
-    PeerDevice, ProtocolType, QueuedFile, RegisterDto, ServerConfig, TransferTuningConfig,
+    NotSavedReason, PeerDevice, ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent,
+    TransferTuningConfig,
 };
 
 const MIB: usize = 1024 * 1024;
@@ -29,13 +30,27 @@ struct Provider {
     calls: Mutex<Vec<String>>,
     /// Refuses to name files, as a provider may (a name the drive cannot hold, say).
     refuse_rename: AtomicBool,
+    /// Takes two seconds to make a file, as a drive that wakes up may.
+    slow_create: AtomicBool,
+    /// Every new file fails with this kind of error.
+    refuse_create: Mutex<Option<std::io::ErrorKind>>,
+    /// Hands out files that take no bytes.
+    refuse_bytes: AtomicBool,
 }
 
 impl Provider {
     fn new(label: &str, free: Option<u64>) -> Arc<Self> {
         let store = std::env::temp_dir().join(format!("ss_docs_{label}_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&store).unwrap();
-        Arc::new(Self { store, free, calls: Mutex::new(Vec::new()), refuse_rename: AtomicBool::new(false) })
+        Arc::new(Self {
+            store,
+            free,
+            calls: Mutex::new(Vec::new()),
+            refuse_rename: AtomicBool::new(false),
+            slow_create: AtomicBool::new(false),
+            refuse_create: Mutex::new(None),
+            refuse_bytes: AtomicBool::new(false),
+        })
     }
 
     /// The document behind `path`, which must lie inside the tree.
@@ -67,14 +82,24 @@ impl Provider {
 impl DocumentFolder for Provider {
     fn create(&self, path: &Path) -> std::io::Result<std::fs::File> {
         self.note("create", path);
+        if self.slow_create.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_secs(2));
+        }
+        if let Some(kind) = *self.refuse_create.lock().unwrap() {
+            return Err(kind.into());
+        }
         let real = self.backing(path)?;
         std::fs::create_dir_all(real.parent().unwrap())?;
-        std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(real)
+        let file = std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(&real)?;
+        if self.refuse_bytes.load(Ordering::Relaxed) {
+            return std::fs::File::open(real);
+        }
+        Ok(file)
     }
 
     fn rename(&self, from: &Path, to: &Path) -> std::io::Result<PathBuf> {
         self.note("rename", to);
-        if self.refuse_rename.load(Ordering::Relaxed) {
+        if self.refuse_rename.load(Ordering::Relaxed) || to.ends_with("refused.jpg") {
             return Err(std::io::Error::other("the provider refused the name"));
         }
         let (real_from, real_to) = (self.backing(from)?, self.backing(to)?);
@@ -134,9 +159,17 @@ fn device(alias: &str, port: u16) -> RegisterDto {
 }
 
 async fn receive_into(folder: Folder) -> (GlideSendServer, u16) {
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let (events, mut drain) = tokio::sync::mpsc::unbounded_channel();
+    let (server, port, mut drain) = receive_telling(folder).await;
     tokio::spawn(async move { while drain.recv().await.is_some() {} });
+    (server, port)
+}
+
+/// As `receive_into`, with what the receiver tells its app.
+async fn receive_telling(
+    folder: Folder,
+) -> (GlideSendServer, u16, tokio::sync::mpsc::UnboundedReceiver<ServerEvent>) {
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let (events, told) = tokio::sync::mpsc::unbounded_channel();
     let server = GlideSendServer::new(
         ServerConfig {
             bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port),
@@ -156,7 +189,7 @@ async fn receive_into(folder: Folder) -> (GlideSendServer, u16) {
         let _ = serving.serve().await;
     });
     tokio::time::sleep(Duration::from_millis(250)).await;
-    (server, port)
+    (server, port, told)
 }
 
 /// Sends `(name as sent, bytes)` pairs to the receiver on `port` in one transfer.
@@ -342,11 +375,102 @@ async fn a_file_that_cannot_be_named_fails_the_send() {
 
     for (name, len) in [("whole.bin", 1000), ("parts.bin", 40 * MIB + 3)] {
         let err = send(port, &[(name, bytes(len, 3))]).await.expect_err(name);
-        assert!(err.to_string().contains("could not save"), "{name}: {err}");
+        assert!(err.to_string().contains("could not be saved"), "{name}: {err}");
     }
     tokio::time::sleep(Duration::from_millis(300)).await;
     let left: Vec<_> = std::fs::read_dir(&provider.store).unwrap().flatten().map(|e| e.file_name()).collect();
     assert!(left.is_empty(), "left behind: {left:?}");
+}
+
+/// One file that cannot be given its name does not stop the others, also when it is the first to
+/// end. Its name is reported, and the receiver hears the end at once: it takes the next send.
+#[tokio::test]
+async fn a_file_that_cannot_be_named_does_not_stop_the_others() {
+    let provider = Provider::new("refuse_one", Some(1 << 40));
+    let (_server, port) = receive_into(Folder { dir: TREE.into(), documents: Some(provider.clone()) }).await;
+    for len in [1000, 17 * MIB] {
+        let names: Vec<String> = (0..20).map(|i| format!("{len}-{i}.jpg")).collect();
+        let mut files = vec![("refused.jpg", bytes(len, 3))];
+        files.extend(names.iter().map(|name| (name.as_str(), bytes(100_000, 4))));
+        let err = send(port, &files).await.expect_err("one was refused");
+        assert_eq!(err.to_string(), "refused.jpg could not be saved on the other device");
+        for name in &names {
+            assert!(provider.store.join(name).exists(), "{name}");
+        }
+    }
+    send(port, &[("next.jpg", bytes(10, 1))]).await.expect("the next send");
+}
+
+/// A folder that cannot be written to is final: the sender hears that the file could not be
+/// saved instead of trying again, and the receiving app hears why, once, and then that the
+/// transfer is over.
+#[tokio::test]
+async fn a_file_that_cannot_be_written_is_final_and_says_why() {
+    use std::io::ErrorKind as Kind;
+    let provider = Provider::new("refused", Some(1 << 40));
+    let folder = Folder { dir: TREE.into(), documents: Some(provider.clone()) };
+    let (_server, port, mut told) = receive_telling(folder).await;
+    for (kind, reason) in [
+        (Some(Kind::ReadOnlyFilesystem), NotSavedReason::NotAllowed),
+        (Some(Kind::NotFound), NotSavedReason::DriveGone),
+        (Some(Kind::FileTooLarge), NotSavedReason::TooBig),
+        // Writing to a file opened for reading: Windows calls that not allowed.
+        (None, if cfg!(windows) { NotSavedReason::NotAllowed } else { NotSavedReason::Other }),
+    ] {
+        *provider.refuse_create.lock().unwrap() = kind;
+        provider.refuse_bytes.store(kind.is_none(), Ordering::Relaxed);
+        for (name, len) in [("whole.bin", 1000), ("parts.bin", 40 * MIB + 3)] {
+            let started = std::time::Instant::now();
+            let sent = send(port, &[(name, bytes(len, 5))]).await;
+            assert!(
+                matches!(&sent, Err(GlideSendError::FilesFailed { not_saved, .. }) if not_saved == &[name]),
+                "{name}: {sent:?}"
+            );
+            assert!(started.elapsed() < Duration::from_secs(3), "tried again: {:?}", started.elapsed());
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let mut why = Vec::new();
+            let mut over = false;
+            while let Ok(event) = told.try_recv() {
+                match event {
+                    ServerEvent::FileNotSaved { file_name, reason, .. } => {
+                        assert!(!over);
+                        why.push((file_name, reason));
+                    }
+                    ServerEvent::SessionCancelled { .. } => over = true,
+                    _ => {}
+                }
+            }
+            assert_eq!(why, [(name.to_string(), reason)]);
+            assert!(over, "{name}: the transfer never ended");
+        }
+    }
+    let left: Vec<_> = std::fs::read_dir(&provider.store).unwrap().flatten().map(|e| e.file_name()).collect();
+    assert!(left.is_empty(), "left behind: {left:?}");
+}
+
+/// While a slow drive makes the file of one transfer, the other transfers go on, and the parts
+/// that wait for it share the one file.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_slow_drive_holds_up_only_its_own_transfer() {
+    let provider = Provider::new("slow", Some(1 << 40));
+    provider.slow_create.store(true, Ordering::Relaxed);
+    let folder = Folder { dir: TREE.into(), documents: Some(provider.clone()) };
+    let (server, port) = receive_into(folder).await;
+
+    let film = [("film.mp4", bytes(40 * MIB + 5, 6))];
+    let meanwhile = async {
+        while provider.calls("create").is_empty() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        // Needs the sessions, as every upload of another transfer does.
+        let asked = std::time::Instant::now();
+        server.cancel_session("another").await;
+        assert!(asked.elapsed() < Duration::from_secs(1), "waited {:?} for the drive", asked.elapsed());
+    };
+    let (sent, ()) = tokio::join!(send(port, &film), meanwhile);
+    sent.expect("the transfer on the slow drive");
+    assert_eq!(provider.calls("create").len(), 1);
+    assert!(std::fs::read(provider.store.join("film.mp4")).unwrap() == film[0].1, "film differs");
 }
 
 /// A received file is dated like the sender's, whole or in parts, on disk or through a document

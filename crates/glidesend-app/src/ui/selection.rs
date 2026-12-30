@@ -15,6 +15,7 @@ pub(super) fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
     let port = st.self_info.port;
     let ips = st.local_ips.clone();
     let pin_set = st.receive_pin.is_some();
+    let receiving = st.receiving;
     drop(st);
     let total: u64 = queue.iter().map(|q| q.source.size()).sum();
     let count = queue.len();
@@ -85,7 +86,9 @@ pub(super) fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
                     }
                 }
             }
-            if web_share {
+            if web_share && !receiving {
+                ReceiveOffNotice { app_state }
+            } else if web_share {
                 div { class: "muted",
                     if count == 0 {
                         {tr(lang, "selection_card.choose_files_then_open_the_link")}
@@ -460,37 +463,43 @@ pub(super) fn AppRow(app: InstalledApp, mut chosen: Signal<Vec<String>>) -> Elem
 /// goes as a .txt file (`QueuedFile::to_dto` puts the text in `preview` up to this size).
 pub(super) const TEXT_AS_MESSAGE_MAX: usize = 4096;
 
+/// The one way the files waiting for a device change: the link share follows them.
+pub(crate) fn change_selection(mut app_state: Signal<AppState>, change: impl FnOnce(&mut Vec<QueuedFile>)) {
+    change(&mut app_state.write().queue);
+    if app_state.peek().web_share_active {
+        update_link(app_state);
+    }
+}
+
+/// Gives the link's server the files it shares now. Detached: dialogs (Apps, Send GlideSend)
+/// add files and close at once, and a task tied to them would be dropped before the server
+/// heard of the files.
+fn update_link(app_state: Signal<AppState>) {
+    let Some(server) = app_state.peek().server_handle.clone() else {
+        return;
+    };
+    crate::actions::spawn_detached(async move {
+        let files = app_state.peek().link_files();
+        server.set_web_share_files(files).await;
+    });
+}
+
 pub(super) fn add_to_selection(mut app_state: Signal<AppState>, files: Vec<QueuedFile>) {
     // On Android the picker answers later; its files land here because no chat opened it.
-    let (files, srv) = {
-        let mut st = app_state.write();
-        st.pick_target = None;
-        st.queue.extend(files);
-        let list = if st.web_share_active { st.queue.clone() } else { Vec::new() };
-        (list, st.server_handle.clone().filter(|_| st.web_share_active))
-    };
-    // Detached: dialogs (Apps, Send GlideSend) add files and close at once, and a task tied to
-    // them would be dropped before the link's server heard of the files.
-    if let Some(server) = srv {
-        crate::actions::spawn_detached(async move { server.set_web_share_files(files).await });
-    }
+    app_state.write().pick_target = None;
+    change_selection(app_state, |queue| queue.extend(files));
 }
 
 /// Takes one item out of the files waiting for a device (and out of the link share).
-pub(super) fn remove_from_selection(mut app_state: Signal<AppState>, id: &str) {
-    let (files, server) = {
-        let mut st = app_state.write();
-        st.queue.retain(|q| q.id != id);
-        (st.web_share_active.then(|| st.queue.clone()), st.server_handle.clone())
-    };
-    if let (Some(files), Some(server)) = (files, server) {
-        crate::actions::spawn_detached(async move {
-            server.set_web_share_files(files).await;
-        });
-    }
+pub(super) fn remove_from_selection(app_state: Signal<AppState>, id: &str) {
+    change_selection(app_state, |queue| queue.retain(|q| q.id != id));
 }
 
 pub(super) fn set_receive_link(mut app_state: Signal<AppState>, on: bool) {
+    // Browsers reach this device's server, which runs only while receiving.
+    if on {
+        crate::actions::set_receiving(app_state, true);
+    }
     let server = {
         let mut st = app_state.write();
         st.receive_link = on;
@@ -502,31 +511,207 @@ pub(super) fn set_receive_link(mut app_state: Signal<AppState>, on: bool) {
     }
 }
 
-pub(super) fn clear_selection(mut app_state: Signal<AppState>) {
-    let mut s = app_state.write();
-    s.queue.clear();
-    if s.web_share_active {
-        if let Some(server) = s.server_handle.clone() {
-            crate::actions::spawn_detached(async move { server.set_web_share_files(Vec::new()).await });
+pub(super) fn clear_selection(app_state: Signal<AppState>) {
+    change_selection(app_state, Vec::clear);
+}
+
+pub(super) fn toggle_web_share(mut app_state: Signal<AppState>) {
+    let on = !app_state.peek().web_share_active;
+    // Browsers download from this device's server, which runs only while receiving.
+    if on {
+        crate::actions::set_receiving(app_state, true);
+    }
+    app_state.write().web_share_active = on;
+    update_link(app_state);
+}
+
+/// Receive is off, so nobody finds this device, and in place of a link: no browser reaches it.
+#[component]
+pub(super) fn ReceiveOffNotice(app_state: Signal<AppState>) -> Element {
+    let lang = app_state.read().lang;
+    rsx! {
+        div { class: "notice receive-off",
+            Icon { name: Ic::Info, size: 20 }
+            span { {tr(lang, "device_list.receive_is_off_so_others_cannot")} }
+            button {
+                class: "text-btn",
+                onclick: move |_| crate::actions::set_receiving(app_state, true),
+                {tr(lang, "device_list.turn_on_receive")}
+            }
         }
     }
 }
 
-pub(super) fn toggle_web_share(mut app_state: Signal<AppState>) {
-    // Browsers download from this device's server, which runs only while receiving.
-    if !app_state.peek().web_share_active {
-        crate::actions::set_receiving(app_state, true);
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dioxus::dioxus_core::NoOpMutations;
+    use glidesend_core::{GlideSendServer, RegisterDto, ServerConfig, TransferTuningConfig};
+
+    /// A device whose server runs, receiving.
+    fn served() -> AppState {
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let me = RegisterDto {
+            alias: "me".into(),
+            version: "2.1".into(),
+            device_model: None,
+            device_type: None,
+            fingerprint: "mine".into(),
+            port,
+            protocol: ProtocolType::Http,
+            download: false,
+        };
+        let dir = std::env::temp_dir();
+        let mut st = AppState::new(dir.clone(), me.clone(), Vec::new(), dir.clone());
+        let (events, _) = tokio::sync::mpsc::unbounded_channel();
+        let cfg = ServerConfig {
+            bind_addr: ([127, 0, 0, 1], port).into(),
+            destination_dir: dir,
+            documents: None,
+            self_info: me,
+            pin: None,
+            auto_accept: false,
+            tuning: TransferTuningConfig::default(),
+            tls_identity: None,
+            session_idle_timeout: Duration::from_secs(60),
+        };
+        let server = GlideSendServer::new(cfg, events);
+        st.server_handle = Some(server.clone());
+        st.receiving = true;
+        tokio::spawn(async move { server.serve().await });
+        st
     }
-    let (files, srv) = {
-        let mut s = app_state.write();
-        s.web_share_active = !s.web_share_active;
-        let list = if s.web_share_active { s.queue.clone() } else { Vec::new() };
-        (list, s.server_handle.clone())
-    };
-    if let Some(server) = srv {
-        // Detached, as in add_to_selection: Send GlideSend's dialog turns the link on and closes.
-        crate::actions::spawn_detached(async move {
-            server.set_web_share_files(files).await;
-        });
+
+    /// A link to a device that does not receive opens nothing.
+    #[tokio::test]
+    async fn a_link_turned_on_turns_receive_on() {
+        thread_local! {
+            static STATE: std::cell::Cell<Option<Signal<AppState>>> = const { std::cell::Cell::new(None) };
+        }
+        fn app() -> Element {
+            let state = use_signal(|| {
+                let mut st = served();
+                st.config_dir = std::env::temp_dir().join(format!("ss_link_{}", uuid::Uuid::new_v4()));
+                std::fs::create_dir_all(&st.config_dir).unwrap();
+                st
+            });
+            STATE.set(Some(state));
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let mut state = STATE.get().unwrap();
+        for turn_on in [|st| set_receive_link(st, true), toggle_web_share as fn(Signal<AppState>)] {
+            dom.in_scope(ScopeId::ROOT, || {
+                state.write().receiving = false;
+                turn_on(state);
+                assert!(state.peek().receiving);
+            });
+        }
+        let dir = dom.in_runtime(|| state.peek().config_dir.clone());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Files from Android's picker, another app or Open With reach the queue as a batch, not
+    /// through this page: the link must share them all the same.
+    #[tokio::test]
+    async fn the_link_shares_every_file_that_joins_or_leaves_the_queue() {
+        thread_local! {
+            static STATE: std::cell::Cell<Option<Signal<AppState>>> = const { std::cell::Cell::new(None) };
+        }
+        fn app() -> Element {
+            let state = use_signal(served);
+            STATE.set(Some(state));
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let state = STATE.get().unwrap();
+        let port = dom.in_runtime(|| state.peek().self_info.port);
+        let text = |t: &str| QueuedFile::new(FileSource::from_text_message(t));
+        let (one, two) = (text("one"), text("two"));
+        let first = one.id.clone();
+
+        // Each step, and how many files the link must have after it.
+        type Step = Box<dyn FnOnce(Signal<AppState>)>;
+        let steps: [(Step, usize); 6] = [
+            (Box::new(toggle_web_share), 0),
+            (Box::new(move |st| change_selection(st, |queue| queue.push(one))), 1),
+            (Box::new(move |st| add_to_selection(st, vec![two])), 2),
+            (Box::new(move |st| remove_from_selection(st, &first)), 1),
+            (Box::new(toggle_web_share), 0),
+            (Box::new(toggle_web_share), 1),
+        ];
+        for (n, (step, expected)) in steps.into_iter().enumerate() {
+            dom.in_scope(ScopeId::ROOT, || step(state));
+            for _ in 0..5 {
+                let _ = tokio::time::timeout(Duration::from_millis(20), dom.wait_for_work()).await;
+                dom.render_immediate(&mut NoOpMutations);
+            }
+            assert_eq!(files_on_link(port).await, expected, "step {n}");
+        }
+    }
+
+    /// Fast Mode's network closes after a while without files moving. A browser's download makes
+    /// no transfer in a chat, and counts all the same.
+    #[tokio::test]
+    async fn a_browser_download_counts_as_files_moving() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let st = served();
+        let port = st.self_info.port;
+        // From a drive, as people share them: it goes in chunks. Bytes in memory go in one, which
+        // Windows takes whole, and nothing is left to send.
+        let path = std::env::temp_dir().join(format!("ss_big_{}.bin", uuid::Uuid::new_v4()));
+        std::fs::File::create(&path).unwrap().set_len(64 << 20).unwrap();
+        let big = FileSource::from_path(path.clone()).await.unwrap();
+        let file = QueuedFile::new(big);
+        let id = file.id.clone();
+        st.server_handle.as_ref().unwrap().set_web_share_files(vec![file]).await;
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        let list: serde_json::Value = serde_json::from_str(&list_on_link(port).await).unwrap();
+        assert!(!st.files_moving());
+
+        let mut browser = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let session = list["sessionId"].as_str().unwrap();
+        let get = format!(
+            "GET /api/localsend/v2/download?sessionId={session}&fileId={id} HTTP/1.1\r\nHost: x\r\n\r\n"
+        );
+        browser.write_all(get.as_bytes()).await.unwrap();
+        browser.read_exact(&mut [0u8; 1000]).await.unwrap();
+        assert!(st.files_moving(), "a browser downloads");
+        drop(browser);
+        for _ in 0..100 {
+            if !st.files_moving() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(!st.files_moving(), "the download ended but still counts");
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// How many files a browser opening the link would list.
+    async fn files_on_link(port: u16) -> usize {
+        list_on_link(port).await.matches("\"fileName\"").count()
+    }
+
+    /// What `/prepare-download` answers, without its head.
+    async fn list_on_link(port: u16) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut to = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let ask = "POST /api/localsend/v2/prepare-download HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
+        to.write_all(ask.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        to.read_to_string(&mut answer).await.unwrap();
+        answer.split_once("\r\n\r\n").map(|(_, body)| body.to_string()).unwrap_or_default()
+    }
+
+    /// Only `change_selection` may touch the queue while the link can be on: a second way in
+    /// would leave the link behind.
+    #[test]
+    fn picked_batches_go_through_the_one_way_in() {
+        let main = include_str!("../main.rs");
+        assert!(main.contains("change_selection(app_state, |queue| queue.extend(batch.files))"));
+        assert!(!main.contains(".queue.extend"));
     }
 }

@@ -33,6 +33,7 @@
     "one": "පණිවිඩ {count}ක් මකන ලදී.",
     "other": "පණිවිඩ {count}ක් මකන ලදී."
   },
+  "actions.name_could_not_be_read_here": "{name} මෙම උපාංගයේ කියවීමට නොහැකි විය, නැතහොත් යවන අතරතුර වෙනස් විය.",
   "actions.not_delivered_detail": "බාර දී නැත: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "ගොනු 1ක් තවදුරටත් මෙම උපාංගයේ නැත; ඉතිරිය යවන ලදී",
@@ -427,6 +428,12 @@
     "other": "{alias} වෙතින් ගොනු {count}"
   },
   "main.not_enough_space_here_these_files": "මෙහි ප්\u200dරමාණවත් ඉඩ නැත: මෙම ගොනුවලට {value} අවශ්\u200dයයි, නිදහස් ඉඩ {value2}",
+  "main.not_saved": "{name} මෙහි සුරැකීමට නොහැකි විය",
+  "main.not_saved_drive_gone": "{name} සුරැකීමට නොහැකි විය: ෆෝල්ඩරය නැත, නැතහොත් ධාවකය ගලවා ඇත",
+  "main.not_saved_not_allowed": "{name} සුරැකීමට නොහැකි විය: මෙම ෆෝල්ඩරයට ලිවිය නොහැක. සැකසීම් තුළ වෙනත් එකක් තෝරන්න",
+  "main.not_saved_too_big": "{name} සුරැකීමට නොහැකි විය: මෙම ධාවකය මෙතරම් විශාල ගොනුවක් භාර නොගනී",
+  "main.only_the_first_files_of_the_folder": "ෆෝල්ඩරය ඉතා විශාලයි: පළමු ගොනු {count} පමණක් ගන්නා ලදී.",
+  "main.files_stay_inside_glidesend": "ලැබුණු ගොනු GlideSend තුළ රැඳේ. ඒවා බාගැනීම් තුළ සොයා ගැනීමට යෙදුම් සැකසීම් තුළ ගබඩාවට අවසර දෙන්න, නැතහොත් සැකසීම් › ලබා ගැනීම තුළ ෆෝල්ඩරයක් තෝරන්න.",
   "note_style_hint.only_that_something_came_not_who": "යමක් ලැබුණු බව පමණි: කවුද, කුමක්ද යන්න නොවේ",
   "note_style_hint.who_sent_it_and_one_short": "එවූයේ කවුද සහ කෙටි පේළියක්",
   "note_style_hint.who_sent_it_file_names_and": "එවූයේ කවුද, ගොනු නම් සහ ප්\u200dරමාණ, පෙළම; එය තවත් පේළි දක්වා විහිදේ",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "යෙදුම හඳුන්වා දීම",
   "settings_tab.where_files_go": "ගොනු යන්නේ කොහේද",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend පසුබිමේ ඇති විට: ලැබෙන ඉල්ලීම්, ගොනු සහ පෙළ",
+  "settings_tab.inside_glidesend": "GlideSend තුළ",
   "share_app_dialog.by_link_and_qr_code": "සබැඳිය සහ QR කේතය මඟින්",
   "share_app_dialog.close": "වසන්න",
   "share_app_dialog.not_on_the_same_wi_fi": "එකම Wi-Fi ජාලයේ නැද්ද? පළමුව වේගවත් ප්\u200dරකාරය ආරම්භ කර, සම්බන්ධ වීමට එහි කේතය ඔවුන්ගේ කැමරාවෙන් ස්කෑන් කරන්නට කියන්න, පසුව සබැඳිය භාවිත කරන්න.",

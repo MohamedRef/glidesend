@@ -564,13 +564,13 @@ pub(super) fn PinDialog(mut app_state: Signal<AppState>) -> Element {
         return rsx! {};
     };
     let peer_alias = st.transfer(id).map(|t| st.alias_of(&t.peer)).unwrap_or_default();
-    let wrong = st.wrong_pin_for == Some(id);
+    let wrong = st.transfer(id).is_some_and(|t| t.pin_wrong);
     drop(st);
     let asks = lang.format("pin_dialog.peer_alias_requires_a_pin", &[("peer_alias", peer_alias)]);
     let mut confirm = move || {
         let code = pin_input.read().trim().to_string();
         if !code.is_empty() {
-            app_state.write().pin_for = None;
+            app_state.write().next_pin();
             pin_input.set(String::new());
             send_again(app_state, id, Some(code));
         }
@@ -603,7 +603,7 @@ pub(super) fn PinDialog(mut app_state: Signal<AppState>) -> Element {
                         class: "text-btn",
                         "data-back": "2",
                         onclick: move |_| {
-                            app_state.write().pin_for = None;
+                            crate::actions::close_pin_window(app_state);
                             pin_input.set(String::new());
                         },
                         {tr(lang, "common.cancel")}

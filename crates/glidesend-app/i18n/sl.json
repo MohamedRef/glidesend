@@ -37,6 +37,7 @@
     "few": "Izbrisana sporočila: {count}.",
     "other": "Izbrisana sporočila: {count}."
   },
+  "actions.name_could_not_be_read_here": "Datoteke {name} ni bilo mogoče prebrati v tej napravi ali pa se je med pošiljanjem spremenila.",
   "actions.not_delivered_detail": "Ni dostavljeno: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 datoteke ni več v tej napravi; ostalo je poslano",
@@ -445,6 +446,12 @@
     "other": "Datoteke iz naprave {alias}: {count}"
   },
   "main.not_enough_space_here_these_files": "Premalo prostora: te datoteke potrebujejo {value}, prostega je {value2}",
+  "main.not_saved": "Datoteke {name} ni bilo mogoče shraniti sem",
+  "main.not_saved_drive_gone": "Datoteke {name} ni bilo mogoče shraniti: mape ni ali pa je bil pogon odklopljen",
+  "main.not_saved_not_allowed": "Datoteke {name} ni bilo mogoče shraniti: v to mapo ni mogoče pisati. V nastavitvah izberite drugo",
+  "main.not_saved_too_big": "Datoteke {name} ni bilo mogoče shraniti: ta pogon ne sprejme tako velikih datotek",
+  "main.only_the_first_files_of_the_folder": "Mapa je prevelika: vzete so bile samo prve datoteke ({count}).",
+  "main.files_stay_inside_glidesend": "Prejete datoteke ostanejo v GlideSendu. Če jih želite najti v mapi Prenosi, dovolite shrambo v nastavitvah aplikacije ali izberite mapo v Nastavitve › Prejemanje.",
   "note_style_hint.only_that_something_came_not_who": "Samo to, da je nekaj prispelo – ne kdo in ne kaj",
   "note_style_hint.who_sent_it_and_one_short": "Pošiljatelj in ena kratka vrstica",
   "note_style_hint.who_sent_it_file_names_and": "Pošiljatelj, imena in velikosti datotek ter samo besedilo; razširi se na več vrstic",
@@ -636,6 +643,7 @@
   "settings_tab.walkthrough": "Vodič",
   "settings_tab.where_files_go": "Kam gredo datoteke",
   "settings_tab.while_glidesend_is_in_the_background": "Ko GlideSend deluje v ozadju: prejete zahteve, datoteke in besedila",
+  "settings_tab.inside_glidesend": "V GlideSendu",
   "share_app_dialog.by_link_and_qr_code": "S povezavo in kodo QR",
   "share_app_dialog.close": "Zapri",
   "share_app_dialog.not_on_the_same_wi_fi": "Niste v istem omrežju Wi-Fi? Najprej vklopite hitri način, naj drugi s fotoaparatom skenirajo njegovo kodo in se pridružijo, nato uporabite povezavo.",

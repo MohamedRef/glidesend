@@ -39,6 +39,7 @@
     "many": "Scriosadh {count} dteachtaireacht.",
     "other": "Scriosadh {count} teachtaireacht."
   },
+  "actions.name_could_not_be_read_here": "Níorbh fhéidir {name} a léamh ar an ngléas seo, nó d’athraigh sé agus é á sheoladh.",
   "actions.not_delivered_detail": "Níor seachadadh: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "Níl 1 chomhad ar an ngléas seo a thuilleadh; seoladh an chuid eile",
@@ -445,6 +446,12 @@
     "other": "{count} comhad ó {alias}"
   },
   "main.not_enough_space_here_these_files": "Níl go leor spáis anseo: teastaíonn {value} ó na comhaid seo, agus tá {value2} saor",
+  "main.not_saved": "Níorbh fhéidir {name} a shábháil anseo",
+  "main.not_saved_drive_gone": "Níorbh fhéidir {name} a shábháil: tá an fillteán imithe, nó baineadh an tiomántán amach",
+  "main.not_saved_not_allowed": "Níorbh fhéidir {name} a shábháil: ní féidir scríobh san fhillteán seo. Roghnaigh ceann eile sna socruithe",
+  "main.not_saved_too_big": "Níorbh fhéidir {name} a shábháil: ní ghlacann an tiomántán seo le comhad chomh mór sin",
+  "main.only_the_first_files_of_the_folder": "Tá an fillteán rómhór: níor tógadh ach an chéad {count} comhad.",
+  "main.files_stay_inside_glidesend": "Fanann comhaid a fhaightear laistigh de GlideSend. Chun iad a aimsiú in Íoslódálacha, ceadaigh stóras i socruithe na haipe, nó roghnaigh fillteán in Socruithe › Glacadh.",
   "note_style_hint.only_that_something_came_not_who": "Ach go bhfuil rud éigin tagtha: ní cé uaidh, ní cad é",
   "note_style_hint.who_sent_it_and_one_short": "Cé a sheol é agus líne ghearr amháin",
   "note_style_hint.who_sent_it_file_names_and": "Cé a sheol é, ainmneacha agus méideanna na gcomhad, an téacs féin; leathnaíonn sé go níos mó línte",
@@ -636,6 +643,7 @@
   "settings_tab.walkthrough": "Siúlóid treoraithe",
   "settings_tab.where_files_go": "Cá dtéann comhaid",
   "settings_tab.while_glidesend_is_in_the_background": "Fad atá GlideSend sa chúlra: iarratais, comhaid agus téacsanna a thagann isteach",
+  "settings_tab.inside_glidesend": "Laistigh de GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Trí nasc agus cód QR",
   "share_app_dialog.close": "Dún",
   "share_app_dialog.not_on_the_same_wi_fi": "Níl siad ar an Wi-Fi céanna? Tosaigh Mód Tapa ar dtús agus iarr orthu a chód a scanadh lena gceamara chun dul isteach, ansin úsáid an nasc.",

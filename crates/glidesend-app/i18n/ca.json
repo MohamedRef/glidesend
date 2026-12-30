@@ -33,6 +33,7 @@
     "one": "S’ha suprimit {count} missatge.",
     "other": "S’han suprimit {count} missatges."
   },
+  "actions.name_could_not_be_read_here": "No s’ha pogut llegir {name} en aquest dispositiu, o ha canviat mentre s’enviava.",
   "actions.not_delivered_detail": "No lliurat: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 fitxer ja no és en aquest dispositiu; s’ha enviat la resta",
@@ -427,6 +428,12 @@
     "other": "{count} fitxers de {alias}"
   },
   "main.not_enough_space_here_these_files": "No hi ha prou espai: aquests fitxers necessiten {value} i n’hi ha {value2} de lliures",
+  "main.not_saved": "No s’ha pogut desar {name} aquí",
+  "main.not_saved_drive_gone": "No s’ha pogut desar {name}: la carpeta ja no hi és o s’ha desconnectat la unitat",
+  "main.not_saved_not_allowed": "No s’ha pogut desar {name}: no es pot escriure en aquesta carpeta. Trieu-ne una altra a la configuració",
+  "main.not_saved_too_big": "No s’ha pogut desar {name}: aquesta unitat no admet fitxers tan grans",
+  "main.only_the_first_files_of_the_folder": "La carpeta és massa gran: només s’han agafat els primers {count} fitxers.",
+  "main.files_stay_inside_glidesend": "Els fitxers rebuts es queden dins de GlideSend. Per trobar-los a Baixades, permeteu l’emmagatzematge a la configuració de l’aplicació o trieu una carpeta a Configuració › Recepció.",
   "note_style_hint.only_that_something_came_not_who": "Només que ha arribat alguna cosa: ni qui ni què",
   "note_style_hint.who_sent_it_and_one_short": "Qui ho envia i una línia curta",
   "note_style_hint.who_sent_it_file_names_and": "Qui ho envia, els noms i les mides dels fitxers, el text mateix; es pot desplegar en més línies",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Introducció guiada",
   "settings_tab.where_files_go": "On van els fitxers",
   "settings_tab.while_glidesend_is_in_the_background": "Amb GlideSend en segon pla: sol·licituds, fitxers i textos que arriben",
+  "settings_tab.inside_glidesend": "Dins de GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Amb un enllaç i un codi QR",
   "share_app_dialog.close": "Tanca",
   "share_app_dialog.not_on_the_same_wi_fi": "No sou a la mateixa xarxa Wi-Fi? Activa primer el Mode ràpid i demana a l’altra persona que n’escanegi el codi amb la càmera per connectar-s’hi; després, fes servir l’enllaç.",

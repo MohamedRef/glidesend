@@ -35,6 +35,7 @@
     "few": "Izbrisano poruka: {count}.",
     "other": "Izbrisano poruka: {count}."
   },
+  "actions.name_could_not_be_read_here": "{name} nije moglo da se pročita na ovom uređaju ili se promenilo tokom slanja.",
   "actions.not_delivered_detail": "Nije isporučeno: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "Fajlova kojih više nema na uređaju: {count}; ostali su poslati",
@@ -436,6 +437,12 @@
     "other": "Fajlova od {alias}: {count}"
   },
   "main.not_enough_space_here_these_files": "Ovde nema dovoljno prostora: ovim fajlovima treba {value}, a slobodno je {value2}",
+  "main.not_saved": "{name} nije moglo da se sačuva ovde",
+  "main.not_saved_drive_gone": "{name} nije moglo da se sačuva: fascikla ne postoji ili je disk isključen",
+  "main.not_saved_not_allowed": "{name} nije moglo da se sačuva: u ovu fasciklu ne može da se upisuje. Izaberite drugu u podešavanjima",
+  "main.not_saved_too_big": "{name} nije moglo da se sačuva: ovaj disk ne prima tako velike datoteke",
+  "main.only_the_first_files_of_the_folder": "Fascikla je prevelika: uzete su samo prve datoteke ({count}).",
+  "main.files_stay_inside_glidesend": "Primljene datoteke ostaju unutar GlideSend-a. Da biste ih našli u fascikli Preuzimanja, dozvolite skladište u podešavanjima aplikacije ili izaberite fasciklu u Podešavanja › Primanje.",
   "note_style_hint.only_that_something_came_not_who": "Samo da je nešto stiglo: ni od koga, ni šta",
   "note_style_hint.who_sent_it_and_one_short": "Ko je poslao i jedan kratak red",
   "note_style_hint.who_sent_it_file_names_and": "Ko je poslao, nazivi i veličine fajlova, sam tekst; proširuje se na više redova",
@@ -627,6 +634,7 @@
   "settings_tab.walkthrough": "Upoznavanje",
   "settings_tab.where_files_go": "Gde idu fajlovi",
   "settings_tab.while_glidesend_is_in_the_background": "Dok je GlideSend u pozadini: zahtevi, fajlovi i tekstovi koji stignu",
+  "settings_tab.inside_glidesend": "Unutar GlideSend-a",
   "share_app_dialog.by_link_and_qr_code": "Preko linka i QR koda",
   "share_app_dialog.close": "Zatvori",
   "share_app_dialog.not_on_the_same_wi_fi": "Niste na istoj Wi-Fi mreži? Prvo pokrenite brzi režim i neka skeniraju njegov kod kamerom da bi se povezali, a zatim neka otvore link.",

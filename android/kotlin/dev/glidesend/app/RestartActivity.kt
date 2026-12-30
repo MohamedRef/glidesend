@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.util.Log
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -17,6 +18,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * tao and wry start the Rust UI once per process, for the first MainActivity. Android can create
  * a second MainActivity while the first still holds the UI: a launch that clears the task (Samsung
  * relaunches an app that way after an update) makes the new one before it destroys the old one.
+ * Or the first is gone and the UI runs on without a screen: GlideSend was swiped out of Recents
+ * while its service kept it receiving (MainActivity.onDestroy). While that has something under
+ * way, [WaitingScreen] holds the restart back.
  * The second activity cannot show anything, and starting the UI again aborts the process
  * (`ndk_context` asserts no activity is set). So that activity calls [restart] instead: it opens
  * this activity, which runs in its own `:restart` process, and ends its own process. This activity
@@ -43,7 +47,7 @@ class RestartActivity : Activity() {
         }
         val next = forwardedIntent()
         if (next != null) {
-            startActivity(next)
+            startWithAccess(this, next)
         }
         finish()
         Process.killProcess(Process.myPid())
@@ -75,17 +79,35 @@ class RestartActivity : Activity() {
         @JvmStatic
         fun claimUi(): Boolean = uiClaimed.compareAndSet(false, true)
 
+        /** Starts [intent], without the shared files it carries if this app may not pass them on. */
+        private fun startWithAccess(activity: Activity, intent: Intent) {
+            try {
+                activity.startActivity(intent)
+            } catch (e: SecurityException) {
+                Log.w("GlideSend", "The shared files do not go along", e)
+                intent.clipData = null
+                val access = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                intent.flags = intent.flags and access.inv()
+                activity.startActivity(intent)
+            }
+        }
+
         /** Opens [activity] again in a fresh process and ends this one: it does not return.
          *  Called from `onCreate` before `super.onCreate`, which would start the Rust UI. */
         @JvmStatic
         fun restart(activity: Activity) {
-            activity.startActivity(
-                Intent(activity, RestartActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                    .putExtra(EXTRA_PID, Process.myPid())
-                    .putExtra(EXTRA_ACTIVITY, activity.javaClass.name)
-                    .putExtra(EXTRA_INTENT, Intent(activity.intent))
-            )
+            val restart = Intent(activity, RestartActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                .putExtra(EXTRA_PID, Process.myPid())
+                .putExtra(EXTRA_ACTIVITY, activity.javaClass.name)
+                .putExtra(EXTRA_INTENT, Intent(activity.intent))
+            // Files shared to GlideSend are open to the activity they were shared to, which ends
+            // here: this one holds the access meanwhile.
+            activity.intent.clipData?.let {
+                restart.clipData = it
+                restart.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startWithAccess(activity, restart)
             // SIGKILL to this process: it ends here, before onCreate returns.
             Process.killProcess(Process.myPid())
         }

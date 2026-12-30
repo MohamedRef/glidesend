@@ -69,7 +69,8 @@ without a developer connection.
 
 GlideSend uses the network and Wi-Fi permissions for discovery, transfers and Fast Mode.
 Fast Mode may request Nearby devices access or the location permission on Android 12 and older.
-Camera access is requested when you scan a QR code. Transfer notifications and a foreground
+Camera access is requested when you scan a QR code. On Android 10 and older, Storage
+access is requested when you turn on Receive, to save received files in Downloads. Transfer notifications and a foreground
 service keep you informed while the app runs in the background. GlideSend opens Android’s
 file and media pickers so you can grant access to individual files or folders. Installing an
 update you downloaded from Settings › Updates asks you, once, to allow GlideSend to

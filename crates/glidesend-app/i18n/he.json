@@ -35,6 +35,7 @@
     "two": "{count} הודעות נמחקו.",
     "other": "{count} הודעות נמחקו."
   },
+  "actions.name_could_not_be_read_here": "לא ניתן היה לקרוא את {name} במכשיר הזה, או שהקובץ השתנה בזמן השליחה.",
   "actions.not_delivered_detail": "לא נמסר: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "קובץ אחד כבר לא נמצא במכשיר הזה, השאר נשלחו",
@@ -433,6 +434,12 @@
     "other": "{count} קבצים מ-{alias}"
   },
   "main.not_enough_space_here_these_files": "אין כאן מספיק מקום: הקבצים האלה דורשים {value}, ופנויים רק {value2}",
+  "main.not_saved": "לא ניתן היה לשמור את {name} כאן",
+  "main.not_saved_drive_gone": "לא ניתן היה לשמור את {name}: התיקייה לא קיימת או שהכונן נותק",
+  "main.not_saved_not_allowed": "לא ניתן היה לשמור את {name}: אי אפשר לכתוב בתיקייה הזאת. יש לבחור אחרת בהגדרות",
+  "main.not_saved_too_big": "לא ניתן היה לשמור את {name}: הכונן הזה לא מקבל קובץ כל כך גדול",
+  "main.only_the_first_files_of_the_folder": "התיקייה גדולה מדי: נלקחו רק {count} הקבצים הראשונים.",
+  "main.files_stay_inside_glidesend": "קבצים שמתקבלים נשארים בתוך GlideSend. כדי למצוא אותם ב„הורדות”, יש לאשר גישה לאחסון בהגדרות האפליקציה, או לבחור תיקייה בהגדרות › קבלה.",
   "note_style_hint.only_that_something_came_not_who": "רק שמשהו הגיע: לא ממי ולא מה",
   "note_style_hint.who_sent_it_and_one_short": "מי שלח ושורה קצרה אחת",
   "note_style_hint.who_sent_it_file_names_and": "מי שלח, שמות הקבצים וגודלם, הטקסט עצמו; אפשר להרחיב לשורות נוספות",
@@ -624,6 +631,7 @@
   "settings_tab.walkthrough": "סיור היכרות",
   "settings_tab.where_files_go": "לאן הקבצים הולכים",
   "settings_tab.while_glidesend_is_in_the_background": "כש-GlideSend פועלת ברקע: בקשות, קבצים וטקסטים שמגיעים",
+  "settings_tab.inside_glidesend": "בתוך GlideSend",
   "share_app_dialog.by_link_and_qr_code": "באמצעות קישור וקוד QR",
   "share_app_dialog.close": "סגירה",
   "share_app_dialog.not_on_the_same_wi_fi": "לא באותה רשת Wi-Fi? קודם יש להפעיל את המצב המהיר ולבקש מהצד השני לסרוק את הקוד שלו במצלמה כדי להצטרף, ואז להשתמש בקישור.",

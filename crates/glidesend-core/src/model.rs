@@ -12,7 +12,7 @@ use std::time::Duration;
 use tokio::io::AsyncRead;
 
 use crate::error::GlideSendError;
-use crate::io::{read_ahead_stream, ReadSource};
+use crate::io::{read_ahead_stream, FileState, ReadSource};
 
 pub const PROTOCOL_VERSION: &str = "2.1";
 
@@ -260,12 +260,18 @@ pub struct PrepareUploadResponseDto {
     pub glidesend_resume: HashMap<String, Vec<(u64, u64)>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrepareDownloadResponseDto {
     pub info: InfoResponseDto,
     pub session_id: String,
-    pub files: HashMap<String, FileDto>,
+    /// An object by file id, as LocalSend has it, written in this order: browsers keep it.
+    #[serde(serialize_with = "by_id_in_order")]
+    pub files: Vec<FileDto>,
+}
+
+fn by_id_in_order<S: serde::Serializer>(files: &[FileDto], serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_map(files.iter().map(|f| (&f.id, f)))
 }
 
 /// Controls whether sender-side SHA-256 pre-hashing runs before `/prepare-upload`.
@@ -420,6 +426,39 @@ impl FileSource {
         }
     }
 
+    /// Looks at the file again just before it goes: an app may have saved it since it was
+    /// picked. Takes its size of now, and gives how it looks, to notice a change on the way
+    /// (`None` where that cannot be told: bytes in memory, pipes). Fails when it is gone or
+    /// cannot be read. Blocks.
+    pub(crate) fn refresh(&mut self) -> std::io::Result<Option<FileState>> {
+        match self {
+            Self::Path { path, size, .. } => {
+                let meta = std::fs::metadata(&*path)?;
+                if meta.is_dir() {
+                    return Err(std::io::Error::other("it is a folder"));
+                }
+                // Opening a pipe would wait for its writer.
+                if !meta.is_file() {
+                    return Ok(None);
+                }
+                let meta = std::fs::File::open(&*path)?.metadata()?;
+                *size = meta.len();
+                Ok(FileState::of(&meta))
+            }
+            #[cfg(unix)]
+            Self::AndroidFd { fd, size, .. } => {
+                let meta = std::fs::File::from(fd.try_clone()?).metadata()?;
+                let state = FileState::of(&meta);
+                // Some providers say the size only when asked for it, not on the descriptor.
+                if state.is_some() && meta.len() > 0 {
+                    *size = meta.len();
+                }
+                Ok(state)
+            }
+            Self::Bytes { .. } => Ok(None),
+        }
+    }
+
     pub fn mime_type(&self) -> &str {
         match self {
             Self::Path { mime_type, .. } => mime_type,
@@ -445,6 +484,18 @@ impl FileSource {
         chunk: usize,
         depth: usize,
     ) -> Result<BoxedByteStream, GlideSendError> {
+        self.open_unchanged(start, len, chunk, depth, None).await
+    }
+
+    /// The same for a source that must still look as `expected` (see [`read_ahead_stream`]).
+    pub(crate) async fn open_unchanged(
+        &self,
+        start: u64,
+        len: u64,
+        chunk: usize,
+        depth: usize,
+        expected: Option<FileState>,
+    ) -> Result<BoxedByteStream, GlideSendError> {
         let in_bounds = start.checked_add(len).is_some_and(|end| end <= self.size());
         if !in_bounds {
             return Err(GlideSendError::Io(std::io::Error::new(
@@ -458,7 +509,7 @@ impl FileSource {
                 let file = tokio::task::spawn_blocking(move || std::fs::File::open(p))
                     .await
                     .map_err(|e| GlideSendError::Io(std::io::Error::other(e.to_string())))??;
-                Ok(Box::pin(read_ahead_stream(ReadSource::File(file), start, len, chunk, depth)))
+                Ok(Box::pin(read_ahead_stream(ReadSource::File(file), start, len, chunk, depth, expected)))
             }
             #[cfg(unix)]
             Self::AndroidFd { fd, .. } => {
@@ -474,7 +525,14 @@ impl FileSource {
                     }
                     return Err(GlideSendError::Io(err));
                 }
-                Ok(Box::pin(read_ahead_stream(ReadSource::Positional(file), start, len, chunk, depth)))
+                Ok(Box::pin(read_ahead_stream(
+                    ReadSource::Positional(file),
+                    start,
+                    len,
+                    chunk,
+                    depth,
+                    expected,
+                )))
             }
             Self::Bytes { data, .. } => {
                 // In bounds (checked above), so the casts cannot truncate.

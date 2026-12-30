@@ -31,6 +31,7 @@
   "actions.messages_deleted_then": {
     "other": "{count} pesan dihapus."
   },
+  "actions.name_could_not_be_read_here": "{name} tidak bisa dibaca di perangkat ini, atau berubah saat dikirim.",
   "actions.not_delivered_detail": "Tidak terkirim: {detail}",
   "actions.some_files_no_longer_here": {
     "other": "{count} file sudah tidak ada di perangkat ini; sisanya terkirim"
@@ -421,6 +422,12 @@
     "other": "{count} file dari {alias}"
   },
   "main.not_enough_space_here_these_files": "Ruang di sini tidak cukup: file ini memerlukan {value}, tersisa {value2}",
+  "main.not_saved": "{name} tidak bisa disimpan di sini",
+  "main.not_saved_drive_gone": "{name} tidak bisa disimpan: foldernya tidak ada, atau drive-nya dicabut",
+  "main.not_saved_not_allowed": "{name} tidak bisa disimpan: folder ini tidak bisa ditulisi. Pilih folder lain di pengaturan",
+  "main.not_saved_too_big": "{name} tidak bisa disimpan: drive ini tidak menerima file sebesar ini",
+  "main.only_the_first_files_of_the_folder": "Folder terlalu besar: hanya {count} file pertama yang diambil.",
+  "main.files_stay_inside_glidesend": "File yang diterima tetap di dalam GlideSend. Agar bisa ditemukan di Unduhan, izinkan penyimpanan di pengaturan aplikasi, atau pilih folder di Setelan › Penerimaan.",
   "note_style_hint.only_that_something_came_not_who": "Hanya pemberitahuan bahwa ada kiriman: tanpa pengirim, tanpa isi",
   "note_style_hint.who_sent_it_and_one_short": "Pengirim dan satu baris singkat",
   "note_style_hint.who_sent_it_file_names_and": "Pengirim, nama dan ukuran file, serta isi teks; dapat diperluas untuk menampilkan lebih banyak baris",
@@ -612,6 +619,7 @@
   "settings_tab.walkthrough": "Panduan",
   "settings_tab.where_files_go": "Ke mana file disimpan",
   "settings_tab.while_glidesend_is_in_the_background": "Saat GlideSend berjalan di latar belakang: permintaan, file, dan teks yang masuk",
+  "settings_tab.inside_glidesend": "Di dalam GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Lewat link dan kode QR",
   "share_app_dialog.close": "Tutup",
   "share_app_dialog.not_on_the_same_wi_fi": "Tidak di Wi-Fi yang sama? Aktifkan Mode Cepat terlebih dahulu dan minta mereka memindai kodenya dengan kamera untuk bergabung, lalu gunakan link-nya.",

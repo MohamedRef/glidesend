@@ -37,6 +37,7 @@
     "many": "Видалено повідомлень: {count}.",
     "other": "Видалено повідомлень: {count}."
   },
+  "actions.name_could_not_be_read_here": "Не вдалося прочитати {name} на цьому пристрої, або файл змінився під час надсилання.",
   "actions.not_delivered_detail": "Не доставлено: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "Файлів, яких більше немає на пристрої: {count}; решту надіслано",
@@ -445,6 +446,12 @@
     "other": "Файлів від {alias}: {count}"
   },
   "main.not_enough_space_here_these_files": "Тут замало місця: файлам потрібно {value}, а вільно {value2}",
+  "main.not_saved": "Не вдалося зберегти {name} тут",
+  "main.not_saved_drive_gone": "Не вдалося зберегти {name}: папки немає або диск від’єднано",
+  "main.not_saved_not_allowed": "Не вдалося зберегти {name}: у цю папку не можна записувати. Виберіть іншу в налаштуваннях",
+  "main.not_saved_too_big": "Не вдалося зберегти {name}: цей диск не приймає таких великих файлів",
+  "main.only_the_first_files_of_the_folder": "Папка завелика: узято лише перші файли ({count}).",
+  "main.files_stay_inside_glidesend": "Отримані файли залишаються всередині GlideSend. Щоб знаходити їх у папці «Завантаження», дозвольте доступ до сховища в налаштуваннях застосунку або виберіть папку в Налаштування › Отримання.",
   "note_style_hint.only_that_something_came_not_who": "Лише сам факт: без відправника й вмісту",
   "note_style_hint.who_sent_it_and_one_short": "Відправник і один короткий рядок",
   "note_style_hint.who_sent_it_file_names_and": "Відправник, назви й розміри файлів, сам текст; розгортається на кілька рядків",
@@ -636,6 +643,7 @@
   "settings_tab.walkthrough": "Знайомство із застосунком",
   "settings_tab.where_files_go": "Куди потрапляють файли",
   "settings_tab.while_glidesend_is_in_the_background": "Коли GlideSend працює у фоні: вхідні запити, файли й тексти",
+  "settings_tab.inside_glidesend": "Усередині GlideSend",
   "share_app_dialog.by_link_and_qr_code": "За посиланням і QR-кодом",
   "share_app_dialog.close": "Закрити",
   "share_app_dialog.not_on_the_same_wi_fi": "Не в одній мережі Wi-Fi? Спочатку ввімкніть швидкий режим: отримувач сканує його код камерою, підключається, а потім відкриває посилання.",

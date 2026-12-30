@@ -33,6 +33,7 @@
     "one": "{count}টি মেসেজ মুছে ফেলা হয়েছে।",
     "other": "{count}টি মেসেজ মুছে ফেলা হয়েছে।"
   },
+  "actions.name_could_not_be_read_here": "{name} এই ডিভাইসে পড়া যায়নি, অথবা পাঠানোর সময় বদলে গেছে।",
   "actions.not_delivered_detail": "পৌঁছায়নি: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "১টি ফাইল আর এই ডিভাইসে নেই; বাকিগুলো পাঠানো হয়েছে",
@@ -427,6 +428,12 @@
     "other": "{alias} থেকে {count}টি ফাইল"
   },
   "main.not_enough_space_here_these_files": "এখানে যথেষ্ট জায়গা নেই: এই ফাইলগুলোর জন্য {value} দরকার, খালি আছে {value2}",
+  "main.not_saved": "{name} এখানে সেভ করা যায়নি",
+  "main.not_saved_drive_gone": "{name} সেভ করা যায়নি: ফোল্ডারটি নেই, অথবা ড্রাইভ খুলে ফেলা হয়েছে",
+  "main.not_saved_not_allowed": "{name} সেভ করা যায়নি: এই ফোল্ডারে লেখা যায় না। সেটিংসে অন্য একটি বেছে নিন",
+  "main.not_saved_too_big": "{name} সেভ করা যায়নি: এই ড্রাইভ এত বড় ফাইল নেয় না",
+  "main.only_the_first_files_of_the_folder": "ফোল্ডারটি খুব বড়: শুধু প্রথম {count}টি ফাইল নেওয়া হয়েছে।",
+  "main.files_stay_inside_glidesend": "পাওয়া ফাইলগুলো GlideSend-এর ভেতরে থাকে। সেগুলো ডাউনলোড-এ পেতে অ্যাপের সেটিংসে স্টোরেজের অনুমতি দিন, অথবা সেটিংস › গ্রহণ-এ একটি ফোল্ডার বেছে নিন।",
   "note_style_hint.only_that_something_came_not_who": "শুধু এটুকু যে কিছু এসেছে: কে বা কী, তা নয়",
   "note_style_hint.who_sent_it_and_one_short": "কে পাঠিয়েছে এবং একটি ছোট লাইন",
   "note_style_hint.who_sent_it_file_names_and": "কে পাঠিয়েছে, ফাইলের নাম ও সাইজ, টেক্সটটি নিজেই; খুললে আরও লাইন দেখা যায়",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "ওয়াকথ্রু",
   "settings_tab.where_files_go": "ফাইল কোথায় যায়",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend ব্যাকগ্রাউন্ডে থাকার সময়: আসা অনুরোধ, ফাইল ও টেক্সট",
+  "settings_tab.inside_glidesend": "GlideSend-এর ভেতরে",
   "share_app_dialog.by_link_and_qr_code": "লিংক ও QR কোডের মাধ্যমে",
   "share_app_dialog.close": "বন্ধ করুন",
   "share_app_dialog.not_on_the_same_wi_fi": "একই Wi-Fi-তে নেই? প্রথমে ফাস্ট মোড চালু করুন এবং যুক্ত হতে তাদের ক্যামেরা দিয়ে এর কোড স্ক্যান করতে বলুন, তারপর লিংকটি ব্যবহার করুন।",

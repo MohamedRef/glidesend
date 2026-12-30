@@ -31,6 +31,7 @@
   "actions.messages_deleted_then": {
     "other": "ลบ {count} ข้อความแล้ว"
   },
+  "actions.name_could_not_be_read_here": "อ่าน {name} ในอุปกรณ์นี้ไม่ได้ หรือไฟล์เปลี่ยนไประหว่างส่ง",
   "actions.not_delivered_detail": "ส่งไม่ถึง: {detail}",
   "actions.some_files_no_longer_here": {
     "other": "ไม่มี {count} ไฟล์ในอุปกรณ์นี้แล้ว ส่งไฟล์ที่เหลือแล้ว"
@@ -421,6 +422,12 @@
     "other": "{count} ไฟล์จาก {alias}"
   },
   "main.not_enough_space_here_these_files": "พื้นที่ในเครื่องนี้ไม่พอ: ไฟล์เหล่านี้ต้องใช้ {value} แต่ว่างอยู่ {value2}",
+  "main.not_saved": "บันทึก {name} ที่นี่ไม่ได้",
+  "main.not_saved_drive_gone": "บันทึก {name} ไม่ได้: ไม่มีโฟลเดอร์นี้แล้ว หรือไดรฟ์ถูกถอดออก",
+  "main.not_saved_not_allowed": "บันทึก {name} ไม่ได้: เขียนลงในโฟลเดอร์นี้ไม่ได้ เลือกโฟลเดอร์อื่นในการตั้งค่า",
+  "main.not_saved_too_big": "บันทึก {name} ไม่ได้: ไดรฟ์นี้ไม่รับไฟล์ใหญ่ขนาดนี้",
+  "main.only_the_first_files_of_the_folder": "โฟลเดอร์ใหญ่เกินไป: เอามาเฉพาะ {count} ไฟล์แรก",
+  "main.files_stay_inside_glidesend": "ไฟล์ที่ได้รับจะอยู่ภายใน GlideSend หากต้องการให้อยู่ใน ดาวน์โหลด ให้อนุญาตพื้นที่เก็บข้อมูลในการตั้งค่าแอป หรือเลือกโฟลเดอร์ใน การตั้งค่า › รับ",
   "note_style_hint.only_that_something_came_not_who": "แจ้งแค่ว่ามีบางอย่างเข้ามา ไม่บอกว่าใครส่งหรือส่งอะไร",
   "note_style_hint.who_sent_it_and_one_short": "ผู้ส่งและข้อความสั้นๆ หนึ่งบรรทัด",
   "note_style_hint.who_sent_it_file_names_and": "ผู้ส่ง ชื่อและขนาดไฟล์ ตัวข้อความ และขยายดูได้หลายบรรทัดขึ้น",
@@ -612,6 +619,7 @@
   "settings_tab.walkthrough": "คำแนะนำการใช้งาน",
   "settings_tab.where_files_go": "ไฟล์ไปที่ไหน",
   "settings_tab.while_glidesend_is_in_the_background": "ขณะที่ GlideSend ทำงานในเบื้องหลัง: คำขอ ไฟล์ และข้อความที่เข้ามา",
+  "settings_tab.inside_glidesend": "ภายใน GlideSend",
   "share_app_dialog.by_link_and_qr_code": "ผ่านลิงก์และ QR โค้ด",
   "share_app_dialog.close": "ปิด",
   "share_app_dialog.not_on_the_same_wi_fi": "ไม่ได้อยู่ใน Wi-Fi เดียวกัน? เริ่มโหมดรวดเร็วก่อน ให้อีกฝ่ายสแกนโค้ดด้วยกล้องเพื่อเข้าร่วม แล้วจึงใช้ลิงก์",

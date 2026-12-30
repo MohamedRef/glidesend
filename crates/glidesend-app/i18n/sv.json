@@ -33,6 +33,7 @@
     "one": "{count} meddelande raderat.",
     "other": "{count} meddelanden raderade."
   },
+  "actions.name_could_not_be_read_here": "{name} kunde inte läsas på den här enheten, eller ändrades medan den skickades.",
   "actions.not_delivered_detail": "Inte levererad: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 fil finns inte längre på den här enheten; resten skickades",
@@ -427,6 +428,12 @@
     "other": "{count} filer från {alias}"
   },
   "main.not_enough_space_here_these_files": "Inte tillräckligt med utrymme här: filerna behöver {value}, {value2} är ledigt",
+  "main.not_saved": "{name} kunde inte sparas här",
+  "main.not_saved_drive_gone": "{name} kunde inte sparas: mappen finns inte eller så har enheten kopplats bort",
+  "main.not_saved_not_allowed": "{name} kunde inte sparas: det går inte att skriva i den här mappen. Välj en annan i inställningarna",
+  "main.not_saved_too_big": "{name} kunde inte sparas: den här enheten tar inte så stora filer",
+  "main.only_the_first_files_of_the_folder": "Mappen är för stor: bara de första {count} filerna togs med.",
+  "main.files_stay_inside_glidesend": "Mottagna filer stannar i GlideSend. För att hitta dem i Nedladdningar tillåter du lagring i appens inställningar eller väljer en mapp i Inställningar › Mottagning.",
   "note_style_hint.only_that_something_came_not_who": "Bara att något har kommit: inte från vem, inte vad",
   "note_style_hint.who_sent_it_and_one_short": "Vem som skickade och en kort rad",
   "note_style_hint.who_sent_it_file_names_and": "Vem som skickade, filnamn och storlekar, själva texten; kan fällas ut till fler rader",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Introduktion",
   "settings_tab.where_files_go": "Var filer hamnar",
   "settings_tab.while_glidesend_is_in_the_background": "Medan GlideSend körs i bakgrunden: förfrågningar, filer och texter som kommer in",
+  "settings_tab.inside_glidesend": "I GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Via länk och QR-kod",
   "share_app_dialog.close": "Stäng",
   "share_app_dialog.not_on_the_same_wi_fi": "Inte på samma Wi-Fi? Starta Snabbläge först och låt dem skanna koden med sin kamera för att ansluta. Använd sedan länken.",

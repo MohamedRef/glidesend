@@ -31,6 +31,7 @@
   "actions.messages_deleted_then": {
     "other": "{count} mesej dipadamkan."
   },
+  "actions.name_could_not_be_read_here": "{name} tidak dapat dibaca pada peranti ini, atau berubah semasa dihantar.",
   "actions.not_delivered_detail": "Gagal dihantar: {detail}",
   "actions.some_files_no_longer_here": {
     "other": "{count} fail tiada lagi pada peranti ini; selebihnya dihantar"
@@ -421,6 +422,12 @@
     "other": "{count} fail daripada {alias}"
   },
   "main.not_enough_space_here_these_files": "Ruang tidak mencukupi di sini: fail ini memerlukan {value}, ruang kosong {value2}",
+  "main.not_saved": "{name} tidak dapat disimpan di sini",
+  "main.not_saved_drive_gone": "{name} tidak dapat disimpan: folder tiada, atau pemacunya telah dicabut",
+  "main.not_saved_not_allowed": "{name} tidak dapat disimpan: folder ini tidak boleh ditulis. Pilih folder lain dalam tetapan",
+  "main.not_saved_too_big": "{name} tidak dapat disimpan: pemacu ini tidak menerima fail sebesar ini",
+  "main.only_the_first_files_of_the_folder": "Folder terlalu besar: hanya {count} fail pertama diambil.",
+  "main.files_stay_inside_glidesend": "Fail yang diterima kekal di dalam GlideSend. Untuk menemuinya dalam Muat Turun, benarkan storan dalam tetapan aplikasi, atau pilih folder dalam Tetapan › Penerimaan.",
   "note_style_hint.only_that_something_came_not_who": "Hanya makluman bahawa sesuatu telah tiba: tanpa pengirim, tanpa kandungan",
   "note_style_hint.who_sent_it_and_one_short": "Pengirim dan satu baris pendek",
   "note_style_hint.who_sent_it_file_names_and": "Pengirim, nama dan saiz fail, teks itu sendiri; boleh dikembangkan untuk lebih banyak baris",
@@ -612,6 +619,7 @@
   "settings_tab.walkthrough": "Panduan",
   "settings_tab.where_files_go": "Ke mana fail pergi",
   "settings_tab.while_glidesend_is_in_the_background": "Semasa GlideSend berjalan di latar belakang: permintaan, fail dan teks yang tiba",
+  "settings_tab.inside_glidesend": "Di dalam GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Melalui pautan dan kod QR",
   "share_app_dialog.close": "Tutup",
   "share_app_dialog.not_on_the_same_wi_fi": "Bukan pada Wi-Fi yang sama? Mulakan Mod Pantas dahulu dan minta mereka mengimbas kodnya dengan kamera untuk menyertai, kemudian gunakan pautan.",

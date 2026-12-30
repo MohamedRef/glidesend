@@ -1,6 +1,6 @@
 use axum::body::{Body, BodyDataStream, Bytes, HttpBody};
 use axum::extract::{DefaultBodyLimit, Extension, Query, Request, State};
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderMap, Method, StatusCode};
 use axum::middleware::{from_fn, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::Duration;
@@ -33,7 +33,8 @@ use crate::crypto::{
     constant_time_hex_eq, constant_time_str_eq, TlsIdentity,
 };
 use crate::error::GlideSendError;
-use crate::io::FileWriter;
+use crate::io::{check_size_limit, flush_many, flush_to_drive, FileWriter};
+use crate::leftovers::is_temp_name;
 use crate::model::{
     DeviceType, FileDto, InfoResponseDto, PeerDevice, PrepareDownloadResponseDto, PrepareUploadRequestDto,
     PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
@@ -74,6 +75,13 @@ pub const NO_ANSWER_HEADER: &str = "x-glidesend-no-answer";
 /// the sender is back at another address), which a sender may go on with. A 403 without it
 /// means that someone here cancelled.
 pub const BROKE_OFF_HEADER: &str = "x-glidesend-broke-off";
+/// Header on the 429 for messages that come too fast: the seconds until more are taken. A 429
+/// without it is about wrong PINs. LocalSend ignores it.
+pub const WAIT_HEADER: &str = "x-glidesend-wait";
+/// Header on the 410 for a file that could not be saved: this receiver takes the other files of
+/// the transfer all the same. An older one closed a transfer whose other files had all come
+/// without a word, and its message there never ended.
+pub const REST_GOES_ON_HEADER: &str = "x-glidesend-rest-goes-on";
 /// Header on a 507 (not enough space): the bytes this receiver can take, so a GlideSend sender
 /// can say how much fits. LocalSend ignores it.
 pub const ROOM_HEADER: &str = "x-glidesend-room";
@@ -137,6 +145,15 @@ pub enum ServerEvent {
     SessionCancelled {
         session_id: String,
     },
+    /// A file that was coming in could not be written or named here, and its sender was told.
+    /// Files of the transfer may go on coming; how it ended follows as `SessionStopped` or
+    /// `SessionCancelled`.
+    FileNotSaved {
+        session_id: String,
+        file_id: String,
+        file_name: String,
+        reason: NotSavedReason,
+    },
     /// A transfer the sender broke off (it ended it, sent a new one or went quiet). What came of
     /// its files is kept for an hour, so that its sender can go on from where it stopped; a
     /// session that does says so in `continues`.
@@ -172,6 +189,55 @@ pub enum ServerEvent {
         proven: bool,
         file: FileDto,
     },
+}
+
+/// Why a file could not be saved here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotSavedReason {
+    /// The drive is full: the transfer's unfinished files need `needed` bytes and have `room`.
+    NoRoom {
+        needed: u64,
+        room: u64,
+    },
+    /// The folder or its drive is read-only, or this app may not write there.
+    NotAllowed,
+    /// The folder is gone, or its drive was unplugged or stopped working.
+    DriveGone,
+    /// The drive takes no file this large (FAT32 ends at 4 GiB).
+    TooBig,
+    Other,
+}
+
+impl NotSavedReason {
+    /// What a write that failed with `err` means; `None` for what may pass by itself (the
+    /// system out of memory or open files), after which the sender may try again. A full drive
+    /// is told apart before (`is_out_of_space`).
+    fn of(err: &std::io::Error) -> Option<Self> {
+        use std::io::ErrorKind as Kind;
+        #[cfg(unix)]
+        match err.raw_os_error() {
+            Some(libc::EMFILE | libc::ENFILE) => return None,
+            Some(libc::EIO | libc::ENXIO | libc::ENODEV) => return Some(Self::DriveGone),
+            _ => {}
+        }
+        // Too many open files; then: path or file gone, not ready, write fault, the network
+        // path or device gone, I/O error, not connected, no such device.
+        #[cfg(windows)]
+        match err.raw_os_error() {
+            Some(4) => return None,
+            Some(2 | 3 | 21 | 29 | 53 | 55 | 64 | 1117 | 1167 | 433) => return Some(Self::DriveGone),
+            _ => {}
+        }
+        match err.kind() {
+            Kind::OutOfMemory | Kind::Interrupted | Kind::WouldBlock | Kind::TimedOut => None,
+            Kind::ReadOnlyFilesystem | Kind::PermissionDenied => Some(Self::NotAllowed),
+            Kind::NotFound | Kind::NotADirectory | Kind::NotConnected | Kind::StaleNetworkFileHandle => {
+                Some(Self::DriveGone)
+            }
+            Kind::FileTooLarge => Some(Self::TooBig),
+            _ => Some(Self::Other),
+        }
+    }
 }
 
 /// LocalSend's "message request": exactly one text file, carrying its text in `preview`.
@@ -223,10 +289,16 @@ struct ActiveUploadSession {
     /// Files the disk had no room for. The answer that says so can be lost with its connection
     /// while the bytes still come; the sender's question about it is then answered the same.
     no_room: HashSet<String>,
-    /// Files that arrived but could not be saved under their name. Every later request for one
+    /// Files that could not be written or named (see [`not_saved`]). Every later request for one
     /// is answered 410 Gone, which the sender does not retry: a retried part must not start the
     /// file over and come back 200, as if it had been saved.
     failed: HashSet<String>,
+    /// Files under their name already whose request is not answered yet. The last file of the
+    /// session waits for `flushes` (see [`finalize_received_file`]).
+    named: usize,
+    flushes: Arc<Flushes>,
+    /// Held while the file for the parts of one is made (see [`make_parted_file`]).
+    making: Arc<tokio::sync::Mutex<()>>,
     last_activity: Instant,
     cancelled: Arc<AtomicBool>,
     cancel_notify: Arc<Notify>,
@@ -252,6 +324,87 @@ impl ActiveUploadSession {
     fn outstanding(&self) -> u64 {
         let unfinished = self.tokens.keys().filter_map(|id| self.files.get(id)).map(|f| f.size);
         unfinished.fold(0, u64::saturating_add).saturating_sub(self.received())
+    }
+}
+
+/// Files smaller than this reach the drive beside the uploads (see [`Flushes`]).
+const FLUSH_BESIDE_BELOW: u64 = 1024 * 1024;
+/// Small files flushed together, and how many such lots may be on their way at once.
+const FLUSH_TOGETHER: usize = 16;
+const LOTS_AT_ONCE: u32 = 2;
+
+/// The small files of a session on their way from the system's memory to the drive. Waiting for
+/// each before its answer would slow a folder of many down. They are flushed in lots beside the
+/// uploads instead, and the answer to the session's last file waits for all of them: power lost
+/// before that costs at most the last few lots of a transfer that had not ended. A flush that
+/// fails ends the transfer at its next file.
+struct Flushes {
+    waiting: std::sync::Mutex<Vec<Arc<std::fs::File>>>,
+    lots: Arc<tokio::sync::Semaphore>,
+    failed: Arc<std::sync::Mutex<Option<std::io::Error>>>,
+}
+
+impl Flushes {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            waiting: std::sync::Mutex::default(),
+            lots: Arc::new(tokio::sync::Semaphore::new(LOTS_AT_ONCE as usize)),
+            failed: Arc::default(),
+        })
+    }
+
+    /// Has `file` flushed in the background. Fails when an earlier file could not be.
+    async fn add(&self, file: Arc<std::fs::File>) -> std::io::Result<()> {
+        let lot = {
+            let mut waiting = self.waiting.lock().unwrap_or_else(|p| p.into_inner());
+            waiting.push(file);
+            if waiting.len() < FLUSH_TOGETHER {
+                Vec::new()
+            } else {
+                std::mem::take(&mut *waiting)
+            }
+        };
+        self.flush(lot).await;
+        self.failure()
+    }
+
+    async fn flush(&self, lot: Vec<Arc<std::fs::File>>) {
+        if lot.is_empty() {
+            return;
+        }
+        let Ok(place) = self.lots.clone().acquire_owned().await else {
+            return;
+        };
+        let failed = self.failed.clone();
+        tokio::task::spawn_blocking(move || {
+            if let Err(err) = flush_many(&lot) {
+                failed.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert(err);
+            }
+            drop((lot, place));
+        });
+    }
+
+    fn failure(&self) -> std::io::Result<()> {
+        // The error itself cannot be copied; what is told apart by it can.
+        match &*self.failed.lock().unwrap_or_else(|p| p.into_inner()) {
+            Some(err) => {
+                Err(err.raw_os_error().map_or_else(|| err.kind().into(), std::io::Error::from_raw_os_error))
+            }
+            None => Ok(()),
+        }
+    }
+
+    /// Waits for every file added, and for the names in `dir` too when it is a folder on disk.
+    async fn finish(&self, dir: Option<PathBuf>) -> std::io::Result<()> {
+        let rest = std::mem::take(&mut *self.waiting.lock().unwrap_or_else(|p| p.into_inner()));
+        self.flush(rest).await;
+        let _all = self.lots.acquire_many(LOTS_AT_ONCE).await;
+        self.failure()?;
+        // Windows opens no folder this way, and its names are safe with the file's bytes.
+        if let Some(dir) = dir.filter(|_| cfg!(unix)) {
+            let _ = tokio::task::spawn_blocking(move || flush_to_drive(&std::fs::File::open(dir)?)).await;
+        }
+        Ok(())
     }
 }
 
@@ -437,7 +590,7 @@ impl UnfinishedFile {
 /// How often the destination folder is checked for temp files nothing will finish.
 const SWEEP_EVERY: Duration = Duration::from_secs(10 * 60);
 
-/// A new temp file name for receiving `file_name`: `.{name}.{uuid}.glidesend.part`, with the
+/// A new temp file name for receiving `file_name` (see `leftovers::temp_name`), with the
 /// name cut to at most [`TEMP_NAME_KEEPS`] bytes so the whole stays within the 255 bytes a file
 /// name may have.
 fn temp_part_name(file_name: &str) -> String {
@@ -449,20 +602,14 @@ fn temp_part_name(file_name: &str) -> String {
         }
         leaf.truncate(cut);
     }
-    format!(".{leaf}.{}.glidesend.part", uuid::Uuid::new_v4())
+    crate::leftovers::temp_name(&leaf)
 }
 
 /// The longest part of a received file's name its temp file name keeps, in bytes.
 const TEMP_NAME_KEEPS: usize = 150;
 
-/// Whether `name` is one of this receiver's temp files (`.{name}.{uuid}.glidesend.part`).
-fn is_temp_part_name(name: &str) -> bool {
-    name.starts_with('.') && name.ends_with(".glidesend.part")
-}
-
-/// Deletes temp files in the destination folder that nothing will finish: an earlier run of
-/// the app left them when it was closed or killed during a transfer (what it kept lived in
-/// that run's memory). Only files untouched for `KEEP_UNFINISHED_FOR` go, and none that a
+/// Deletes temp files in the destination folder that nothing will finish and that
+/// [`crate::leftovers`] does not know: of an earlier version, or another computer. Only files untouched for `KEEP_UNFINISHED_FOR` go, and none that a
 /// session or a kept unfinished file still uses, so a transfer that runs keeps its own (every
 /// write touches it), and so does another app saving to the same folder.
 async fn sweep_leftover_parts(shared: &Arc<SharedServerState>) {
@@ -500,7 +647,7 @@ fn delete_stale_parts(
     };
     let mut deleted = 0;
     for (path, changed) in files {
-        let ours = path.file_name().and_then(|n| n.to_str()).is_some_and(is_temp_part_name);
+        let ours = path.file_name().and_then(|n| n.to_str()).is_some_and(is_temp_name);
         let stale = now.duration_since(changed).is_ok_and(|age| age >= max_age);
         if ours && stale && !in_use.contains(&path) {
             folder.remove(&path);
@@ -533,14 +680,15 @@ struct SharedServerState {
     sessions: RwLock<HashMap<String, ActiveUploadSession>>,
     web_share_files: RwLock<Vec<QueuedFile>>,
     web_share_sessions: RwLock<HashMap<String, Instant>>,
-    rename_lock: std::sync::Mutex<()>,
+    /// One lock for each folder: a slow drive holds up only what goes to it.
+    rename_locks: std::sync::Mutex<HashMap<PathBuf, Arc<std::sync::Mutex<()>>>>,
     event_tx: mpsc::UnboundedSender<ServerEvent>,
     pin_failures: std::sync::Mutex<HashMap<IpAddr, (u32, Instant)>>,
     /// Wrong PINs from every address together, and when the count started.
     pin_failures_all: std::sync::Mutex<(u32, Instant)>,
-    /// Addresses whose request waits for the user's answer now: one each, so one device cannot
-    /// pile up prompts and notifications.
-    prompting: std::sync::Mutex<HashSet<IpAddr>>,
+    /// The requests that wait for the user's answer now: one for each address, so one device
+    /// cannot pile up prompts and notifications.
+    prompting: std::sync::Mutex<Vec<Prompt>>,
     /// Messages taken without asking from each address: when its minute started, and how many.
     messages_from: std::sync::Mutex<HashMap<IpAddr, (Instant, u32)>>,
     /// Files received whole lately (see `FinishedFile`), oldest first.
@@ -558,6 +706,8 @@ struct SharedServerState {
     receive_link: AtomicBool,
     /// Web Share has files: browsers download from this device.
     web_share_on: AtomicBool,
+    /// Files browsers are downloading now (see `ActiveDownload`).
+    downloads: Arc<AtomicUsize>,
     /// Files whose transfer broke, kept for their sender to continue (see `UnfinishedFile`).
     unfinished: std::sync::Mutex<Vec<UnfinishedFile>>,
     /// What the transfers that left such files had been accepted for (see `StoppedTransfer`).
@@ -778,23 +928,67 @@ fn message_allowed(shared: &SharedServerState, ip: IpAddr, now: Instant) -> bool
     entry.1 <= MESSAGES_PER_MINUTE
 }
 
-/// An address's one request waiting for the user (see `SharedServerState::prompting`); the
-/// address is free again when this is dropped: answered, timed out, or the sender gone.
+/// The answer to a message from `ip` that is one too many ([`message_allowed`]): 429 with the
+/// seconds until it can come again.
+fn messages_too_fast(shared: &SharedServerState, ip: IpAddr, now: Instant) -> Response {
+    let from = shared.messages_from.lock().unwrap_or_else(|p| p.into_inner());
+    let since = from.get(&ip).map_or(Duration::ZERO, |(start, _)| now.saturating_duration_since(*start));
+    let left = Duration::from_secs(60).saturating_sub(since).as_secs() + 1;
+    (StatusCode::TOO_MANY_REQUESTS, [(WAIT_HEADER, left.to_string())]).into_response()
+}
+
+/// A request that waits for the user's answer (see `SharedServerState::prompting`).
+struct Prompt {
+    session_id: String,
+    ip: IpAddr,
+    /// The sender's fingerprint when its certificate proves it.
+    owner: Option<String>,
+    /// The same device asked again: this request goes.
+    withdrawn: CancellationToken,
+}
+
+/// Holds an address's place in `SharedServerState::prompting`; the address is free again when
+/// this is dropped: answered, timed out, or the sender gone.
 struct PromptSlot {
     shared: Arc<SharedServerState>,
-    ip: IpAddr,
+    session_id: String,
+    withdrawn: CancellationToken,
 }
 
 impl PromptSlot {
-    fn take(shared: &Arc<SharedServerState>, ip: IpAddr) -> Option<Self> {
+    /// `None` while another request from `ip` waits. One of the same proven device, from any
+    /// address, gives way instead: its connection may have died unnoticed (the app was killed,
+    /// the Wi-Fi went), and the device would hear "busy" for two minutes.
+    fn take(
+        shared: &Arc<SharedServerState>,
+        ip: IpAddr,
+        owner: Option<&str>,
+        session_id: &str,
+    ) -> Option<Self> {
         let mut prompting = shared.prompting.lock().unwrap_or_else(|p| p.into_inner());
-        prompting.insert(ip).then(|| Self { shared: shared.clone(), ip })
+        let own = |p: &Prompt| owner.is_some() && p.owner.as_deref() == owner;
+        if prompting.iter().any(|p| p.ip == ip && !own(p)) {
+            return None;
+        }
+        for old in prompting.extract_if(.., |p| own(p)) {
+            tracing::info!("request {}: its sender asked again", short_id(&old.session_id));
+            old.withdrawn.cancel();
+        }
+        let withdrawn = CancellationToken::new();
+        prompting.push(Prompt {
+            session_id: session_id.to_string(),
+            ip,
+            owner: owner.map(str::to_string),
+            withdrawn: withdrawn.clone(),
+        });
+        Some(Self { shared: shared.clone(), session_id: session_id.to_string(), withdrawn })
     }
 }
 
 impl Drop for PromptSlot {
     fn drop(&mut self) {
-        self.shared.prompting.lock().unwrap_or_else(|p| p.into_inner()).remove(&self.ip);
+        let mut prompting = self.shared.prompting.lock().unwrap_or_else(|p| p.into_inner());
+        prompting.retain(|p| p.session_id != self.session_id);
     }
 }
 
@@ -853,6 +1047,94 @@ async fn room_for_new_session(shared: &SharedServerState, folder: &Folder) -> Op
     Some(free.saturating_sub(expected_elsewhere).saturating_sub(FREE_SPACE_MARGIN))
 }
 
+/// The kept files of broken transfers that could give way to a request from `owner` for `files`
+/// into `folder`, the oldest first, with the bytes each takes: those on the same drive that
+/// the request does not go on with.
+async fn could_give_way(
+    shared: &SharedServerState,
+    owner: Option<&str>,
+    files: &HashMap<String, FileDto>,
+    folder: &Folder,
+) -> Vec<(PathBuf, u64)> {
+    let mut found: Vec<(Instant, Folder, PathBuf, Arc<std::fs::File>)> = {
+        let kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
+        let goes_on = |k: &UnfinishedFile| {
+            owner.is_some_and(|owner| files.values().any(|f| f.sha256.is_none() && k.is_for(owner, f)))
+        };
+        kept.iter()
+            .filter(|k| !goes_on(k))
+            .map(|k| (k.kept_at, k.folder.clone(), k.temp_path.clone(), k.file.clone()))
+            .collect()
+    };
+    if found.is_empty() {
+        return Vec::new();
+    }
+    found.sort_by_key(|(kept_at, ..)| *kept_at);
+    let folder = folder.clone();
+    let measured = tokio::task::spawn_blocking(move || {
+        found.retain(|(_, of, ..)| same_drive(of, &folder));
+        let taken = |file: &std::fs::File| {
+            #[cfg(unix)]
+            let taken = file.metadata().map(|m| std::os::unix::fs::MetadataExt::blocks(&m) * 512);
+            #[cfg(not(unix))]
+            let taken = file.metadata().map(|m| m.len());
+            taken.unwrap_or(0)
+        };
+        found.into_iter().map(|(_, _, path, file)| (path, taken(&file))).collect()
+    });
+    measured.await.unwrap_or_default()
+}
+
+/// The room for an accepted request that needs `needed` bytes. While it is too little, kept
+/// files of broken transfers give way, the oldest first; none do when that would not help.
+async fn make_room(
+    shared: &Arc<SharedServerState>,
+    owner: Option<&str>,
+    files: &HashMap<String, FileDto>,
+    folder: &Folder,
+    needed: u64,
+) -> Option<u64> {
+    let mut room = room_for_new_session(shared, folder).await?;
+    if room >= needed {
+        return Some(room);
+    }
+    let kept = could_give_way(shared, owner, files, folder).await;
+    if kept.iter().fold(room, |sum, (_, bytes)| sum.saturating_add(*bytes)) < needed {
+        return Some(room);
+    }
+    for (path, _) in kept {
+        tracing::info!("{} gives way to a new transfer", path.display());
+        // Gone from the drive once deleted and closed, which this does.
+        forget_unfinished(shared, |k| k.temp_path == path).await;
+        room = room_for_new_session(shared, folder).await?;
+        if room >= needed {
+            break;
+        }
+    }
+    Some(room)
+}
+
+/// Whether two folders are on one drive, as far as can be told without asking a document
+/// provider.
+fn same_drive(a: &Folder, b: &Folder) -> bool {
+    if a.same_as(b) {
+        return true;
+    }
+    if a.documents.is_some() || b.documents.is_some() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        let drive = |folder: &Folder| std::fs::metadata(&folder.dir).ok().map(|m| m.dev());
+        use std::os::unix::fs::MetadataExt;
+        drive(a).is_some_and(|dev| drive(b) == Some(dev))
+    }
+    #[cfg(not(unix))]
+    {
+        a.dir.components().next() == b.dir.components().next()
+    }
+}
+
 /// Free bytes where `folder` is, asked on a blocking thread.
 async fn free_space(folder: &Folder) -> Option<u64> {
     let folder = folder.clone();
@@ -865,7 +1147,8 @@ fn is_out_of_space(err: &std::io::Error) -> bool {
 }
 
 /// The answer to an upload that could not be written. A full drive is final, and the answer
-/// says how much of the unfinished files it can take, what is here of them included.
+/// says how much of the unfinished files it can take, what is here of them included. So is
+/// anything else that would only fail again (see [`not_saved`]). The app hears why.
 async fn not_written(
     shared: &SharedServerState,
     session_id: &str,
@@ -875,16 +1158,91 @@ async fn not_written(
 ) -> Response {
     tracing::warn!("session {}: writing failed: {err}", short_id(session_id));
     if !is_out_of_space(err) {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        return match NotSavedReason::of(err) {
+            // Without its drive, a folder like /media/me/USB cannot be made again either.
+            Some(NotSavedReason::NotAllowed)
+                if folder.documents.is_none()
+                    && tokio::fs::try_exists(&folder.dir).await.is_ok_and(|there| !there) =>
+            {
+                not_saved(shared, session_id, file_id, folder, NotSavedReason::DriveGone).await
+            }
+            Some(reason) => not_saved(shared, session_id, file_id, folder, reason).await,
+            None => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        };
     }
+    let (room, answer) = no_room_left(shared, session_id, folder).await;
     if let Some(session) = shared.sessions.write().await.get_mut(session_id) {
-        session.no_room.insert(file_id.to_string());
+        if session.no_room.insert(file_id.to_string()) {
+            let needed = session.tokens.keys().filter_map(|id| session.files.get(id)).map(|f| f.size);
+            let needed = needed.fold(0, u64::saturating_add);
+            // A failing drive can say it is full while it is not.
+            let full = room < needed;
+            let reason = if full { NotSavedReason::NoRoom { needed, room } } else { NotSavedReason::Other };
+            tell_not_saved(shared, session, file_id, reason);
+        }
     }
-    no_room_left(shared, session_id, folder).await
+    answer
 }
 
-/// 507 for a transfer that is under way, with the room its unfinished files have.
-async fn no_room_left(shared: &SharedServerState, session_id: &str, folder: &Folder) -> Response {
+fn tell_not_saved(
+    shared: &SharedServerState,
+    session: &ActiveUploadSession,
+    file_id: &str,
+    reason: NotSavedReason,
+) {
+    let file_name = session.files.get(file_id).map(|f| f.file_name.clone()).unwrap_or_default();
+    let _ = shared.event_tx.send(ServerEvent::FileNotSaved {
+        session_id: session.session_id.clone(),
+        file_id: file_id.to_string(),
+        file_name,
+        reason,
+    });
+}
+
+/// The answer to every request for a file that could not be saved.
+fn gone() -> Response {
+    (StatusCode::GONE, [(REST_GOES_ON_HEADER, "1")]).into_response()
+}
+
+/// Gives up on a file that cannot be kept here, for good: what is here of it is deleted, and
+/// this and every later request for it is answered 410 Gone. Unless the transfer has just
+/// ended, which deletes what is not saved yet.
+async fn not_saved(
+    shared: &SharedServerState,
+    session_id: &str,
+    file_id: &str,
+    folder: &Folder,
+    reason: NotSavedReason,
+) -> Response {
+    let temp_path = {
+        let mut guard = shared.sessions.write().await;
+        let Some(session) = guard.get_mut(session_id) else {
+            return session_over(shared, session_id);
+        };
+        if session.failed.insert(file_id.to_string()) {
+            tell_not_saved(shared, session, file_id, reason);
+        }
+        session.tokens.remove(file_id);
+        session.whole.remove(file_id);
+        // Its other parts are answered the same.
+        for part in session.parted.remove(file_id).iter().flat_map(|parted| &parted.in_flight) {
+            part.arrival.stop.cancel();
+        }
+        // Nothing more will come. The session stays a while to answer the sender's other parts.
+        if session.tokens.is_empty() {
+            let session_id = session_id.to_string();
+            let _ = shared.event_tx.send(ServerEvent::SessionCancelled { session_id });
+        }
+        session.in_flight_temp_paths.remove(file_id)
+    };
+    if let Some(path) = temp_path {
+        remove_in(folder, path).await;
+    }
+    gone()
+}
+
+/// 507 for a transfer that is under way, and the room its unfinished files have, which it names.
+async fn no_room_left(shared: &SharedServerState, session_id: &str, folder: &Folder) -> (u64, Response) {
     let free = free_space(folder).await.unwrap_or(0);
     let (here, elsewhere) = {
         let sessions = shared.sessions.read().await;
@@ -895,7 +1253,7 @@ async fn no_room_left(shared: &SharedServerState, session_id: &str, folder: &Fol
         )
     };
     let room = free.saturating_sub(elsewhere).saturating_sub(FREE_SPACE_MARGIN).saturating_add(here);
-    (StatusCode::INSUFFICIENT_STORAGE, [(ROOM_HEADER, room.to_string())]).into_response()
+    (room, (StatusCode::INSUFFICIENT_STORAGE, [(ROOM_HEADER, room.to_string())]).into_response())
 }
 
 #[derive(Clone)]
@@ -952,11 +1310,11 @@ impl GlideSendServer {
                 sessions: RwLock::new(HashMap::new()),
                 web_share_files: RwLock::new(Vec::new()),
                 web_share_sessions: RwLock::new(HashMap::new()),
-                rename_lock: std::sync::Mutex::new(()),
+                rename_locks: std::sync::Mutex::default(),
                 event_tx,
                 pin_failures: std::sync::Mutex::new(HashMap::new()),
                 pin_failures_all: std::sync::Mutex::new((0, Instant::now())),
-                prompting: std::sync::Mutex::new(HashSet::new()),
+                prompting: std::sync::Mutex::default(),
                 messages_from: std::sync::Mutex::new(HashMap::new()),
                 finished_files: std::sync::Mutex::new(std::collections::VecDeque::new()),
                 mobile_data: std::sync::Mutex::new((None, Vec::new())),
@@ -965,6 +1323,7 @@ impl GlideSendServer {
                 quick_save_from: RwLock::new(HashSet::new()),
                 receive_link: AtomicBool::new(false),
                 web_share_on: AtomicBool::new(false),
+                downloads: Arc::default(),
                 unfinished: std::sync::Mutex::new(Vec::new()),
                 stopped: std::sync::Mutex::new(Vec::new()),
                 folder_for: std::sync::Mutex::new(HashMap::new()),
@@ -972,12 +1331,21 @@ impl GlideSendServer {
         }
     }
 
+    /// Shares `files` by link in this order; none ends the sharing. Pages already open keep
+    /// working while files come and go: a download looks its file up in the list as it is then.
     pub async fn set_web_share_files(&self, files: Vec<QueuedFile>) {
         let has_files = !files.is_empty();
         self.shared.web_share_on.store(has_files, Ordering::Release);
         *self.shared.web_share_files.write().await = files;
-        self.shared.web_share_sessions.write().await.clear();
+        if !has_files {
+            self.shared.web_share_sessions.write().await.clear();
+        }
         self.shared.cfg.write().await.self_info.download = has_files;
+    }
+
+    /// How many files browsers are downloading from here now ("Share via link").
+    pub fn active_downloads(&self) -> usize {
+        self.shared.downloads.load(Ordering::Acquire)
     }
 
     pub async fn update_auto_accept(&self, auto_accept: bool) {
@@ -1036,8 +1404,10 @@ impl GlideSendServer {
 
     pub async fn update_pin(&self, pin: Option<String>) {
         let clean = pin.map(|p| p.trim().to_string()).filter(|p| !p.is_empty());
-        self.shared.cfg.write().await.pin = clean;
-        self.shared.web_share_sessions.write().await.clear();
+        let before = std::mem::replace(&mut self.shared.cfg.write().await.pin, clean.clone());
+        if before != clean {
+            self.shared.web_share_sessions.write().await.clear();
+        }
     }
 
     pub async fn update_alias(&self, alias: String) {
@@ -1156,7 +1526,9 @@ impl GlideSendServer {
                 .await;
                 if now >= next_sweep {
                     next_sweep = now + SWEEP_EVERY;
-                    sweep_leftover_parts(&shared).await;
+                    // Beside this loop: a slow drive must not keep dead transfers open.
+                    let shared = shared.clone();
+                    tokio::spawn(async move { sweep_leftover_parts(&shared).await });
                 }
 
                 shared.web_share_sessions.write().await.retain(|_, exp| *exp > now);
@@ -1582,7 +1954,7 @@ async fn take_unfinished(
     // Still there, in the folder files go to now, with something on it and something missing.
     let usable = file.folder.same_as(folder)
         && file.temp_path.parent() == Some(folder.dir.as_path())
-        && file.file.metadata().is_ok_and(|m| m.len() == dto.size)
+        && file.file.metadata().is_ok_and(|m| have.last().is_some_and(|&(_, end)| m.len() >= end))
         && have_bytes > 0
         && have_bytes < dto.size;
     if !usable {
@@ -1810,7 +2182,11 @@ async fn handle_prepare_upload(
     // A message's text comes with the request and needs no room; files that do not fit are
     // asked about even when their sender would be let in without asking.
     let usual_folder = shared.cfg.read().await.folder();
+    // Kept files of other broken transfers give way to it, once it is accepted.
+    let give_way = could_give_way(&shared, owner.as_deref(), &req.files, &usual_folder).await;
+    let give_way = give_way.iter().fold(0, |sum: u64, (_, bytes)| sum.saturating_add(*bytes));
     let room = room_for_new_session(&shared, &usual_folder).await;
+    let room = room.map(|room| room.saturating_add(give_way));
     // What a broken transfer left here is taken up, not written again.
     let kept = if resumable { kept_bytes(&shared, owner.as_deref(), req.files.values()) } else { 0 };
     let fits = message.is_some() || room.is_none_or(|room| total.saturating_sub(kept) <= room);
@@ -1843,7 +2219,7 @@ async fn handle_prepare_upload(
     if auto_accept {
         if let Some(file) = message {
             if !message_allowed(&shared, peer_ip, Instant::now()) {
-                return StatusCode::TOO_MANY_REQUESTS.into_response();
+                return messages_too_fast(&shared, peer_ip, Instant::now());
             }
             let _ = shared.event_tx.send(ServerEvent::MessageReceived { peer, proven, file });
             return StatusCode::NO_CONTENT.into_response();
@@ -1855,9 +2231,10 @@ async fn handle_prepare_upload(
     let decision = if auto_accept {
         IncomingSessionDecision::AcceptAll
     } else {
-        let Some(slot) = PromptSlot::take(&shared, peer_ip) else {
+        let Some(slot) = PromptSlot::take(&shared, peer_ip, owner.as_deref(), &session_id) else {
             return StatusCode::CONFLICT.into_response();
         };
+        let withdrawn = slot.withdrawn.clone();
         _asking = Some(slot);
         let (tx, rx) = oneshot::channel();
         let mut sorted_files: Vec<FileDto> = req.files.values().cloned().collect();
@@ -1882,7 +2259,14 @@ async fn handle_prepare_upload(
         // this handler with its connection).
         let mut withdrawal =
             PromptWithdrawal { event_tx: shared.event_tx.clone(), session_id: Some(session_id.clone()) };
-        match tokio::time::timeout(ANSWER_WAIT, rx).await {
+        let answer = tokio::select! {
+            answer = tokio::time::timeout(ANSWER_WAIT, rx) => answer,
+            () = withdrawn.cancelled() => {
+                shared.folder_for.lock().unwrap_or_else(|p| p.into_inner()).remove(&session_id);
+                return (StatusCode::FORBIDDEN, [(NO_ANSWER_HEADER, "1")]).into_response();
+            }
+        };
+        match answer {
             Ok(Ok(d)) => {
                 withdrawal.session_id = None;
                 d
@@ -1946,7 +2330,8 @@ async fn handle_prepare_upload(
     // Checked again: the space may have gone while the user was choosing.
     let kept = if resumable { kept_bytes(&shared, owner.as_deref(), accepted_files.values()) } else { 0 };
     let needed = accepted_files.values().map(|f| f.size).sum::<u64>().saturating_sub(kept);
-    if let Some(room) = room_for_new_session(&shared, &folder).await.filter(|&room| room < needed) {
+    let room = make_room(&shared, owner.as_deref(), &accepted_files, &folder, needed).await;
+    if let Some(room) = room.filter(|&room| room < needed) {
         let _ = shared.event_tx.send(ServerEvent::NoRoom { session_id: session_id.clone(), needed, room });
         return (StatusCode::INSUFFICIENT_STORAGE, [(ROOM_HEADER, room.to_string())]).into_response();
     }
@@ -1955,6 +2340,9 @@ async fn handle_prepare_upload(
         let _ = shared.event_tx.send(ServerEvent::SessionCancelled { session_id: session_id.clone() });
         status.into_response()
     };
+
+    let into = folder.clone();
+    let _ = tokio::task::spawn_blocking(move || crate::leftovers::receiving_into(&into)).await;
 
     // A GlideSend sender that asks to continue gets back what a broken transfer of the same
     // file left here: the file goes on from those ranges instead of from the start.
@@ -2023,6 +2411,9 @@ async fn handle_prepare_upload(
             whole: HashMap::new(),
             no_room: HashSet::new(),
             failed: HashSet::new(),
+            named: 0,
+            flushes: Flushes::new(),
+            making: Arc::default(),
             last_activity: Instant::now(),
             cancelled: Arc::new(AtomicBool::new(false)),
             cancel_notify: Arc::new(Notify::new()),
@@ -2212,7 +2603,7 @@ async fn receive_upload(
             return StatusCode::FORBIDDEN.into_response();
         }
         if session.failed.contains(&file_id) {
-            return StatusCode::GONE.into_response();
+            return gone();
         }
         let Some(expected_tok) = session.tokens.get(&file_id) else {
             return StatusCode::FORBIDDEN.into_response();
@@ -2278,7 +2669,7 @@ async fn receive_upload(
                 asked.filter(|s| s.no_room.contains(&file_id)).map(|s| s.folder.clone())
             };
             return match full {
-                Some(folder) => no_room_left(&shared, &session_id, &folder).await,
+                Some(folder) => no_room_left(&shared, &session_id, &folder).await.1,
                 None => StatusCode::BAD_REQUEST.into_response(),
             };
         }
@@ -2287,7 +2678,7 @@ async fn receive_upload(
     let temp_name = temp_part_name(&file_dto.file_name);
 
     let (arrival, _ended) = Arrival::new();
-    let (folder, temp_path) = {
+    let (folder, temp_path, flushes) = {
         let mut guard = shared.sessions.write().await;
         let Some(session) = guard.get_mut(&session_id) else {
             return session_over(&shared, &session_id);
@@ -2301,7 +2692,7 @@ async fn receive_upload(
         let temp_path = session.folder.dir.join(temp_name);
         session.in_flight_temp_paths.insert(file_id.clone(), temp_path.clone());
         session.whole.insert(file_id.clone(), arrival.clone());
-        (session.folder.clone(), temp_path)
+        (session.folder.clone(), temp_path, session.flushes.clone())
     };
 
     // Disk writes happen on a blocking thread fed through a bounded queue (no extra copies),
@@ -2406,7 +2797,15 @@ async fn receive_upload(
         };
     }
 
-    if let Err(err) = writer.finish().await {
+    let written = if file_dto.size < FLUSH_BESIDE_BELOW {
+        match writer.finish_unflushed().await {
+            Ok(file) => flushes.add(file).await,
+            Err(err) => Err(err),
+        }
+    } else {
+        writer.finish().await
+    };
+    if let Err(err) = written {
         cleanup_failed_upload_part(&shared, &session_id, &file_id, &folder, &temp_path).await;
         return not_written(&shared, &session_id, &file_id, &folder, &err).await;
     }
@@ -2439,31 +2838,51 @@ async fn finalize_received_file(
 ) -> Response {
     // Pick the final name and rename in one blocking step. The lock keeps two uploads from
     // choosing the same "name (1).ext".
-    let rename_shared = shared.clone();
+    let rename_lock = {
+        let mut locks = shared.rename_locks.lock().unwrap_or_else(|p| p.into_inner());
+        locks.entry(folder.dir.clone()).or_default().clone()
+    };
     let (rename_folder, rename_temp, rename_name, changed) =
         (folder.clone(), temp_path.to_path_buf(), file.file_name.clone(), file.last_changed());
     let renamed = tokio::task::spawn_blocking(move || -> std::io::Result<PathBuf> {
-        let _guard = rename_shared.rename_lock.lock().unwrap_or_else(|p| p.into_inner());
+        let _guard = rename_lock.lock().unwrap_or_else(|p| p.into_inner());
         rename_folder.finish(&rename_temp, &rename_name, changed)
     })
     .await;
     let final_path = match renamed {
         Ok(Ok(p)) => p,
-        _ => {
-            // The bytes are all here but cannot be kept: final for this file. Unless the
-            // transfer was just cancelled, which deletes what is not saved yet.
-            remove_in(folder, temp_path.to_path_buf()).await;
-            let mut guard = shared.sessions.write().await;
-            let Some(session) = guard.get_mut(session_id) else {
-                return session_over(shared, session_id);
+        // The bytes are all here but cannot be kept: final for this file, whatever the reason.
+        failed => {
+            let reason = match failed {
+                Ok(Err(err)) => {
+                    tracing::warn!("session {}: naming failed: {err}", short_id(session_id));
+                    NotSavedReason::of(&err)
+                }
+                _ => None,
             };
-            session.in_flight_temp_paths.remove(file_id);
-            session.whole.remove(file_id);
-            session.tokens.remove(file_id);
-            session.failed.insert(file_id.to_string());
-            return StatusCode::GONE.into_response();
+            let reason = reason.unwrap_or(NotSavedReason::Other);
+            return not_saved(shared, session_id, file_id, folder, reason).await;
         }
     };
+
+    // The last file of a session is saved once every other one is safe on the drive too.
+    let flushes = {
+        let mut guard = shared.sessions.write().await;
+        guard.get_mut(session_id).and_then(|session| {
+            session.named += 1;
+            (session.named == session.tokens.len()).then(|| session.flushes.clone())
+        })
+    };
+    if let Some(flushes) = flushes {
+        let dir = folder.documents.is_none().then(|| final_path.parent().map(Path::to_path_buf)).flatten();
+        if let Err(err) = flushes.finish(dir).await {
+            cleanup_failed_upload_part(shared, session_id, file_id, folder, temp_path).await;
+            if let Some(session) = shared.sessions.write().await.get_mut(session_id) {
+                session.named = session.named.saturating_sub(1);
+            }
+            return not_written(shared, session_id, file_id, folder, &err).await;
+        }
+    }
 
     let _ = shared.event_tx.send(ServerEvent::FileCompleted {
         session_id: session_id.to_string(),
@@ -2477,13 +2896,20 @@ async fn finalize_received_file(
             session.last_activity = Instant::now();
             session.in_flight_temp_paths.remove(file_id);
             session.whole.remove(file_id);
+            session.named = session.named.saturating_sub(1);
             if let Some(token) = session.tokens.remove(file_id) {
                 note_finished(shared, session_id, file_id, token, session.peer_ip);
             }
             session.tokens.is_empty()
         });
-        if finished {
+        // With a file that was not saved it is over as well, but did not come whole. It stays a
+        // while to answer that file's other parts, as in [`not_saved`].
+        let whole = guard.get(session_id).is_none_or(|session| session.failed.is_empty());
+        if finished && whole {
             guard.remove(session_id);
+        } else if finished {
+            let session_id = session_id.to_string();
+            let _ = shared.event_tx.send(ServerEvent::SessionCancelled { session_id });
         }
     }
 
@@ -2502,8 +2928,95 @@ struct PartRequest {
     cancel_notify: Arc<Notify>,
 }
 
+/// Makes the temp file the parts of a file are written to, unless an earlier part has. A slow
+/// drive or document provider can take long over it, so the sessions are not locked meanwhile:
+/// only the other parts that need the file wait.
+#[cfg(any(unix, windows))]
+async fn make_parted_file(
+    shared: &Arc<SharedServerState>,
+    session_id: &str,
+    file_id: &str,
+    file: &FileDto,
+) -> Result<(), Response> {
+    let making = match shared.sessions.read().await.get(session_id) {
+        None => return Err(session_over(shared, session_id)),
+        Some(session) if session.parted.contains_key(file_id) => return Ok(()),
+        Some(session) => session.making.clone(),
+    };
+    let making = making.lock_owned().await;
+    let (folder, temp_path) = {
+        let mut guard = shared.sessions.write().await;
+        let Some(session) = guard.get_mut(session_id) else {
+            return Err(session_over(shared, session_id));
+        };
+        if session.parted.contains_key(file_id) {
+            return Ok(());
+        }
+        if session.failed.contains(file_id) {
+            return Err(gone());
+        }
+        if session.in_flight_temp_paths.contains_key(file_id) || !session.tokens.contains_key(file_id) {
+            return Err(StatusCode::CONFLICT.into_response()); // arriving as one request, or come
+        }
+        let temp_path = session.folder.dir.join(temp_part_name(&file.file_name));
+        session.in_flight_temp_paths.insert(file_id.to_string(), temp_path.clone());
+        (session.folder.clone(), temp_path)
+    };
+    // A task of its own: this part's connection may break before the file is there, and then
+    // nobody would know of it.
+    let (shared, session_id, file_id, size) =
+        (shared.clone(), session_id.to_string(), file_id.to_string(), file.size);
+    let made = tokio::spawn(async move {
+        let _making = making;
+        let (create_folder, create_path) = (folder.clone(), temp_path.clone());
+        let created = tokio::task::spawn_blocking(move || -> std::io::Result<std::fs::File> {
+            let file = create_folder.create(&create_path)?;
+            if let Err(err) = check_size_limit(&file, size) {
+                create_folder.remove(&create_path);
+                return Err(err);
+            }
+            Ok(file)
+        })
+        .await
+        .unwrap_or_else(|e| Err(std::io::Error::other(e.to_string())));
+        let mut guard = shared.sessions.write().await;
+        let session = guard.get_mut(&session_id);
+        match (created, session) {
+            (Ok(file), Some(session)) => {
+                session.parted.insert(
+                    file_id,
+                    PartedFile {
+                        temp_path,
+                        file: Arc::new(file),
+                        done: Vec::new(),
+                        in_flight: Vec::new(),
+                        cut: Vec::new(),
+                        done_bytes: 0,
+                        progress: Arc::new(AtomicU64::new(0)),
+                    },
+                );
+                Ok(())
+            }
+            // The transfer ended meanwhile.
+            (Ok(_), None) => {
+                drop(guard);
+                remove_in(&folder, temp_path).await;
+                Err(session_over(&shared, &session_id))
+            }
+            (Err(err), session) => {
+                if let Some(session) = session {
+                    session.in_flight_temp_paths.remove(&file_id);
+                }
+                drop(guard);
+                Err(not_written(&shared, &session_id, &file_id, &folder, &err).await)
+            }
+        }
+    });
+    made.await.unwrap_or_else(|_| Err(StatusCode::INTERNAL_SERVER_ERROR.into_response()))
+}
+
 /// Receives bytes `offset..offset + length` of a file and writes them in place. The first part
-/// creates the temp file at full size; the part that completes the file renames it.
+/// creates the temp file; the part that completes the file renames it.
 #[cfg(any(unix, windows))]
 async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: Request) -> Response {
     let PartRequest { session_id, file_id, file_dto, offset, length, cancel_flag, cancel_notify } = part;
@@ -2522,6 +3035,9 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         }
     }
 
+    if let Err(refused) = make_parted_file(shared, &session_id, &file_id, &file_dto).await {
+        return refused;
+    }
     let (arrival, _ended) = Arrival::new();
     let (file, progress, folder, temp_path, written) = {
         let mut guard = shared.sessions.write().await;
@@ -2531,46 +3047,11 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         if session.cancelled.load(Ordering::Acquire) {
             return StatusCode::FORBIDDEN.into_response();
         }
-        if !session.parted.contains_key(&file_id) {
-            if session.in_flight_temp_paths.contains_key(&file_id) {
-                return StatusCode::CONFLICT.into_response(); // already arriving as one request
-            }
-            let temp_path = session.folder.dir.join(temp_part_name(&file_dto.file_name));
-            let (create_folder, create_path) = (session.folder.clone(), temp_path.clone());
-            let created = tokio::task::spawn_blocking(move || -> std::io::Result<std::fs::File> {
-                let file = create_folder.create(&create_path)?;
-                if let Err(err) = file.set_len(size) {
-                    create_folder.remove(&create_path);
-                    return Err(err);
-                }
-                Ok(file)
-            })
-            .await;
-            let file = match created {
-                Ok(Ok(file)) => file,
-                Ok(Err(err)) => {
-                    let folder = session.folder.clone();
-                    drop(guard);
-                    return not_written(shared, &session_id, &file_id, &folder, &err).await;
-                }
-                Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-            };
-            session.in_flight_temp_paths.insert(file_id.clone(), temp_path.clone());
-            session.parted.insert(
-                file_id.clone(),
-                PartedFile {
-                    temp_path,
-                    file: Arc::new(file),
-                    done: Vec::new(),
-                    in_flight: Vec::new(),
-                    cut: Vec::new(),
-                    done_bytes: 0,
-                    progress: Arc::new(AtomicU64::new(0)),
-                },
-            );
+        if session.failed.contains(&file_id) {
+            return gone();
         }
         let Some(parted) = session.parted.get_mut(&file_id) else {
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            return StatusCode::CONFLICT.into_response();
         };
         // Sent again because the answer to it was lost: it is here, so say so.
         if parted.has(offset, end) {
@@ -2683,6 +3164,9 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         let Some(session) = guard.get_mut(&session_id) else {
             return session_over(shared, &session_id);
         };
+        if session.failed.contains(&file_id) {
+            return gone(); // another part could not be written
+        }
         let Some(parted) = session.parted.get_mut(&file_id) else {
             return StatusCode::FORBIDDEN.into_response();
         };
@@ -2781,17 +3265,81 @@ async fn handle_prepare_download(
         shared.reaper_wake.notify_one();
     }
 
-    let dto_map: HashMap<String, FileDto> = files.iter().map(|qf| (qf.id.clone(), qf.to_dto())).collect();
     Json(PrepareDownloadResponseDto {
         info: InfoResponseDto::from(&cfg.self_info),
         session_id,
-        files: dto_map,
+        files: files.iter().map(QueuedFile::to_dto).collect(),
     })
     .into_response()
 }
 
+/// Counts one download for as long as its body is being sent.
+struct ActiveDownload(Arc<AtomicUsize>);
+
+impl ActiveDownload {
+    fn start(count: &Arc<AtomicUsize>) -> Self {
+        count.fetch_add(1, Ordering::AcqRel);
+        Self(count.clone())
+    }
+}
+
+impl Drop for ActiveDownload {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+/// What a `Range` header asks of a file.
+#[derive(Debug, PartialEq, Eq)]
+enum AskedRange {
+    /// All of it: also for several ranges and for a header that makes no sense, as HTTP allows.
+    Whole,
+    /// `len` bytes (at least one) from `start`.
+    Part { start: u64, len: u64 },
+    /// Nothing the file has.
+    Outside,
+}
+
+fn asked_range(header: Option<&str>, size: u64) -> AskedRange {
+    let digits = |text: &str| -> Option<u64> {
+        // Digits past what a u64 holds are past the end of any file.
+        (!text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| text.parse().unwrap_or(u64::MAX))
+    };
+    let Some((unit, range)) = header.and_then(|h| h.split_once('=')) else {
+        return AskedRange::Whole;
+    };
+    let Some((first, last)) = range.trim().split_once('-') else {
+        return AskedRange::Whole;
+    };
+    if !unit.trim().eq_ignore_ascii_case("bytes") {
+        return AskedRange::Whole;
+    }
+    let (start, end) = match (digits(first), digits(last)) {
+        (Some(first), Some(last)) if first <= last => (first, last.saturating_add(1).min(size)),
+        (Some(first), None) if last.is_empty() => (first, size),
+        // The last so many bytes.
+        (None, Some(count)) if first.is_empty() => (size - count.min(size), size),
+        _ => return AskedRange::Whole,
+    };
+    if start < end {
+        AskedRange::Part { start, len: end - start }
+    } else {
+        AskedRange::Outside
+    }
+}
+
+/// Names a shared file's content, so a browser goes on with a broken download only while the
+/// file is the same.
+fn download_etag(file: &QueuedFile) -> String {
+    let modified = file.source.modified().unwrap_or(0);
+    format!("\"{}-{:x}-{modified:x}\"", file.id, file.source.size())
+}
+
 async fn handle_download(
     State(shared): State<Arc<SharedServerState>>,
+    method: Method,
+    headers: HeaderMap,
     Query(query): Query<DownloadQuery>,
 ) -> Response {
     let (Some(session_id), Some(file_id)) = (query.session_id, query.file_id) else {
@@ -2816,19 +3364,51 @@ async fn handle_download(
         return StatusCode::NOT_FOUND.into_response();
     };
 
+    let size = qf.source.size();
+    let etag = download_etag(&qf);
+    let sent = |name: header::HeaderName| headers.get(name).and_then(|v| v.to_str().ok());
+    // Chrome asks for parts this way when it downloads over several connections.
+    if sent(header::IF_MATCH)
+        .is_some_and(|tags| !tags.split(',').any(|t| ["*", etag.as_str()].contains(&t.trim())))
+    {
+        return StatusCode::PRECONDITION_FAILED.into_response();
+    }
+    // A file that changed since the first part starts over.
+    let same_file = sent(header::IF_RANGE).is_none_or(|tag| tag.trim() == etag);
+    let asked = sent(header::RANGE).filter(|_| same_file && method == Method::GET);
+    let (status, start, len) = match asked_range(asked, size) {
+        AskedRange::Whole => (StatusCode::OK, 0, size),
+        AskedRange::Part { start, len } => (StatusCode::PARTIAL_CONTENT, start, len),
+        AskedRange::Outside => {
+            let whole = format!("bytes */{size}");
+            return (StatusCode::RANGE_NOT_SATISFIABLE, [(header::CONTENT_RANGE, whole)]).into_response();
+        }
+    };
+
     let io_chunk = shared.cfg.read().await.tuning.io_chunk_bytes;
-    let Ok(stream) = qf.source.open_stream(io_chunk.max(64 * 1024), 4).await else {
+    let Ok(stream) = qf.source.open_stream_range(start, len, io_chunk.max(64 * 1024), 4).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
+    let active = ActiveDownload::start(&shared.downloads);
+    let stream = stream.inspect(move |_| {
+        let _ = &active;
+    });
 
     let encoded_name = utf8_percent_encode(qf.source.display_name(), NON_ALPHANUMERIC).to_string();
     let content_disp = format!("attachment; filename*=UTF-8''{encoded_name}");
 
-    Response::builder()
-        .status(StatusCode::OK)
+    let mut response = Response::builder()
+        .status(status)
         .header(header::CONTENT_TYPE, qf.source.mime_type())
-        .header(header::CONTENT_LENGTH, qf.source.size().to_string())
+        .header(header::CONTENT_LENGTH, len.to_string())
         .header(header::CONTENT_DISPOSITION, content_disp)
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::ETAG, etag);
+    if status == StatusCode::PARTIAL_CONTENT {
+        let part = format!("bytes {start}-{}/{size}", start + len - 1);
+        response = response.header(header::CONTENT_RANGE, part);
+    }
+    response
         .body(Body::from_stream(stream))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
@@ -2935,6 +3515,31 @@ mod admission_tests {
         )
     }
 
+    #[test]
+    fn one_byte_range_is_served_and_anything_else_is_the_whole_file() {
+        let part = |start, len| AskedRange::Part { start, len };
+        for (header, asked) in [
+            ("bytes=0-", part(0, 100)),
+            ("bytes=10-19", part(10, 10)),
+            ("Bytes=99-99999999999999999999999", part(99, 1)),
+            ("bytes=-30", part(70, 30)),
+            ("bytes=-500", part(0, 100)),
+            ("bytes=100-", AskedRange::Outside),
+            ("bytes=-0", AskedRange::Outside),
+            ("bytes=0-1,5-6", AskedRange::Whole),
+            ("bytes=20-10", AskedRange::Whole),
+            ("bytes=-", AskedRange::Whole),
+            ("bytes=a-b", AskedRange::Whole),
+            ("bytes=+1-2", AskedRange::Whole),
+            ("items=0-5", AskedRange::Whole),
+            ("bytes", AskedRange::Whole),
+        ] {
+            assert_eq!(asked_range(Some(header), 100), asked, "{header}");
+        }
+        assert_eq!(asked_range(None, 100), AskedRange::Whole);
+        assert_eq!(asked_range(Some("bytes=0-"), 0), AskedRange::Outside);
+    }
+
     fn lan(n: u8) -> IpAddr {
         IpAddr::V4(std::net::Ipv4Addr::new(192, 168, 1, n))
     }
@@ -2974,6 +3579,9 @@ mod admission_tests {
             assert!(message_allowed(&server.shared, lan(5), now));
         }
         assert!(!message_allowed(&server.shared, lan(5), now));
+        let said = messages_too_fast(&server.shared, lan(5), now + Duration::from_secs(20));
+        assert_eq!(said.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(said.headers()[WAIT_HEADER], "41", "the sender hears when to try again");
         assert!(message_allowed(&server.shared, lan(6), now), "another address is its own");
         assert!(message_allowed(&server.shared, lan(5), now + Duration::from_secs(61)));
     }
@@ -3049,6 +3657,9 @@ mod admission_tests {
             whole: HashMap::new(),
             no_room: HashSet::new(),
             failed: HashSet::new(),
+            named: 0,
+            flushes: Flushes::new(),
+            making: Arc::default(),
             last_activity,
             cancelled: Arc::new(AtomicBool::new(false)),
             cancel_notify: Arc::new(Notify::new()),
@@ -3173,13 +3784,146 @@ mod admission_tests {
         assert_eq!(admit_session(&sessions, back, None, later), Admission::Open { replace: vec![] });
     }
 
+    /// A drive of `size` bytes that holds only what is in the folder.
+    #[derive(Debug)]
+    struct SmallDrive {
+        dir: PathBuf,
+        size: u64,
+    }
+
+    impl crate::folder::DocumentFolder for SmallDrive {
+        fn create(&self, path: &Path) -> std::io::Result<std::fs::File> {
+            Folder::on_disk(&self.dir).create(path)
+        }
+        fn rename(&self, _from: &Path, to: &Path) -> std::io::Result<PathBuf> {
+            Ok(to.to_path_buf())
+        }
+        fn remove(&self, path: &Path) -> std::io::Result<()> {
+            std::fs::remove_file(path)
+        }
+        fn files(&self) -> std::io::Result<Vec<(PathBuf, std::time::SystemTime)>> {
+            Folder::on_disk(&self.dir).files()
+        }
+        fn free_space(&self) -> Option<u64> {
+            let used: u64 = self.files().ok()?.iter().map(|(p, _)| p.metadata().unwrap().len()).sum();
+            Some(self.size - used)
+        }
+    }
+
+    /// What broken transfers left gives way to a request that would not fit otherwise: the
+    /// oldest first, only as much as needed, never what the request goes on with, and nothing
+    /// when it would not fit even so.
+    #[tokio::test]
+    async fn kept_files_give_way_to_a_request_that_does_not_fit() {
+        const KB: u64 = 1024;
+        let dir = std::env::temp_dir().join(format!("ss_room_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // Three files of 100 KB kept, 100 KB free beside the margin.
+        let drive = SmallDrive { dir: dir.clone(), size: FREE_SPACE_MARGIN + 400 * KB };
+        let folder = Folder { dir: dir.clone(), documents: Some(Arc::new(drive)) };
+        let server = test_server(None);
+        let shared = &server.shared;
+        let dto = |name: &str, size: u64| FileDto {
+            id: name.into(),
+            file_name: name.into(),
+            size,
+            file_type: "video/mp4".into(),
+            sha256: None,
+            preview: None,
+            modified: None,
+            metadata: None,
+        };
+        let now = Instant::now();
+        for (age, name) in [(3, "oldest"), (2, "own"), (1, "newest")] {
+            let temp_path = dir.join(temp_part_name(name));
+            let file = folder.create(&temp_path).unwrap();
+            std::io::Write::write_all(&mut &file, &vec![7; 100 * KB as usize]).unwrap();
+            shared.unfinished.lock().unwrap().push(UnfinishedFile {
+                owner: "a".into(),
+                session_id: name.into(),
+                file_name: name.into(),
+                size: 200 * KB,
+                modified: None,
+                folder: folder.clone(),
+                temp_path,
+                file: Arc::new(file),
+                done: vec![(0, 100 * KB)],
+                cut: Vec::new(),
+                kept_at: now - Duration::from_secs(age),
+            });
+        }
+        let kept = || -> Vec<String> {
+            shared.unfinished.lock().unwrap().iter().map(|k| k.file_name.clone()).collect()
+        };
+        let files = HashMap::from([("own".to_string(), dto("own", 200 * KB))]);
+
+        let room = make_room(shared, Some("a"), &files, &folder, 500 * KB).await;
+        assert_eq!((room, kept().len()), (Some(100 * KB), 3), "deleted for nothing");
+        let room = make_room(shared, Some("a"), &files, &folder, 90 * KB).await;
+        assert_eq!((room, kept().len()), (Some(100 * KB), 3), "it fits already");
+        let room = make_room(shared, Some("a"), &files, &folder, 150 * KB).await;
+        assert_eq!((room, kept()), (Some(200 * KB), vec!["own".to_string(), "newest".to_string()]));
+        let room = make_room(shared, Some("a"), &files, &folder, 250 * KB).await;
+        assert_eq!((room, kept()), (Some(300 * KB), vec!["own".to_string()]));
+        // Another device's file of the same name goes on with nothing.
+        let room = make_room(shared, Some("b"), &files, &folder, 350 * KB).await;
+        assert_eq!((room, kept().len()), (Some(400 * KB), 0));
+        assert_eq!(folder.files().unwrap(), []);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_errors_say_why_a_file_was_not_saved() {
+        use std::io::ErrorKind as Kind;
+        for (kind, reason) in [
+            (Kind::ReadOnlyFilesystem, Some(NotSavedReason::NotAllowed)),
+            (Kind::PermissionDenied, Some(NotSavedReason::NotAllowed)),
+            (Kind::NotFound, Some(NotSavedReason::DriveGone)),
+            (Kind::FileTooLarge, Some(NotSavedReason::TooBig)),
+            (Kind::Other, Some(NotSavedReason::Other)),
+            (Kind::OutOfMemory, None),
+        ] {
+            assert_eq!(NotSavedReason::of(&kind.into()), reason, "{kind:?}");
+        }
+        #[cfg(unix)]
+        for (code, reason) in [
+            (libc::EROFS, Some(NotSavedReason::NotAllowed)),
+            (libc::EIO, Some(NotSavedReason::DriveGone)),
+            (libc::EFBIG, Some(NotSavedReason::TooBig)),
+            (libc::EMFILE, None),
+        ] {
+            assert_eq!(NotSavedReason::of(&std::io::Error::from_raw_os_error(code)), reason, "{code}");
+        }
+    }
+
+    /// Small files are flushed beside the uploads: one that fails ends the transfer at its next
+    /// file, and its last file is not reported saved.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_failed_flush_is_not_forgotten() {
+        let path = std::env::temp_dir().join(format!("ss_flush_{}", uuid::Uuid::new_v4()));
+        let file = Arc::new(std::fs::File::create(&path).unwrap());
+        let flushes = Flushes::new();
+        for _ in 0..FLUSH_TOGETHER * 3 + 1 {
+            flushes.add(file.clone()).await.unwrap();
+        }
+        flushes.finish(path.parent().map(Path::to_path_buf)).await.unwrap();
+        assert_eq!(Arc::strong_count(&file), 1, "every flush is over");
+
+        *flushes.failed.lock().unwrap() = Some(std::io::Error::from_raw_os_error(libc::EIO));
+        for failed in [flushes.add(file).await, flushes.finish(None).await] {
+            assert_eq!(failed.unwrap_err().raw_os_error(), Some(libc::EIO));
+        }
+        let _ = std::fs::remove_file(&path);
+    }
+
     #[test]
     fn temp_names_stay_short_and_are_recognised() {
         let long = format!("{}.mkv", "ف".repeat(200));
         for name in ["movie.mp4", long.as_str(), "a?b:c.txt", "../../etc/passwd", ""] {
             let temp = temp_part_name(name);
             assert!(temp.len() <= 255, "{} bytes: {temp}", temp.len());
-            assert!(is_temp_part_name(&temp), "{temp}");
+            assert!(is_temp_name(&temp), "{temp}");
             assert!(!temp.contains(['/', '\\', '?', ':']), "{temp}");
         }
     }

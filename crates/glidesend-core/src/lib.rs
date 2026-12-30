@@ -19,6 +19,7 @@ pub mod discovery;
 pub mod error;
 pub mod folder;
 pub mod io;
+pub mod leftovers;
 pub mod model;
 pub mod sanitize;
 pub mod server;
@@ -29,7 +30,8 @@ pub use client::{
 };
 pub use crypto::{generate_tls_identity, load_or_create_tls_identity, TlsIdentity};
 pub use discovery::{
-    scan_local_subnets, DiscoveryEvent, DiscoveryService, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+    scan_local_subnets, DiscoveryEvent, DiscoveryService, NetworkChange, NetworkWatch,
+    DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, WAKE_SETTLE,
 };
 pub use error::GlideSendError;
 pub use folder::{DocumentFolder, Folder};
@@ -39,4 +41,4 @@ pub use model::{
     TransferTuningConfig,
 };
 pub use sanitize::latin_digits;
-pub use server::{GlideSendServer, IncomingSessionDecision, ServerConfig, ServerEvent};
+pub use server::{GlideSendServer, IncomingSessionDecision, NotSavedReason, ServerConfig, ServerEvent};

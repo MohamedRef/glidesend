@@ -33,6 +33,7 @@
     "one": "{count} հաղորդագրություն ջնջվեց։",
     "other": "{count} հաղորդագրություն ջնջվեց։"
   },
+  "actions.name_could_not_be_read_here": "{name} ֆայլը չհաջողվեց կարդալ այս սարքում, կամ այն փոխվեց ուղարկելիս։",
   "actions.not_delivered_detail": "Չի առաքվել: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 ֆայլն այլևս այս սարքում չէ, մնացածն ուղարկվեց",
@@ -427,6 +428,12 @@
     "other": "{count} ֆայլ {alias}-ից"
   },
   "main.not_enough_space_here_these_files": "Այստեղ բավարար տեղ չկա: այս ֆայլերին պետք է {value}, ազատ է {value2}",
+  "main.not_saved": "{name} ֆայլը չհաջողվեց պահել այստեղ",
+  "main.not_saved_drive_gone": "{name} ֆայլը չհաջողվեց պահել․ պանակը չկա, կամ կրիչն անջատվել է",
+  "main.not_saved_not_allowed": "{name} ֆայլը չհաջողվեց պահել․ այս պանակում հնարավոր չէ գրել։ Ընտրեք ուրիշը կարգավորումներում",
+  "main.not_saved_too_big": "{name} ֆայլը չհաջողվեց պահել․ այս կրիչն այսքան մեծ ֆայլ չի ընդունում",
+  "main.only_the_first_files_of_the_folder": "Պանակը շատ մեծ է․ վերցվեցին միայն առաջին {count} ֆայլերը։",
+  "main.files_stay_inside_glidesend": "Ստացված ֆայլերը մնում են GlideSend-ի ներսում։ Դրանք «Ներբեռնումներ» պանակում գտնելու համար թույլատրեք պահեստը հավելվածի կարգավորումներում կամ ընտրեք պանակ՝ Կարգավորումներ › Ստացում։",
   "note_style_hint.only_that_something_came_not_who": "Միայն այն, որ ինչ-որ բան է եկել: ոչ ումից, ոչ էլ ինչ",
   "note_style_hint.who_sent_it_and_one_short": "Ուղարկողը և մեկ կարճ տող",
   "note_style_hint.who_sent_it_file_names_and": "Ուղարկողը, ֆայլերի անուններն ու չափերը, տեքստն ինքը, որը բացվում է ավելի շատ տողերով",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Ծանոթացում",
   "settings_tab.where_files_go": "Ուր են գնում ֆայլերը",
   "settings_tab.while_glidesend_is_in_the_background": "Երբ GlideSend-ը ֆոնային ռեժիմում է: ստացվող հարցումներ, ֆայլեր և տեքստեր",
+  "settings_tab.inside_glidesend": "GlideSend-ի ներսում",
   "share_app_dialog.by_link_and_qr_code": "Հղումով և QR կոդով",
   "share_app_dialog.close": "Փակել",
   "share_app_dialog.not_on_the_same_wi_fi": "Նույն Wi-Fi ցանցում չե՞ք։ Նախ գործարկեք Արագ ռեժիմը, թող նրանք միանալու համար սկանավորեն դրա կոդն իրենց տեսախցիկով, ապա օգտագործեք հղումը։",

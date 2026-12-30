@@ -33,6 +33,7 @@
     "one": "{count} मैसेज मिटा दिया गया।",
     "other": "{count} मैसेज मिटा दिए गए।"
   },
+  "actions.name_could_not_be_read_here": "{name} इस डिवाइस पर पढ़ी नहीं जा सकी, या भेजते समय बदल गई।",
   "actions.not_delivered_detail": "नहीं पहुंचा: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 फ़ाइल अब इस डिवाइस पर नहीं है; बाकी भेज दी गईं",
@@ -427,6 +428,12 @@
     "other": "{alias} से {count} फ़ाइलें"
   },
   "main.not_enough_space_here_these_files": "यहां पर्याप्त जगह नहीं है: इन फ़ाइलों के लिए {value} चाहिए, {value2} खाली है",
+  "main.not_saved": "{name} यहाँ सेव नहीं हो सकी",
+  "main.not_saved_drive_gone": "{name} सेव नहीं हो सकी: फ़ोल्डर मौजूद नहीं है, या ड्राइव निकाल दी गई है",
+  "main.not_saved_not_allowed": "{name} सेव नहीं हो सकी: इस फ़ोल्डर में लिखा नहीं जा सकता। सेटिंग में दूसरा चुनें",
+  "main.not_saved_too_big": "{name} सेव नहीं हो सकी: यह ड्राइव इतनी बड़ी फ़ाइल नहीं लेती",
+  "main.only_the_first_files_of_the_folder": "फ़ोल्डर बहुत बड़ा है: इसकी सिर्फ़ पहली {count} फ़ाइलें ली गईं।",
+  "main.files_stay_inside_glidesend": "मिली फ़ाइलें GlideSend के अंदर रहती हैं। उन्हें डाउनलोड में पाने के लिए ऐप की सेटिंग में स्टोरेज की अनुमति दें, या सेटिंग › प्राप्त करें में फ़ोल्डर चुनें।",
   "note_style_hint.only_that_something_came_not_who": "सिर्फ़ यह कि कुछ आया है: न कौन, न क्या",
   "note_style_hint.who_sent_it_and_one_short": "किसने भेजा और एक छोटी लाइन",
   "note_style_hint.who_sent_it_file_names_and": "किसने भेजा, फ़ाइलों के नाम और साइज़, खुद टेक्स्ट; खोलने पर ज़्यादा लाइनें दिखती हैं",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "वॉकथ्रू",
   "settings_tab.where_files_go": "फ़ाइलें कहां जाती हैं",
   "settings_tab.while_glidesend_is_in_the_background": "जब GlideSend बैकग्राउंड में हो: आने वाले अनुरोध, फ़ाइलें और टेक्स्ट",
+  "settings_tab.inside_glidesend": "GlideSend के अंदर",
   "share_app_dialog.by_link_and_qr_code": "लिंक और QR कोड से",
   "share_app_dialog.close": "बंद करें",
   "share_app_dialog.not_on_the_same_wi_fi": "एक ही Wi-Fi पर नहीं हैं? पहले फ़ास्ट मोड शुरू करें और जुड़ने के लिए उनसे अपने कैमरे से उसका कोड स्कैन करवाएं, फिर लिंक इस्तेमाल करें।",

@@ -13,6 +13,12 @@ On Android, the app keeps running after you leave it in only two cases:
 
 With Receive off and no transfer running, nothing runs once you leave the app.
 
+Both also hold after you swipe GlideSend out of Recents, on Android 8 and later: it goes on
+without a screen for as long as its notification is there. **Exit** in that notification ends it.
+Opened again, it starts afresh; while a transfer runs or a request waits for an answer, it shows
+that first and starts once it is over. On Android 7, and on phones that close every app swiped
+away, swiping it away still ends it.
+
 ## What keeps the phone awake
 
 - **Wake lock.** GlideSend holds a partial wake lock only while bytes move. It is taken for
@@ -37,8 +43,8 @@ With Receive off and no transfer running, nothing runs once you leave the app.
 | Show transfer progress on the Dock icon (Mac only) | every 0.5 s during a transfer | every 0.5 s during a transfer |
 
 The network is scanned when the app starts, when Receive is turned on, when the device joins
-another network, when you tap refresh, and on Android when you come back to the app a minute or
-more after the last scan. Each scan runs once and ends after a few seconds.
+another network, when you tap refresh, when a computer wakes from sleep, and on Android when you
+come back to the app a minute or more after the last scan. Each scan runs once and ends after a few seconds.
 
 Each question to a quiet device wakes the Wi-Fi radio. That is why the app asks much less often
 while it is off screen. The "joined" and "left" lines in chats still appear, at most a couple of

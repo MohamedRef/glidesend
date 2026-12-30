@@ -33,6 +33,7 @@
     "one": "Eliminouse {count} mensaxe.",
     "other": "Elimináronse {count} mensaxes."
   },
+  "actions.name_could_not_be_read_here": "Non se puido ler {name} neste dispositivo, ou cambiou mentres se enviaba.",
   "actions.not_delivered_detail": "Non entregado: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 ficheiro xa non está neste dispositivo; enviouse o resto",
@@ -427,6 +428,12 @@
     "other": "{count} ficheiros de {alias}"
   },
   "main.not_enough_space_here_these_files": "Non hai espazo suficiente: estes ficheiros precisan {value} e hai {value2} libres",
+  "main.not_saved": "Non se puido gardar {name} aquí",
+  "main.not_saved_drive_gone": "Non se puido gardar {name}: o cartafol xa non está ou desconectouse a unidade",
+  "main.not_saved_not_allowed": "Non se puido gardar {name}: non se pode escribir neste cartafol. Escolle outro nos axustes",
+  "main.not_saved_too_big": "Non se puido gardar {name}: esta unidade non admite ficheiros tan grandes",
+  "main.only_the_first_files_of_the_folder": "O cartafol é grande de máis: só se colleron os primeiros {count} ficheiros.",
+  "main.files_stay_inside_glidesend": "Os ficheiros recibidos quedan dentro de GlideSend. Para atopalos en Descargas, permite o almacenamento nos axustes da aplicación ou escolle un cartafol en Configuración › Recepción.",
   "note_style_hint.only_that_something_came_not_who": "Só que chegou algo: nin quen nin que",
   "note_style_hint.who_sent_it_and_one_short": "Quen o envía e unha liña curta",
   "note_style_hint.who_sent_it_file_names_and": "Quen o envía, nomes e tamaños dos ficheiros, o propio texto; pódese despregar en máis liñas",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Titorial",
   "settings_tab.where_files_go": "Onde van os ficheiros",
   "settings_tab.while_glidesend_is_in_the_background": "Con GlideSend en segundo plano: solicitudes, ficheiros e textos que chegan",
+  "settings_tab.inside_glidesend": "Dentro de GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Cunha ligazón e un código QR",
   "share_app_dialog.close": "Pechar",
   "share_app_dialog.not_on_the_same_wi_fi": "Non estades na mesma rede Wi-Fi? Activa primeiro o Modo rápido e pídelle á outra persoa que escanee o seu código coa cámara para conectarse; despois, usa a ligazón.",

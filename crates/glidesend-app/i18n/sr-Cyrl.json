@@ -35,6 +35,7 @@
     "few": "Избрисано порука: {count}.",
     "other": "Избрисано порука: {count}."
   },
+  "actions.name_could_not_be_read_here": "{name} није могло да се прочита на овом уређају или се променило током слања.",
   "actions.not_delivered_detail": "Није испоручено: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "Фајлова којих више нема на уређају: {count}; остали су послати",
@@ -436,6 +437,12 @@
     "other": "Фајлова од {alias}: {count}"
   },
   "main.not_enough_space_here_these_files": "Овде нема довољно простора: овим фајловима треба {value}, а слободно је {value2}",
+  "main.not_saved": "{name} није могло да се сачува овде",
+  "main.not_saved_drive_gone": "{name} није могло да се сачува: фасцикла не постоји или је диск искључен",
+  "main.not_saved_not_allowed": "{name} није могло да се сачува: у ову фасциклу не може да се уписује. Изаберите другу у подешавањима",
+  "main.not_saved_too_big": "{name} није могло да се сачува: овај диск не прима тако велике датотеке",
+  "main.only_the_first_files_of_the_folder": "Фасцикла је превелика: узете су само прве датотеке ({count}).",
+  "main.files_stay_inside_glidesend": "Примљене датотеке остају унутар GlideSend-а. Да бисте их нашли у фасцикли Преузимања, дозволите складиште у подешавањима апликације или изаберите фасциклу у Подешавања › Примање.",
   "note_style_hint.only_that_something_came_not_who": "Само да је нешто стигло: ни од кога, ни шта",
   "note_style_hint.who_sent_it_and_one_short": "Ко је послао и један кратак ред",
   "note_style_hint.who_sent_it_file_names_and": "Ко је послао, називи и величине фајлова, сам текст; проширује се на више редова",
@@ -627,6 +634,7 @@
   "settings_tab.walkthrough": "Упознавање",
   "settings_tab.where_files_go": "Где иду фајлови",
   "settings_tab.while_glidesend_is_in_the_background": "Док је GlideSend у позадини: захтеви, фајлови и текстови који стигну",
+  "settings_tab.inside_glidesend": "Унутар GlideSend-а",
   "share_app_dialog.by_link_and_qr_code": "Преко линка и QR кода",
   "share_app_dialog.close": "Затвори",
   "share_app_dialog.not_on_the_same_wi_fi": "Нисте на истој Wi-Fi мрежи? Прво покрените брзи режим и нека скенирају његов код камером да би се повезали, а затим нека отворе линк.",
