@@ -433,6 +433,10 @@
     "other": "{count} files from {alias}"
   },
   "main.not_enough_space_here_these_files": "Not enough space here: these files need {value}, {value2} is free",
+  "main.not_saved": "Couldn't save {name} here",
+  "main.not_saved_drive_gone": "Couldn't save {name}: the folder is gone, or its drive was unplugged",
+  "main.not_saved_not_allowed": "Couldn't save {name}: this folder can't be written to. Pick another one in Settings",
+  "main.not_saved_too_big": "Couldn't save {name}: this drive takes no file this big",
   "note_style_hint.only_that_something_came_not_who": "Only that something came: not who, not what",
   "note_style_hint.who_sent_it_and_one_short": "Who sent it and one short line",
   "note_style_hint.who_sent_it_file_names_and": "Who sent it, file names and sizes, the text itself; it opens up to more lines",

@@ -481,6 +481,10 @@
     "other": "وصلك {count} ملف من {alias}"
   },
   "main.not_enough_space_here_these_files": "مفيش مساحة كفاية هنا: محتاجين {value}، والفاضي {value2}",
+  "main.not_saved": "معرفناش نحفظ {name} هنا",
+  "main.not_saved_drive_gone": "معرفناش نحفظ {name}: المجلد مش موجود، أو الفلاشة أو الهارد اتفصل",
+  "main.not_saved_not_allowed": "معرفناش نحفظ {name}: مش مسموح نكتب في المجلد ده. اختار غيره من الإعدادات",
+  "main.not_saved_too_big": "معرفناش نحفظ {name}: الملف أكبر من اللي الهارد أو الفلاشة دي بتقبله",
   "note_style_hint.only_that_something_came_not_who": "بس إن فيه جديد: لا مين ولا إيه",
   "note_style_hint.who_sent_it_and_one_short": "مين بعت وسطر واحد قصير",
   "note_style_hint.who_sent_it_file_names_and": "مين بعت، وأسماء الملفات وحجمها، ونص الرسالة، وتتفتح لأكتر من سطر",

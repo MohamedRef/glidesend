@@ -2990,9 +2990,7 @@ pub fn move_to_gallery(file: &Path) -> Option<PathBuf> {
     }
     let dir = Path::new(GALLERY_DIR);
     std::fs::create_dir_all(dir).ok()?;
-    let target = free_path(dir, file.file_name()?.to_str()?)?;
-    std::fs::rename(file, &target).ok()?;
-    Some(target)
+    take_free_path(file, dir, file.file_name()?.to_str()?).ok()
 }
 
 /// Computers can put what arrives in the folder for its type; Android already sends photos
@@ -3058,30 +3056,43 @@ pub fn sort_by_type(file: &Path, root: &Path) -> Option<PathBuf> {
 fn move_into(file: &Path, dir: &Path) -> Option<PathBuf> {
     use glidesend_core::io::flush_to_drive;
     std::fs::create_dir_all(dir).ok()?;
-    let target = free_path(dir, file.file_name()?.to_str()?)?;
-    if std::fs::rename(file, &target).is_err() {
-        let partial = dir.join(format!(".{}.glidesend.moving", uuid::Uuid::new_v4()));
-        let copied = std::fs::copy(file, &partial).and_then(|_| {
-            if let Ok(changed) = std::fs::metadata(file).and_then(|m| m.modified()) {
-                let _ = glidesend_core::folder::set_modified(&partial, changed);
-            }
-            // Windows flushes only a file open for writing.
-            flush_to_drive(&std::fs::OpenOptions::new().write(true).open(&partial)?)?;
-            std::fs::rename(&partial, &target)
-        });
-        if let Err(err) = copied {
+    let name = file.file_name()?.to_str()?;
+    if let Ok(target) = take_free_path(file, dir, name) {
+        return Some(target);
+    }
+    let partial = dir.join(format!(".{}.glidesend.moving", uuid::Uuid::new_v4()));
+    let copied = std::fs::copy(file, &partial).and_then(|_| {
+        if let Ok(changed) = std::fs::metadata(file).and_then(|m| m.modified()) {
+            let _ = glidesend_core::folder::set_modified(&partial, changed);
+        }
+        // Windows flushes only a file open for writing.
+        flush_to_drive(&std::fs::OpenOptions::new().write(true).open(&partial)?)?;
+        take_free_path(&partial, dir, name)
+    });
+    let target = match copied {
+        Ok(target) => target,
+        Err(err) => {
             tracing::warn!("{} stays where it was saved: {err}", file.display());
             let _ = std::fs::remove_file(&partial);
             return None;
         }
-        // The copy's name too. Windows opens no folder this way, nor needs it.
-        #[cfg(unix)]
-        if let Ok(dir) = std::fs::File::open(dir) {
-            let _ = flush_to_drive(&dir);
-        }
-        let _ = std::fs::remove_file(file);
+    };
+    // The copy's name too. Windows opens no folder this way, nor needs it.
+    #[cfg(unix)]
+    if let Ok(dir) = std::fs::File::open(dir) {
+        let _ = flush_to_drive(&dir);
     }
+    let _ = std::fs::remove_file(file);
     Some(target)
+}
+
+/// Renames `file` to [`free_path`] of `name` in `dir`, on the same drive. Two files moving at
+/// the same time never take the same name.
+fn take_free_path(file: &Path, dir: &Path, name: &str) -> std::io::Result<PathBuf> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = TURN.lock().unwrap_or_else(|p| p.into_inner());
+    let target = free_path(dir, name).ok_or(std::io::ErrorKind::AlreadyExists)?;
+    std::fs::rename(file, &target).map(|()| target)
 }
 
 /// Photos and videos, by file name extension.
