@@ -22,6 +22,10 @@ pub struct PickedBatch {
     /// chat on screen.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub pasted: bool,
+    /// Picked or shared items that could not be opened (Android).
+    pub failed: usize,
+    /// Above 0, a picked folder held more files than this, and only this many were taken.
+    pub cut_at: usize,
 }
 
 #[derive(Default)]
@@ -366,18 +370,23 @@ impl<'a> NoteButtons<'a> {
 
 /// Shows `note` about the device `peer`, whose chat a tap on it opens. With `popup` it comes on
 /// screen with a sound; without, it goes quietly to the notification list. `buttons` answer a
-/// request from it, or reply to it. False where it could not go out, or (Android) where the app
+/// request from it, or reply to it; `request` is the request it announces, which takes it back
+/// once over ([`withdraw_request`]). False where it could not go out, or (Android) where the app
 /// was in front after all.
 pub fn notify(
     note: &crate::notice::Shown,
     peer: &str,
+    request: Option<u64>,
     popup: bool,
     buttons: Option<NoteButtons<'_>>,
 ) -> bool {
+    #[cfg(not(target_os = "android"))]
+    let _ = request;
     #[cfg(target_os = "android")]
     {
         // What Notifier.kt reads: "expand" lets the body open up, "popup" picks the loud channel;
-        // the buttons go as "<request>\n<accept>\n<decline>", empty for none; Reply as
+        // the buttons go as "<request>\n<accept>\n<decline>", "<request>" alone for one without
+        // them, empty for news of anything else; Reply as
         // "<label>\n<hint>".
         let how = [(note.expand, "expand"), (popup, "popup")]
             .iter()
@@ -389,6 +398,7 @@ pub fn notify(
             .as_ref()
             .and_then(NoteButtons::answer)
             .map(|b| format!("{}\n{}\n{}", b.request, b.accept, b.decline))
+            .or(request.map(|id| id.to_string()))
             .unwrap_or_default();
         let reply = buttons
             .as_ref()
@@ -412,6 +422,34 @@ pub fn notify(
         let _ = (note, peer, popup, buttons);
         false
     }
+}
+
+/// Android: request `request` is over, and its notification goes.
+pub fn withdraw_request(request: u64) {
+    #[cfg(target_os = "android")]
+    call_activity_string_method("glideSendRequestEnded", &[&request.to_string()]);
+    #[cfg(not(target_os = "android"))]
+    let _ = request;
+}
+
+/// What `WaitingScreen.kt` shows, as JSON; empty while nothing is under way.
+static HOLDING: Mutex<String> = Mutex::new(String::new());
+
+/// Keeps what GlideSend would lose if it started again now, for Android to ask at any time.
+pub fn note_holding(holding: Option<&crate::notice::Holding>) {
+    let json = holding.and_then(|h| serde_json::to_string(h).ok()).unwrap_or_default();
+    *HOLDING.lock().unwrap_or_else(|p| p.into_inner()) = json;
+}
+
+/// Asked by a second MainActivity before it starts GlideSend again.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_glidesend_app_Notifier_nativeHolding<'local>(
+    env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+) -> jni::objects::JString<'local> {
+    let json = HOLDING.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    env.new_string(json).unwrap_or_default()
 }
 
 #[cfg(any(windows, target_os = "linux", test))]
@@ -1041,7 +1079,7 @@ fn enqueue_from_jni(file: QueuedFile) {
 /// Hands over the files opened since the last batch. An empty batch from the picker means it
 /// was closed without a choice.
 #[cfg(target_os = "android")]
-fn finish_batch(from_picker: bool, to: Option<String>) {
+fn finish_batch(from_picker: bool, to: Option<String>, failed: usize, cut_at: usize) {
     if let Ok(mut guard) = hub().lock() {
         let count = guard.pending.len();
         if count > 0 {
@@ -1049,12 +1087,17 @@ fn finish_batch(from_picker: bool, to: Option<String>) {
             let how = if from_picker { "picked" } else { "shared by another app" };
             tracing::info!("{count} file(s) {how}, {kept} kept open to forward later");
         }
+        if failed > 0 || cut_at > 0 {
+            tracing::warn!("{failed} item(s) could not be opened; folder cut at {cut_at} (0: not cut)");
+        }
         let batch = PickedBatch {
             from_picker,
             files: std::mem::take(&mut guard.pending),
             paths: Vec::new(),
             to,
             pasted: false,
+            failed,
+            cut_at,
         };
         deliver(&mut guard, batch);
     }
@@ -1069,10 +1112,7 @@ pub fn hand_off_opened(paths: Vec<PathBuf>) {
         return;
     }
     if let Ok(mut guard) = hub().lock() {
-        deliver(
-            &mut guard,
-            PickedBatch { from_picker: false, files: Vec::new(), paths, to: None, pasted: false },
-        );
+        deliver(&mut guard, PickedBatch { paths, ..Default::default() });
     }
 }
 
@@ -2444,6 +2484,39 @@ pub async fn ask_microphone() -> bool {
     true
 }
 
+/// Asks for the Storage permission, which Android 10 and older want before an app saves into
+/// Download; later versions allow it without. A prompt dismissed with Back is a no.
+pub async fn ask_storage() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        call_activity_void_method("askGlideSendStorage");
+        for _ in 0..1200 {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            match call_activity_returning_string("glideSendStorageAnswer").as_deref() {
+                Some("asking") => {}
+                Some("granted") => return true,
+                _ => return false,
+            }
+        }
+        false
+    }
+    #[cfg(not(target_os = "android"))]
+    true
+}
+
+/// Android: Download/GlideSend, made if need be, where received files go. `None` while Android
+/// lets this app save nowhere but inside itself ([`ask_storage`]).
+pub fn public_downloads() -> Option<PathBuf> {
+    #[cfg(target_os = "android")]
+    {
+        let dir = PathBuf::from("/storage/emulated/0/Download/GlideSend");
+        let allowed = call_activity_strings("glideSendStorageAllowed", &[]).as_deref() != Some("no");
+        (allowed && std::fs::create_dir_all(&dir).is_ok()).then_some(dir)
+    }
+    #[cfg(not(target_os = "android"))]
+    None
+}
+
 /// Whether GlideSend is recording a voice message: on Linux the page gets the microphone only
 /// then ([`allow_microphone`]).
 static MIC_WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -2857,10 +2930,7 @@ pub extern "system" fn Java_dev_glidesend_app_ImagePaste_nativeOnImagePasted<'lo
     };
     let file = crate::paste::as_file(PathBuf::from(path), &mime);
     if let Ok(mut guard) = hub().lock() {
-        deliver(
-            &mut guard,
-            PickedBatch { from_picker: false, files: vec![file], paths: Vec::new(), to: None, pasted: true },
-        );
+        deliver(&mut guard, PickedBatch { files: vec![file], pasted: true, ..Default::default() });
     }
 }
 
@@ -2884,9 +2954,12 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnBatch
     _class: jni::objects::JClass<'local>,
     from_picker: jni::sys::jboolean,
     target: jni::objects::JString<'local>,
+    failed: jni::sys::jint,
+    cut_at: jni::sys::jint,
 ) {
     let to = share_target(&mut env, &target);
-    finish_batch(from_picker != 0, to);
+    let count = |n: jni::sys::jint| usize::try_from(n).unwrap_or(0);
+    finish_batch(from_picker != 0, to, count(failed), count(cut_at));
 }
 
 /// The device a share was sent to from the share sheet: `None` for "" (none picked there).
@@ -2965,7 +3038,7 @@ pub extern "system" fn Java_dev_glidesend_app_ZeroCopyPickerBridge_nativeOnShare
     }
     if let Ok(mut guard) = hub().lock() {
         let files = vec![QueuedFile::new(FileSource::from_text_message(text))];
-        deliver(&mut guard, PickedBatch { from_picker: false, files, paths: Vec::new(), to, pasted: false });
+        deliver(&mut guard, PickedBatch { files, to, ..Default::default() });
     }
 }
 

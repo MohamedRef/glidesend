@@ -79,8 +79,8 @@ pub const BROKE_OFF_HEADER: &str = "x-glidesend-broke-off";
 /// without it is about wrong PINs. LocalSend ignores it.
 pub const WAIT_HEADER: &str = "x-glidesend-wait";
 /// Header on the 410 for a file that could not be saved: this receiver takes the other files of
-/// the transfer all the same. Before, one whose other files
-/// had all come was closed without a word, and its message here never ended.
+/// the transfer all the same. An older one closed a transfer whose other files had all come
+/// without a word, and its message there never ended.
 pub const REST_GOES_ON_HEADER: &str = "x-glidesend-rest-goes-on";
 /// Header on a 507 (not enough space): the bytes this receiver can take, so a GlideSend sender
 /// can say how much fits. LocalSend ignores it.

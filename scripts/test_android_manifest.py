@@ -1,14 +1,16 @@
 """Regression checks for the manifest after the same patch used by android-bundle.sh."""
 
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from patch_android_project import patch_manifest
+from patch_android_project import PROGUARD_RULES, patch_main_activity, patch_manifest, patch_wry_activity
 
-MAIN = Path(__file__).resolve().parents[1] / "android/gradle/app/src/main"
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = ROOT / "android/gradle/app/src/main"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 
@@ -69,6 +71,93 @@ class AndroidManifestTest(unittest.TestCase):
             tile.find("intent-filter/action").get(ANDROID + "name"),
             "android.service.quicksettings.action.QS_TILE",
         )
+
+    def test_old_androids_may_save_into_download(self):
+        self.assertEqual(self.manifest.find("application").get(ANDROID + "requestLegacyExternalStorage"), "true")
+        (storage,) = [
+            p for p in self.manifest.findall("uses-permission")
+            if p.get(ANDROID + "name") == "android.permission.WRITE_EXTERNAL_STORAGE"
+        ]
+        self.assertEqual(storage.get(ANDROID + "maxSdkVersion"), "29")
+
+    def test_every_private_folder_with_received_or_opened_files_is_shared(self):
+        paths = ET.parse(ROOT / "android/res/xml/glidesend_shared_files.xml")
+        shared = {p.get("path") for p in paths.findall("files-path")}
+        self.assertLessEqual({"glidesend/downloads/", "glidesend/opened/", "glidesend/pasted/"}, shared)
+
+
+# WryActivity.kt as wry 0.53.5 writes it, its calls into tao and wry only.
+WRY_ACTIVITY = """package dev.dioxus.main
+
+abstract class WryActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        create(this)
+    }
+""" + "".join(
+    f"""
+    override fun {name}({args}) {{
+        super.{name}({given})
+        {calls}
+    }}
+"""
+    for name, args, given, calls in [
+        ("onStart", "", "", "start()"),
+        ("onResume", "", "", "resume()"),
+        ("onPause", "", "", "pause()"),
+        ("onStop", "", "", "stop()"),
+        ("onWindowFocusChanged", "hasFocus: Boolean", "hasFocus", "focus(hasFocus)"),
+        ("onSaveInstanceState", "outState: Bundle", "outState", "save()"),
+        ("onDestroy", "", "", "destroy()\n        onActivityDestroy()"),
+        ("onLowMemory", "", "", "memory()"),
+    ]
+) + """
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (handleBackNavigation && keyCode == KeyEvent.KEYCODE_BACK && mWebView.canGoBack()) {
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    private external fun create(activity: WryActivity)
+}
+"""
+
+
+class ActivityTest(unittest.TestCase):
+    def patched(self, name, source, patch):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / name
+            path.write_text(source, encoding="utf-8")
+            patch(path)
+            once = path.read_text(encoding="utf-8")
+            patch(path)
+            self.assertEqual(path.read_text(encoding="utf-8"), once, "patching again changes nothing")
+            return once
+
+    def test_the_ui_hears_only_of_its_own_activity_and_ends_only_when_it_should(self):
+        kotlin = self.patched("WryActivity.kt", WRY_ACTIVITY, patch_wry_activity)
+        for call in ("create(this)", "start()", "resume()", "pause()", "stop()", "save()", "memory()", "focus(hasFocus)"):
+            self.assertIn(f"        if (glideSendOwnsUi()) {call}\n", kotlin)
+        for call in ("destroy()", "onActivityDestroy()"):
+            self.assertIn(f"        if (glideSendOwnsUi() && glideSendUiEnds()) {call}\n", kotlin)
+        self.assertIn("if (glideSendOwnsUi() && handleBackNavigation &&", kotlin)
+
+    def test_a_changed_wry_stops_the_build(self):
+        with self.assertRaises(RuntimeError):
+            self.patched("WryActivity.kt", WRY_ACTIVITY.replace("onActivityDestroy()", "ended()"), patch_wry_activity)
+
+    def test_every_method_rust_calls_is_there_and_kept(self):
+        source = (MAIN / "kotlin/dev/dioxus/main/MainActivity.kt").read_text(encoding="utf-8")
+        kotlin = self.patched("MainActivity.kt", source, patch_main_activity)
+        called = set()
+        for rust in (ROOT / "crates/glidesend-app/src").rglob("*.rs"):
+            called.update(re.findall(r'"(\w*GlideSend\w*|glideSend\w+)"', rust.read_text(encoding="utf-8")))
+        called = {name for name in called if name[0].islower()}
+        self.assertIn("glideSendRequestEnded", called)
+        for name in called:
+            self.assertIn(f"fun {name}(", kotlin)
+            self.assertIn(f" {name}(", PROGUARD_RULES)
 
 
 if __name__ == "__main__":

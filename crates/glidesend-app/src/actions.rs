@@ -21,6 +21,7 @@ use glidesend_core::{
 /// Starts the Android service when a transfer needs it, or as Receive goes on (see
 /// [`crate::notice::wants_service`]). Stopping is left to the notification loop in `main.rs`.
 pub fn sync_transfer_service(st: &AppState) {
+    follow_requests(st);
     let wanted = if cfg!(target_os = "android") {
         crate::notice::wants_service(st)
     } else {
@@ -36,6 +37,62 @@ pub fn sync_transfer_service(st: &AppState) {
     } else if !wanted && transfer_service_active() && !cfg!(target_os = "android") {
         set_transfer_service_active(false);
     }
+}
+
+/// Requests announced in a notification that is still out.
+static ANNOUNCED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
+/// Android: withdraws the notifications of requests that are over, however they ended, and keeps
+/// what a GlideSend opened again would interrupt up to date ([`crate::notice::holding`]).
+pub fn follow_requests(st: &AppState) {
+    if !cfg!(target_os = "android") {
+        return;
+    }
+    let over = crate::notice::requests_over(st, &mut ANNOUNCED.lock().unwrap_or_else(|p| p.into_inner()));
+    for request in over {
+        crate::platform::withdraw_request(request);
+    }
+    crate::platform::note_holding(crate::notice::holding(st, Instant::now()).as_ref());
+}
+
+/// Android 10 and older: a new GlideSend may save into Download only once the person allows it,
+/// and keeps received files inside itself until then ([`AppState::saves_inside_app`]). Asked as
+/// Receive goes on: each time it is turned on, and once for a GlideSend that starts with it on.
+/// Files received before stay where they are.
+pub fn save_into_downloads(mut app_state: Signal<AppState>, turned_on: bool) {
+    let dir = {
+        let st = app_state.peek();
+        if !cfg!(target_os = "android") || !st.saves_inside_app() {
+            return;
+        }
+        st.config_dir.clone()
+    };
+    if !turned_on && crate::platform::load_pref(&dir, "storage_asked").is_some() {
+        return;
+    }
+    crate::platform::save_pref(&dir, "storage_asked", "yes");
+    spawn_detached(async move {
+        let allowed = crate::platform::ask_storage().await;
+        let Some(downloads) = crate::platform::public_downloads().filter(|_| allowed) else {
+            let mut st = app_state.write();
+            st.status_banner = Some(st.lang.t("main.files_stay_inside_glidesend").to_owned());
+            return;
+        };
+        let server = {
+            let mut st = app_state.write();
+            st.default_destination = downloads.clone();
+            // A folder picked while the question was open stays.
+            if st.save_folder.is_some() {
+                return;
+            }
+            st.destination_dir = downloads.clone();
+            st.server_handle.clone()
+        };
+        tracing::info!("storage allowed: received files go to Download/GlideSend");
+        if let Some(server) = server {
+            server.update_folder(crate::savefolder::folder(&downloads, None)).await;
+        }
+    });
 }
 
 /// Saves the history in the background. Saves never run at the same time, and a slow one
@@ -171,7 +228,11 @@ pub fn post_alerts(app_state: Signal<AppState>) {
             })),
             AlertAction::OpenOnly => None,
         };
-        crate::platform::notify(&alert.shown(style, lang), &alert.peer, popup, buttons);
+        let shown =
+            crate::platform::notify(&alert.shown(style, lang), &alert.peer, alert.request, popup, buttons);
+        if let Some(request) = alert.request.filter(|_| shown && cfg!(target_os = "android")) {
+            ANNOUNCED.lock().unwrap_or_else(|p| p.into_inner()).push(request);
+        }
     }
 }
 

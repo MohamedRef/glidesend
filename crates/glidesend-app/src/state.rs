@@ -2444,6 +2444,12 @@ impl AppState {
         }
     }
 
+    /// Whether received files go into GlideSend's private folder, where file managers and the
+    /// gallery do not see them: Android 10 and older without the Storage permission.
+    pub fn saves_inside_app(&self) -> bool {
+        self.save_folder.is_none() && self.destination_dir == self.config_dir.join("downloads")
+    }
+
     /// The notifications waiting to go out, taken off the queue.
     pub fn take_alerts(&mut self) -> Vec<crate::notice::Alert> {
         std::mem::take(&mut self.alerts)

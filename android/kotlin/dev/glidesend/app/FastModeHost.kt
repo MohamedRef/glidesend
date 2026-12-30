@@ -40,6 +40,9 @@ class FastModeHost(private val activity: ComponentActivity) {
     private var waiting: (() -> Unit)? = null
     private var deniedEvent = "denied"
 
+    /** Counts joins and leaves, so that a join left while Android was still busy goes no further. */
+    private var joinTurn = 0
+
     private val askPermission: ActivityResultLauncher<Array<String>> =
         activity.registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
             val next = waiting ?: return@registerForActivityResult
@@ -53,7 +56,14 @@ class FastModeHost(private val activity: ComponentActivity) {
     private fun askThen(denied: String, next: () -> Unit) {
         waiting = next
         deniedEvent = denied
-        askPermission.launch(permissionsToAsk())
+        try {
+            askPermission.launch(permissionsToAsk())
+        } catch (e: IllegalStateException) {
+            // The screen is gone (swiped out of Recents while a transfer runs): nobody to ask.
+            Log.w(TAG, "Could not ask for the Fast Mode permission", e)
+            waiting = null
+            report(denied)
+        }
     }
 
     private val changes = object : BroadcastReceiver() {
@@ -141,7 +151,7 @@ class FastModeHost(private val activity: ComponentActivity) {
     }
 
     private fun channel(mgr: WifiP2pManager): WifiP2pManager.Channel =
-        channel ?: mgr.initialize(activity, activity.mainLooper) {
+        channel ?: mgr.initialize(activity.applicationContext, activity.mainLooper) {
             channel = null
             report("p2p_off")
         }.also { channel = it }
@@ -185,17 +195,19 @@ class FastModeHost(private val activity: ComponentActivity) {
             return
         }
         val ch = channel(mgr)
+        val turn = ++joinTurn
         listen()
         // A group of this phone's own (Fast Mode on here, or left from earlier) makes connect fail
         // as busy: remove it first.
         mgr.removeGroup(ch, object : WifiP2pManager.ActionListener {
-            override fun onSuccess() = joinNow(mgr, ch, name, passphrase)
-            override fun onFailure(reason: Int) = joinNow(mgr, ch, name, passphrase)
+            override fun onSuccess() = joinNow(mgr, ch, name, passphrase, turn)
+            override fun onFailure(reason: Int) = joinNow(mgr, ch, name, passphrase, turn)
         })
     }
 
     @SuppressLint("MissingPermission") // join() checked it.
-    private fun joinNow(mgr: WifiP2pManager, ch: WifiP2pManager.Channel, name: String, passphrase: String) {
+    private fun joinNow(mgr: WifiP2pManager, ch: WifiP2pManager.Channel, name: String, passphrase: String, turn: Int) {
+        if (turn != joinTurn) return // Left meanwhile.
         val answer = object : WifiP2pManager.ActionListener {
             override fun onSuccess() = report("join_sent")
             override fun onFailure(reason: Int) = report("join_failed", reason)
@@ -245,15 +257,27 @@ class FastModeHost(private val activity: ComponentActivity) {
         }
     }
 
-    /** Leaves the group joined with [join] (or stops joining it). */
+    /** Leaves the group joined with [join], or stops joining it. */
     fun leave() {
         unlisten()
+        joinTurn++
+        // The permission prompt of a join may still be open: its answer starts nothing now.
+        if (deniedEvent == "join_denied") waiting = null
         val mgr = manager
         if (mgr == null) {
             report("left")
             return
         }
-        mgr.removeGroup(channel(mgr), object : WifiP2pManager.ActionListener {
+        // A join under way is no group yet, so removing the group alone would let it finish.
+        val ch = channel(mgr)
+        mgr.cancelConnect(ch, object : WifiP2pManager.ActionListener {
+            override fun onSuccess() = leaveGroup(mgr, ch)
+            override fun onFailure(reason: Int) = leaveGroup(mgr, ch)
+        })
+    }
+
+    private fun leaveGroup(mgr: WifiP2pManager, ch: WifiP2pManager.Channel) {
+        mgr.removeGroup(ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() = report("left")
             override fun onFailure(reason: Int) = report("left")
         })
@@ -324,14 +348,16 @@ class FastModeHost(private val activity: ComponentActivity) {
 
     private fun listen() {
         if (listening) return
+        // The app's context, not the screen's: Fast Mode may outlive the screen.
+        val context = activity.applicationContext
         val filter = IntentFilter().apply {
             addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION)
             addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            activity.registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED)
+            context.registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
-            activity.registerReceiver(changes, filter)
+            context.registerReceiver(changes, filter)
         }
         listening = true
     }
@@ -339,7 +365,7 @@ class FastModeHost(private val activity: ComponentActivity) {
     private fun unlisten() {
         if (!listening) return
         try {
-            activity.unregisterReceiver(changes)
+            activity.applicationContext.unregisterReceiver(changes)
         } catch (_: IllegalArgumentException) {
         }
         listening = false
