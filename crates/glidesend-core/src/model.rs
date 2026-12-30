@@ -260,12 +260,18 @@ pub struct PrepareUploadResponseDto {
     pub glidesend_resume: HashMap<String, Vec<(u64, u64)>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrepareDownloadResponseDto {
     pub info: InfoResponseDto,
     pub session_id: String,
-    pub files: HashMap<String, FileDto>,
+    /// An object by file id, as LocalSend has it, written in this order: browsers keep it.
+    #[serde(serialize_with = "by_id_in_order")]
+    pub files: Vec<FileDto>,
+}
+
+fn by_id_in_order<S: serde::Serializer>(files: &[FileDto], serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_map(files.iter().map(|f| (&f.id, f)))
 }
 
 /// Controls whether sender-side SHA-256 pre-hashing runs before `/prepare-upload`.

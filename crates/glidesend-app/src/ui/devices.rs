@@ -651,14 +651,18 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                             Icon { name: Ic::Close }
                         }
                     }
-                    div { class: "muted",
-                        {tr(lang, "device_list.open_this_link_in_a_browser")}
-                    }
-                    for ip in ips.iter() {
-                        div { key: "{ip}", class: "link-text selectable", dir: "ltr", "{link_scheme}://{ip}:{port}/receive" }
-                    }
-                    div { class: "muted",
-                        {tr(lang, "device_list.each_transfer_asks_you_first_unless")}
+                    if !receiving {
+                        LinkNeedsReceive { app_state }
+                    } else {
+                        div { class: "muted",
+                            {tr(lang, "device_list.open_this_link_in_a_browser")}
+                        }
+                        for ip in ips.iter() {
+                            div { key: "{ip}", class: "link-text selectable", dir: "ltr", "{link_scheme}://{ip}:{port}/receive" }
+                        }
+                        div { class: "muted",
+                            {tr(lang, "device_list.each_transfer_asks_you_first_unless")}
+                        }
                     }
                 }
             }
@@ -1160,7 +1164,7 @@ pub(super) fn send_to_picked(
             return;
         }
         if !waiting.is_empty() {
-            app_state.write().queue.clear();
+            change_selection(app_state, Vec::clear);
         }
         picked.set(None);
         for key in &online {

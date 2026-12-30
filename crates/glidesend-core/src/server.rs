@@ -1,6 +1,6 @@
 use axum::body::{Body, BodyDataStream, Bytes, HttpBody};
 use axum::extract::{DefaultBodyLimit, Extension, Query, Request, State};
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderMap, Method, StatusCode};
 use axum::middleware::{from_fn, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::Duration;
@@ -558,6 +558,8 @@ struct SharedServerState {
     receive_link: AtomicBool,
     /// Web Share has files: browsers download from this device.
     web_share_on: AtomicBool,
+    /// Files browsers are downloading now (see `ActiveDownload`).
+    downloads: Arc<AtomicUsize>,
     /// Files whose transfer broke, kept for their sender to continue (see `UnfinishedFile`).
     unfinished: std::sync::Mutex<Vec<UnfinishedFile>>,
     /// What the transfers that left such files had been accepted for (see `StoppedTransfer`).
@@ -965,6 +967,7 @@ impl GlideSendServer {
                 quick_save_from: RwLock::new(HashSet::new()),
                 receive_link: AtomicBool::new(false),
                 web_share_on: AtomicBool::new(false),
+                downloads: Arc::default(),
                 unfinished: std::sync::Mutex::new(Vec::new()),
                 stopped: std::sync::Mutex::new(Vec::new()),
                 folder_for: std::sync::Mutex::new(HashMap::new()),
@@ -972,12 +975,21 @@ impl GlideSendServer {
         }
     }
 
+    /// Shares `files` by link in this order; none ends the sharing. Pages already open keep
+    /// working while files come and go: a download looks its file up in the list as it is then.
     pub async fn set_web_share_files(&self, files: Vec<QueuedFile>) {
         let has_files = !files.is_empty();
         self.shared.web_share_on.store(has_files, Ordering::Release);
         *self.shared.web_share_files.write().await = files;
-        self.shared.web_share_sessions.write().await.clear();
+        if !has_files {
+            self.shared.web_share_sessions.write().await.clear();
+        }
         self.shared.cfg.write().await.self_info.download = has_files;
+    }
+
+    /// How many files browsers are downloading from here now ("Share via link").
+    pub fn active_downloads(&self) -> usize {
+        self.shared.downloads.load(Ordering::Acquire)
     }
 
     pub async fn update_auto_accept(&self, auto_accept: bool) {
@@ -1036,8 +1048,10 @@ impl GlideSendServer {
 
     pub async fn update_pin(&self, pin: Option<String>) {
         let clean = pin.map(|p| p.trim().to_string()).filter(|p| !p.is_empty());
-        self.shared.cfg.write().await.pin = clean;
-        self.shared.web_share_sessions.write().await.clear();
+        let before = std::mem::replace(&mut self.shared.cfg.write().await.pin, clean.clone());
+        if before != clean {
+            self.shared.web_share_sessions.write().await.clear();
+        }
     }
 
     pub async fn update_alias(&self, alias: String) {
@@ -2781,17 +2795,81 @@ async fn handle_prepare_download(
         shared.reaper_wake.notify_one();
     }
 
-    let dto_map: HashMap<String, FileDto> = files.iter().map(|qf| (qf.id.clone(), qf.to_dto())).collect();
     Json(PrepareDownloadResponseDto {
         info: InfoResponseDto::from(&cfg.self_info),
         session_id,
-        files: dto_map,
+        files: files.iter().map(QueuedFile::to_dto).collect(),
     })
     .into_response()
 }
 
+/// Counts one download for as long as its body is being sent.
+struct ActiveDownload(Arc<AtomicUsize>);
+
+impl ActiveDownload {
+    fn start(count: &Arc<AtomicUsize>) -> Self {
+        count.fetch_add(1, Ordering::AcqRel);
+        Self(count.clone())
+    }
+}
+
+impl Drop for ActiveDownload {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+/// What a `Range` header asks of a file.
+#[derive(Debug, PartialEq, Eq)]
+enum AskedRange {
+    /// All of it: also for several ranges and for a header that makes no sense, as HTTP allows.
+    Whole,
+    /// `len` bytes (at least one) from `start`.
+    Part { start: u64, len: u64 },
+    /// Nothing the file has.
+    Outside,
+}
+
+fn asked_range(header: Option<&str>, size: u64) -> AskedRange {
+    let digits = |text: &str| -> Option<u64> {
+        // Digits past what a u64 holds are past the end of any file.
+        (!text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| text.parse().unwrap_or(u64::MAX))
+    };
+    let Some((unit, range)) = header.and_then(|h| h.split_once('=')) else {
+        return AskedRange::Whole;
+    };
+    let Some((first, last)) = range.trim().split_once('-') else {
+        return AskedRange::Whole;
+    };
+    if !unit.trim().eq_ignore_ascii_case("bytes") {
+        return AskedRange::Whole;
+    }
+    let (start, end) = match (digits(first), digits(last)) {
+        (Some(first), Some(last)) if first <= last => (first, last.saturating_add(1).min(size)),
+        (Some(first), None) if last.is_empty() => (first, size),
+        // The last so many bytes.
+        (None, Some(count)) if first.is_empty() => (size - count.min(size), size),
+        _ => return AskedRange::Whole,
+    };
+    if start < end {
+        AskedRange::Part { start, len: end - start }
+    } else {
+        AskedRange::Outside
+    }
+}
+
+/// Names a shared file's content, so a browser goes on with a broken download only while the
+/// file is the same.
+fn download_etag(file: &QueuedFile) -> String {
+    let modified = file.source.modified().unwrap_or(0);
+    format!("\"{}-{:x}-{modified:x}\"", file.id, file.source.size())
+}
+
 async fn handle_download(
     State(shared): State<Arc<SharedServerState>>,
+    method: Method,
+    headers: HeaderMap,
     Query(query): Query<DownloadQuery>,
 ) -> Response {
     let (Some(session_id), Some(file_id)) = (query.session_id, query.file_id) else {
@@ -2816,19 +2894,51 @@ async fn handle_download(
         return StatusCode::NOT_FOUND.into_response();
     };
 
+    let size = qf.source.size();
+    let etag = download_etag(&qf);
+    let sent = |name: header::HeaderName| headers.get(name).and_then(|v| v.to_str().ok());
+    // Chrome asks for parts this way when it downloads over several connections.
+    if sent(header::IF_MATCH)
+        .is_some_and(|tags| !tags.split(',').any(|t| ["*", etag.as_str()].contains(&t.trim())))
+    {
+        return StatusCode::PRECONDITION_FAILED.into_response();
+    }
+    // A file that changed since the first part starts over.
+    let same_file = sent(header::IF_RANGE).is_none_or(|tag| tag.trim() == etag);
+    let asked = sent(header::RANGE).filter(|_| same_file && method == Method::GET);
+    let (status, start, len) = match asked_range(asked, size) {
+        AskedRange::Whole => (StatusCode::OK, 0, size),
+        AskedRange::Part { start, len } => (StatusCode::PARTIAL_CONTENT, start, len),
+        AskedRange::Outside => {
+            let whole = format!("bytes */{size}");
+            return (StatusCode::RANGE_NOT_SATISFIABLE, [(header::CONTENT_RANGE, whole)]).into_response();
+        }
+    };
+
     let io_chunk = shared.cfg.read().await.tuning.io_chunk_bytes;
-    let Ok(stream) = qf.source.open_stream(io_chunk.max(64 * 1024), 4).await else {
+    let Ok(stream) = qf.source.open_stream_range(start, len, io_chunk.max(64 * 1024), 4).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
+    let active = ActiveDownload::start(&shared.downloads);
+    let stream = stream.inspect(move |_| {
+        let _ = &active;
+    });
 
     let encoded_name = utf8_percent_encode(qf.source.display_name(), NON_ALPHANUMERIC).to_string();
     let content_disp = format!("attachment; filename*=UTF-8''{encoded_name}");
 
-    Response::builder()
-        .status(StatusCode::OK)
+    let mut response = Response::builder()
+        .status(status)
         .header(header::CONTENT_TYPE, qf.source.mime_type())
-        .header(header::CONTENT_LENGTH, qf.source.size().to_string())
+        .header(header::CONTENT_LENGTH, len.to_string())
         .header(header::CONTENT_DISPOSITION, content_disp)
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::ETAG, etag);
+    if status == StatusCode::PARTIAL_CONTENT {
+        let part = format!("bytes {start}-{}/{size}", start + len - 1);
+        response = response.header(header::CONTENT_RANGE, part);
+    }
+    response
         .body(Body::from_stream(stream))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
@@ -2933,6 +3043,31 @@ mod admission_tests {
             },
             tx,
         )
+    }
+
+    #[test]
+    fn one_byte_range_is_served_and_anything_else_is_the_whole_file() {
+        let part = |start, len| AskedRange::Part { start, len };
+        for (header, asked) in [
+            ("bytes=0-", part(0, 100)),
+            ("bytes=10-19", part(10, 10)),
+            ("Bytes=99-99999999999999999999999", part(99, 1)),
+            ("bytes=-30", part(70, 30)),
+            ("bytes=-500", part(0, 100)),
+            ("bytes=100-", AskedRange::Outside),
+            ("bytes=-0", AskedRange::Outside),
+            ("bytes=0-1,5-6", AskedRange::Whole),
+            ("bytes=20-10", AskedRange::Whole),
+            ("bytes=-", AskedRange::Whole),
+            ("bytes=a-b", AskedRange::Whole),
+            ("bytes=+1-2", AskedRange::Whole),
+            ("items=0-5", AskedRange::Whole),
+            ("bytes", AskedRange::Whole),
+        ] {
+            assert_eq!(asked_range(Some(header), 100), asked, "{header}");
+        }
+        assert_eq!(asked_range(None, 100), AskedRange::Whole);
+        assert_eq!(asked_range(Some("bytes=0-"), 0), AskedRange::Outside);
     }
 
     fn lan(n: u8) -> IpAddr {

@@ -123,6 +123,9 @@
     var files = {};
     going.forEach(function (c) {
       files[c.id] = { id: c.id, fileName: c.file.name, size: c.file.size, fileType: c.file.type || "application/octet-stream" };
+      // Its date, as LocalSend writes it. A date no calendar holds would throw.
+      var changed = new Date(c.file.lastModified);
+      if (!isNaN(changed)) files[c.id].metadata = { modified: changed.toISOString() };
     });
     var body = {
       info: { alias: t("browser.browser"), version: "2.1", deviceModel: null, deviceType: "web", fingerprint: fp, port: 0, protocol: "https", download: false },
@@ -134,9 +137,10 @@
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
     }).then(function (r) {
       if (r.status === 401) { $("pin-row").style.display = "flex"; throw t("browser.a_correct_pin_is_needed"); }
-      if (r.status === 403) throw t("browser.the_device_declined");
+      if (r.status === 403) throw t(r.headers.has("x-glidesend-no-answer") ? "browser.nobody_answered" : "browser.the_device_declined");
       if (r.status === 409) throw t("browser.the_device_is_busy_try_again");
       if (r.status === 429) throw t("browser.too_many_wrong_pins_try_again");
+      if (r.status === 507) throw t("browser.the_device_is_full");
       if (r.status === 204) throw t("browser.the_device_took_none_of_the");
       if (!r.ok) throw t("browser.error_status").replace("{status}", r.status);
       return r.json();
@@ -150,7 +154,7 @@
       var total = picked.reduce(function (n, c) { return n + c.file.size; }, 0);
       var done = 0;
       // The device ended the transfer: nothing more can go in it.
-      var over = false;
+      var over = false, full = false;
       say(t("browser.sending"));
       return picked.reduce(function (p, c) {
         return p.then(function () {
@@ -161,6 +165,7 @@
             done += c.file.size;
             var ok = status >= 200 && status < 300;
             over = status === 403;
+            full = full || status === 507;
             mark(c, ok ? "sent" : "failed", t(ok ? "browser.sent" : "browser.not_sent"));
           });
         });
@@ -171,7 +176,7 @@
           if (!over) fetch("/api/localsend/v2/cancel?sessionId=" + encodeURIComponent(d.sessionId), { method: "POST" }).catch(function () {});
           $("fill").style.width = "0";
           $("send").textContent = t("browser.send_again");
-          return say(t("browser.not_sent") + ": " + failed, true);
+          return say(t("browser.not_sent") + ": " + failed + (full ? ". " + t("browser.the_device_is_full") : ""), true);
         }
         $("fill").style.width = "100%";
         var skipped = going.length - picked.length;

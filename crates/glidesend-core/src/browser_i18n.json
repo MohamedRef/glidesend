@@ -24,7 +24,10 @@
     "browser.web_share_currently_has_no_active": "Web Share currently has no active files.",
     "browser.not_sent": "Not sent",
     "browser.send_again": "Send again",
-    "browser.left_out": "Skipped"
+    "browser.left_out": "Skipped",
+    "browser.nobody_answered": "Nobody answered on the device. Try again.",
+    "browser.the_device_is_full": "The device does not have enough free space.",
+    "browser.the_files_changed": "The shared files changed. This is the list now."
   },
   "ar": {
     "browser.a_correct_pin_is_needed": "محتاج PIN صحيح.",
@@ -51,7 +54,10 @@
     "browser.web_share_currently_has_no_active": "مفيش ملفات متاحة للمشاركة من المتصفح دلوقتي.",
     "browser.not_sent": "ماتبعتش",
     "browser.send_again": "ابعت تاني",
-    "browser.left_out": "الجهاز سابه"
+    "browser.left_out": "الجهاز سابه",
+    "browser.nobody_answered": "محدش رد على الجهاز. جرّب تاني.",
+    "browser.the_device_is_full": "الجهاز مفيهوش مساحة كفاية.",
+    "browser.the_files_changed": "الملفات اتغيرت. دي القايمة دلوقتي."
   },
   "az": {
     "browser.a_correct_pin_is_needed": "Düzgün PIN lazımdır.",
