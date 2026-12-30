@@ -33,7 +33,7 @@ use crate::crypto::{
     constant_time_hex_eq, constant_time_str_eq, TlsIdentity,
 };
 use crate::error::GlideSendError;
-use crate::io::{flush_small, flush_to_drive, FileWriter};
+use crate::io::{flush_many, flush_to_drive, FileWriter};
 use crate::model::{
     DeviceType, FileDto, InfoResponseDto, PeerDevice, PrepareDownloadResponseDto, PrepareUploadRequestDto,
     PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
@@ -227,8 +227,8 @@ struct ActiveUploadSession {
     /// is answered 410 Gone, which the sender does not retry: a retried part must not start the
     /// file over and come back 200, as if it had been saved.
     failed: HashSet<String>,
-    /// Files that have their name and wait for nothing but their place in the count of
-    /// [`finalize_received_file`]: the last of a session waits for `flushes`.
+    /// Files under their name already whose request is not answered yet. The last file of the
+    /// session waits for `flushes` (see [`finalize_received_file`]).
     named: usize,
     flushes: Arc<Flushes>,
     last_activity: Instant,
@@ -261,46 +261,77 @@ impl ActiveUploadSession {
 
 /// Files smaller than this reach the drive beside the uploads (see [`Flushes`]).
 const FLUSH_BESIDE_BELOW: u64 = 1024 * 1024;
-/// Files of a session that may still be on their way to the drive while others come in.
-const FLUSHES_AT_ONCE: u32 = 32;
+/// Small files flushed together, and how many such lots may be on their way at once.
+const FLUSH_TOGETHER: usize = 16;
+const LOTS_AT_ONCE: u32 = 2;
 
 /// The small files of a session on their way from the system's memory to the drive. Waiting for
-/// each before its answer would slow a folder of many down. They are flushed beside the uploads
-/// instead, and the answer to the session's last file waits for all of them: power lost before
-/// that costs at most [`FLUSHES_AT_ONCE`] small files of a transfer that had not ended.
+/// each before its answer would slow a folder of many down. They are flushed in lots beside the
+/// uploads instead, and the answer to the session's last file waits for all of them: power lost
+/// before that costs at most the last few lots of a transfer that had not ended. A flush that
+/// fails ends the transfer at its next file.
 struct Flushes {
-    places: Arc<tokio::sync::Semaphore>,
+    waiting: std::sync::Mutex<Vec<Arc<std::fs::File>>>,
+    lots: Arc<tokio::sync::Semaphore>,
     failed: Arc<std::sync::Mutex<Option<std::io::Error>>>,
 }
 
 impl Flushes {
     fn new() -> Arc<Self> {
         Arc::new(Self {
-            places: Arc::new(tokio::sync::Semaphore::new(FLUSHES_AT_ONCE as usize)),
+            waiting: std::sync::Mutex::default(),
+            lots: Arc::new(tokio::sync::Semaphore::new(LOTS_AT_ONCE as usize)),
             failed: Arc::default(),
         })
     }
 
-    /// Flushes `file` in the background, once there is a place for it.
-    async fn add(&self, file: Arc<std::fs::File>) {
-        let Ok(place) = self.places.clone().acquire_owned().await else {
+    /// Has `file` flushed in the background. Fails when an earlier file could not be.
+    async fn add(&self, file: Arc<std::fs::File>) -> std::io::Result<()> {
+        let lot = {
+            let mut waiting = self.waiting.lock().unwrap_or_else(|p| p.into_inner());
+            waiting.push(file);
+            if waiting.len() < FLUSH_TOGETHER {
+                Vec::new()
+            } else {
+                std::mem::take(&mut *waiting)
+            }
+        };
+        self.flush(lot).await;
+        self.failure()
+    }
+
+    async fn flush(&self, lot: Vec<Arc<std::fs::File>>) {
+        if lot.is_empty() {
+            return;
+        }
+        let Ok(place) = self.lots.clone().acquire_owned().await else {
             return;
         };
         let failed = self.failed.clone();
         tokio::task::spawn_blocking(move || {
-            if let Err(err) = flush_small(&file) {
+            if let Err(err) = flush_many(&lot) {
                 failed.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert(err);
             }
-            drop((file, place));
+            drop((lot, place));
         });
+    }
+
+    fn failure(&self) -> std::io::Result<()> {
+        // The error itself cannot be copied; what is told apart by it can.
+        match &*self.failed.lock().unwrap_or_else(|p| p.into_inner()) {
+            Some(err) => {
+                Err(err.raw_os_error().map_or_else(|| err.kind().into(), std::io::Error::from_raw_os_error))
+            }
+            None => Ok(()),
+        }
     }
 
     /// Waits for every file added, and for the names in `dir` too when it is a folder on disk.
     async fn finish(&self, dir: Option<PathBuf>) -> std::io::Result<()> {
-        let _all = self.places.acquire_many(FLUSHES_AT_ONCE).await;
-        if let Some(err) = self.failed.lock().unwrap_or_else(|p| p.into_inner()).take() {
-            return Err(err);
-        }
+        let rest = std::mem::take(&mut *self.waiting.lock().unwrap_or_else(|p| p.into_inner()));
+        self.flush(rest).await;
+        let _all = self.lots.acquire_many(LOTS_AT_ONCE).await;
+        self.failure()?;
         // Windows opens no folder this way, and its names are safe with the file's bytes.
         if let Some(dir) = dir.filter(|_| cfg!(unix)) {
             let _ = tokio::task::spawn_blocking(move || flush_to_drive(&std::fs::File::open(dir)?)).await;
@@ -2464,10 +2495,7 @@ async fn receive_upload(
 
     let written = if file_dto.size < FLUSH_BESIDE_BELOW {
         match writer.finish_unflushed().await {
-            Ok(file) => {
-                flushes.add(file).await;
-                Ok(())
-            }
+            Ok(file) => flushes.add(file).await,
             Err(err) => Err(err),
         }
     } else {

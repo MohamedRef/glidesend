@@ -3053,8 +3053,10 @@ pub fn sort_by_type(file: &Path, root: &Path) -> Option<PathBuf> {
 }
 
 /// Moves `file` into `dir` under a name not yet taken there, copying when the two are on
-/// different drives. A copy keeps the file's date, and gets its name only once it is whole.
+/// different drives. A copy keeps the file's date, gets its name only once it is whole, and has
+/// reached the drive before the original is deleted.
 fn move_into(file: &Path, dir: &Path) -> Option<PathBuf> {
+    use glidesend_core::io::flush_to_drive;
     std::fs::create_dir_all(dir).ok()?;
     let target = free_path(dir, file.file_name()?.to_str()?)?;
     if std::fs::rename(file, &target).is_err() {
@@ -3063,12 +3065,19 @@ fn move_into(file: &Path, dir: &Path) -> Option<PathBuf> {
             if let Ok(changed) = std::fs::metadata(file).and_then(|m| m.modified()) {
                 let _ = glidesend_core::folder::set_modified(&partial, changed);
             }
+            // Windows flushes only a file open for writing.
+            flush_to_drive(&std::fs::OpenOptions::new().write(true).open(&partial)?)?;
             std::fs::rename(&partial, &target)
         });
         if let Err(err) = copied {
             tracing::warn!("{} stays where it was saved: {err}", file.display());
             let _ = std::fs::remove_file(&partial);
             return None;
+        }
+        // The copy's name too. Windows opens no folder this way, nor needs it.
+        #[cfg(unix)]
+        if let Ok(dir) = std::fs::File::open(dir) {
+            let _ = flush_to_drive(&dir);
         }
         let _ = std::fs::remove_file(file);
     }

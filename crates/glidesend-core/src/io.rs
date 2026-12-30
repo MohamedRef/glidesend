@@ -258,14 +258,61 @@ pub fn flush_to_drive(file: &std::fs::File) -> io::Result<()> {
     })
 }
 
-/// [`flush_to_drive`] for one of many small files. On a Mac the bytes may still be in the
-/// drive's own memory, as emptying that for each of them takes long: the flush after the last
-/// one does it for all.
-pub fn flush_small(file: &std::fs::File) -> io::Result<()> {
+/// Blocks until the bytes of these small files of one folder have reached the drive, sooner
+/// than one flush after the other. On a Mac they may still be in the drive's own memory, as
+/// emptying that for each of them takes long: a [`flush_to_drive`] after the last does it for all.
+pub fn flush_many(files: &[Arc<std::fs::File>]) -> io::Result<()> {
+    #[cfg(target_os = "linux")]
+    if let Some(all) = files.first().and_then(|file| flush_file_system(file)) {
+        return all;
+    }
+    std::thread::scope(|threads| {
+        let flushing: Vec<_> = files
+            .chunks(files.len().div_ceil(8).max(1))
+            .map(|some| threads.spawn(move || some.iter().try_for_each(|file| flush_small(file))))
+            .collect();
+        let died = |_| Err(io::Error::other("flushing stopped"));
+        flushing.into_iter().map(|t| t.join().unwrap_or_else(died)).fold(Ok(()), io::Result::and)
+    })
+}
+
+fn flush_small(file: &std::fs::File) -> io::Result<()> {
     #[cfg(target_vendor = "apple")]
     return flush_to_system(file);
     #[cfg(not(target_vendor = "apple"))]
     flush_to_drive(file)
+}
+
+/// Flushes everything on `file`'s drive in one go, much quicker than file by file on a hard disk
+/// or a USB stick. `None` where the system does not promise that this reaches the drive: a
+/// network drive, or one served by another program (FUSE), and while another app writes much,
+/// as that would be waited for too.
+#[cfg(target_os = "linux")]
+fn flush_file_system(file: &std::fs::File) -> Option<io::Result<()>> {
+    use std::os::fd::AsRawFd;
+    const MUCH_KB: u64 = 512 * 1024;
+    let memory = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let unwritten = memory.lines().find_map(|line| line.strip_prefix("Dirty:"))?;
+    if unwritten.trim().trim_end_matches(" kB").parse::<u64>().ok()? > MUCH_KB {
+        return None;
+    }
+    // ext2 to ext4, btrfs, xfs, f2fs, FAT, exFAT and tmpfs.
+    const LOCAL: [u32; 7] = [0xEF53, 0x9123_683E, 0x5846_5342, 0xF2F5_2010, 0x4D44, 0x2011_BAB0, 0x0102_1994];
+    // SAFETY: statfs is plain data; the descriptor is open and `fs` is writable.
+    let (known, fs) = unsafe {
+        let mut fs: libc::statfs = std::mem::zeroed();
+        (libc::fstatfs(file.as_raw_fd(), &mut fs) == 0, fs)
+    };
+    #[allow(clippy::unnecessary_cast)]
+    if !known || !LOCAL.contains(&(fs.f_type as u32)) {
+        return None;
+    }
+    // SAFETY: the descriptor is open for as long as `file` is borrowed. It was open before
+    // anything was written to the files, so a write that failed since is reported.
+    match unsafe { libc::syncfs(file.as_raw_fd()) } {
+        0 => Some(Ok(())),
+        _ => Some(Err(io::Error::last_os_error())),
+    }
 }
 
 #[cfg(target_vendor = "apple")]
