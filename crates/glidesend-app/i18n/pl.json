@@ -171,7 +171,9 @@
   "common.message_from_alias": "Wiadomość od {alias}",
   "common.n_files": {
     "one": "{count} plik",
-    "other": "{count} pliki"
+    "few": "{count} pliki",
+    "many": "{count} plików",
+    "other": "{count} plików"
   },
   "common.n_updates": {
     "one": "{count} aktualizacja",
@@ -254,7 +256,9 @@
   "delete_message_dialog.it_goes_from_this_chat_only": "Zniknie tylko z tego czatu. Wysłane pliki zostają na swoim miejscu: to Twoje oryginały.",
   "delete_message_dialog.its_files": {
     "one": "{count} plik",
-    "other": "{count} pliki"
+    "few": "{count} pliki",
+    "many": "{count} plików",
+    "other": "{count} plików"
   },
   "delete_picked.all": "Wszystkie",
   "delete_picked.also_from_this_device": "Usuń też z tego urządzenia",
@@ -402,7 +406,9 @@
   "forward_dialog.forward_to": "Przekaż do",
   "forward_dialog.n_texts": {
     "one": "{count} tekst",
-    "other": "{count} teksty"
+    "few": "{count} teksty",
+    "many": "{count} tekstów",
+    "other": "{count} tekstów"
   },
   "forward_dialog.no_device_online_now": "Żadne urządzenie nie jest teraz w sieci.",
   "forward_dialog.this_chat": "Ten czat",
@@ -624,7 +630,7 @@
   "settings_tab.save_media_to_gallery": "Zapisuj multimedia w galerii",
   "settings_tab.save_to": "Miejsce zapisu",
   "settings_tab.save_to_history": "Zapisuj w historii",
-  "settings_tab.save_to_history_about": "Ostatnie 500 wiadomości ze wszystkich czatów łącznie. Pliki i tak pozostają na urządzeniu.",
+  "settings_tab.save_to_history_about": "Ostatnie 500 wiadomości z każdego czatu, łącznie najwyżej 2000. Pliki i tak pozostają na urządzeniu.",
   "settings_tab.send": "Wyślij",
   "settings_tab.show": "Pokaż",
   "settings_tab.start_when_you_log_in": "Uruchamiaj po zalogowaniu",
@@ -744,10 +750,15 @@
   "updates.disconnected": "Utracono połączenie. Możesz wznowić pobieranie od miejsca przerwania.",
   "updates.reconnecting": "Ponowne łączenie…",
   "updates.download": "Pobierz",
+  "updates.installing_stops_the_files_moving_now": "Trwa przesyłanie plików. Instalacja je przerwie.",
+  "updates.once_it_is_installed_restart": "Po zainstalowaniu uruchom GlideSend ponownie.",
+  "updates.restart_glidesend": "Uruchom GlideSend ponownie",
   "updates.what_changed_in_each_version": "Co zmieniło się w każdej wersji",
   "whats_new.n_changes": {
     "one": "{count} zmiana",
-    "other": "{count} zmiany"
+    "few": "{count} zmiany",
+    "many": "{count} zmian",
+    "other": "{count} zmian"
   },
   "whats_new_dialog.got_it": "Rozumiem"
 }

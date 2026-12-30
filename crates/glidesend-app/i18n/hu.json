@@ -612,7 +612,7 @@
   "settings_tab.save_media_to_gallery": "Médiafájlok mentése a galériába",
   "settings_tab.save_to": "Mentés helye",
   "settings_tab.save_to_history": "Mentés az előzményekbe",
-  "settings_tab.save_to_history_about": "Az összes csevegés utolsó 500 üzenete együttvéve. A fájlok mindkét esetben az eszközön maradnak.",
+  "settings_tab.save_to_history_about": "Minden csevegés utolsó 500 üzenete, összesen legfeljebb 2000. A fájlok mindkét esetben az eszközön maradnak.",
   "settings_tab.send": "Küldés",
   "settings_tab.show": "Megjelenítés",
   "settings_tab.start_when_you_log_in": "Indítás bejelentkezéskor",
@@ -732,6 +732,9 @@
   "updates.disconnected": "Megszakadt a kapcsolat. A letöltés a megszakítás helyétől folytatható.",
   "updates.reconnecting": "Újracsatlakozás…",
   "updates.download": "Letöltés",
+  "updates.installing_stops_the_files_moving_now": "Most fájlok átvitele folyik. A telepítés leállítja őket.",
+  "updates.once_it_is_installed_restart": "A telepítés után indítsd újra a GlideSendet.",
+  "updates.restart_glidesend": "GlideSend újraindítása",
   "updates.what_changed_in_each_version": "Mi változott az egyes verziókban",
   "whats_new.n_changes": {
     "one": "{count} módosítás",

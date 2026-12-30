@@ -198,10 +198,12 @@ pub(super) fn TextDialog(app_state: Signal<AppState>, mut open: Signal<bool>) ->
                     button {
                         class: "text-btn",
                         onclick: move |_| {
-                            if let Some(text) = clipboard_text() {
-                                draft.set(text);
-                                pastes += 1;
-                            }
+                            spawn(async move {
+                                if let Some(text) = crate::platform::clipboard_text_later().await {
+                                    draft.set(text);
+                                    pastes += 1;
+                                }
+                            });
                         },
                         {tr(lang, "common.paste")}
                     }
@@ -447,7 +449,7 @@ pub(super) fn AppRow(app: InstalledApp, mut chosen: Signal<Vec<String>>) -> Elem
                 span { class: "app-icon", Icon { name: Ic::Apk, size: 28 } }
             }
             span { class: "app-row-body",
-                span { class: "app-row-title", "{app.label}" }
+                span { class: "app-row-title", dir: "auto", "{app.label}" }
                 span { class: "app-row-sub", dir: "ltr", "{format_size(app.size)}" }
             }
             if on {

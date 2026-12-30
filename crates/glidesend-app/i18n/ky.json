@@ -612,7 +612,7 @@
   "settings_tab.save_media_to_gallery": "Медианы галереяга сактоо",
   "settings_tab.save_to": "Сактала турган папка",
   "settings_tab.save_to_history": "Таржымалга сактоо",
-  "settings_tab.save_to_history_about": "Бардык маектердин чогуу акыркы 500 билдирүүсү. Файлдар эки учурда тең бул түзмөктө калат.",
+  "settings_tab.save_to_history_about": "Ар бир маектин акыркы 500 билдирүүсү, баары болуп 2000ге чейин. Файлдар эки учурда тең бул түзмөктө калат.",
   "settings_tab.send": "Жөнөтүү",
   "settings_tab.show": "Көрсөтүү",
   "settings_tab.start_when_you_log_in": "Киргенде иштетүү",
@@ -732,6 +732,9 @@
   "updates.disconnected": "Байланыш үзүлдү. Токтогон жерден уланта аласыз.",
   "updates.reconnecting": "Кайра туташууда…",
   "updates.download": "Жүктөп алуу",
+  "updates.installing_stops_the_files_moving_now": "Азыр файлдар өткөрүлүүдө. Орнотуу аларды токтотот.",
+  "updates.once_it_is_installed_restart": "Орнотулгандан кийин GlideSend'ди кайра иштетиңиз.",
+  "updates.restart_glidesend": "GlideSend'ди кайра иштетүү",
   "updates.what_changed_in_each_version": "Ар бир версияда эмне өзгөрдү",
   "whats_new.n_changes": {
     "one": "{count} өзгөртүү",

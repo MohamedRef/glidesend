@@ -24,9 +24,9 @@ use crate::fit;
 use crate::icons::{Emblem, Ic, Icon};
 use crate::notice::NoteStyle;
 use crate::platform::{
-    clipboard_text, copy_text, hosts_fast_mode, installed_apps, link_in, open_link, open_saved_location,
-    own_apk, pick_files, pick_folder, pick_media, queue_app, queue_dropped, queue_own_apk, save_pref,
-    share_own_app, InstalledApp, CAN_PICK_FOLDER, CAN_SAVE_TO_GALLERY, CAN_SHARE_APP_SHEET,
+    copy_text, hosts_fast_mode, installed_apps, link_in, open_link, open_saved_location, own_apk, pick_files,
+    pick_folder, pick_media, queue_app, queue_dropped, queue_own_apk, save_pref, share_own_app, InstalledApp,
+    CAN_PICK_FOLDER, CAN_SAVE_TO_GALLERY, CAN_SHARE_APP_SHEET,
 };
 use crate::state::{
     ActiveTab, AppState, Clip, LangChoice, LinkEvent, PartKind, PickedPart, Picks, PresenceEvent, QuickSave,
@@ -355,6 +355,11 @@ fn install_back() {
                 if (r >= rank) { best = el; rank = r; }
             }
             if (!best) return false;
+            // A field takes what was typed when it loses the focus, which a click made by a
+            // script does not do: a PIN would be lost with its page.
+            if (document.activeElement && document.activeElement !== document.body) {
+                document.activeElement.blur();
+            }
             best.click();
             return true;
         };",

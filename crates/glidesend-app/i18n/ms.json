@@ -606,7 +606,7 @@
   "settings_tab.save_media_to_gallery": "Simpan media ke galeri",
   "settings_tab.save_to": "Simpan ke",
   "settings_tab.save_to_history": "Simpan ke sejarah",
-  "settings_tab.save_to_history_about": "500 mesej terakhir daripada semua sembang digabungkan. Fail kekal pada peranti ini dalam kedua-dua keadaan.",
+  "settings_tab.save_to_history_about": "500 mesej terakhir bagi setiap sembang, paling banyak 2,000 kesemuanya. Fail kekal pada peranti ini dalam kedua-dua keadaan.",
   "settings_tab.send": "Hantar",
   "settings_tab.show": "Tunjukkan",
   "settings_tab.start_when_you_log_in": "Mula semasa log masuk",
@@ -726,6 +726,9 @@
   "updates.disconnected": "Sambungan terputus. Sambung muat turun dari tempat terakhir.",
   "updates.reconnecting": "Menyambung semula…",
   "updates.download": "Muat turun",
+  "updates.installing_stops_the_files_moving_now": "Fail sedang dipindahkan. Pemasangan akan menghentikannya.",
+  "updates.once_it_is_installed_restart": "Selepas dipasang, mulakan semula GlideSend.",
+  "updates.restart_glidesend": "Mulakan semula GlideSend",
   "updates.what_changed_in_each_version": "Apa yang berubah dalam setiap versi",
   "whats_new.n_changes": {
     "one": "{count} perubahan",

@@ -612,7 +612,7 @@
   "settings_tab.save_media_to_gallery": "Medyayı galeriye kaydet",
   "settings_tab.save_to": "Kaydetme konumu",
   "settings_tab.save_to_history": "Geçmişe kaydet",
-  "settings_tab.save_to_history_about": "Tüm sohbetlerin toplamda son 500 mesajı. Dosyalar her iki durumda da bu cihazda kalır.",
+  "settings_tab.save_to_history_about": "Her sohbetin son 500 mesajı, toplamda en fazla 2.000. Dosyalar her iki durumda da bu cihazda kalır.",
   "settings_tab.send": "Gönder",
   "settings_tab.show": "Göster",
   "settings_tab.start_when_you_log_in": "Oturum açınca başlat",
@@ -732,6 +732,9 @@
   "updates.disconnected": "Bağlantı kesildi. Kaldığınız yerden devam edebilirsiniz.",
   "updates.reconnecting": "Yeniden bağlanılıyor…",
   "updates.download": "İndir",
+  "updates.installing_stops_the_files_moving_now": "Şu anda dosya aktarılıyor. Yükleme aktarımı durdurur.",
+  "updates.once_it_is_installed_restart": "Yüklendikten sonra GlideSend’i yeniden başlatın.",
+  "updates.restart_glidesend": "GlideSend’i yeniden başlat",
   "updates.what_changed_in_each_version": "Her sürümde neler değişti",
   "whats_new.n_changes": {
     "one": "{count} değişiklik",

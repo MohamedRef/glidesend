@@ -168,7 +168,8 @@
   "common.message_from_alias": "Mesaj de la {alias}",
   "common.n_files": {
     "one": "{count} fișier",
-    "other": "{count} fișiere"
+    "few": "{count} fișiere",
+    "other": "{count} de fișiere"
   },
   "common.n_updates": {
     "one": "{count} actualizare",
@@ -250,7 +251,8 @@
   "delete_message_dialog.it_goes_from_this_chat_only": "Dispare doar din această conversație. Fișierele trimise de dumneavoastră rămân unde sunt: sunt originalele dumneavoastră.",
   "delete_message_dialog.its_files": {
     "one": "{count} fișier",
-    "other": "{count} fișiere"
+    "few": "{count} fișiere",
+    "other": "{count} de fișiere"
   },
   "delete_picked.all": "Toate",
   "delete_picked.also_from_this_device": "Ștergeți și de pe acest dispozitiv",
@@ -397,7 +399,8 @@
   "forward_dialog.forward_to": "Redirecționați către",
   "forward_dialog.n_texts": {
     "one": "{count} text",
-    "other": "{count} texte"
+    "few": "{count} texte",
+    "other": "{count} de texte"
   },
   "forward_dialog.no_device_online_now": "Niciun dispozitiv nu este online acum.",
   "forward_dialog.this_chat": "Această conversație",
@@ -618,7 +621,7 @@
   "settings_tab.save_media_to_gallery": "Salvare media în galerie",
   "settings_tab.save_to": "Salvare în",
   "settings_tab.save_to_history": "Salvare în istoric",
-  "settings_tab.save_to_history_about": "Ultimele 500 de mesaje din toate conversațiile la un loc. Fișierele rămân pe dispozitiv în ambele cazuri.",
+  "settings_tab.save_to_history_about": "Ultimele 500 de mesaje din fiecare conversație, cel mult 2.000 în total. Fișierele rămân pe dispozitiv în ambele cazuri.",
   "settings_tab.send": "Trimiteți",
   "settings_tab.show": "Afișați",
   "settings_tab.start_when_you_log_in": "Pornește la autentificare",
@@ -738,10 +741,14 @@
   "updates.disconnected": "Conexiune pierdută. Poți relua descărcarea de unde s-a oprit.",
   "updates.reconnecting": "Reconectare…",
   "updates.download": "Descarcă",
+  "updates.installing_stops_the_files_moving_now": "Se transferă fișiere acum. Instalarea le va opri.",
+  "updates.once_it_is_installed_restart": "După instalare, reporniți GlideSend.",
+  "updates.restart_glidesend": "Repornește GlideSend",
   "updates.what_changed_in_each_version": "Ce s-a schimbat în fiecare versiune",
   "whats_new.n_changes": {
     "one": "{count} modificare",
-    "other": "{count} modificări"
+    "few": "{count} modificări",
+    "other": "{count} de modificări"
   },
   "whats_new_dialog.got_it": "Am înțeles"
 }

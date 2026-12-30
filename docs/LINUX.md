@@ -4,11 +4,14 @@
 > but nobody has run them on a real Linux machine yet. Expect rough edges, and please report
 > what you find.
 
-GlideSend builds natively on x86-64 and ARM64 Linux. GitHub Actions uses Ubuntu 24.04 for both
-architectures. The two-architecture packaging workflow follows the approach used by ArtCraft. GlideSend
+The packages need glibc 2.35 or later: Ubuntu 22.04, Linux Mint 21, Debian 12, Fedora 36, or
+anything newer. The AppImage brings its own WebKitGTK; the other packages use the system's.
+
+GlideSend builds natively on x86-64 and ARM64 Linux. GitHub Actions builds the packages in Ubuntu
+22.04, so that they also run on older systems. The two-architecture packaging workflow follows the approach used by ArtCraft. GlideSend
 derives its portable archive from the Debian package. [ArtCraft Linux workflow](https://github.com/storytold/artcraft/blob/main/.github/workflows/artcraft-linux-publish.yml)
 
-On Ubuntu 24.04, install the development and smoke test packages.
+On Ubuntu 22.04 or later, install the development and smoke test packages.
 
 ```sh
 sudo apt-get update
@@ -54,12 +57,18 @@ the Debian package or the RPM.
 
 **The send shortcut.** On X11 it works everywhere. Under Wayland the desktop has to give the
 shortcut out (the `GlobalShortcuts` portal: KDE Plasma, GNOME 48 or later, Hyprland), and it may
-ask you first. Where it cannot, the setting is not shown. Reading what was copied needs
-`wl-clipboard` under Wayland.
+ask you first. Where it cannot, the setting is not shown. While GlideSend's window is not in front,
+Wayland lets it read what was copied only through `wl-clipboard`.
 
 **HEIC photos.** Smaller copies and small pictures in chats need libheif's tools: `heif-dec` or
 `heif-convert` (`libheif-examples` on Ubuntu and Debian, `libheif-tools` on Fedora). Without them
 the photo is sent as it is.
+
+## Removing GlideSend
+
+Remove the package, or delete the AppImage or the folder. What GlideSend wrote in your home folder
+stays: its settings and chats in `~/.config/glidesend`, the file manager entries above and, if you
+had it start at login, `~/.config/autostart/dev.glidesend.app.desktop`.
 
 ## Checking a download
 

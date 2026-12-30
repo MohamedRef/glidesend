@@ -359,8 +359,8 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                     }
                 }
                 span { class: "chat-title",
-                    span { class: "chat-alias",
-                        "{alias}"
+                    span { class: "chat-alias named",
+                        span { class: "chat-alias-name", dir: "auto", "{alias}" }
                         if trusted {
                             span {
                                 class: "trust-mark",
@@ -1508,7 +1508,7 @@ pub(super) fn BubbleView(
                     if let Some(icon) = status_icon {
                         Icon { name: icon, size: 15 }
                     }
-                    span { class: "bubble-status", dir: "auto", "{status_text}" }
+                    span { class: "bubble-status", "{status_text}" }
                     span { class: "bubble-time", "{time}" }
                 }
                 match b.clip {
@@ -2423,7 +2423,7 @@ pub(super) fn RequestBanner(app_state: Signal<AppState>) -> Element {
                         {wants_to_send(lang, &alias, count, total)}
                     }
                     if more > 0 {
-                        span { class: "muted", " +{more}" }
+                        span { class: "request-more", dir: "ltr", " +{more}" }
                     }
                     if unverified {
                         span { class: "request-warning", {unverified_text(&alias, lang)} }

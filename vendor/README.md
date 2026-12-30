@@ -95,6 +95,11 @@ WebView2 gives the microphone only to a secure page, so no voice message could b
 The socket the page's changes come over stays `ws://127.0.0.1`, which Chromium lets a secure
 page open (tried in Chromium with both schemes).
 
+## GlideSend's change for the tray icon
+
+`dioxus-desktop/src/app.rs` (marked "GlideSend patch"): a click on the tray icon also restores a
+minimized window. Before, it asked for the focus, which a minimized window does not take.
+
 ## tao 0.34.8: the app stopped after a permission prompt (Android)
 
 `tao/` is the published tao 0.34.8 (Apache-2.0, © The Tauri Programme in the Commons

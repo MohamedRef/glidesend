@@ -169,6 +169,8 @@ impl App {
             if button == tray_icon::MouseButton::Left && self.tray_icon_show_window_on_click {
                 for webview in self.webviews.values() {
                     webview.desktop_context.window.set_visible(true);
+                    // GlideSend patch: a minimized window takes no focus.
+                    webview.desktop_context.window.set_minimized(false);
                     webview.desktop_context.window.set_focus();
                 }
             }

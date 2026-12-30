@@ -612,7 +612,7 @@
   "settings_tab.save_media_to_gallery": "Mediani galereyaga saqlash",
   "settings_tab.save_to": "Saqlash joyi",
   "settings_tab.save_to_history": "Tarixga saqlash",
-  "settings_tab.save_to_history_about": "Barcha suhbatlarning birgalikda oxirgi 500 ta xabari. Fayllar har ikki holda ham bu qurilmada qoladi.",
+  "settings_tab.save_to_history_about": "Har bir suhbatning oxirgi 500 ta xabari, hammasi bo‘lib 2000 tagacha. Fayllar har ikki holda ham bu qurilmada qoladi.",
   "settings_tab.send": "Yuborish",
   "settings_tab.show": "Koʻrsatish",
   "settings_tab.start_when_you_log_in": "Tizimga kirganda ishga tushirish",
@@ -732,6 +732,9 @@
   "updates.disconnected": "Aloqa uzildi. Toʻxtagan joydan davom ettirishingiz mumkin.",
   "updates.reconnecting": "Qayta ulanmoqda…",
   "updates.download": "Yuklab olish",
+  "updates.installing_stops_the_files_moving_now": "Hozir fayllar uzatilmoqda. O‘rnatish ularni to‘xtatadi.",
+  "updates.once_it_is_installed_restart": "O‘rnatilgach, GlideSend’ni qayta ishga tushiring.",
+  "updates.restart_glidesend": "GlideSend’ni qayta ishga tushirish",
   "updates.what_changed_in_each_version": "Har bir versiyada nima oʻzgardi",
   "whats_new.n_changes": {
     "one": "{count} oʻzgarish",

@@ -612,7 +612,7 @@
   "settings_tab.save_media_to_gallery": "Tallenna media galleriaan",
   "settings_tab.save_to": "Tallennuskansio",
   "settings_tab.save_to_history": "Tallenna historiaan",
-  "settings_tab.save_to_history_about": "Kaikkien keskustelujen viimeiset 500 viestiä yhteensä. Tiedostot pysyvät laitteessa kummassakin tapauksessa.",
+  "settings_tab.save_to_history_about": "Jokaisen keskustelun viimeiset 500 viestiä, yhteensä enintään 2 000. Tiedostot pysyvät laitteessa kummassakin tapauksessa.",
   "settings_tab.send": "Lähetä",
   "settings_tab.show": "Näytä",
   "settings_tab.start_when_you_log_in": "Käynnistä kirjautuessa",
@@ -732,6 +732,9 @@
   "updates.disconnected": "Yhteys katkesi. Voit jatkaa latausta siitä, mihin se jäi.",
   "updates.reconnecting": "Yhdistetään uudelleen…",
   "updates.download": "Lataa",
+  "updates.installing_stops_the_files_moving_now": "Tiedostoja siirretään parhaillaan. Asennus keskeyttää ne.",
+  "updates.once_it_is_installed_restart": "Kun asennus on valmis, käynnistä GlideSend uudelleen.",
+  "updates.restart_glidesend": "Käynnistä GlideSend uudelleen",
   "updates.what_changed_in_each_version": "Mitä kussakin versiossa muuttui",
   "whats_new.n_changes": {
     "one": "{count} muutos",

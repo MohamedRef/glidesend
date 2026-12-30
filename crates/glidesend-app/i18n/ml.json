@@ -612,7 +612,7 @@
   "settings_tab.save_media_to_gallery": "മീഡിയ ഗാലറിയിൽ സേവ് ചെയ്യൂ",
   "settings_tab.save_to": "സേവ് ചെയ്യുന്ന സ്ഥലം",
   "settings_tab.save_to_history": "ചരിത്രത്തിൽ സേവ് ചെയ്യൂ",
-  "settings_tab.save_to_history_about": "എല്ലാ ചാറ്റുകളിലെയും ചേർത്ത് അവസാനത്തെ 500 സന്ദേശങ്ങൾ. ഫയലുകൾ രണ്ടായാലും ഈ ഉപകരണത്തിൽ തന്നെ ഉണ്ടാകും.",
+  "settings_tab.save_to_history_about": "ഓരോ ചാറ്റിലെയും അവസാനത്തെ 500 സന്ദേശങ്ങൾ, ആകെ 2,000 വരെ. ഫയലുകൾ രണ്ടായാലും ഈ ഉപകരണത്തിൽ തന്നെ ഉണ്ടാകും.",
   "settings_tab.send": "അയയ്ക്കൂ",
   "settings_tab.show": "കാണിക്കൂ",
   "settings_tab.start_when_you_log_in": "ലോഗിൻ ചെയ്യുമ്പോൾ ആരംഭിക്കുക",
@@ -732,6 +732,9 @@
   "updates.disconnected": "കണക്ഷൻ നഷ്ടപ്പെട്ടു. നിർത്തിയിടത്തുനിന്ന് തുടരാം.",
   "updates.reconnecting": "വീണ്ടും ബന്ധിപ്പിക്കുന്നു…",
   "updates.download": "ഡൗൺലോഡ്",
+  "updates.installing_stops_the_files_moving_now": "ഇപ്പോൾ ഫയലുകൾ കൈമാറുകയാണ്. ഇൻസ്റ്റാൾ ചെയ്താൽ അവ നിലയ്ക്കും.",
+  "updates.once_it_is_installed_restart": "ഇൻസ്റ്റാൾ ചെയ്തുകഴിഞ്ഞാൽ GlideSend വീണ്ടും തുറക്കുക.",
+  "updates.restart_glidesend": "GlideSend വീണ്ടും തുറക്കുക",
   "updates.what_changed_in_each_version": "ഓരോ പതിപ്പിലും എന്ത് മാറി",
   "whats_new.n_changes": {
     "one": "{count} മാറ്റം",

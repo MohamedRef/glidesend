@@ -618,7 +618,7 @@
   "settings_tab.save_media_to_gallery": "Save media to gallery",
   "settings_tab.save_to": "Save to",
   "settings_tab.save_to_history": "Save to history",
-  "settings_tab.save_to_history_about": "The last 500 messages of all chats together. The files stay on this device either way.",
+  "settings_tab.save_to_history_about": "The last 500 messages of each chat, 2,000 in all. The files stay on this device either way.",
   "settings_tab.send": "Send",
   "settings_tab.show": "Show",
   "settings_tab.start_when_you_log_in": "Start when you log in",
@@ -738,6 +738,9 @@
   "updates.disconnected": "Connection lost. Resume from where you left off.",
   "updates.reconnecting": "Reconnecting…",
   "updates.download": "Download",
+  "updates.installing_stops_the_files_moving_now": "Files are being sent or received now. Installing stops them.",
+  "updates.once_it_is_installed_restart": "Once it is installed, restart GlideSend.",
+  "updates.restart_glidesend": "Restart GlideSend",
   "updates.what_changed_in_each_version": "What changed in each version",
   "whats_new.n_changes": {
     "one": "{count} change",

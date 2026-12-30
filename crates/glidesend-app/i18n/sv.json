@@ -612,7 +612,7 @@
   "settings_tab.save_media_to_gallery": "Spara media i galleriet",
   "settings_tab.save_to": "Spara i",
   "settings_tab.save_to_history": "Spara i historiken",
-  "settings_tab.save_to_history_about": "De senaste 500 meddelandena från alla chattar tillsammans. Filerna ligger kvar på enheten i båda fallen.",
+  "settings_tab.save_to_history_about": "De senaste 500 meddelandena i varje chatt, högst 2 000 totalt. Filerna ligger kvar på enheten i båda fallen.",
   "settings_tab.send": "Skicka",
   "settings_tab.show": "Visa",
   "settings_tab.start_when_you_log_in": "Starta vid inloggning",
@@ -732,6 +732,9 @@
   "updates.disconnected": "Anslutningen bröts. Fortsätt hämtningen där den avbröts.",
   "updates.reconnecting": "Ansluter igen…",
   "updates.download": "Hämta",
+  "updates.installing_stops_the_files_moving_now": "Filer överförs just nu. Installationen avbryter dem.",
+  "updates.once_it_is_installed_restart": "Starta om GlideSend när den är installerad.",
+  "updates.restart_glidesend": "Starta om GlideSend",
   "updates.what_changed_in_each_version": "Vad som ändrades i varje version",
   "whats_new.n_changes": {
     "one": "{count} ändring",

@@ -171,7 +171,9 @@
   "common.message_from_alias": "Sporočilo iz naprave {alias}",
   "common.n_files": {
     "one": "{count} datoteka",
-    "other": "{count} datoteke"
+    "two": "{count} datoteki",
+    "few": "{count} datoteke",
+    "other": "{count} datotek"
   },
   "common.n_updates": {
     "one": "{count} posodobitev",
@@ -254,7 +256,9 @@
   "delete_message_dialog.it_goes_from_this_chat_only": "Izgine samo iz tega klepeta. Datoteke, ki ste jih poslali, ostanejo, kjer so: to so vaši izvirniki.",
   "delete_message_dialog.its_files": {
     "one": "{count} datoteka",
-    "other": "{count} datoteke"
+    "two": "{count} datoteki",
+    "few": "{count} datoteke",
+    "other": "{count} datotek"
   },
   "delete_picked.all": "Vse",
   "delete_picked.also_from_this_device": "Izbriši tudi iz te naprave",
@@ -402,7 +406,9 @@
   "forward_dialog.forward_to": "Posreduj napravi",
   "forward_dialog.n_texts": {
     "one": "{count} besedilo",
-    "other": "{count} besedila"
+    "two": "{count} besedili",
+    "few": "{count} besedila",
+    "other": "{count} besedil"
   },
   "forward_dialog.no_device_online_now": "Trenutno ni nobene naprave v omrežju.",
   "forward_dialog.this_chat": "Ta klepet",
@@ -624,7 +630,7 @@
   "settings_tab.save_media_to_gallery": "Shranjuj predstavnost v galerijo",
   "settings_tab.save_to": "Shrani v",
   "settings_tab.save_to_history": "Shranjuj v zgodovino",
-  "settings_tab.save_to_history_about": "Zadnjih 500 sporočil iz vseh klepetov skupaj. Datoteke v vsakem primeru ostanejo v napravi.",
+  "settings_tab.save_to_history_about": "Zadnjih 500 sporočil iz vsakega klepeta, skupaj največ 2.000. Datoteke v vsakem primeru ostanejo v napravi.",
   "settings_tab.send": "Pošlji",
   "settings_tab.show": "Pokaži",
   "settings_tab.start_when_you_log_in": "Zaženi ob prijavi",
@@ -744,10 +750,15 @@
   "updates.disconnected": "Povezava je prekinjena. Nadaljujete lahko tam, kjer se je prenos ustavil.",
   "updates.reconnecting": "Ponovno povezovanje…",
   "updates.download": "Prenesi",
+  "updates.installing_stops_the_files_moving_now": "Datoteke se pravkar prenašajo. Namestitev jih bo ustavila.",
+  "updates.once_it_is_installed_restart": "Po namestitvi znova zaženite GlideSend.",
+  "updates.restart_glidesend": "Znova zaženi GlideSend",
   "updates.what_changed_in_each_version": "Kaj se je spremenilo v vsaki različici",
   "whats_new.n_changes": {
     "one": "{count} sprememba",
-    "other": "{count} spremembe"
+    "two": "{count} spremembi",
+    "few": "{count} spremembe",
+    "other": "{count} sprememb"
   },
   "whats_new_dialog.got_it": "Razumem"
 }

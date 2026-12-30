@@ -612,7 +612,7 @@
   "settings_tab.save_media_to_gallery": "Salvesta meedia galeriisse",
   "settings_tab.save_to": "Salvestuskaust",
   "settings_tab.save_to_history": "Salvesta ajalukku",
-  "settings_tab.save_to_history_about": "Kõigi vestluste viimased 500 sõnumit kokku. Failid jäävad seadmesse mõlemal juhul.",
+  "settings_tab.save_to_history_about": "Iga vestluse viimased 500 sõnumit, kokku kuni 2000. Failid jäävad seadmesse mõlemal juhul.",
   "settings_tab.send": "Saada",
   "settings_tab.show": "Näita",
   "settings_tab.start_when_you_log_in": "Käivita sisselogimisel",
@@ -732,6 +732,9 @@
   "updates.disconnected": "Ühendus katkes. Jätka sealt, kus pooleli jäi.",
   "updates.reconnecting": "Ühenduse taastamine…",
   "updates.download": "Laadi alla",
+  "updates.installing_stops_the_files_moving_now": "Praegu edastatakse faile. Installimine peatab need.",
+  "updates.once_it_is_installed_restart": "Kui see on installitud, taaskäivita GlideSend.",
+  "updates.restart_glidesend": "Taaskäivita GlideSend",
   "updates.what_changed_in_each_version": "Mis igas versioonis muutus",
   "whats_new.n_changes": {
     "one": "{count} muudatus",

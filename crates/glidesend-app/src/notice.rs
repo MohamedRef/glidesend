@@ -1078,7 +1078,7 @@ mod tests {
         );
         st.alert_arrival(done);
         let alerts = st.take_alerts();
-        assert_eq!(alerts[0].title, "وصلك ملفين من Mac");
+        assert_eq!(alerts[0].title, "وصلك ملفين من \u{2068}Mac\u{2069}");
         assert_eq!(alerts[0].body, format!("a.apk، b.apk ({})", format_size(2 * MIB)));
 
         // A text too long for its request, which came as a file.

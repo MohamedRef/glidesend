@@ -168,6 +168,7 @@
   "common.message_from_alias": "Poruka od {alias}",
   "common.n_files": {
     "one": "{count} fajl",
+    "few": "{count} fajla",
     "other": "{count} fajlova"
   },
   "common.n_updates": {
@@ -250,6 +251,7 @@
   "delete_message_dialog.it_goes_from_this_chat_only": "Nestaje samo iz ovog ćaskanja. Fajlovi koje ste poslali ostaju gde jesu: to su vaši originali.",
   "delete_message_dialog.its_files": {
     "one": "{count} fajl",
+    "few": "{count} fajla",
     "other": "{count} fajlova"
   },
   "delete_picked.all": "Svi",
@@ -397,6 +399,7 @@
   "forward_dialog.forward_to": "Kome proslediti",
   "forward_dialog.n_texts": {
     "one": "{count} tekst",
+    "few": "{count} teksta",
     "other": "{count} tekstova"
   },
   "forward_dialog.no_device_online_now": "Trenutno nema uređaja na mreži.",
@@ -618,7 +621,7 @@
   "settings_tab.save_media_to_gallery": "Čuvaj medije u galeriji",
   "settings_tab.save_to": "Folder za čuvanje",
   "settings_tab.save_to_history": "Čuvaj u istoriji",
-  "settings_tab.save_to_history_about": "Poslednjih 500 poruka iz svih ćaskanja zajedno. Datoteke u svakom slučaju ostaju na uređaju.",
+  "settings_tab.save_to_history_about": "Poslednjih 500 poruka iz svakog ćaskanja, ukupno najviše 2.000. Datoteke u svakom slučaju ostaju na uređaju.",
   "settings_tab.send": "Pošalji",
   "settings_tab.show": "Prikaži",
   "settings_tab.start_when_you_log_in": "Pokreni pri prijavi",
@@ -738,9 +741,13 @@
   "updates.disconnected": "Veza je prekinuta. Možete da nastavite tamo gde ste stali.",
   "updates.reconnecting": "Ponovno povezivanje…",
   "updates.download": "Preuzmi",
+  "updates.installing_stops_the_files_moving_now": "Datoteke se upravo prenose. Instalacija će ih zaustaviti.",
+  "updates.once_it_is_installed_restart": "Kada se instalira, ponovo pokrenite GlideSend.",
+  "updates.restart_glidesend": "Ponovo pokreni GlideSend",
   "updates.what_changed_in_each_version": "Šta se promenilo u svakoj verziji",
   "whats_new.n_changes": {
     "one": "{count} izmena",
+    "few": "{count} izmene",
     "other": "{count} izmena"
   },
   "whats_new_dialog.got_it": "Važi"

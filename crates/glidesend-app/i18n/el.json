@@ -612,7 +612,7 @@
   "settings_tab.save_media_to_gallery": "Αποθήκευση πολυμέσων στη συλλογή",
   "settings_tab.save_to": "Αποθήκευση σε",
   "settings_tab.save_to_history": "Αποθήκευση στο ιστορικό",
-  "settings_tab.save_to_history_about": "Τα τελευταία 500 μηνύματα από όλες τις συνομιλίες μαζί. Τα αρχεία μένουν στη συσκευή σε κάθε περίπτωση.",
+  "settings_tab.save_to_history_about": "Τα τελευταία 500 μηνύματα κάθε συνομιλίας, έως 2.000 συνολικά. Τα αρχεία μένουν στη συσκευή σε κάθε περίπτωση.",
   "settings_tab.send": "Αποστολή",
   "settings_tab.show": "Εμφάνιση",
   "settings_tab.start_when_you_log_in": "Εκκίνηση κατά τη σύνδεση",
@@ -732,6 +732,9 @@
   "updates.disconnected": "Η σύνδεση χάθηκε. Συνεχίστε από το σημείο που σταμάτησε η λήψη.",
   "updates.reconnecting": "Επανασύνδεση…",
   "updates.download": "Λήψη",
+  "updates.installing_stops_the_files_moving_now": "Αυτή τη στιγμή μεταφέρονται αρχεία. Η εγκατάσταση θα τα σταματήσει.",
+  "updates.once_it_is_installed_restart": "Μόλις εγκατασταθεί, επανεκκινήστε το GlideSend.",
+  "updates.restart_glidesend": "Επανεκκίνηση του GlideSend",
   "updates.what_changed_in_each_version": "Τι άλλαξε σε κάθε έκδοση",
   "whats_new.n_changes": {
     "one": "{count} αλλαγή",

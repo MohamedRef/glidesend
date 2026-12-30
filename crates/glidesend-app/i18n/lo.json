@@ -606,7 +606,7 @@
   "settings_tab.save_media_to_gallery": "ບັນທຶກສື່ໄວ້ໃນຄັງຮູບພາບ",
   "settings_tab.save_to": "ບັນທຶກໄປທີ່",
   "settings_tab.save_to_history": "ບັນທຶກໃນປະຫວັດ",
-  "settings_tab.save_to_history_about": "500 ຂໍ້ຄວາມຫຼ້າສຸດຂອງທຸກແຊັດລວມກັນ. ໄຟລ໌ຍັງຢູ່ໃນອຸປະກອນນີ້ທັງສອງກໍລະນີ.",
+  "settings_tab.save_to_history_about": "500 ຂໍ້ຄວາມຫຼ້າສຸດຂອງແຕ່ລະແຊັດ, ລວມທັງໝົດບໍ່ເກີນ 2,000. ໄຟລ໌ຍັງຢູ່ໃນອຸປະກອນນີ້ທັງສອງກໍລະນີ.",
   "settings_tab.send": "ສົ່ງ",
   "settings_tab.show": "ສະແດງ",
   "settings_tab.start_when_you_log_in": "ເລີ່ມເມື່ອເຂົ້າສູ່ລະບົບ",
@@ -726,6 +726,9 @@
   "updates.disconnected": "ການເຊື່ອມຕໍ່ຂາດ. ສືບຕໍ່ຈາກຈຸດທີ່ຢຸດໄວ້ໄດ້.",
   "updates.reconnecting": "ກຳລັງເຊື່ອມຕໍ່ໃໝ່…",
   "updates.download": "ດາວໂຫຼດ",
+  "updates.installing_stops_the_files_moving_now": "ກຳລັງໂອນໄຟລ໌ຢູ່. ການຕິດຕັ້ງຈະຢຸດການໂອນ.",
+  "updates.once_it_is_installed_restart": "ເມື່ອຕິດຕັ້ງແລ້ວ, ໃຫ້ເປີດ GlideSend ໃໝ່.",
+  "updates.restart_glidesend": "ເປີດ GlideSend ໃໝ່",
   "updates.what_changed_in_each_version": "ແຕ່ລະເວີຊັນມີຫຍັງປ່ຽນ",
   "whats_new.n_changes": {
     "one": "{count} ການປ່ຽນແປງ",

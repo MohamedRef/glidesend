@@ -344,7 +344,7 @@ pub(super) fn summary(t: &Transfer, lang: UiLang) -> String {
 
 pub(super) fn short_address(peer: &PeerDevice) -> String {
     match peer.ip {
-        IpAddr::V4(v4) if peer.port == DEFAULT_PORT => format!("#{}", v4.octets()[3]),
+        IpAddr::V4(v4) if peer.port == DEFAULT_PORT => format!("\u{2066}#{}\u{2069}", v4.octets()[3]),
         ip => format!("{ip}:{}", peer.port),
     }
 }
@@ -463,7 +463,7 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
     let server_error = server_error.filter(|_| receiving);
     let running = receiving && server_error.is_none();
     let mut suffixes: Vec<String> =
-        ips.iter().filter_map(|ip| ip.rsplit('.').next()).map(|o| format!("#{o}")).collect();
+        ips.iter().filter_map(|ip| ip.rsplit('.').next()).map(|o| format!("\u{2066}#{o}\u{2069}")).collect();
     suffixes.dedup();
     let id_line =
         if server_error.is_none() { suffixes.join(" ") } else { tr(lang, "device_list.offline").to_string() };
@@ -511,7 +511,7 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                                 let typed = if alias != own_name { alias.clone() } else { String::new() };
                                 move |_| renaming.set(Some(typed.clone()))
                             },
-                            span { class: "me-alias-text", "{alias}" }
+                            span { class: "me-alias-text", bdi { "{alias}" } }
                             Icon { name: Ic::Edit, size: 16 }
                         }
                     }
@@ -581,7 +581,7 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 div { class: "card info-card",
                     div { class: "info-grid",
                         span { {tr(lang, "device_list.alias")} }
-                        span { class: "selectable", "{alias}" }
+                        span { class: "selectable", bdi { "{alias}" } }
                         span { "IP:" }
                         span { class: "selectable",
                             if ips.is_empty() {
@@ -1354,7 +1354,7 @@ pub(super) fn DeviceRowView(
             }
             span { class: "device-row-body",
                 span { class: "device-row-top",
-                    span { class: "device-row-title", "{row.alias}" }
+                    span { class: "device-row-title", bdi { "{row.alias}" } }
                     if row.pinned.is_some() {
                         span { class: "fav-mark pin-mark", title: tr(lang, "device_row_view.pinned"),
                             Icon { name: Ic::Pin, size: 14 }
@@ -1549,7 +1549,7 @@ pub(super) fn DeviceInfoDialog(
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(None),
             div { class: "dialog", onclick: move |ev| ev.stop_propagation(),
-                div { class: "dialog-title", "{d.alias}" }
+                div { class: "dialog-title", bdi { "{d.alias}" } }
                 div { class: "info-grid device-info",
                     span { {tr(lang, "device_info_dialog.status")} }
                     span { "{state}" }
@@ -1667,7 +1667,7 @@ pub(super) fn FavoriteRow(
                     }
                 }
                 span { class: "app-row-body",
-                    span { class: "app-row-title", "{device.alias}" }
+                    span { class: "app-row-title", dir: "auto", "{device.alias}" }
                     span { class: "app-row-sub", dir: "ltr", "{sub}" }
                 }
             }

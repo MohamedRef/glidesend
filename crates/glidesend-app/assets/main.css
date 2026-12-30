@@ -38,7 +38,7 @@
   --on-inverse-surface: #f0f0f7;
   --rail: #f1f0fd;
   --badge: #eae9fc;
-  --grey: #91919b;
+  --grey: #6c6c76;
   --tile-bg: var(--surface-container-low);
   --tile-fg: var(--primary);
   --tile-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 3px 1px rgba(0, 0, 0, 0.08);
@@ -71,7 +71,7 @@
   --on-inverse-surface: #ecf2ef;
   --rail: #e8f4f0;
   --badge: #dbefeb;
-  --grey: #8a9491;
+  --grey: #63706d;
   --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23051f1c' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
 }
 
@@ -101,7 +101,7 @@
   --on-inverse-surface: #f7efed;
   --rail: #fdeeeb;
   --badge: #fde6e2;
-  --grey: #9c8f8d;
+  --grey: #776a68;
   --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232e140f' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
 }
 
@@ -129,7 +129,7 @@
   --inverse-surface: #e2e2e9;
   --on-inverse-surface: #303037;
   --rail: #1c1c27;
-  --badge: #7c7c8c;
+  --badge: #55555f;
   --grey: #95959f;
   --tile-bg: var(--secondary-container);
   --tile-fg: var(--on-secondary-container);
@@ -160,7 +160,7 @@
   --inverse-surface: #dee4e1;
   --on-inverse-surface: #2b3230;
   --rail: #141f1c;
-  --badge: #70817e;
+  --badge: #4a5a57;
   --grey: #8e9895;
   --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23cce8e2' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
 }
@@ -188,7 +188,7 @@
   --inverse-surface: #e9e1df;
   --on-inverse-surface: #372f2d;
   --rail: #261a18;
-  --badge: #8c7976;
+  --badge: #655350;
   --grey: #a09391;
   --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffdad3' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
 }
@@ -218,7 +218,7 @@
     --inverse-surface: #e2e2e9;
     --on-inverse-surface: #303037;
     --rail: #1c1c27;
-    --badge: #7c7c8c;
+    --badge: #55555f;
     --grey: #95959f;
     --tile-bg: var(--secondary-container);
     --tile-fg: var(--on-secondary-container);
@@ -249,7 +249,7 @@
     --inverse-surface: #dee4e1;
     --on-inverse-surface: #2b3230;
     --rail: #141f1c;
-    --badge: #70817e;
+    --badge: #4a5a57;
     --grey: #8e9895;
     --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23cce8e2' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
   }
@@ -277,7 +277,7 @@
     --inverse-surface: #e9e1df;
     --on-inverse-surface: #372f2d;
     --rail: #261a18;
-    --badge: #8c7976;
+    --badge: #655350;
     --grey: #a09391;
     --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffdad3' d='M8.71 11.71l2.59 2.59c.39.39 1.02.39 1.41 0l2.59-2.59c.63-.63.18-1.71-.71-1.71H9.41c-.89 0-1.33 1.08-.7 1.71z'/%3E%3C/svg%3E");
   }
@@ -545,8 +545,9 @@ button:disabled {
   display: none;
 }
 
-/* Compact rail (700-799px): icons with their labels below, 80px wide. */
-@media (max-width: 799px) {
+/* Compact rail (700-1199px): icons with their labels below, 80px wide. A full one would leave an
+   open chat beside the list too little room for its message field. */
+@media (max-width: 1199px) {
   .rail {
     width: 80px;
     padding-top: 20px;
@@ -1753,7 +1754,7 @@ button:disabled {
 
 .filter-count {
   font-size: 12px;
-  opacity: 0.75;
+  opacity: 0.85;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1856,7 +1857,7 @@ button:disabled {
 .device-row.placeholder {
   margin: 0 8px;
   width: calc(100% - 16px);
-  opacity: 0.55;
+  opacity: 0.8;
   animation: none;
   cursor: default;
 }
@@ -2081,6 +2082,33 @@ button:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chat-alias.named {
+  display: flex;
+  align-items: center;
+}
+
+.chat-alias-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A name that does not fit is cut at its own end, so it goes by its own direction. It still
+   stands at the right in an app read from right to left. */
+.app[dir="rtl"] .chat-alias-name,
+.app[dir="rtl"] .chat-sub,
+.app[dir="rtl"] .file-name,
+.app[dir="rtl"] .app-row-title {
+  text-align: right;
+}
+
+.app[dir="ltr"] .chat-alias-name[dir="auto"],
+.app[dir="ltr"] .chat-sub[dir="auto"],
+.app[dir="ltr"] .file-name[dir="auto"],
+.app[dir="ltr"] .app-row-title[dir="auto"] {
+  text-align: left;
 }
 
 .chat-sub {
@@ -2334,6 +2362,7 @@ button:disabled {
   flex-direction: column;
   gap: 8px;
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 .bubble-actions {
@@ -2681,6 +2710,12 @@ button:disabled {
   font-size: 14px;
   line-height: 1.35;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.request-more {
+  opacity: 0.85;
+  unicode-bidi: isolate;
 }
 
 .request-warning {
@@ -2937,6 +2972,7 @@ button:disabled {
 .settings-entry-text {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .settings-entry-control {
@@ -3411,6 +3447,7 @@ body:has(.pick-actions) .snackbar {
 /* Next to the name of a device received from without asking. */
 .trust-mark {
   display: inline-flex;
+  flex: none;
   vertical-align: -2px;
   margin-inline-start: 6px;
   color: var(--primary);
@@ -3747,7 +3784,7 @@ body:has(.pick-actions) .snackbar {
 }
 
 .link-time {
-  opacity: 0.75;
+  opacity: 0.9;
 }
 
 .link-again {
@@ -4258,6 +4295,10 @@ body:has(.pick-actions) .snackbar {
 .save-to-path {
   overflow-wrap: anywhere;
   text-align: start;
+}
+
+.save-to-away {
+  color: var(--error);
 }
 
 .settings-entry-control.save-to {
@@ -5247,6 +5288,7 @@ button.part-row:disabled {
 .update-amount > span { white-space: nowrap; }
 .update-percent { font-weight: 700; }
 .update-status { line-height: 1.5; }
+.update-warning { color: var(--error); font-weight: 500; }
 .update-card .progress-bar { height: 8px; }
 .update-actions { justify-content: flex-end; }
 .update-primary {
@@ -5577,7 +5619,7 @@ button.part-row:disabled {
 .files-tab-count {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  opacity: 0.8;
+  opacity: 0.95;
 }
 
 .chat-files-scroll {

@@ -612,7 +612,7 @@
   "settings_tab.save_media_to_gallery": "I-save ang media sa gallery",
   "settings_tab.save_to": "I-save sa",
   "settings_tab.save_to_history": "I-save sa history",
-  "settings_tab.save_to_history_about": "Ang huling 500 mensahe ng lahat ng chat na pinagsama. Mananatili ang mga file sa device na ito alinman ang piliin.",
+  "settings_tab.save_to_history_about": "Ang huling 500 mensahe ng bawat chat, hanggang 2,000 sa kabuuan. Mananatili ang mga file sa device na ito alinman ang piliin.",
   "settings_tab.send": "Ipadala",
   "settings_tab.show": "Ipakita",
   "settings_tab.start_when_you_log_in": "Simulan kapag nag-log in",
@@ -732,6 +732,9 @@
   "updates.disconnected": "Naputol ang koneksyon. Ipagpatuloy ang pag-download kung saan ito nahinto.",
   "updates.reconnecting": "Kumokonekta muli…",
   "updates.download": "I-download",
+  "updates.installing_stops_the_files_moving_now": "May mga file na inililipat ngayon. Ititigil ng pag-install ang mga ito.",
+  "updates.once_it_is_installed_restart": "Kapag na-install na, i-restart ang GlideSend.",
+  "updates.restart_glidesend": "I-restart ang GlideSend",
   "updates.what_changed_in_each_version": "Ano ang nagbago sa bawat bersyon",
   "whats_new.n_changes": {
     "one": "{count} pagbabago",

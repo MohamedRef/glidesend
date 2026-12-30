@@ -168,6 +168,7 @@
   "common.message_from_alias": "Порука од {alias}",
   "common.n_files": {
     "one": "{count} фајл",
+    "few": "{count} фајла",
     "other": "{count} фајлова"
   },
   "common.n_updates": {
@@ -250,6 +251,7 @@
   "delete_message_dialog.it_goes_from_this_chat_only": "Нестаје само из овог ћаскања. Фајлови које сте послали остају где јесу: то су ваши оригинали.",
   "delete_message_dialog.its_files": {
     "one": "{count} фајл",
+    "few": "{count} фајла",
     "other": "{count} фајлова"
   },
   "delete_picked.all": "Сви",
@@ -397,6 +399,7 @@
   "forward_dialog.forward_to": "Коме проследити",
   "forward_dialog.n_texts": {
     "one": "{count} текст",
+    "few": "{count} текста",
     "other": "{count} текстова"
   },
   "forward_dialog.no_device_online_now": "Тренутно нема уређаја на мрежи.",
@@ -618,7 +621,7 @@
   "settings_tab.save_media_to_gallery": "Чувај медије у галерији",
   "settings_tab.save_to": "Фолдер за чување",
   "settings_tab.save_to_history": "Чувај у историји",
-  "settings_tab.save_to_history_about": "Последњих 500 порука из свих ћаскања заједно. Датотеке у сваком случају остају на уређају.",
+  "settings_tab.save_to_history_about": "Последњих 500 порука из сваког ћаскања, укупно највише 2.000. Датотеке у сваком случају остају на уређају.",
   "settings_tab.send": "Пошаљи",
   "settings_tab.show": "Прикажи",
   "settings_tab.start_when_you_log_in": "Покрени при пријави",
@@ -738,9 +741,13 @@
   "updates.disconnected": "Веза је прекинута. Можете да наставите тамо где сте стали.",
   "updates.reconnecting": "Поновно повезивање…",
   "updates.download": "Преузми",
+  "updates.installing_stops_the_files_moving_now": "Датотеке се управо преносе. Инсталација ће их зауставити.",
+  "updates.once_it_is_installed_restart": "Када се инсталира, поново покрените GlideSend.",
+  "updates.restart_glidesend": "Поново покрени GlideSend",
   "updates.what_changed_in_each_version": "Шта се променило у свакој верзији",
   "whats_new.n_changes": {
     "one": "{count} измена",
+    "few": "{count} измене",
     "other": "{count} измена"
   },
   "whats_new_dialog.got_it": "Важи"

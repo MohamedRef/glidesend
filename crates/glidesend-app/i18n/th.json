@@ -606,7 +606,7 @@
   "settings_tab.save_media_to_gallery": "บันทึกสื่อลงในแกลเลอรี",
   "settings_tab.save_to": "บันทึกไปที่",
   "settings_tab.save_to_history": "บันทึกในประวัติ",
-  "settings_tab.save_to_history_about": "500 ข้อความล่าสุดของทุกแชทรวมกัน ไฟล์ยังอยู่ในอุปกรณ์นี้ไม่ว่ากรณีใด",
+  "settings_tab.save_to_history_about": "500 ข้อความล่าสุดของแต่ละแชท รวมทั้งหมดไม่เกิน 2,000 ไฟล์ยังอยู่ในอุปกรณ์นี้ไม่ว่ากรณีใด",
   "settings_tab.send": "ส่ง",
   "settings_tab.show": "แสดง",
   "settings_tab.start_when_you_log_in": "เริ่มเมื่อเข้าสู่ระบบ",
@@ -726,6 +726,9 @@
   "updates.disconnected": "การเชื่อมต่อขาดหาย คุณดาวน์โหลดต่อจากจุดเดิมได้",
   "updates.reconnecting": "กำลังเชื่อมต่ออีกครั้ง…",
   "updates.download": "ดาวน์โหลด",
+  "updates.installing_stops_the_files_moving_now": "กำลังโอนไฟล์อยู่ การติดตั้งจะหยุดการโอน",
+  "updates.once_it_is_installed_restart": "เมื่อติดตั้งเสร็จแล้ว ให้เริ่ม GlideSend ใหม่",
+  "updates.restart_glidesend": "เริ่ม GlideSend ใหม่",
   "updates.what_changed_in_each_version": "แต่ละเวอร์ชันเปลี่ยนอะไร",
   "whats_new.n_changes": {
     "one": "{count} การเปลี่ยนแปลง",
