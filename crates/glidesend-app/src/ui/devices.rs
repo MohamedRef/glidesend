@@ -652,7 +652,7 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                         }
                     }
                     if !receiving {
-                        LinkNeedsReceive { app_state }
+                        ReceiveOffNotice { app_state }
                     } else {
                         div { class: "muted",
                             {tr(lang, "device_list.open_this_link_in_a_browser")}
@@ -966,16 +966,9 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
             }
 
             // A new install starts with Receive off: with nobody listed, that is likely why.
-            if nobody && !receiving {
-                div { class: "notice receive-off",
-                    Icon { name: Ic::Info, size: 20 }
-                    span { {tr(lang, "device_list.receive_is_off_so_others_cannot")} }
-                    button {
-                        class: "text-btn",
-                        onclick: move |_| crate::actions::set_receiving(app_state, true),
-                        {tr(lang, "device_list.turn_on_receive")}
-                    }
-                }
+            // A link card says so itself.
+            if nobody && !receiving && !receive_link && !web_share {
+                ReceiveOffNotice { app_state }
             }
             div { class: "troubleshoot-row",
                 button {

@@ -87,7 +87,7 @@ pub(super) fn SelectionCard(mut app_state: Signal<AppState>) -> Element {
                 }
             }
             if web_share && !receiving {
-                LinkNeedsReceive { app_state }
+                ReceiveOffNotice { app_state }
             } else if web_share {
                 div { class: "muted",
                     if count == 0 {
@@ -523,9 +523,9 @@ pub(super) fn toggle_web_share(mut app_state: Signal<AppState>) {
     update_link(app_state);
 }
 
-/// In place of a link while Receive is off, when no browser reaches it.
+/// Receive is off, so nobody finds this device, and in place of a link: no browser reaches it.
 #[component]
-pub(super) fn LinkNeedsReceive(app_state: Signal<AppState>) -> Element {
+pub(super) fn ReceiveOffNotice(app_state: Signal<AppState>) -> Element {
     let lang = app_state.read().lang;
     rsx! {
         div { class: "notice receive-off",
@@ -578,6 +578,36 @@ mod tests {
         st.receiving = true;
         tokio::spawn(async move { server.serve().await });
         st
+    }
+
+    /// A link to a device that does not receive opens nothing.
+    #[tokio::test]
+    async fn a_link_turned_on_turns_receive_on() {
+        thread_local! {
+            static STATE: std::cell::Cell<Option<Signal<AppState>>> = const { std::cell::Cell::new(None) };
+        }
+        fn app() -> Element {
+            let state = use_signal(|| {
+                let mut st = served();
+                st.config_dir = std::env::temp_dir().join(format!("ss_link_{}", uuid::Uuid::new_v4()));
+                std::fs::create_dir_all(&st.config_dir).unwrap();
+                st
+            });
+            STATE.set(Some(state));
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let mut state = STATE.get().unwrap();
+        for turn_on in [|st| set_receive_link(st, true), toggle_web_share as fn(Signal<AppState>)] {
+            dom.in_scope(ScopeId::ROOT, || {
+                state.write().receiving = false;
+                turn_on(state);
+                assert!(state.peek().receiving);
+            });
+        }
+        let dir = dom.in_runtime(|| state.peek().config_dir.clone());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// Files from Android's picker, another app or Open With reach the queue as a batch, not
