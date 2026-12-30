@@ -352,9 +352,13 @@ pub fn check_size_limit(file: &std::fs::File, size: u64) -> io::Result<()> {
     };
     // Windows sets the size without writing the zeros.
     #[cfg(not(unix))]
-    let fits = {
-        file.set_len(size)?;
-        true
+    let fits = match file.set_len(size) {
+        // "Invalid parameter" is how FAT32 refuses a size it cannot hold.
+        Err(err) if err.raw_os_error() == Some(87) => false,
+        sized => {
+            sized?;
+            true
+        }
     };
     if fits {
         Ok(())

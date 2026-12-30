@@ -208,6 +208,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                         ServerEvent::FileCompleted { saved_path, .. } => {
                             println!("[SAVED] {}", shown(&saved_path.display().to_string()));
                         }
+                        ServerEvent::FileNotSaved { file_name, reason, .. } => {
+                            println!("[NOT SAVED] {}: {reason:?}", shown(&file_name));
+                        }
                         ServerEvent::MessageReceived { peer, file, .. } => {
                             println!(
                                 "[MESSAGE] {}: {}",

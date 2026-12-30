@@ -39,4 +39,4 @@ pub use model::{
     TransferTuningConfig,
 };
 pub use sanitize::latin_digits;
-pub use server::{GlideSendServer, IncomingSessionDecision, ServerConfig, ServerEvent};
+pub use server::{GlideSendServer, IncomingSessionDecision, NotSavedReason, ServerConfig, ServerEvent};

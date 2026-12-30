@@ -12,7 +12,8 @@ use std::time::{Duration, SystemTime};
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
     DeviceType, DocumentFolder, FileSource, Folder, GlideSendClient, GlideSendError, GlideSendServer,
-    PeerDevice, ProtocolType, QueuedFile, RegisterDto, ServerConfig, TransferTuningConfig,
+    NotSavedReason, PeerDevice, ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent,
+    TransferTuningConfig,
 };
 
 const MIB: usize = 1024 * 1024;
@@ -31,6 +32,10 @@ struct Provider {
     refuse_rename: AtomicBool,
     /// Takes two seconds to make a file, as a drive that wakes up may.
     slow_create: AtomicBool,
+    /// Every new file fails with this kind of error.
+    refuse_create: Mutex<Option<std::io::ErrorKind>>,
+    /// Hands out files that take no bytes.
+    refuse_bytes: AtomicBool,
 }
 
 impl Provider {
@@ -43,6 +48,8 @@ impl Provider {
             calls: Mutex::new(Vec::new()),
             refuse_rename: AtomicBool::new(false),
             slow_create: AtomicBool::new(false),
+            refuse_create: Mutex::new(None),
+            refuse_bytes: AtomicBool::new(false),
         })
     }
 
@@ -78,9 +85,16 @@ impl DocumentFolder for Provider {
         if self.slow_create.load(Ordering::Relaxed) {
             std::thread::sleep(Duration::from_secs(2));
         }
+        if let Some(kind) = *self.refuse_create.lock().unwrap() {
+            return Err(kind.into());
+        }
         let real = self.backing(path)?;
         std::fs::create_dir_all(real.parent().unwrap())?;
-        std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(real)
+        let file = std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(&real)?;
+        if self.refuse_bytes.load(Ordering::Relaxed) {
+            return std::fs::File::open(real);
+        }
+        Ok(file)
     }
 
     fn rename(&self, from: &Path, to: &Path) -> std::io::Result<PathBuf> {
@@ -145,9 +159,17 @@ fn device(alias: &str, port: u16) -> RegisterDto {
 }
 
 async fn receive_into(folder: Folder) -> (GlideSendServer, u16) {
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let (events, mut drain) = tokio::sync::mpsc::unbounded_channel();
+    let (server, port, mut drain) = receive_telling(folder).await;
     tokio::spawn(async move { while drain.recv().await.is_some() {} });
+    (server, port)
+}
+
+/// As `receive_into`, with what the receiver tells its app.
+async fn receive_telling(
+    folder: Folder,
+) -> (GlideSendServer, u16, tokio::sync::mpsc::UnboundedReceiver<ServerEvent>) {
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let (events, told) = tokio::sync::mpsc::unbounded_channel();
     let server = GlideSendServer::new(
         ServerConfig {
             bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port),
@@ -167,7 +189,7 @@ async fn receive_into(folder: Folder) -> (GlideSendServer, u16) {
         let _ = serving.serve().await;
     });
     tokio::time::sleep(Duration::from_millis(250)).await;
-    (server, port)
+    (server, port, told)
 }
 
 /// Sends `(name as sent, bytes)` pairs to the receiver on `port` in one transfer.
@@ -356,6 +378,49 @@ async fn a_file_that_cannot_be_named_fails_the_send() {
         assert!(err.to_string().contains("could not save"), "{name}: {err}");
     }
     tokio::time::sleep(Duration::from_millis(300)).await;
+    let left: Vec<_> = std::fs::read_dir(&provider.store).unwrap().flatten().map(|e| e.file_name()).collect();
+    assert!(left.is_empty(), "left behind: {left:?}");
+}
+
+/// A folder that cannot be written to is final: the sender hears that the file could not be
+/// saved instead of trying again, and the receiving app hears why, once, and then that the
+/// transfer is over.
+#[tokio::test]
+async fn a_file_that_cannot_be_written_is_final_and_says_why() {
+    use std::io::ErrorKind as Kind;
+    let provider = Provider::new("refused", Some(1 << 40));
+    let folder = Folder { dir: TREE.into(), documents: Some(provider.clone()) };
+    let (_server, port, mut told) = receive_telling(folder).await;
+    for (kind, reason) in [
+        (Some(Kind::ReadOnlyFilesystem), NotSavedReason::NotAllowed),
+        (Some(Kind::NotFound), NotSavedReason::DriveGone),
+        (Some(Kind::FileTooLarge), NotSavedReason::TooBig),
+        (None, NotSavedReason::Other),
+    ] {
+        *provider.refuse_create.lock().unwrap() = kind;
+        provider.refuse_bytes.store(kind.is_none(), Ordering::Relaxed);
+        for (name, len) in [("whole.bin", 1000), ("parts.bin", 40 * MIB + 3)] {
+            let started = std::time::Instant::now();
+            let sent = send(port, &[(name, bytes(len, 5))]).await;
+            assert!(matches!(&sent, Err(GlideSendError::NotSaved(n)) if n == name), "{name}: {sent:?}");
+            assert!(started.elapsed() < Duration::from_secs(3), "tried again: {:?}", started.elapsed());
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let mut why = Vec::new();
+            let mut over = false;
+            while let Ok(event) = told.try_recv() {
+                match event {
+                    ServerEvent::FileNotSaved { file_name, reason, .. } => {
+                        assert!(!over);
+                        why.push((file_name, reason));
+                    }
+                    ServerEvent::SessionCancelled { .. } => over = true,
+                    _ => {}
+                }
+            }
+            assert_eq!(why, [(name.to_string(), reason)]);
+            assert!(over, "{name}: the transfer never ended");
+        }
+    }
     let left: Vec<_> = std::fs::read_dir(&provider.store).unwrap().flatten().map(|e| e.file_name()).collect();
     assert!(left.is_empty(), "left behind: {left:?}");
 }

@@ -137,6 +137,15 @@ pub enum ServerEvent {
     SessionCancelled {
         session_id: String,
     },
+    /// A file that was coming in could not be written or named here, and its sender was told.
+    /// Files of the transfer may go on coming; how it ended follows as `SessionStopped` or
+    /// `SessionCancelled`.
+    FileNotSaved {
+        session_id: String,
+        file_id: String,
+        file_name: String,
+        reason: NotSavedReason,
+    },
     /// A transfer the sender broke off (it ended it, sent a new one or went quiet). What came of
     /// its files is kept for an hour, so that its sender can go on from where it stopped; a
     /// session that does says so in `continues`.
@@ -172,6 +181,55 @@ pub enum ServerEvent {
         proven: bool,
         file: FileDto,
     },
+}
+
+/// Why a file could not be saved here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotSavedReason {
+    /// The drive is full: the transfer's unfinished files need `needed` bytes and have `room`.
+    NoRoom {
+        needed: u64,
+        room: u64,
+    },
+    /// The folder or its drive is read-only, or this app may not write there.
+    NotAllowed,
+    /// The folder is gone, or its drive was unplugged or stopped working.
+    DriveGone,
+    /// The drive takes no file this large (FAT32 ends at 4 GiB).
+    TooBig,
+    Other,
+}
+
+impl NotSavedReason {
+    /// What a write that failed with `err` means; `None` for what may pass by itself (the
+    /// system out of memory or open files), after which the sender may try again. A full drive
+    /// is told apart before (`is_out_of_space`).
+    fn of(err: &std::io::Error) -> Option<Self> {
+        use std::io::ErrorKind as Kind;
+        #[cfg(unix)]
+        match err.raw_os_error() {
+            Some(libc::EMFILE | libc::ENFILE) => return None,
+            Some(libc::EIO | libc::ENXIO | libc::ENODEV) => return Some(Self::DriveGone),
+            _ => {}
+        }
+        // Too many open files; then: path or file gone, not ready, write fault, the network
+        // path or device gone, I/O error, not connected, no such device.
+        #[cfg(windows)]
+        match err.raw_os_error() {
+            Some(4) => return None,
+            Some(2 | 3 | 21 | 29 | 53 | 55 | 64 | 1117 | 1167 | 433) => return Some(Self::DriveGone),
+            _ => {}
+        }
+        match err.kind() {
+            Kind::OutOfMemory | Kind::Interrupted | Kind::WouldBlock | Kind::TimedOut => None,
+            Kind::ReadOnlyFilesystem | Kind::PermissionDenied => Some(Self::NotAllowed),
+            Kind::NotFound | Kind::NotADirectory | Kind::NotConnected | Kind::StaleNetworkFileHandle => {
+                Some(Self::DriveGone)
+            }
+            Kind::FileTooLarge => Some(Self::TooBig),
+            _ => Some(Self::Other),
+        }
+    }
 }
 
 /// LocalSend's "message request": exactly one text file, carrying its text in `preview`.
@@ -223,7 +281,7 @@ struct ActiveUploadSession {
     /// Files the disk had no room for. The answer that says so can be lost with its connection
     /// while the bytes still come; the sender's question about it is then answered the same.
     no_room: HashSet<String>,
-    /// Files that arrived but could not be saved under their name. Every later request for one
+    /// Files that could not be written or named (see [`not_saved`]). Every later request for one
     /// is answered 410 Gone, which the sender does not retry: a retried part must not start the
     /// file over and come back 200, as if it had been saved.
     failed: HashSet<String>,
@@ -953,7 +1011,8 @@ fn is_out_of_space(err: &std::io::Error) -> bool {
 }
 
 /// The answer to an upload that could not be written. A full drive is final, and the answer
-/// says how much of the unfinished files it can take, what is here of them included.
+/// says how much of the unfinished files it can take, what is here of them included. So is
+/// anything else that would only fail again (see [`not_saved`]). The app hears why.
 async fn not_written(
     shared: &SharedServerState,
     session_id: &str,
@@ -963,16 +1022,83 @@ async fn not_written(
 ) -> Response {
     tracing::warn!("session {}: writing failed: {err}", short_id(session_id));
     if !is_out_of_space(err) {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        return match NotSavedReason::of(err) {
+            // Without its drive, a folder like /media/me/USB cannot be made again either.
+            Some(NotSavedReason::NotAllowed)
+                if folder.documents.is_none()
+                    && tokio::fs::try_exists(&folder.dir).await.is_ok_and(|there| !there) =>
+            {
+                not_saved(shared, session_id, file_id, folder, NotSavedReason::DriveGone).await
+            }
+            Some(reason) => not_saved(shared, session_id, file_id, folder, reason).await,
+            None => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        };
     }
+    let (room, answer) = no_room_left(shared, session_id, folder).await;
     if let Some(session) = shared.sessions.write().await.get_mut(session_id) {
-        session.no_room.insert(file_id.to_string());
+        if session.no_room.insert(file_id.to_string()) {
+            let needed = session.tokens.keys().filter_map(|id| session.files.get(id)).map(|f| f.size);
+            let needed = needed.fold(0, u64::saturating_add);
+            tell_not_saved(shared, session, file_id, NotSavedReason::NoRoom { needed, room });
+        }
     }
-    no_room_left(shared, session_id, folder).await
+    answer
 }
 
-/// 507 for a transfer that is under way, with the room its unfinished files have.
-async fn no_room_left(shared: &SharedServerState, session_id: &str, folder: &Folder) -> Response {
+fn tell_not_saved(
+    shared: &SharedServerState,
+    session: &ActiveUploadSession,
+    file_id: &str,
+    reason: NotSavedReason,
+) {
+    let file_name = session.files.get(file_id).map(|f| f.file_name.clone()).unwrap_or_default();
+    let _ = shared.event_tx.send(ServerEvent::FileNotSaved {
+        session_id: session.session_id.clone(),
+        file_id: file_id.to_string(),
+        file_name,
+        reason,
+    });
+}
+
+/// Gives up on a file that cannot be kept here, for good: what is here of it is deleted, and
+/// this and every later request for it is answered 410 Gone. Unless the transfer has just
+/// ended, which deletes what is not saved yet.
+async fn not_saved(
+    shared: &SharedServerState,
+    session_id: &str,
+    file_id: &str,
+    folder: &Folder,
+    reason: NotSavedReason,
+) -> Response {
+    let temp_path = {
+        let mut guard = shared.sessions.write().await;
+        let Some(session) = guard.get_mut(session_id) else {
+            return session_over(shared, session_id);
+        };
+        if session.failed.insert(file_id.to_string()) {
+            tell_not_saved(shared, session, file_id, reason);
+        }
+        session.tokens.remove(file_id);
+        session.whole.remove(file_id);
+        // Its other parts are answered the same.
+        for part in session.parted.remove(file_id).iter().flat_map(|parted| &parted.in_flight) {
+            part.arrival.stop.cancel();
+        }
+        // Nothing more will come. The session stays a while to answer the sender's other parts.
+        if session.tokens.is_empty() {
+            let session_id = session_id.to_string();
+            let _ = shared.event_tx.send(ServerEvent::SessionCancelled { session_id });
+        }
+        session.in_flight_temp_paths.remove(file_id)
+    };
+    if let Some(path) = temp_path {
+        remove_in(folder, path).await;
+    }
+    StatusCode::GONE.into_response()
+}
+
+/// 507 for a transfer that is under way, and the room its unfinished files have, which it names.
+async fn no_room_left(shared: &SharedServerState, session_id: &str, folder: &Folder) -> (u64, Response) {
     let free = free_space(folder).await.unwrap_or(0);
     let (here, elsewhere) = {
         let sessions = shared.sessions.read().await;
@@ -983,7 +1109,7 @@ async fn no_room_left(shared: &SharedServerState, session_id: &str, folder: &Fol
         )
     };
     let room = free.saturating_sub(elsewhere).saturating_sub(FREE_SPACE_MARGIN).saturating_add(here);
-    (StatusCode::INSUFFICIENT_STORAGE, [(ROOM_HEADER, room.to_string())]).into_response()
+    (room, (StatusCode::INSUFFICIENT_STORAGE, [(ROOM_HEADER, room.to_string())]).into_response())
 }
 
 #[derive(Clone)]
@@ -2371,7 +2497,7 @@ async fn receive_upload(
                 asked.filter(|s| s.no_room.contains(&file_id)).map(|s| s.folder.clone())
             };
             return match full {
-                Some(folder) => no_room_left(&shared, &session_id, &folder).await,
+                Some(folder) => no_room_left(&shared, &session_id, &folder).await.1,
                 None => StatusCode::BAD_REQUEST.into_response(),
             };
         }
@@ -2553,19 +2679,17 @@ async fn finalize_received_file(
     .await;
     let final_path = match renamed {
         Ok(Ok(p)) => p,
-        _ => {
-            // The bytes are all here but cannot be kept: final for this file. Unless the
-            // transfer was just cancelled, which deletes what is not saved yet.
-            remove_in(folder, temp_path.to_path_buf()).await;
-            let mut guard = shared.sessions.write().await;
-            let Some(session) = guard.get_mut(session_id) else {
-                return session_over(shared, session_id);
+        // The bytes are all here but cannot be kept: final for this file, whatever the reason.
+        failed => {
+            let reason = match failed {
+                Ok(Err(err)) => {
+                    tracing::warn!("session {}: naming failed: {err}", short_id(session_id));
+                    NotSavedReason::of(&err)
+                }
+                _ => None,
             };
-            session.in_flight_temp_paths.remove(file_id);
-            session.whole.remove(file_id);
-            session.tokens.remove(file_id);
-            session.failed.insert(file_id.to_string());
-            return StatusCode::GONE.into_response();
+            let reason = reason.unwrap_or(NotSavedReason::Other);
+            return not_saved(shared, session_id, file_id, folder, reason).await;
         }
     };
 
@@ -2580,6 +2704,10 @@ async fn finalize_received_file(
     if let Some(flushes) = flushes {
         let dir = folder.documents.is_none().then(|| final_path.parent().map(Path::to_path_buf)).flatten();
         if let Err(err) = flushes.finish(dir).await {
+            cleanup_failed_upload_part(shared, session_id, file_id, folder, temp_path).await;
+            if let Some(session) = shared.sessions.write().await.get_mut(session_id) {
+                session.named = session.named.saturating_sub(1);
+            }
             return not_written(shared, session_id, file_id, folder, &err).await;
         }
     }
@@ -2602,8 +2730,11 @@ async fn finalize_received_file(
             }
             session.tokens.is_empty()
         });
-        if finished {
-            guard.remove(session_id);
+        // One with files that were not saved is over as well, but did not come whole.
+        let ended = if finished { guard.remove(session_id) } else { None };
+        if ended.is_some_and(|session| !session.failed.is_empty()) {
+            let session_id = session_id.to_string();
+            let _ = shared.event_tx.send(ServerEvent::SessionCancelled { session_id });
         }
     }
 
@@ -2741,6 +2872,9 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         if session.cancelled.load(Ordering::Acquire) {
             return StatusCode::FORBIDDEN.into_response();
         }
+        if session.failed.contains(&file_id) {
+            return StatusCode::GONE.into_response();
+        }
         let Some(parted) = session.parted.get_mut(&file_id) else {
             return StatusCode::CONFLICT.into_response();
         };
@@ -2855,6 +2989,9 @@ async fn receive_part(shared: &Arc<SharedServerState>, part: PartRequest, req: R
         let Some(session) = guard.get_mut(&session_id) else {
             return session_over(shared, &session_id);
         };
+        if session.failed.contains(&file_id) {
+            return StatusCode::GONE.into_response(); // another part could not be written
+        }
         let Some(parted) = session.parted.get_mut(&file_id) else {
             return StatusCode::FORBIDDEN.into_response();
         };
@@ -3346,6 +3483,51 @@ mod admission_tests {
         // Another device, or one that only claims to be it, does not touch it.
         assert_eq!(admit_session(&sessions, back, Some("xyz"), later), Admission::Open { replace: vec![] });
         assert_eq!(admit_session(&sessions, back, None, later), Admission::Open { replace: vec![] });
+    }
+
+    #[test]
+    fn write_errors_say_why_a_file_was_not_saved() {
+        use std::io::ErrorKind as Kind;
+        for (kind, reason) in [
+            (Kind::ReadOnlyFilesystem, Some(NotSavedReason::NotAllowed)),
+            (Kind::PermissionDenied, Some(NotSavedReason::NotAllowed)),
+            (Kind::NotFound, Some(NotSavedReason::DriveGone)),
+            (Kind::FileTooLarge, Some(NotSavedReason::TooBig)),
+            (Kind::Other, Some(NotSavedReason::Other)),
+            (Kind::OutOfMemory, None),
+        ] {
+            assert_eq!(NotSavedReason::of(&kind.into()), reason, "{kind:?}");
+        }
+        #[cfg(unix)]
+        for (code, reason) in [
+            (libc::EROFS, Some(NotSavedReason::NotAllowed)),
+            (libc::EIO, Some(NotSavedReason::DriveGone)),
+            (libc::EFBIG, Some(NotSavedReason::TooBig)),
+            (libc::EMFILE, None),
+        ] {
+            assert_eq!(NotSavedReason::of(&std::io::Error::from_raw_os_error(code)), reason, "{code}");
+        }
+    }
+
+    /// Small files are flushed beside the uploads: one that fails ends the transfer at its next
+    /// file, and its last file is not reported saved.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_failed_flush_is_not_forgotten() {
+        let path = std::env::temp_dir().join(format!("ss_flush_{}", uuid::Uuid::new_v4()));
+        let file = Arc::new(std::fs::File::create(&path).unwrap());
+        let flushes = Flushes::new();
+        for _ in 0..FLUSH_TOGETHER * 3 + 1 {
+            flushes.add(file.clone()).await.unwrap();
+        }
+        flushes.finish(path.parent().map(Path::to_path_buf)).await.unwrap();
+        assert_eq!(Arc::strong_count(&file), 1, "every flush is over");
+
+        *flushes.failed.lock().unwrap() = Some(std::io::Error::from_raw_os_error(libc::EIO));
+        for failed in [flushes.add(file).await, flushes.finish(None).await] {
+            assert_eq!(failed.unwrap_err().raw_os_error(), Some(libc::EIO));
+        }
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
