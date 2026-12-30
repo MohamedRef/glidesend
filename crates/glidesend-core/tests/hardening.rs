@@ -1210,6 +1210,82 @@ async fn one_address_has_one_request_waiting_and_messages_are_capped() {
     assert_eq!(long.status(), 413);
 }
 
+/// A device whose connection died while its request waited (its app was killed) asks again: the
+/// old question goes and the new one is asked, instead of "busy" until the old one ran out. A
+/// device that cannot prove who it is still waits its turn.
+#[tokio::test]
+async fn a_proven_device_asking_again_replaces_its_own_question() {
+    let port = free_port();
+    let (events_tx, mut events) = tokio::sync::mpsc::unbounded_channel();
+    let tls = generate_tls_identity("receiver").unwrap();
+    let target = peer(port, ProtocolType::Https, &tls.fingerprint);
+    let server = GlideSendServer::new(
+        ServerConfig {
+            bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port),
+            destination_dir: tmpdir("ask-again"),
+            documents: None,
+            self_info: reg("srv", port, ProtocolType::Https, &tls.fingerprint),
+            pin: None,
+            auto_accept: false,
+            tuning: TransferTuningConfig::default(),
+            tls_identity: Some(tls),
+            session_idle_timeout: Duration::from_secs(60),
+        },
+        events_tx,
+    );
+    let serving = server.clone();
+    tokio::spawn(async move {
+        let _ = serving.serve().await;
+    });
+    tokio::time::sleep(Duration::from_millis(250)).await;
+
+    let file = tmpdir("ask-again-src").join("a.txt");
+    std::fs::write(&file, b"hello").unwrap();
+    let send = async |name: &'static str, id: &glidesend_core::TlsIdentity| {
+        let client = GlideSendClient::new(TransferTuningConfig::default(), Some(id.clone())).unwrap();
+        let info = reg(name, 1, ProtocolType::Https, &id.fingerprint);
+        let queued = vec![QueuedFile::new(FileSource::from_path(file.clone()).await.unwrap())];
+        client.send_files(&info, &target, queued, None, Arc::new(AtomicBool::new(false)), None).await
+    };
+    let (phone, other) = (generate_tls_identity("phone").unwrap(), generate_tls_identity("other").unwrap());
+    let (asked_first, first_asked) = tokio::sync::oneshot::channel();
+    let user = async {
+        let mut asked = Vec::new();
+        let mut asked_first = Some(asked_first);
+        let mut answer = None;
+        while asked.len() < 2 || answer.is_some() {
+            match events.recv().await.unwrap() {
+                ServerEvent::IncomingTransferRequest { session_id, decision_tx, .. } => {
+                    asked.push(session_id);
+                    answer = Some(decision_tx);
+                    if let Some(tell) = asked_first.take() {
+                        // Left unanswered.
+                        std::mem::forget(answer.take());
+                        let _ = tell.send(());
+                    }
+                }
+                ServerEvent::SessionCancelled { session_id } => assert_eq!(session_id, asked[0]),
+                _ => continue,
+            }
+            if asked.len() == 2 {
+                if let Some(answer) = answer.take() {
+                    let _ = answer.send(glidesend_core::IncomingSessionDecision::AcceptAll);
+                }
+            }
+        }
+    };
+    let others = async {
+        first_asked.await.unwrap();
+        let busy = send("other", &other).await;
+        assert!(matches!(busy, Err(GlideSendError::SessionBusy)), "{busy:?}");
+        send("phone", &phone).await
+    };
+    let all = async { tokio::join!(send("phone", &phone), others, user) };
+    let (first, again, ()) = tokio::time::timeout(Duration::from_secs(10), all).await.expect("still busy");
+    assert!(first.is_err(), "the withdrawn request went through");
+    again.expect("the second request");
+}
+
 /// The answer to a file's last bytes can be lost on the way; its sender then sends the file
 /// again. That upload is answered OK, not refused as if the transfer had been declined, and the
 /// file is not saved twice. A wrong token is still refused.

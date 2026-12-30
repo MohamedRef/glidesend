@@ -684,9 +684,9 @@ struct SharedServerState {
     pin_failures: std::sync::Mutex<HashMap<IpAddr, (u32, Instant)>>,
     /// Wrong PINs from every address together, and when the count started.
     pin_failures_all: std::sync::Mutex<(u32, Instant)>,
-    /// Addresses whose request waits for the user's answer now: one each, so one device cannot
-    /// pile up prompts and notifications.
-    prompting: std::sync::Mutex<HashSet<IpAddr>>,
+    /// The requests that wait for the user's answer now: one for each address, so one device
+    /// cannot pile up prompts and notifications.
+    prompting: std::sync::Mutex<Vec<Prompt>>,
     /// Messages taken without asking from each address: when its minute started, and how many.
     messages_from: std::sync::Mutex<HashMap<IpAddr, (Instant, u32)>>,
     /// Files received whole lately (see `FinishedFile`), oldest first.
@@ -924,23 +924,58 @@ fn message_allowed(shared: &SharedServerState, ip: IpAddr, now: Instant) -> bool
     entry.1 <= MESSAGES_PER_MINUTE
 }
 
-/// An address's one request waiting for the user (see `SharedServerState::prompting`); the
-/// address is free again when this is dropped: answered, timed out, or the sender gone.
+/// A request that waits for the user's answer (see `SharedServerState::prompting`).
+struct Prompt {
+    session_id: String,
+    ip: IpAddr,
+    /// The sender's fingerprint when its certificate proves it.
+    owner: Option<String>,
+    /// The same device asked again: this request goes.
+    withdrawn: CancellationToken,
+}
+
+/// Holds an address's place in `SharedServerState::prompting`; the address is free again when
+/// this is dropped: answered, timed out, or the sender gone.
 struct PromptSlot {
     shared: Arc<SharedServerState>,
-    ip: IpAddr,
+    session_id: String,
+    withdrawn: CancellationToken,
 }
 
 impl PromptSlot {
-    fn take(shared: &Arc<SharedServerState>, ip: IpAddr) -> Option<Self> {
+    /// `None` while another request from `ip` waits. One of the same proven device, from any
+    /// address, gives way instead: its connection may have died unnoticed (the app was killed,
+    /// the Wi-Fi went), and the device would hear "busy" for two minutes.
+    fn take(
+        shared: &Arc<SharedServerState>,
+        ip: IpAddr,
+        owner: Option<&str>,
+        session_id: &str,
+    ) -> Option<Self> {
         let mut prompting = shared.prompting.lock().unwrap_or_else(|p| p.into_inner());
-        prompting.insert(ip).then(|| Self { shared: shared.clone(), ip })
+        let own = |p: &Prompt| owner.is_some() && p.owner.as_deref() == owner;
+        if prompting.iter().any(|p| p.ip == ip && !own(p)) {
+            return None;
+        }
+        for old in prompting.extract_if(.., |p| own(p)) {
+            tracing::info!("request {}: its sender asked again", short_id(&old.session_id));
+            old.withdrawn.cancel();
+        }
+        let withdrawn = CancellationToken::new();
+        prompting.push(Prompt {
+            session_id: session_id.to_string(),
+            ip,
+            owner: owner.map(str::to_string),
+            withdrawn: withdrawn.clone(),
+        });
+        Some(Self { shared: shared.clone(), session_id: session_id.to_string(), withdrawn })
     }
 }
 
 impl Drop for PromptSlot {
     fn drop(&mut self) {
-        self.shared.prompting.lock().unwrap_or_else(|p| p.into_inner()).remove(&self.ip);
+        let mut prompting = self.shared.prompting.lock().unwrap_or_else(|p| p.into_inner());
+        prompting.retain(|p| p.session_id != self.session_id);
     }
 }
 
@@ -997,6 +1032,94 @@ async fn room_for_new_session(shared: &SharedServerState, folder: &Folder) -> Op
     };
     let free = free_space(folder).await?;
     Some(free.saturating_sub(expected_elsewhere).saturating_sub(FREE_SPACE_MARGIN))
+}
+
+/// The kept files of broken transfers that could give way to a request from `owner` for `files`
+/// into `folder`, the oldest first, with the bytes each takes: those on the same drive that
+/// the request does not go on with.
+async fn could_give_way(
+    shared: &SharedServerState,
+    owner: Option<&str>,
+    files: &HashMap<String, FileDto>,
+    folder: &Folder,
+) -> Vec<(PathBuf, u64)> {
+    let mut found: Vec<(Instant, Folder, PathBuf, Arc<std::fs::File>)> = {
+        let kept = shared.unfinished.lock().unwrap_or_else(|p| p.into_inner());
+        let goes_on = |k: &UnfinishedFile| {
+            owner.is_some_and(|owner| files.values().any(|f| f.sha256.is_none() && k.is_for(owner, f)))
+        };
+        kept.iter()
+            .filter(|k| !goes_on(k))
+            .map(|k| (k.kept_at, k.folder.clone(), k.temp_path.clone(), k.file.clone()))
+            .collect()
+    };
+    if found.is_empty() {
+        return Vec::new();
+    }
+    found.sort_by_key(|(kept_at, ..)| *kept_at);
+    let folder = folder.clone();
+    let measured = tokio::task::spawn_blocking(move || {
+        found.retain(|(_, of, ..)| same_drive(of, &folder));
+        let taken = |file: &std::fs::File| {
+            #[cfg(unix)]
+            let taken = file.metadata().map(|m| std::os::unix::fs::MetadataExt::blocks(&m) * 512);
+            #[cfg(not(unix))]
+            let taken = file.metadata().map(|m| m.len());
+            taken.unwrap_or(0)
+        };
+        found.into_iter().map(|(_, _, path, file)| (path, taken(&file))).collect()
+    });
+    measured.await.unwrap_or_default()
+}
+
+/// The room for an accepted request that needs `needed` bytes. While it is too little, kept
+/// files of broken transfers give way, the oldest first; none do when that would not help.
+async fn make_room(
+    shared: &Arc<SharedServerState>,
+    owner: Option<&str>,
+    files: &HashMap<String, FileDto>,
+    folder: &Folder,
+    needed: u64,
+) -> Option<u64> {
+    let mut room = room_for_new_session(shared, folder).await?;
+    if room >= needed {
+        return Some(room);
+    }
+    let kept = could_give_way(shared, owner, files, folder).await;
+    if kept.iter().fold(room, |sum, (_, bytes)| sum.saturating_add(*bytes)) < needed {
+        return Some(room);
+    }
+    for (path, _) in kept {
+        tracing::info!("{} gives way to a new transfer", path.display());
+        // Gone from the drive once deleted and closed, which this does.
+        forget_unfinished(shared, |k| k.temp_path == path).await;
+        room = room_for_new_session(shared, folder).await?;
+        if room >= needed {
+            break;
+        }
+    }
+    Some(room)
+}
+
+/// Whether two folders are on one drive, as far as can be told without asking a document
+/// provider.
+fn same_drive(a: &Folder, b: &Folder) -> bool {
+    if a.same_as(b) {
+        return true;
+    }
+    if a.documents.is_some() || b.documents.is_some() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        let drive = |folder: &Folder| std::fs::metadata(&folder.dir).ok().map(|m| m.dev());
+        use std::os::unix::fs::MetadataExt;
+        drive(a).is_some_and(|dev| drive(b) == Some(dev))
+    }
+    #[cfg(not(unix))]
+    {
+        a.dir.components().next() == b.dir.components().next()
+    }
 }
 
 /// Free bytes where `folder` is, asked on a blocking thread.
@@ -1170,7 +1293,7 @@ impl GlideSendServer {
                 event_tx,
                 pin_failures: std::sync::Mutex::new(HashMap::new()),
                 pin_failures_all: std::sync::Mutex::new((0, Instant::now())),
-                prompting: std::sync::Mutex::new(HashSet::new()),
+                prompting: std::sync::Mutex::default(),
                 messages_from: std::sync::Mutex::new(HashMap::new()),
                 finished_files: std::sync::Mutex::new(std::collections::VecDeque::new()),
                 mobile_data: std::sync::Mutex::new((None, Vec::new())),
@@ -2026,7 +2149,11 @@ async fn handle_prepare_upload(
     // A message's text comes with the request and needs no room; files that do not fit are
     // asked about even when their sender would be let in without asking.
     let usual_folder = shared.cfg.read().await.folder();
+    // Kept files of other broken transfers give way to it, once it is accepted.
+    let give_way = could_give_way(&shared, owner.as_deref(), &req.files, &usual_folder).await;
+    let give_way = give_way.iter().fold(0, |sum: u64, (_, bytes)| sum.saturating_add(*bytes));
     let room = room_for_new_session(&shared, &usual_folder).await;
+    let room = room.map(|room| room.saturating_add(give_way));
     // What a broken transfer left here is taken up, not written again.
     let kept = if resumable { kept_bytes(&shared, owner.as_deref(), req.files.values()) } else { 0 };
     let fits = message.is_some() || room.is_none_or(|room| total.saturating_sub(kept) <= room);
@@ -2071,9 +2198,10 @@ async fn handle_prepare_upload(
     let decision = if auto_accept {
         IncomingSessionDecision::AcceptAll
     } else {
-        let Some(slot) = PromptSlot::take(&shared, peer_ip) else {
+        let Some(slot) = PromptSlot::take(&shared, peer_ip, owner.as_deref(), &session_id) else {
             return StatusCode::CONFLICT.into_response();
         };
+        let withdrawn = slot.withdrawn.clone();
         _asking = Some(slot);
         let (tx, rx) = oneshot::channel();
         let mut sorted_files: Vec<FileDto> = req.files.values().cloned().collect();
@@ -2098,7 +2226,14 @@ async fn handle_prepare_upload(
         // this handler with its connection).
         let mut withdrawal =
             PromptWithdrawal { event_tx: shared.event_tx.clone(), session_id: Some(session_id.clone()) };
-        match tokio::time::timeout(ANSWER_WAIT, rx).await {
+        let answer = tokio::select! {
+            answer = tokio::time::timeout(ANSWER_WAIT, rx) => answer,
+            () = withdrawn.cancelled() => {
+                shared.folder_for.lock().unwrap_or_else(|p| p.into_inner()).remove(&session_id);
+                return (StatusCode::FORBIDDEN, [(NO_ANSWER_HEADER, "1")]).into_response();
+            }
+        };
+        match answer {
             Ok(Ok(d)) => {
                 withdrawal.session_id = None;
                 d
@@ -2162,7 +2297,8 @@ async fn handle_prepare_upload(
     // Checked again: the space may have gone while the user was choosing.
     let kept = if resumable { kept_bytes(&shared, owner.as_deref(), accepted_files.values()) } else { 0 };
     let needed = accepted_files.values().map(|f| f.size).sum::<u64>().saturating_sub(kept);
-    if let Some(room) = room_for_new_session(&shared, &folder).await.filter(|&room| room < needed) {
+    let room = make_room(&shared, owner.as_deref(), &accepted_files, &folder, needed).await;
+    if let Some(room) = room.filter(|&room| room < needed) {
         let _ = shared.event_tx.send(ServerEvent::NoRoom { session_id: session_id.clone(), needed, room });
         return (StatusCode::INSUFFICIENT_STORAGE, [(ROOM_HEADER, room.to_string())]).into_response();
     }
@@ -3483,6 +3619,94 @@ mod admission_tests {
         // Another device, or one that only claims to be it, does not touch it.
         assert_eq!(admit_session(&sessions, back, Some("xyz"), later), Admission::Open { replace: vec![] });
         assert_eq!(admit_session(&sessions, back, None, later), Admission::Open { replace: vec![] });
+    }
+
+    /// A drive of `size` bytes that holds only what is in the folder.
+    #[derive(Debug)]
+    struct SmallDrive {
+        dir: PathBuf,
+        size: u64,
+    }
+
+    impl crate::folder::DocumentFolder for SmallDrive {
+        fn create(&self, path: &Path) -> std::io::Result<std::fs::File> {
+            Folder::on_disk(&self.dir).create(path)
+        }
+        fn rename(&self, _from: &Path, to: &Path) -> std::io::Result<PathBuf> {
+            Ok(to.to_path_buf())
+        }
+        fn remove(&self, path: &Path) -> std::io::Result<()> {
+            std::fs::remove_file(path)
+        }
+        fn files(&self) -> std::io::Result<Vec<(PathBuf, std::time::SystemTime)>> {
+            Folder::on_disk(&self.dir).files()
+        }
+        fn free_space(&self) -> Option<u64> {
+            let used: u64 = self.files().ok()?.iter().map(|(p, _)| p.metadata().unwrap().len()).sum();
+            Some(self.size - used)
+        }
+    }
+
+    /// What broken transfers left gives way to a request that would not fit otherwise: the
+    /// oldest first, only as much as needed, never what the request goes on with, and nothing
+    /// when it would not fit even so.
+    #[tokio::test]
+    async fn kept_files_give_way_to_a_request_that_does_not_fit() {
+        const KB: u64 = 1024;
+        let dir = std::env::temp_dir().join(format!("ss_room_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // Three files of 100 KB kept, 100 KB free beside the margin.
+        let drive = SmallDrive { dir: dir.clone(), size: FREE_SPACE_MARGIN + 400 * KB };
+        let folder = Folder { dir: dir.clone(), documents: Some(Arc::new(drive)) };
+        let server = test_server(None);
+        let shared = &server.shared;
+        let dto = |name: &str, size: u64| FileDto {
+            id: name.into(),
+            file_name: name.into(),
+            size,
+            file_type: "video/mp4".into(),
+            sha256: None,
+            preview: None,
+            modified: None,
+            metadata: None,
+        };
+        let now = Instant::now();
+        for (age, name) in [(3, "oldest"), (2, "own"), (1, "newest")] {
+            let temp_path = dir.join(temp_part_name(name));
+            let file = folder.create(&temp_path).unwrap();
+            std::io::Write::write_all(&mut &file, &vec![7; 100 * KB as usize]).unwrap();
+            shared.unfinished.lock().unwrap().push(UnfinishedFile {
+                owner: "a".into(),
+                session_id: name.into(),
+                file_name: name.into(),
+                size: 200 * KB,
+                modified: None,
+                folder: folder.clone(),
+                temp_path,
+                file: Arc::new(file),
+                done: vec![(0, 100 * KB)],
+                cut: Vec::new(),
+                kept_at: now - Duration::from_secs(age),
+            });
+        }
+        let kept = || -> Vec<String> {
+            shared.unfinished.lock().unwrap().iter().map(|k| k.file_name.clone()).collect()
+        };
+        let files = HashMap::from([("own".to_string(), dto("own", 200 * KB))]);
+
+        let room = make_room(shared, Some("a"), &files, &folder, 500 * KB).await;
+        assert_eq!((room, kept().len()), (Some(100 * KB), 3), "deleted for nothing");
+        let room = make_room(shared, Some("a"), &files, &folder, 90 * KB).await;
+        assert_eq!((room, kept().len()), (Some(100 * KB), 3), "it fits already");
+        let room = make_room(shared, Some("a"), &files, &folder, 150 * KB).await;
+        assert_eq!((room, kept()), (Some(200 * KB), vec!["own".to_string(), "newest".to_string()]));
+        let room = make_room(shared, Some("a"), &files, &folder, 250 * KB).await;
+        assert_eq!((room, kept()), (Some(300 * KB), vec!["own".to_string()]));
+        // Another device's file of the same name goes on with nothing.
+        let room = make_room(shared, Some("b"), &files, &folder, 350 * KB).await;
+        assert_eq!((room, kept().len()), (Some(400 * KB), 0));
+        assert_eq!(folder.files().unwrap(), []);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
