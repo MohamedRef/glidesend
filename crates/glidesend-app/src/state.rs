@@ -376,8 +376,14 @@ pub struct Transfer {
     pub error: Option<String>,
     /// The receiver asked for a PIN.
     pub pin_required: bool,
-    /// The PIN to send with the next try.
+    /// The PIN to send with the next try. Kept in memory only, until the send is done or the
+    /// receiver refuses it, so that a broken send can go on by itself.
     pub pin: Option<String>,
+    /// The receiver refused the last PIN: the window that asks again says so.
+    pub pin_wrong: bool,
+    /// The receiver asked for a PIN and its window is open or comes next: the other sends to
+    /// that device wait for it ([`AppState::waits_for_pin`]).
+    pub pin_holds: bool,
     /// When it was created, in seconds since 1970 (shown as a clock time).
     pub created: u64,
     /// When its first bytes moved, and when its last file finished.
@@ -421,8 +427,24 @@ pub struct Transfer {
     pub broke_at: Option<Instant>,
     /// How many times it went on by itself since it last broke while the user was watching.
     pub auto_tries: u32,
+    /// Files of this try that could not be read here: they stay in the message, for Retry.
+    pub unread: HashSet<String>,
+    /// Finds its files by id (see [`Transfer::file_mut`]).
+    pub index: FileIndex,
     /// Its photos go as smaller copies ([`crate::smaller`]), made when it starts; cleared then.
     pub smaller_photos: bool,
+}
+
+/// Where each file of a transfer is, so that an event about one does not look through them all:
+/// for 40,000 files that kept the screen's thread busy for half a minute.
+#[derive(Debug, Default)]
+pub struct FileIndex {
+    at: HashMap<String, usize>,
+    /// How many files the transfer had when `at` was made.
+    indexed: usize,
+    /// The files before this one have all finished, among `counted` files.
+    done: usize,
+    counted: usize,
 }
 
 /// Where a received text is on its way to the clipboard, for a device whose texts are copied
@@ -590,11 +612,40 @@ impl Transfer {
     /// progress otherwise. A folder of small files starts and finishes hundreds of them a
     /// second, and drawing the message again for each one took five times the processor time.
     pub fn file_event_due(&mut self, before: TransferStatus, now: Instant) -> bool {
-        if self.status != before || self.files.iter().all(|f| f.finished) {
+        if self.status != before || self.all_finished() {
             self.shown_at = Some(now);
             return true;
         }
         self.progress_due(now)
+    }
+
+    /// The file `id`. The index is made again when files came or left.
+    pub fn file_mut(&mut self, id: &str) -> Option<&mut TransferFile> {
+        let known = self.index.at.get(id).copied();
+        let right = known.filter(|&at| self.files.get(at).is_some_and(|f| f.id == id));
+        let at = match right {
+            Some(at) => at,
+            None if known.is_none() && self.index.indexed == self.files.len() => return None,
+            None => {
+                self.index.at = self.files.iter().enumerate().map(|(at, f)| (f.id.clone(), at)).collect();
+                self.index.indexed = self.files.len();
+                *self.index.at.get(id)?
+            }
+        };
+        self.files.get_mut(at)
+    }
+
+    /// Whether every file has finished. A file that did stays so, so each call goes on from
+    /// where the last one stopped.
+    pub fn all_finished(&mut self) -> bool {
+        if self.index.counted != self.files.len() {
+            self.index.counted = self.files.len();
+            self.index.done = 0;
+        }
+        while self.files.get(self.index.done).is_some_and(|f| f.finished) {
+            self.index.done += 1;
+        }
+        self.index.done == self.files.len()
     }
 
     /// Bytes a request here asks about: its files that have not arrived (a continued transfer
@@ -607,6 +658,7 @@ impl Transfer {
     /// arrived. Files that did are not sent twice, and a GlideSend receiver continues a file
     /// whose transfer broke from where it stopped (`UploadProgressEvent::FileResumed`).
     pub fn begin_try(&mut self) -> Vec<QueuedFile> {
+        self.unread.clear();
         for f in &mut self.files {
             if !f.finished {
                 f.transferred = 0;
@@ -634,30 +686,40 @@ impl Transfer {
         }
         merged.extend(sent.into_iter().flatten());
         self.files = merged;
+        self.index = FileIndex::default();
         self.carried = self.files.iter().filter(|f| f.finished).map(|f| f.size).sum();
     }
 
     /// Follows a running send. Events that arrive after it ended change nothing.
     pub fn apply_upload_event(&mut self, event: UploadProgressEvent, now: Instant) {
-        if !self.status.is_active() {
+        // Waiting for its next try: this is still about the one that was cancelled.
+        if !self.status.is_active() || self.status == TransferStatus::Queued {
             return;
         }
         match event {
+            UploadProgressEvent::SizesChanged(sizes) => {
+                for (id, size) in sizes {
+                    if let Some(f) = self.file_mut(&id) {
+                        f.size = size;
+                    }
+                }
+            }
+            UploadProgressEvent::FilesUnread(ids) => self.unread.extend(ids),
             UploadProgressEvent::FileStarted { file_id, total_bytes, .. } => {
                 self.status = TransferStatus::Running;
                 self.started.get_or_insert(now);
-                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                if let Some(f) = self.file_mut(&file_id) {
                     f.size = total_bytes;
                 }
             }
             UploadProgressEvent::FileResumed { file_id, from_bytes } => {
-                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                if let Some(f) = self.file_mut(&file_id) {
                     f.transferred = from_bytes;
                     self.carried += from_bytes;
                 }
             }
             UploadProgressEvent::FileProgress { file_id, sent_bytes, total_bytes } => {
-                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                if let Some(f) = self.file_mut(&file_id) {
                     // Parts of one file report from several connections: keep the largest.
                     f.transferred = f.transferred.max(sent_bytes);
                     f.size = total_bytes;
@@ -666,20 +728,21 @@ impl Transfer {
             UploadProgressEvent::ReceiverAccepted { file_ids, resumable } => {
                 self.resumable = resumable;
                 // The receiver took only some files: the others leave this send. Files that
-                // arrived on an earlier try were not asked about again and stay.
+                // arrived on an earlier try were not asked about again and stay, and so do
+                // those that could not be read here.
                 let before = self.files.len();
                 let taken: HashSet<String> = file_ids.into_iter().collect();
-                self.files.retain(|f| f.finished || taken.contains(&f.id));
+                self.files.retain(|f| f.finished || taken.contains(&f.id) || self.unread.contains(&f.id));
                 self.skipped += before - self.files.len();
                 let kept: HashSet<&str> = self.files.iter().map(|f| f.id.as_str()).collect();
                 self.sources.retain(|q| kept.contains(q.id.as_str()));
             }
             UploadProgressEvent::FileFinished { file_id } => {
-                if let Some(f) = self.files.iter_mut().find(|f| f.id == file_id) {
+                if let Some(f) = self.file_mut(&file_id) {
                     f.transferred = f.size;
                     f.finished = true;
                 }
-                if self.files.iter().all(|f| f.finished) {
+                if self.all_finished() {
                     self.finished = Some(now);
                 }
             }
@@ -1003,8 +1066,9 @@ pub struct AppState {
     pub pick_target: Option<String>,
     /// The send that waits for the user to type the receiver's PIN.
     pub pin_for: Option<u64>,
-    /// The send whose last PIN the receiver refused: the window that asks again says so.
-    pub wrong_pin_for: Option<u64>,
+    /// The sends to other devices that ask for a PIN while that window is open: their turn
+    /// comes after it.
+    pub pin_next: Vec<u64>,
     /// Why receiving is off (for example the port could not be opened).
     pub server_error: Option<String>,
     /// Why multicast discovery is off; the network scan still finds devices.
@@ -1127,7 +1191,7 @@ impl AppState {
             focus_message: None,
             pick_target: None,
             pin_for: None,
-            wrong_pin_for: None,
+            pin_next: Vec::new(),
             server_error: None,
             discovery_error: None,
             status_banner: None,
@@ -1177,6 +1241,8 @@ impl AppState {
             error: None,
             pin_required: false,
             pin: None,
+            pin_wrong: false,
+            pin_holds: false,
             created: unix_now(),
             started: None,
             finished: None,
@@ -1197,6 +1263,8 @@ impl AppState {
             resumable: false,
             broke_at: None,
             auto_tries: 0,
+            unread: HashSet::new(),
+            index: FileIndex::default(),
             smaller_photos: false,
         });
         id
@@ -1219,6 +1287,118 @@ impl AppState {
             ended += 1;
         }
         ended
+    }
+
+    /// The receiver of the send `id` wants its PIN: asks for it now, or once the window open for
+    /// another device is over. The other sends to that device wait meanwhile.
+    pub fn ask_pin(&mut self, id: u64) {
+        if let Some(t) = self.transfer_mut(id) {
+            t.pin_holds = true;
+        }
+        match self.pin_for {
+            Some(open) if open != id => {
+                if !self.pin_next.contains(&id) {
+                    self.pin_next.push(id);
+                }
+            }
+            _ => self.pin_for = Some(id),
+        }
+    }
+
+    /// Whether the sends to `peer` wait for a PIN the user is asked for.
+    pub fn waits_for_pin(&self, peer: &str) -> bool {
+        self.transfers.iter().any(|t| t.pin_holds && t.peer == peer)
+    }
+
+    /// The PIN window is over: the next send that asks for one gets it.
+    pub fn next_pin(&mut self) {
+        self.pin_for = None;
+        while self.pin_for.is_none() && !self.pin_next.is_empty() {
+            let id = self.pin_next.remove(0);
+            self.pin_for = self.transfer(id).filter(|t| t.pin_required).map(|t| t.id);
+        }
+    }
+
+    /// The PIN window was closed without one. The sends that waited with it want the same PIN:
+    /// they stop too, each with a button to enter it, instead of asking one after the other.
+    pub fn close_pin(&mut self) {
+        let open = self.pin_for;
+        self.next_pin();
+        let Some(t) = open.and_then(|id| self.transfer_mut(id)) else {
+            return;
+        };
+        if !std::mem::take(&mut t.pin_holds) {
+            return;
+        }
+        let peer = t.peer.clone();
+        for t in self.queued_sends(&peer) {
+            t.status = TransferStatus::Failed;
+            t.pin_required = true;
+        }
+    }
+
+    /// The receiver `peer` took `pin`: the sends queued for it go with the same one.
+    pub fn share_pin(&mut self, peer: &str, pin: &str) {
+        for t in self.queued_sends(peer) {
+            t.pin.get_or_insert_with(|| pin.to_string());
+        }
+    }
+
+    fn queued_sends<'a>(&'a mut self, peer: &'a str) -> impl Iterator<Item = &'a mut Transfer> {
+        self.transfers.iter_mut().filter(move |t| {
+            t.peer == peer && t.direction == TransferDirection::Sending && t.status == TransferStatus::Queued
+        })
+    }
+
+    /// Puts the send `id` back in the queue for another try, with `pin` if one was typed, and at
+    /// the end of the chat, as a new message would be. Its device, or `None` when it cannot go
+    /// again. While a try that was cancelled still winds down, it waits for that to end
+    /// ([`Self::next_send`]).
+    pub fn queue_again(&mut self, id: u64, pin: Option<String>) -> Option<String> {
+        let typed = pin.is_some();
+        let pos = self.transfers.iter().position(|t| t.id == id)?;
+        let t = &mut self.transfers[pos];
+        if t.direction != TransferDirection::Sending || t.status.is_active() || t.sources.is_empty() {
+            return None;
+        }
+        t.status = TransferStatus::Queued;
+        t.error = None;
+        t.pin_required = false;
+        t.pin_holds = false;
+        if typed {
+            t.pin = pin;
+        }
+        t.created = unix_now();
+        let peer = t.peer.clone();
+        let moved = self.transfers.remove(pos);
+        self.transfers.push(moved);
+        // The sends that waited for this PIN stay behind it, in the order they were sent.
+        if typed {
+            let (waiting, rest): (Vec<_>, Vec<_>) =
+                std::mem::take(&mut self.transfers).into_iter().partition(|t| {
+                    t.id != id
+                        && t.peer == peer
+                        && t.direction == TransferDirection::Sending
+                        && t.status == TransferStatus::Queued
+                });
+            self.transfers = rest;
+            self.transfers.extend(waiting);
+        }
+        Some(peer)
+    }
+
+    /// The oldest queued send to `peer`, unless another send to it still runs or winds down (a
+    /// receiver takes one transfer at a time from each device), or its PIN is being asked for.
+    pub fn next_send(&self, peer: &str) -> Option<u64> {
+        let mut sends =
+            self.transfers.iter().filter(|t| t.peer == peer && t.direction == TransferDirection::Sending);
+        let busy = sends.clone().any(|t| {
+            t.cancel.is_some() || matches!(t.status, TransferStatus::Asking | TransferStatus::Running)
+        });
+        if busy || self.waits_for_pin(peer) {
+            return None;
+        }
+        sends.find(|t| t.status == TransferStatus::Queued).map(|t| t.id)
     }
 
     pub fn transfer_mut(&mut self, id: u64) -> Option<&mut Transfer> {

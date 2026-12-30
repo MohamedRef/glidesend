@@ -75,10 +75,8 @@ impl Bubble {
             save_to: t.save_to.as_ref().map(|(p, _)| folder_name(&p.dir)),
             clip: t.clip,
             can_forward: t.can_forward(),
-            // Not while the cancelled try is still winding down (its task clears `cancel`).
             can_retry: t.direction == TransferDirection::Sending
                 && !t.sources.is_empty()
-                && t.cancel.is_none()
                 && matches!(
                     t.status,
                     TransferStatus::Failed | TransferStatus::Cancelled | TransferStatus::Declined

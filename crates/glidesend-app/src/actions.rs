@@ -571,24 +571,13 @@ pub fn spawn_detached(work: impl std::future::Future<Output = ()> + 'static) {
     dioxus::dioxus_core::spawn_forever(work);
 }
 
-/// Starts the oldest queued send to `peer` unless a send to it is still running. A receiver
-/// takes one transfer at a time from each device.
+/// Starts the next queued send to `peer`, if one can go now ([`AppState::next_send`]).
 pub fn start_next_send(mut app_state: Signal<AppState>, peer: &str) {
     let next = {
         let mut st = app_state.write();
-        let busy = st.transfers.iter().any(|t| {
-            t.peer == peer
-                && t.direction == TransferDirection::Sending
-                && matches!(t.status, TransferStatus::Asking | TransferStatus::Running)
-        });
-        if busy {
-            return;
-        }
-        let next = st.transfers.iter_mut().find(|t| {
-            t.peer == peer && t.direction == TransferDirection::Sending && t.status == TransferStatus::Queued
-        });
+        let next = st.next_send(peer);
         // Marked here, before the task runs, so a second call cannot start it twice.
-        next.map(|t| {
+        next.and_then(|id| st.transfer_mut(id)).map(|t| {
             t.status = TransferStatus::Asking;
             t.id
         })
@@ -684,7 +673,7 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                 t.finished = None;
                 t.broke_at = None;
                 let left = t.begin_try();
-                Some((self_info, tuning, identity, device, left, t.pin.take(), peer_key))
+                Some((self_info, tuning, identity, device, left, t.pin.clone(), peer_key))
             }
         }
     };
@@ -702,12 +691,20 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
     let result = match GlideSendClient::new(tuning.clone(), identity.clone()) {
         Ok(client) => {
             let (progress_tx, mut progress_rx) = mpsc::unbounded_channel();
-            spawn(async move {
-                while let Some(event) = progress_rx.recv().await {
-                    apply_send_progress(app_state, id, event);
+            let send =
+                client.send_files(&self_info, &device, files, pin.as_deref(), cancel, Some(progress_tx));
+            tokio::pin!(send);
+            let result = loop {
+                tokio::select! {
+                    Some(event) = progress_rx.recv() => apply_send_progress(app_state, id, event),
+                    result = &mut send => break result,
                 }
-            });
-            client.send_files(&self_info, &device, files, pin.as_deref(), cancel, Some(progress_tx)).await
+            };
+            // What arrived is noted before the end is: Retry leaves it out.
+            while let Ok(event) = progress_rx.try_recv() {
+                apply_send_progress(app_state, id, event);
+            }
+            result
         }
         Err(err) => Err(err),
     };
@@ -721,13 +718,19 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
         let lang = st.lang;
         let receiving = st.receiving;
         let mut wants_pin = false;
+        let mut pin_taken = None;
         let mut unanswered = None;
         let mine = |t: &crate::state::Transfer| t.cancel.as_ref().is_some_and(|c| Arc::ptr_eq(c, &this_try));
         if let Some(t) = st.transfer_mut(id).filter(|t| mine(t)) {
             t.cancel = None;
-            // Cancelled from the chat already: the outcome no longer matters.
-            if t.status.is_active() {
+            // Cancelled from the chat already, and maybe waiting for another try: the outcome no
+            // longer matters.
+            if matches!(t.status, TransferStatus::Asking | TransferStatus::Running) {
                 let now = Instant::now();
+                pin_taken = pin.as_deref().filter(|_| !pin_refused(&result));
+                if pin_over(&result) {
+                    t.pin = None;
+                }
                 match result {
                     Ok(()) => {
                         t.status = TransferStatus::Done;
@@ -760,6 +763,7 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
                     Err(GlideSendError::PinRequired) => {
                         t.status = TransferStatus::Failed;
                         t.pin_required = true;
+                        t.pin_wrong = pin.is_some();
                         wants_pin = true;
                     }
                     Err(err) => {
@@ -788,8 +792,10 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
         // Its files stay open to forward, unless older sends hold too many already.
         st.hold_sent();
         if wants_pin {
-            st.pin_for = Some(id);
-            st.wrong_pin_for = pin.is_some().then_some(id);
+            st.ask_pin(id);
+        }
+        if let Some(pin) = pin_taken {
+            st.share_pin(&peer_key, pin);
         }
         // Nobody there: the sends waiting behind this one are not asked about one by one.
         if let Some(text) = unanswered {
@@ -934,11 +940,21 @@ const AUTO_RESUMES: u32 = 6;
 /// goes on by itself only within it.
 const KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(55 * 60);
 
+/// Whether the receiver did not take the PIN of a send.
+fn pin_refused(result: &Result<(), GlideSendError>) -> bool {
+    matches!(result, Err(GlideSendError::PinRequired | GlideSendError::TooManyPinAttempts))
+}
+
+/// Whether a send needs its PIN no more: it is done, or was refused.
+fn pin_over(result: &Result<(), GlideSendError>) -> bool {
+    pin_refused(result) || matches!(result, Ok(()) | Err(GlideSendError::Rejected))
+}
+
 /// Whether a send broke because the connection did (Wi-Fi lost, device asleep or gone, link
-/// cut), not because the other device said no.
+/// cut), not because the other device said no or a file here could not be read.
 fn broke_on_the_way(err: &GlideSendError) -> bool {
     match err {
-        GlideSendError::Io(_) | GlideSendError::Stalled(_) | GlideSendError::BrokeOff => true,
+        GlideSendError::Stalled(_) | GlideSendError::BrokeOff => true,
         GlideSendError::Http(err) => !err.is_status() && !err.is_builder() && !err.is_redirect(),
         _ => false,
     }
@@ -998,31 +1014,27 @@ pub fn send_again(mut app_state: Signal<AppState>, id: u64, pin: Option<String>)
     resume_send(app_state, id, pin);
 }
 
+/// The PIN window was closed without a PIN ([`AppState::close_pin`]).
+pub fn close_pin_window(mut app_state: Signal<AppState>) {
+    let peer = {
+        let mut st = app_state.write();
+        let peer = st.pin_for.and_then(|id| st.transfer(id)).map(|t| t.peer.clone());
+        st.close_pin();
+        sync_transfer_service(&st);
+        save_history(&st);
+        peer
+    };
+    if let Some(peer) = peer {
+        start_next_send(app_state, &peer);
+    }
+}
+
 fn resume_send(mut app_state: Signal<AppState>, id: u64, pin: Option<String>) {
     let peer = {
         let mut st = app_state.write();
-        let Some(t) = st.transfer_mut(id) else {
+        let Some(peer) = st.queue_again(id, pin) else {
             return;
         };
-        // Not while the cancelled try is still winding down.
-        if t.direction != TransferDirection::Sending
-            || t.status.is_active()
-            || t.sources.is_empty()
-            || t.cancel.is_some()
-        {
-            return;
-        }
-        t.status = TransferStatus::Queued;
-        t.error = None;
-        t.pin_required = false;
-        t.pin = pin;
-        t.created = crate::state::unix_now();
-        // A retried send moves to the end of the chat, as a new message would.
-        let peer = t.peer.clone();
-        if let Some(pos) = st.transfers.iter().position(|t| t.id == id) {
-            let moved = st.transfers.remove(pos);
-            st.transfers.push(moved);
-        }
         sync_transfer_service(&st);
         peer
     };
@@ -1173,6 +1185,27 @@ fn describe_error(lang: UiLang, err: &GlideSendError) -> String {
         }
         GlideSendError::NotSaved(name) => {
             lang.format("actions.the_other_device_could_not_save", &[("name", name.clone())])
+        }
+        GlideSendError::FilesFailed { unread, not_saved } => {
+            // The first by name, and how many more.
+            let named = |names: &[String], one: &'static str, more: &'static str| {
+                let first = names.first()?.clone();
+                Some(match names.len() - 1 {
+                    0 => lang.format(one, &[("name", first)]),
+                    n => lang.format(more, &[("name", first), ("more", n.to_string())]),
+                })
+            };
+            let here = named(
+                unread,
+                "actions.name_could_not_be_read_here",
+                "actions.name_and_more_could_not_be_read_here",
+            );
+            let there = named(
+                not_saved,
+                "actions.the_other_device_could_not_save",
+                "actions.the_other_device_could_not_save_name_and_more",
+            );
+            here.into_iter().chain(there).collect::<Vec<_>>().join(" ")
         }
         GlideSendError::ChecksumMismatch => text(lang, "actions.a_file_was_damaged_on_the_way"),
         GlideSendError::Io(_) => text(lang, "actions.a_file_could_not_be_read_here"),

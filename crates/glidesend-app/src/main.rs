@@ -1321,7 +1321,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             let Some(t) = st.received_mut(&session_id) else {
                 return;
             };
-            if let Some(f) = t.files.iter_mut().find(|f| f.id == file_id) {
+            if let Some(f) = t.file_mut(&file_id) {
                 f.transferred = f.transferred.max(from_bytes);
                 t.carried += from_bytes;
             }
@@ -1335,7 +1335,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
             }
             // Normally set when the session started; a transfer from before then counts from here.
             t.started.get_or_insert(now);
-            match t.files.iter_mut().find(|f| f.id == file_id) {
+            match t.file_mut(&file_id) {
                 // A file sent in parts reports from several connections at once, so an older,
                 // smaller count can arrive after a newer one: keep the largest.
                 Some(f) => {
@@ -1361,7 +1361,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 return;
             };
             t.started.get_or_insert(now);
-            match t.files.iter_mut().find(|f| f.id == file_id) {
+            match t.file_mut(&file_id) {
                 Some(f) => {
                     f.transferred = f.size;
                     f.finished = true;
@@ -1382,7 +1382,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                     text: None,
                 }),
             }
-            if !t.files.iter().all(|f| f.finished) {
+            if !t.all_finished() {
                 return;
             }
             t.status = TransferStatus::Done;
