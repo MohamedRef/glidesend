@@ -1157,7 +1157,10 @@ async fn not_written(
         if session.no_room.insert(file_id.to_string()) {
             let needed = session.tokens.keys().filter_map(|id| session.files.get(id)).map(|f| f.size);
             let needed = needed.fold(0, u64::saturating_add);
-            tell_not_saved(shared, session, file_id, NotSavedReason::NoRoom { needed, room });
+            // A failing drive can say it is full while it is not.
+            let full = room < needed;
+            let reason = if full { NotSavedReason::NoRoom { needed, room } } else { NotSavedReason::Other };
+            tell_not_saved(shared, session, file_id, reason);
         }
     }
     answer
