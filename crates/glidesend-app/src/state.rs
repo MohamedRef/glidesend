@@ -1134,6 +1134,21 @@ pub struct AppState {
 const HELD_SENT_FILES: usize = 300;
 
 impl AppState {
+    /// What "Share via link" shares: the files chosen, while it is on.
+    pub fn link_files(&self) -> Vec<QueuedFile> {
+        if self.web_share_active {
+            self.queue.clone()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Whether files move now, to or from devices or to a browser: Fast Mode's network stays.
+    pub fn files_moving(&self) -> bool {
+        self.transfers.iter().any(|t| t.status.is_active())
+            || self.server_handle.as_ref().is_some_and(|server| server.active_downloads() > 0)
+    }
+
     /// Shows the language that `lang_choice` and `system_lang` call for.
     pub fn refresh_lang(&mut self) {
         self.lang = self.lang_choice.resolve(self.system_lang.as_deref());

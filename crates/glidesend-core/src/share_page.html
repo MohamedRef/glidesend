@@ -52,10 +52,29 @@
   }
   $("heading").textContent = t("browser.glidesend_web_share");
 
-  var load = function () {
+  var url = function (session, id) {
+    return "/api/localsend/v2/download?sessionId=" + encodeURIComponent(session) + "&fileId=" + encodeURIComponent(id);
+  };
+  // Looks first whether the file can still be had: a link to one that cannot would leave this
+  // page for an empty one.
+  var download = function (session, id, again) {
+    fetch(url(session, id), { method: "HEAD" }).then(function (r) {
+      if (r.ok) { say(""); location.href = url(session, id); return; }
+      if (r.status !== 403 && r.status !== 404) throw t("browser.error_status").replace("{status}", r.status);
+      load(function (d) {
+        // The visit was too old, not the file gone: once more with the new one.
+        if (!again && r.status === 403 && d.files[id]) return download(d.sessionId, id, true);
+        say(t("browser.the_files_changed"));
+      });
+    }).catch(failed);
+  };
+  var failed = function (e) { say(typeof e === "string" ? e : t("browser.the_transfer_stopped")); };
+
+  var load = function (then) {
     var pin = $("pin").value;
     fetch("/api/localsend/v2/prepare-download" + (pin ? "?pin=" + encodeURIComponent(pin) : ""), { method: "POST" }).then(function (r) {
-      if (r.status === 401) { $("pin-box").style.display = "flex"; throw t("browser.pin_required_or_invalid"); }
+      if (r.status === 401) { $("files").textContent = ""; $("pin-box").style.display = "flex"; throw t("browser.pin_required_or_invalid"); }
+      if (r.status === 403) { $("files").textContent = ""; throw t("browser.web_share_currently_has_no_active"); }
       if (r.status === 429) throw t("browser.too_many_wrong_pins_try_again");
       if (!r.ok) throw t("browser.error_status").replace("{status}", r.status);
       return r.json();
@@ -72,10 +91,16 @@
         var sz = document.createElement("div"); sz.className = "muted"; sz.textContent = size(f.size);
         var get = document.createElement("a"); get.className = "get"; get.textContent = t("browser.download");
         get.setAttribute("aria-label", t("browser.download") + " " + f.fileName);
-        get.href = "/api/localsend/v2/download?sessionId=" + encodeURIComponent(d.sessionId) + "&fileId=" + encodeURIComponent(f.id);
+        get.href = url(d.sessionId, f.id);
+        get.addEventListener("click", function (e) {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          download(d.sessionId, f.id);
+        });
         about.appendChild(name); about.appendChild(sz); li.appendChild(about); li.appendChild(get); list.appendChild(li);
       });
-    }).catch(function (e) { say(typeof e === "string" ? e : t("browser.error_status").replace("{status}", "")); });
+      if (then) then(d);
+    }).catch(failed);
   };
   $("pin-box").addEventListener("submit", function (e) { e.preventDefault(); load(); });
   if (page === "pin") $("pin-box").style.display = "flex"; else load();

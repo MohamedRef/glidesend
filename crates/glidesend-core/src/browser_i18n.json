@@ -24,7 +24,10 @@
     "browser.web_share_currently_has_no_active": "Web Share currently has no active files.",
     "browser.not_sent": "Not sent",
     "browser.send_again": "Send again",
-    "browser.left_out": "Skipped"
+    "browser.left_out": "Skipped",
+    "browser.nobody_answered": "Nobody answered on the device. Try again.",
+    "browser.the_device_is_full": "The receiver does not have enough free storage.",
+    "browser.the_files_changed": "The shared files changed. This is the list now."
   },
   "ar": {
     "browser.a_correct_pin_is_needed": "محتاج PIN صحيح.",
@@ -51,7 +54,10 @@
     "browser.web_share_currently_has_no_active": "مفيش ملفات متاحة للمشاركة من المتصفح دلوقتي.",
     "browser.not_sent": "ماتبعتش",
     "browser.send_again": "ابعت تاني",
-    "browser.left_out": "الجهاز سابه"
+    "browser.left_out": "الجهاز سابه",
+    "browser.nobody_answered": "الجهاز التاني ماردّش. جرّب تاني.",
+    "browser.the_device_is_full": "مفيش مساحة كفاية على الجهاز التاني.",
+    "browser.the_files_changed": "الملفات اتغيرت. دي القايمة دلوقتي."
   },
   "az": {
     "browser.a_correct_pin_is_needed": "Düzgün PIN lazımdır.",
@@ -78,7 +84,8 @@
     "browser.web_share_currently_has_no_active": "Veb Paylaşımda hazırda aktiv fayl yoxdur.",
     "browser.not_sent": "Göndərilmədi",
     "browser.send_again": "Yenidən göndər",
-    "browser.left_out": "Ötürüldü"
+    "browser.left_out": "Ötürüldü",
+    "browser.the_device_is_full": "Alıcıda kifayət qədər boş yaddaş yoxdur."
   },
   "be": {
     "browser.a_correct_pin_is_needed": "Патрэбны правільны PIN-код.",
@@ -105,7 +112,8 @@
     "browser.web_share_currently_has_no_active": "Зараз няма файлаў для спампоўвання.",
     "browser.not_sent": "Не адпраўлена",
     "browser.send_again": "Адправіць зноў",
-    "browser.left_out": "Прапушчана"
+    "browser.left_out": "Прапушчана",
+    "browser.the_device_is_full": "У атрымальніка недастаткова вольнага месца."
   },
   "bg": {
     "browser.a_correct_pin_is_needed": "Нужен е правилен PIN.",
@@ -132,7 +140,8 @@
     "browser.web_share_currently_has_no_active": "В момента няма файлове за изтегляне.",
     "browser.not_sent": "Не е изпратено",
     "browser.send_again": "Изпрати отново",
-    "browser.left_out": "Пропуснато"
+    "browser.left_out": "Пропуснато",
+    "browser.the_device_is_full": "Получателят няма достатъчно свободно място."
   },
   "bn": {
     "browser.a_correct_pin_is_needed": "সঠিক PIN দরকার।",
@@ -159,7 +168,8 @@
     "browser.web_share_currently_has_no_active": "ওয়েব শেয়ারে এখন কোনো ফাইল নেই।",
     "browser.not_sent": "পাঠানো হয়নি",
     "browser.send_again": "আবার পাঠান",
-    "browser.left_out": "বাদ দেওয়া হয়েছে"
+    "browser.left_out": "বাদ দেওয়া হয়েছে",
+    "browser.the_device_is_full": "প্রাপকের ডিভাইসে যথেষ্ট খালি স্টোরেজ নেই।"
   },
   "ca": {
     "browser.a_correct_pin_is_needed": "Cal un PIN correcte.",
@@ -186,7 +196,8 @@
     "browser.web_share_currently_has_no_active": "Ara mateix no hi ha cap fitxer compartit per web.",
     "browser.not_sent": "No enviat",
     "browser.send_again": "Torna a enviar",
-    "browser.left_out": "Omès"
+    "browser.left_out": "Omès",
+    "browser.the_device_is_full": "El destinatari no té prou espai d’emmagatzematge lliure."
   },
   "cs": {
     "browser.a_correct_pin_is_needed": "Je potřeba správný PIN.",
@@ -213,7 +224,8 @@
     "browser.web_share_currently_has_no_active": "Sdílení přes web teď nemá žádné aktivní soubory.",
     "browser.not_sent": "Neodesláno",
     "browser.send_again": "Odeslat znovu",
-    "browser.left_out": "Vynecháno"
+    "browser.left_out": "Vynecháno",
+    "browser.the_device_is_full": "Příjemce nemá dost volného místa."
   },
   "da": {
     "browser.a_correct_pin_is_needed": "Der kræves en korrekt PIN.",
@@ -240,7 +252,8 @@
     "browser.web_share_currently_has_no_active": "Webdeling har ingen aktive filer i øjeblikket.",
     "browser.not_sent": "Ikke sendt",
     "browser.send_again": "Send igen",
-    "browser.left_out": "Sprunget over"
+    "browser.left_out": "Sprunget over",
+    "browser.the_device_is_full": "Modtageren har ikke nok ledig lagerplads."
   },
   "de": {
     "browser.a_correct_pin_is_needed": "Eine korrekte PIN ist erforderlich.",
@@ -267,7 +280,8 @@
     "browser.web_share_currently_has_no_active": "Die Web-Freigabe hat gerade keine aktiven Dateien.",
     "browser.not_sent": "Nicht gesendet",
     "browser.send_again": "Erneut senden",
-    "browser.left_out": "Ausgelassen"
+    "browser.left_out": "Ausgelassen",
+    "browser.the_device_is_full": "Der Empfänger hat nicht genug freien Speicher."
   },
   "el": {
     "browser.a_correct_pin_is_needed": "Απαιτείται σωστό PIN.",
@@ -294,7 +308,8 @@
     "browser.web_share_currently_has_no_active": "Η κοινή χρήση μέσω web δεν έχει ενεργά αρχεία αυτή τη στιγμή.",
     "browser.not_sent": "Δεν στάλθηκε",
     "browser.send_again": "Αποστολή ξανά",
-    "browser.left_out": "Παραλείφθηκε"
+    "browser.left_out": "Παραλείφθηκε",
+    "browser.the_device_is_full": "Ο παραλήπτης δεν έχει αρκετό ελεύθερο χώρο."
   },
   "en-in": {
     "browser.a_correct_pin_is_needed": "A correct PIN is needed.",
@@ -348,7 +363,8 @@
     "browser.web_share_currently_has_no_active": "Ahora mismo no hay archivos compartidos por web.",
     "browser.not_sent": "No enviado",
     "browser.send_again": "Enviar de nuevo",
-    "browser.left_out": "Omitido"
+    "browser.left_out": "Omitido",
+    "browser.the_device_is_full": "El destinatario no tiene suficiente almacenamiento libre."
   },
   "et": {
     "browser.a_correct_pin_is_needed": "Vaja on õiget PIN-koodi.",
@@ -375,7 +391,8 @@
     "browser.web_share_currently_has_no_active": "Veebijagamises pole praegu aktiivseid faile.",
     "browser.not_sent": "Saatmata",
     "browser.send_again": "Saada uuesti",
-    "browser.left_out": "Vahele jäetud"
+    "browser.left_out": "Vahele jäetud",
+    "browser.the_device_is_full": "Vastuvõtjal pole piisavalt vaba salvestusruumi."
   },
   "eu": {
     "browser.a_correct_pin_is_needed": "PIN zuzena behar da.",
@@ -402,7 +419,8 @@
     "browser.web_share_currently_has_no_active": "Web bidezko partekatzeak ez du fitxategi aktiborik une honetan.",
     "browser.not_sent": "Bidali gabe",
     "browser.send_again": "Bidali berriro",
-    "browser.left_out": "Baztertuta"
+    "browser.left_out": "Baztertuta",
+    "browser.the_device_is_full": "Hartzaileak ez du nahikoa memoria libre."
   },
   "fa": {
     "browser.a_correct_pin_is_needed": "PIN درست لازم است.",
@@ -429,7 +447,8 @@
     "browser.web_share_currently_has_no_active": "هم‌رسانی وب در حال حاضر فایل فعالی ندارد.",
     "browser.not_sent": "ارسال نشد",
     "browser.send_again": "ارسال دوباره",
-    "browser.left_out": "رد شد"
+    "browser.left_out": "رد شد",
+    "browser.the_device_is_full": "گیرنده فضای ذخیره‌سازی خالی کافی ندارد."
   },
   "fi": {
     "browser.a_correct_pin_is_needed": "Tarvitaan oikea PIN-koodi.",
@@ -456,7 +475,8 @@
     "browser.web_share_currently_has_no_active": "Verkkojaossa ei ole tällä hetkellä aktiivisia tiedostoja.",
     "browser.not_sent": "Ei lähetetty",
     "browser.send_again": "Lähetä uudelleen",
-    "browser.left_out": "Ohitettu"
+    "browser.left_out": "Ohitettu",
+    "browser.the_device_is_full": "Vastaanottajalla ei ole tarpeeksi vapaata tallennustilaa."
   },
   "fil-ph": {
     "browser.a_correct_pin_is_needed": "Kailangan ng tamang PIN.",
@@ -483,7 +503,8 @@
     "browser.web_share_currently_has_no_active": "Walang aktibong file sa Pagbabahagi sa Web sa ngayon.",
     "browser.not_sent": "Hindi naipadala",
     "browser.send_again": "Ipadala muli",
-    "browser.left_out": "Nilaktawan"
+    "browser.left_out": "Nilaktawan",
+    "browser.the_device_is_full": "Kulang ang libreng storage ng tatanggap."
   },
   "fr": {
     "browser.a_correct_pin_is_needed": "Un code PIN correct est nécessaire.",
@@ -510,7 +531,8 @@
     "browser.web_share_currently_has_no_active": "Le Partage Web ne contient aucun fichier actif pour l’instant.",
     "browser.not_sent": "Non envoyé",
     "browser.send_again": "Renvoyer",
-    "browser.left_out": "Ignoré"
+    "browser.left_out": "Ignoré",
+    "browser.the_device_is_full": "Le destinataire n’a pas assez d’espace de stockage libre."
   },
   "ga": {
     "browser.a_correct_pin_is_needed": "Tá PIN ceart ag teastáil.",
@@ -537,7 +559,8 @@
     "browser.web_share_currently_has_no_active": "Níl aon chomhad gníomhach i gComhroinnt Ghréasáin faoi láthair.",
     "browser.not_sent": "Níor seoladh",
     "browser.send_again": "Seol arís",
-    "browser.left_out": "Fágtha ar lár"
+    "browser.left_out": "Fágtha ar lár",
+    "browser.the_device_is_full": "Níl go leor stórais saor ag an bhfaighteoir."
   },
   "gl": {
     "browser.a_correct_pin_is_needed": "Necesítase un PIN correcto.",
@@ -564,7 +587,8 @@
     "browser.web_share_currently_has_no_active": "Agora mesmo non hai ficheiros compartidos pola web.",
     "browser.not_sent": "Non enviado",
     "browser.send_again": "Enviar de novo",
-    "browser.left_out": "Omitido"
+    "browser.left_out": "Omitido",
+    "browser.the_device_is_full": "O destinatario non ten suficiente almacenamento libre."
   },
   "gu": {
     "browser.a_correct_pin_is_needed": "સાચો PIN જરૂરી છે.",
@@ -591,7 +615,8 @@
     "browser.web_share_currently_has_no_active": "વેબ શેરમાં હમણાં કોઈ ફાઇલ ઉપલબ્ધ નથી.",
     "browser.not_sent": "મોકલાયું નથી",
     "browser.send_again": "ફરી મોકલો",
-    "browser.left_out": "છોડી દીધું"
+    "browser.left_out": "છોડી દીધું",
+    "browser.the_device_is_full": "મેળવનાર પાસે પૂરતું ખાલી સ્ટોરેજ નથી."
   },
   "he": {
     "browser.a_correct_pin_is_needed": "נדרש קוד PIN נכון.",
@@ -618,7 +643,8 @@
     "browser.web_share_currently_has_no_active": "בשיתוף דרך הדפדפן אין כרגע קבצים פעילים.",
     "browser.not_sent": "לא נשלח",
     "browser.send_again": "שליחה חוזרת",
-    "browser.left_out": "דולג"
+    "browser.left_out": "דולג",
+    "browser.the_device_is_full": "אין מספיק שטח אחסון פנוי במכשיר המקבל."
   },
   "hi": {
     "browser.a_correct_pin_is_needed": "सही PIN ज़रूरी है।",
@@ -645,7 +671,8 @@
     "browser.web_share_currently_has_no_active": "वेब शेयर में अभी कोई फ़ाइल उपलब्ध नहीं है।",
     "browser.not_sent": "नहीं भेजा गया",
     "browser.send_again": "फिर से भेजें",
-    "browser.left_out": "छोड़ा गया"
+    "browser.left_out": "छोड़ा गया",
+    "browser.the_device_is_full": "पाने वाले डिवाइस में पर्याप्त खाली स्टोरेज नहीं है।"
   },
   "hu": {
     "browser.a_correct_pin_is_needed": "Helyes PIN-kód szükséges.",
@@ -672,7 +699,8 @@
     "browser.web_share_currently_has_no_active": "A webes megosztásban jelenleg nincsenek aktív fájlok.",
     "browser.not_sent": "Nincs elküldve",
     "browser.send_again": "Küldés újra",
-    "browser.left_out": "Kihagyva"
+    "browser.left_out": "Kihagyva",
+    "browser.the_device_is_full": "A címzettnek nincs elég szabad tárhelye."
   },
   "hy": {
     "browser.a_correct_pin_is_needed": "Անհրաժեշտ է ճիշտ PIN։",
@@ -699,7 +727,8 @@
     "browser.web_share_currently_has_no_active": "Վեբ կիսումում այս պահին ակտիվ ֆայլեր չկան։",
     "browser.not_sent": "Չի ուղարկվել",
     "browser.send_again": "Նորից ուղարկել",
-    "browser.left_out": "Բաց է թողնվել"
+    "browser.left_out": "Բաց է թողնվել",
+    "browser.the_device_is_full": "Ստացողը բավարար ազատ հիշողություն չունի։"
   },
   "id": {
     "browser.a_correct_pin_is_needed": "Diperlukan PIN yang benar.",
@@ -726,7 +755,8 @@
     "browser.web_share_currently_has_no_active": "Saat ini tidak ada file aktif di Berbagi Web.",
     "browser.not_sent": "Tidak terkirim",
     "browser.send_again": "Kirim lagi",
-    "browser.left_out": "Dilewati"
+    "browser.left_out": "Dilewati",
+    "browser.the_device_is_full": "Ruang penyimpanan penerima tidak cukup."
   },
   "it": {
     "browser.a_correct_pin_is_needed": "È necessario un PIN corretto.",
@@ -753,7 +783,8 @@
     "browser.web_share_currently_has_no_active": "Al momento la condivisione web non ha file attivi.",
     "browser.not_sent": "Non inviato",
     "browser.send_again": "Invia di nuovo",
-    "browser.left_out": "Ignorato"
+    "browser.left_out": "Ignorato",
+    "browser.the_device_is_full": "Il destinatario non ha abbastanza spazio libero."
   },
   "ja": {
     "browser.a_correct_pin_is_needed": "正しい PIN が必要です。",
@@ -780,7 +811,8 @@
     "browser.web_share_currently_has_no_active": "ウェブ共有で現在共有中のファイルはありません。",
     "browser.not_sent": "未送信",
     "browser.send_again": "もう一度送信",
-    "browser.left_out": "スキップ"
+    "browser.left_out": "スキップ",
+    "browser.the_device_is_full": "受信側の空き容量が足りません。"
   },
   "km": {
     "browser.a_correct_pin_is_needed": "ត្រូវការ PIN ត្រឹមត្រូវ។",
@@ -807,7 +839,8 @@
     "browser.web_share_currently_has_no_active": "ការចែករំលែកតាមវេបមិនមានឯកសារសកម្មទេពេលនេះ។",
     "browser.not_sent": "មិនបានផ្ញើ",
     "browser.send_again": "ផ្ញើម្ដងទៀត",
-    "browser.left_out": "បានរំលង"
+    "browser.left_out": "បានរំលង",
+    "browser.the_device_is_full": "អ្នកទទួលមិនមានទំហំផ្ទុកទំនេរគ្រប់គ្រាន់ទេ។"
   },
   "ko": {
     "browser.a_correct_pin_is_needed": "올바른 PIN이 필요합니다.",
@@ -834,7 +867,8 @@
     "browser.web_share_currently_has_no_active": "현재 웹 공유 중인 파일이 없습니다.",
     "browser.not_sent": "보내지 못함",
     "browser.send_again": "다시 보내기",
-    "browser.left_out": "건너뜀"
+    "browser.left_out": "건너뜀",
+    "browser.the_device_is_full": "받는 기기의 저장공간이 부족합니다."
   },
   "ky": {
     "browser.a_correct_pin_is_needed": "Туура PIN керек.",
@@ -861,7 +895,8 @@
     "browser.web_share_currently_has_no_active": "Азыр жүктөп алуу үчүн файлдар жок.",
     "browser.not_sent": "Жөнөтүлгөн жок",
     "browser.send_again": "Кайра жөнөтүү",
-    "browser.left_out": "Өткөрүлдү"
+    "browser.left_out": "Өткөрүлдү",
+    "browser.the_device_is_full": "Алуучуда бош орун жетишсиз."
   },
   "lo": {
     "browser.a_correct_pin_is_needed": "ຕ້ອງໃຊ້ PIN ທີ່ຖືກຕ້ອງ.",
@@ -888,7 +923,8 @@
     "browser.web_share_currently_has_no_active": "ຕອນນີ້ການແບ່ງປັນຜ່ານເວັບບໍ່ມີໄຟລ໌ທີ່ແບ່ງປັນຢູ່.",
     "browser.not_sent": "ບໍ່ໄດ້ສົ່ງ",
     "browser.send_again": "ສົ່ງອີກຄັ້ງ",
-    "browser.left_out": "ຂ້າມແລ້ວ"
+    "browser.left_out": "ຂ້າມແລ້ວ",
+    "browser.the_device_is_full": "ຜູ້ຮັບມີບ່ອນເກັບຂໍ້ມູນວ່າງບໍ່ພໍ."
   },
   "ml": {
     "browser.a_correct_pin_is_needed": "ശരിയായ PIN ആവശ്യമാണ്.",
@@ -915,7 +951,8 @@
     "browser.web_share_currently_has_no_active": "വെബ് ഷെയറിൽ ഇപ്പോൾ ഫയലുകളൊന്നുമില്ല.",
     "browser.not_sent": "അയച്ചിട്ടില്ല",
     "browser.send_again": "വീണ്ടും അയയ്ക്കുക",
-    "browser.left_out": "ഒഴിവാക്കി"
+    "browser.left_out": "ഒഴിവാക്കി",
+    "browser.the_device_is_full": "സ്വീകർത്താവിന്റെ ഉപകരണത്തിൽ ആവശ്യത്തിന് ഒഴിവുള്ള ഇടമില്ല."
   },
   "mn": {
     "browser.a_correct_pin_is_needed": "Зөв PIN хэрэгтэй.",
@@ -942,7 +979,8 @@
     "browser.web_share_currently_has_no_active": "Веб хуваалцахад одоогоор идэвхтэй файл алга.",
     "browser.not_sent": "Илгээгдээгүй",
     "browser.send_again": "Дахин илгээх",
-    "browser.left_out": "Алгассан"
+    "browser.left_out": "Алгассан",
+    "browser.the_device_is_full": "Хүлээн авагчид хангалттай сул санах ой алга."
   },
   "ms": {
     "browser.a_correct_pin_is_needed": "PIN yang betul diperlukan.",
@@ -969,7 +1007,8 @@
     "browser.web_share_currently_has_no_active": "Perkongsian Web tiada fail aktif buat masa ini.",
     "browser.not_sent": "Tidak dihantar",
     "browser.send_again": "Hantar semula",
-    "browser.left_out": "Dilangkau"
+    "browser.left_out": "Dilangkau",
+    "browser.the_device_is_full": "Penerima tidak mempunyai storan kosong yang mencukupi."
   },
   "ne": {
     "browser.a_correct_pin_is_needed": "सही PIN चाहिन्छ।",
@@ -996,7 +1035,8 @@
     "browser.web_share_currently_has_no_active": "वेब सेयरमा अहिले कुनै फाइल उपलब्ध छैन।",
     "browser.not_sent": "पठाइएन",
     "browser.send_again": "फेरि पठाउनुहोस्",
-    "browser.left_out": "छोडियो"
+    "browser.left_out": "छोडियो",
+    "browser.the_device_is_full": "प्राप्त गर्ने डिभाइसमा पर्याप्त खाली स्टोरेज छैन।"
   },
   "nl": {
     "browser.a_correct_pin_is_needed": "Er is een juiste PIN nodig.",
@@ -1023,7 +1063,8 @@
     "browser.web_share_currently_has_no_active": "Webdelen heeft momenteel geen actieve bestanden.",
     "browser.not_sent": "Niet verzonden",
     "browser.send_again": "Opnieuw verzenden",
-    "browser.left_out": "Overgeslagen"
+    "browser.left_out": "Overgeslagen",
+    "browser.the_device_is_full": "De ontvanger heeft niet genoeg vrije opslag."
   },
   "pl": {
     "browser.a_correct_pin_is_needed": "Wymagany jest prawidłowy PIN.",
@@ -1050,7 +1091,8 @@
     "browser.web_share_currently_has_no_active": "W udostępnianiu przez przeglądarkę nie ma teraz żadnych plików.",
     "browser.not_sent": "Nie wysłano",
     "browser.send_again": "Wyślij ponownie",
-    "browser.left_out": "Pominięto"
+    "browser.left_out": "Pominięto",
+    "browser.the_device_is_full": "Odbiorca nie ma wystarczająco dużo wolnego miejsca."
   },
   "pt-br": {
     "browser.a_correct_pin_is_needed": "É necessário um PIN correto.",
@@ -1077,7 +1119,8 @@
     "browser.web_share_currently_has_no_active": "O compartilhamento web não tem arquivos ativos no momento.",
     "browser.not_sent": "Não enviado",
     "browser.send_again": "Enviar de novo",
-    "browser.left_out": "Ignorado"
+    "browser.left_out": "Ignorado",
+    "browser.the_device_is_full": "O destinatário não tem espaço livre suficiente."
   },
   "pt-pt": {
     "browser.a_correct_pin_is_needed": "É necessário um PIN correto.",
@@ -1104,7 +1147,8 @@
     "browser.web_share_currently_has_no_active": "De momento, a partilha web não tem ficheiros ativos.",
     "browser.not_sent": "Não enviado",
     "browser.send_again": "Enviar novamente",
-    "browser.left_out": "Ignorado"
+    "browser.left_out": "Ignorado",
+    "browser.the_device_is_full": "O destinatário não tem armazenamento livre suficiente."
   },
   "ro": {
     "browser.a_correct_pin_is_needed": "Este necesar un PIN corect.",
@@ -1131,7 +1175,8 @@
     "browser.web_share_currently_has_no_active": "Distribuirea web nu are momentan fișiere active.",
     "browser.not_sent": "Netrimis",
     "browser.send_again": "Trimite din nou",
-    "browser.left_out": "Omis"
+    "browser.left_out": "Omis",
+    "browser.the_device_is_full": "Destinatarul nu are suficient spațiu liber."
   },
   "ru": {
     "browser.a_correct_pin_is_needed": "Нужен правильный PIN-код.",
@@ -1158,7 +1203,8 @@
     "browser.web_share_currently_has_no_active": "Сейчас нет файлов для скачивания.",
     "browser.not_sent": "Не отправлено",
     "browser.send_again": "Отправить снова",
-    "browser.left_out": "Пропущено"
+    "browser.left_out": "Пропущено",
+    "browser.the_device_is_full": "У получателя недостаточно свободного места."
   },
   "si": {
     "browser.a_correct_pin_is_needed": "නිවැරදි PIN එකක් අවශ්‍යයි.",
@@ -1185,7 +1231,8 @@
     "browser.web_share_currently_has_no_active": "වෙබ් බෙදා ගැනීමේ දැනට සක්‍රිය ගොනු කිසිවක් නැත.",
     "browser.not_sent": "යවා නැත",
     "browser.send_again": "නැවත යවන්න",
-    "browser.left_out": "මඟ හැරිණි"
+    "browser.left_out": "මඟ හැරිණි",
+    "browser.the_device_is_full": "ලබන්නා සතුව ප්‍රමාණවත් නිදහස් ආචයනයක් නැත."
   },
   "sk": {
     "browser.a_correct_pin_is_needed": "Je potrebný správny PIN.",
@@ -1212,7 +1259,8 @@
     "browser.web_share_currently_has_no_active": "Zdieľanie cez web teraz nemá žiadne aktívne súbory.",
     "browser.not_sent": "Neodoslané",
     "browser.send_again": "Odoslať znova",
-    "browser.left_out": "Vynechané"
+    "browser.left_out": "Vynechané",
+    "browser.the_device_is_full": "Príjemca nemá dostatok voľného miesta."
   },
   "sl": {
     "browser.a_correct_pin_is_needed": "Potrebna je pravilna koda PIN.",
@@ -1239,7 +1287,8 @@
     "browser.web_share_currently_has_no_active": "Deljenje prek spleta trenutno nima aktivnih datotek.",
     "browser.not_sent": "Ni poslano",
     "browser.send_again": "Pošlji znova",
-    "browser.left_out": "Izpuščeno"
+    "browser.left_out": "Izpuščeno",
+    "browser.the_device_is_full": "Prejemnik nima dovolj prostega prostora."
   },
   "sr": {
     "browser.a_correct_pin_is_needed": "Potreban je ispravan PIN.",
@@ -1266,7 +1315,8 @@
     "browser.web_share_currently_has_no_active": "Trenutno nema fajlova za preuzimanje.",
     "browser.not_sent": "Nije poslato",
     "browser.send_again": "Pošalji ponovo",
-    "browser.left_out": "Preskočeno"
+    "browser.left_out": "Preskočeno",
+    "browser.the_device_is_full": "Primalac nema dovoljno slobodnog prostora."
   },
   "sr-cyrl": {
     "browser.a_correct_pin_is_needed": "Потребан је исправан PIN.",
@@ -1293,7 +1343,8 @@
     "browser.web_share_currently_has_no_active": "Тренутно нема фајлова за преузимање.",
     "browser.not_sent": "Није послато",
     "browser.send_again": "Пошаљи поново",
-    "browser.left_out": "Прескочено"
+    "browser.left_out": "Прескочено",
+    "browser.the_device_is_full": "Прималац нема довољно слободног простора."
   },
   "sv": {
     "browser.a_correct_pin_is_needed": "En korrekt PIN krävs.",
@@ -1320,7 +1371,8 @@
     "browser.web_share_currently_has_no_active": "Webbdelning har inga aktiva filer just nu.",
     "browser.not_sent": "Inte skickat",
     "browser.send_again": "Skicka igen",
-    "browser.left_out": "Hoppades över"
+    "browser.left_out": "Hoppades över",
+    "browser.the_device_is_full": "Mottagaren har inte tillräckligt med ledigt lagringsutrymme."
   },
   "ta": {
     "browser.a_correct_pin_is_needed": "சரியான PIN தேவை.",
@@ -1347,7 +1399,8 @@
     "browser.web_share_currently_has_no_active": "இணையப் பகிர்வில் தற்போது கோப்புகள் எதுவும் இல்லை.",
     "browser.not_sent": "அனுப்பப்படவில்லை",
     "browser.send_again": "மீண்டும் அனுப்பு",
-    "browser.left_out": "தவிர்க்கப்பட்டது"
+    "browser.left_out": "தவிர்க்கப்பட்டது",
+    "browser.the_device_is_full": "பெறுநரிடம் போதுமான காலிச் சேமிப்பிடம் இல்லை."
   },
   "th": {
     "browser.a_correct_pin_is_needed": "ต้องใช้ PIN ที่ถูกต้อง",
@@ -1374,7 +1427,8 @@
     "browser.web_share_currently_has_no_active": "ขณะนี้แชร์ผ่านเว็บไม่มีไฟล์ที่ใช้งานอยู่",
     "browser.not_sent": "ไม่ได้ส่ง",
     "browser.send_again": "ส่งอีกครั้ง",
-    "browser.left_out": "ข้ามแล้ว"
+    "browser.left_out": "ข้ามแล้ว",
+    "browser.the_device_is_full": "พื้นที่เก็บข้อมูลของผู้รับไม่พอ"
   },
   "tr": {
     "browser.a_correct_pin_is_needed": "Doğru PIN gerekiyor.",
@@ -1401,7 +1455,8 @@
     "browser.web_share_currently_has_no_active": "Web Paylaşımı'nda şu anda etkin dosya yok.",
     "browser.not_sent": "Gönderilmedi",
     "browser.send_again": "Yeniden gönder",
-    "browser.left_out": "Atlandı"
+    "browser.left_out": "Atlandı",
+    "browser.the_device_is_full": "Alıcıda yeterli boş depolama alanı yok."
   },
   "uk": {
     "browser.a_correct_pin_is_needed": "Потрібен правильний PIN-код.",
@@ -1428,7 +1483,8 @@
     "browser.web_share_currently_has_no_active": "Зараз немає файлів для завантаження.",
     "browser.not_sent": "Не надіслано",
     "browser.send_again": "Надіслати знову",
-    "browser.left_out": "Пропущено"
+    "browser.left_out": "Пропущено",
+    "browser.the_device_is_full": "В отримувача недостатньо вільного місця."
   },
   "ur": {
     "browser.a_correct_pin_is_needed": "درست PIN درکار ہے۔",
@@ -1455,7 +1511,8 @@
     "browser.web_share_currently_has_no_active": "ویب اشتراک میں ابھی کوئی فائل دستیاب نہیں ہے۔",
     "browser.not_sent": "نہیں بھیجا گیا",
     "browser.send_again": "دوبارہ بھیجیں",
-    "browser.left_out": "چھوڑ دیا گیا"
+    "browser.left_out": "چھوڑ دیا گیا",
+    "browser.the_device_is_full": "وصول کنندہ کے پاس کافی خالی اسٹوریج نہیں ہے۔"
   },
   "uz": {
     "browser.a_correct_pin_is_needed": "Toʻgʻri PIN kerak.",
@@ -1482,7 +1539,8 @@
     "browser.web_share_currently_has_no_active": "Veb ulashishda hozir faol fayllar yoʻq.",
     "browser.not_sent": "Yuborilmadi",
     "browser.send_again": "Qayta yuborish",
-    "browser.left_out": "Oʻtkazib yuborildi"
+    "browser.left_out": "Oʻtkazib yuborildi",
+    "browser.the_device_is_full": "Qabul qiluvchida yetarli boʻsh xotira yoʻq."
   },
   "vi": {
     "browser.a_correct_pin_is_needed": "Cần nhập đúng mã PIN.",
@@ -1509,7 +1567,8 @@
     "browser.web_share_currently_has_no_active": "Chia sẻ qua web hiện không có tệp nào.",
     "browser.not_sent": "Chưa gửi",
     "browser.send_again": "Gửi lại",
-    "browser.left_out": "Đã bỏ qua"
+    "browser.left_out": "Đã bỏ qua",
+    "browser.the_device_is_full": "Bên nhận không đủ dung lượng trống."
   },
   "zh-cn": {
     "browser.a_correct_pin_is_needed": "需要正确的 PIN。",
@@ -1536,7 +1595,8 @@
     "browser.web_share_currently_has_no_active": "网页分享当前没有可用的文件。",
     "browser.not_sent": "未发送",
     "browser.send_again": "重新发送",
-    "browser.left_out": "已跳过"
+    "browser.left_out": "已跳过",
+    "browser.the_device_is_full": "接收方的可用存储空间不足。"
   },
   "zh-hk": {
     "browser.a_correct_pin_is_needed": "需要正確的 PIN。",
@@ -1563,7 +1623,8 @@
     "browser.web_share_currently_has_no_active": "網頁分享現時沒有可用的檔案。",
     "browser.not_sent": "未傳送",
     "browser.send_again": "再次傳送",
-    "browser.left_out": "已略過"
+    "browser.left_out": "已略過",
+    "browser.the_device_is_full": "接收方的可用儲存空間不足。"
   },
   "zh-tw": {
     "browser.a_correct_pin_is_needed": "需要正確的 PIN。",
@@ -1590,6 +1651,7 @@
     "browser.web_share_currently_has_no_active": "網頁分享目前沒有可用的檔案。",
     "browser.not_sent": "未傳送",
     "browser.send_again": "再次傳送",
-    "browser.left_out": "已略過"
+    "browser.left_out": "已略過",
+    "browser.the_device_is_full": "接收端的可用儲存空間不足。"
   }
 }

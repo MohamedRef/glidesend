@@ -442,7 +442,7 @@ fn App() -> Element {
                     None => break,
                 },
                 _ = tick.tick() => {
-                    let transferring = app_state.peek().transfers.iter().any(|t| t.status.is_active());
+                    let transferring = app_state.peek().files_moving();
                     host.tick(Instant::now(), transferring)
                 }
             };
@@ -648,8 +648,8 @@ fn App() -> Element {
                     }
                     (None, _) if batch.files.is_empty() => {}
                     (None, _) => {
+                        crate::ui::change_selection(app_state, |queue| queue.extend(batch.files));
                         let mut st = app_state.write();
-                        st.queue.extend(batch.files);
                         st.tab = crate::state::ActiveTab::Devices;
                         if !batch.from_picker {
                             st.open_chat = None;
