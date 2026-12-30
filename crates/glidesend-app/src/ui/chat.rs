@@ -1083,6 +1083,8 @@ pub(super) fn BubbleView(
             let st = app_state.read();
             if st.save_folder.is_some() {
                 folder_name(&st.destination_dir)
+            } else if st.saves_inside_app() {
+                tr(lang, "settings_tab.inside_glidesend").to_string()
             } else {
                 tr(lang, "common.downloads").to_string()
             }

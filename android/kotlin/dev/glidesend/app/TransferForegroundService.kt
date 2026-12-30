@@ -71,10 +71,18 @@ class TransferForegroundService : Service() {
             startAsForeground()
         } catch (e: Exception) {
             Log.w(TAG, "Could not start the transfer foreground service", e)
+            startPending = false
             stopSelf(startId)
             return START_NOT_STICKY
         }
         running = true
+        startPending = false
+        if (stopOnceStarted) {
+            // Let go before it had started (see [stopForTransfer]).
+            stopOnceStarted = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (latest?.moving == true) acquireWakeLock(applicationContext)
         return START_NOT_STICKY
     }
@@ -177,6 +185,10 @@ class TransferForegroundService : Service() {
         @Volatile
         private var running = false
         private var latest: Notice? = null
+
+        // Started, and onStartCommand has not run yet; both are set on the main thread.
+        private var startPending = false
+        private var stopOnceStarted = false
         private var wakeLock: PowerManager.WakeLock? = null
         private var wakeLockRenewed = 0L
 
@@ -222,6 +234,18 @@ class TransferForegroundService : Service() {
          */
         fun isRunning(): Boolean = running
 
+        /**
+         * Whether Android keeps this process once its screen is gone (GlideSend swiped out of
+         * Recents): it does for a foreground service, which this is from Android 8 on.
+         */
+        fun outlivesScreen(): Boolean =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && running && !stopOnceStarted
+
+        /** Exit, as the button under the notification does it. */
+        fun exitFrom(context: Context) {
+            context.startService(Intent(context, TransferForegroundService::class.java).setAction(ACTION_EXIT))
+        }
+
         private fun acquireWakeLock(context: Context) {
             if (wakeLock?.isHeld == true) return
             // It ran out on its own (WAKE_LOCK_FOR) since it was last taken.
@@ -241,19 +265,30 @@ class TransferForegroundService : Service() {
 
         fun startForTransfer(context: Context) {
             val intent = Intent(context, TransferForegroundService::class.java)
+            stopOnceStarted = false
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
                 }
+                startPending = true
             } catch (e: Exception) {
                 // ForegroundServiceStartNotAllowedException or IllegalStateException.
                 Log.w(TAG, "Could not start the transfer service", e)
             }
         }
 
+        /**
+         * Stops the service. One whose start is still on its way stops itself once it has shown
+         * its notification: Android closes an app that stops a service it started with
+         * `startForegroundService` before that ("did not then call startForeground").
+         */
         fun stopForTransfer(context: Context) {
+            if (startPending) {
+                stopOnceStarted = true
+                return
+            }
             try {
                 context.stopService(Intent(context, TransferForegroundService::class.java))
             } catch (e: Exception) {

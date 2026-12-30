@@ -68,6 +68,80 @@ pub fn notice_actions(st: &AppState) -> NoticeActions {
     }
 }
 
+/// What GlideSend would lose if it started again now. On Android a GlideSend swiped out of
+/// Recents goes on without a screen while the service runs, and must start again to show one:
+/// `WaitingScreen.kt` shows this until nothing is under way.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Holding {
+    pub title: String,
+    pub text: String,
+    /// A request waiting for its answer, given there with `accept` and `decline`. One that does
+    /// not fit can only be declined there: picking what fits needs the app. Without a request,
+    /// `close` leaves that screen and `exit` ends GlideSend and the transfer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub request: Option<u64>,
+    pub accept: String,
+    pub decline: String,
+    pub close: String,
+    pub exit: String,
+}
+
+pub fn holding(st: &AppState, now: Instant) -> Option<Holding> {
+    if !needs_transfer_service(st) {
+        return None;
+    }
+    let lang = st.lang;
+    let mut holding = Holding {
+        title: "GlideSend".into(),
+        text: lang.t("common.wait_for_the_transfer_to_finish").to_owned(),
+        request: None,
+        accept: String::new(),
+        decline: lang.t("common.decline").to_owned(),
+        close: lang.t("common.close").to_owned(),
+        exit: lang.t("notice.exit").to_owned(),
+    };
+    let asking = st
+        .transfers
+        .iter()
+        .find(|t| t.direction == TransferDirection::Receiving && t.status == TransferStatus::Asking);
+    if let Some(t) = asking {
+        let alert = request_alert(&st.alias_of(&t.peer), t, lang);
+        holding.request = Some(t.id);
+        if matches!(alert.action, AlertAction::Answer(_)) {
+            holding.accept = lang.t("common.accept").to_owned();
+        }
+        (holding.title, holding.text) = (alert.title, alert.body);
+    } else if let Some(notice) = compose_detailed(st, now).or_else(|| compose(st, now)) {
+        let what = if notice.details.is_empty() { notice.text } else { notice.details };
+        holding.title = notice.title;
+        holding.text = format!("{what}\n\n{}", holding.text);
+    }
+    Some(holding)
+}
+
+/// The requests of `announced` that nobody waits for any more, answered or not, taken off it:
+/// their notifications go.
+pub fn requests_over(st: &AppState, announced: &mut Vec<u64>) -> Vec<u64> {
+    let (open, over) = std::mem::take(announced)
+        .into_iter()
+        .partition(|id| st.transfers.iter().any(|t| t.id == *id && t.status == TransferStatus::Asking));
+    *announced = open;
+    over
+}
+
+/// What to say of a batch picked or shared on Android of which `failed` items could not be read,
+/// or of a folder of which only the first `cut_at` files were taken (0 for all).
+pub fn pick_problem(failed: usize, cut_at: usize, lang: UiLang) -> Option<String> {
+    let mut said = Vec::new();
+    if cut_at > 0 {
+        said.push(lang.format("main.only_the_first_files_of_the_folder", &[("count", cut_at.to_string())]));
+    }
+    if failed > 0 {
+        said.push(lang.t("actions.a_file_could_not_be_read_here").to_owned());
+    }
+    (!said.is_empty()).then(|| said.join(" "))
+}
+
 /// The notification while the service waits for the next transfer.
 pub fn ready_notice(lang: UiLang) -> TransferNotice {
     TransferNotice {
@@ -314,6 +388,8 @@ pub struct Alert {
     pub body: String,
     /// The device it is about, whose chat a tap on it opens.
     pub peer: String,
+    /// The request it announces: the notification goes once that is over.
+    pub request: Option<u64>,
     pub action: AlertAction,
 }
 
@@ -449,7 +525,7 @@ pub fn request_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
     } else {
         AlertAction::OpenOnly
     };
-    Alert { title, body, peer: t.peer.clone(), action }
+    Alert { title, body, peer: t.peer.clone(), request: Some(t.id), action }
 }
 
 /// Files or a text are all here.
@@ -459,6 +535,7 @@ pub fn arrival_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
             title: lang.format("notice.text_from_alias", &[("alias", alias.to_string())]),
             body: text_line(t, lang),
             peer: t.peer.clone(),
+            request: None,
             action: AlertAction::Reply,
         };
     }
@@ -470,6 +547,7 @@ pub fn arrival_alert(alias: &str, t: &Transfer, lang: UiLang) -> Alert {
         ),
         body: names_line(t, lang),
         peer: t.peer.clone(),
+        request: None,
         action: AlertAction::Reply,
     }
 }
@@ -481,7 +559,7 @@ pub fn copied_alert(alias: &str, t: &Transfer, copied: bool, lang: UiLang) -> Al
     } else {
         lang.format("notice.couldnt_copy_the_text_from_alias", &[("alias", alias.to_string())])
     };
-    Alert { title, body: text_line(t, lang), peer: t.peer.clone(), action: AlertAction::Reply }
+    Alert { title, body: text_line(t, lang), peer: t.peer.clone(), request: None, action: AlertAction::Reply }
 }
 
 /// A path kept left to right inside Arabic text.
@@ -910,6 +988,7 @@ mod tests {
                     title: "Mac wants to send you a text".into(),
                     body: "hello".into(),
                     peer: "mac".into(),
+                    request: Some(plain),
                     // Answered from the notification too.
                     action: AlertAction::Answer(plain),
                 },
@@ -917,6 +996,7 @@ mod tests {
                     title: "Text from Mac".into(),
                     body: "hello".into(),
                     peer: "mac".into(),
+                    request: None,
                     action: AlertAction::Reply
                 },
             ]
@@ -967,6 +1047,7 @@ mod tests {
             body: "The meeting moved to Thursday at six, room 4, bring the printed slides and the charger…"
                 .into(),
             peer: "mac".into(),
+            request: None,
             action: AlertAction::Reply,
         };
         let shown = |style| alert.shown(style, UiLang::En);
@@ -998,6 +1079,73 @@ mod tests {
             assert_eq!(NoteStyle::parse(style.as_str()), Some(style));
         }
         assert_eq!(NoteStyle::parse("loud"), None);
+    }
+
+    /// Every way a request ends takes its notification back; an open one stays announced.
+    #[test]
+    fn a_request_that_is_over_leaves_the_notifications() {
+        let mut st = state(UiLang::En);
+        let mut ask = || {
+            st.add_transfer(
+                TransferDirection::Receiving,
+                "mac".into(),
+                vec![file("a", 0, 1)],
+                TransferStatus::Asking,
+            )
+        };
+        let (accepted, cancelled, open) = (ask(), ask(), ask());
+        let mut announced = vec![accepted, cancelled, open, 999];
+        for (id, status) in [(accepted, TransferStatus::Running), (cancelled, TransferStatus::Cancelled)] {
+            st.transfer_mut(id).unwrap().status = status;
+        }
+        assert_eq!(requests_over(&st, &mut announced), [accepted, cancelled, 999]);
+        assert_eq!(announced, [open]);
+        assert!(requests_over(&st, &mut announced).is_empty());
+    }
+
+    /// Opened again without its old screen (Android), GlideSend starts afresh only once nothing
+    /// is under way.
+    #[test]
+    fn a_new_start_waits_for_transfers_and_requests() {
+        let mut st = state(UiLang::En);
+        let now = Instant::now();
+        st.receiving = true;
+        assert_eq!(holding(&st, now), None, "ready to receive, nothing under way");
+
+        let asked = st.add_transfer(
+            TransferDirection::Receiving,
+            "mac".into(),
+            vec![file("a.bin", 0, MIB)],
+            TransferStatus::Asking,
+        );
+        let held = holding(&st, now).unwrap();
+        assert_eq!(
+            (held.request, held.accept.as_str(), held.decline.as_str()),
+            (Some(asked), "Accept", "Decline")
+        );
+        assert!(held.title.starts_with("Mac wants to send you"), "{}", held.title);
+        assert!(serde_json::to_string(&held).unwrap().contains(&format!("\"request\":{asked}")));
+        // One that does not fit is not taken from there.
+        st.transfer_mut(asked).unwrap().room = Some(1);
+        assert_eq!(holding(&st, now).unwrap().accept, "");
+
+        st.transfer_mut(asked).unwrap().status = TransferStatus::Running;
+        let held = holding(&st, now).unwrap();
+        assert_eq!(held.request, None);
+        assert!(held.text.contains("a.bin") && held.text.ends_with("Wait for the transfer to finish"));
+        assert!(!serde_json::to_string(&held).unwrap().contains("request"));
+
+        st.transfer_mut(asked).unwrap().status = TransferStatus::Done;
+        assert_eq!(holding(&st, now), None);
+    }
+
+    #[test]
+    fn items_that_could_not_be_read_are_not_left_out_silently() {
+        assert_eq!(pick_problem(0, 0, UiLang::En), None);
+        assert!(pick_problem(2, 0, UiLang::En).unwrap().starts_with("A file could not be read"));
+        let cut = pick_problem(0, 10_000, UiLang::En).unwrap();
+        assert!(cut.contains("first 10000 files"), "{cut}");
+        assert!(pick_problem(1, 10_000, UiLang::En).unwrap().starts_with(&cut));
     }
 
     #[test]

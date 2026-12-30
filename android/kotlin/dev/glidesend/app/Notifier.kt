@@ -10,6 +10,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -39,6 +41,18 @@ object Notifier {
     private const val EXTRA_REQUEST = "dev.glidesend.app.REQUEST"
     private const val EXTRA_NOTIFICATION = "dev.glidesend.app.NOTIFICATION"
 
+    // This run of GlideSend. Requests are numbered from 1 in every run, so an answer to a request
+    // of an earlier one must not reach the request that has its number now.
+    private const val EXTRA_RUN = "dev.glidesend.app.RUN"
+    private val run = UUID.randomUUID().toString()
+
+    // Requests go out under this tag, which tells them from the news of what arrived: a request
+    // ends with its run, the news stays.
+    private const val REQUEST_TAG = "request"
+
+    /** The notification of each request still open, by the request's number. */
+    private val requests = ConcurrentHashMap<Long, Int>()
+
     // Reply under the news of something received: a text typed in the notification goes back to
     // that device through the transfer service, without opening the app.
     const val ACTION_REPLY = "dev.glidesend.app.action.REPLY"
@@ -54,7 +68,8 @@ object Notifier {
     /**
      * `how` lists words: "expand" lets a long body open up to several lines, "popup" sends it on
      * the channel that pops up with a sound. An empty `body` shows the title alone. `answer`,
-     * "<request>\n<accept>\n<decline>", puts the request's own buttons under it; empty for none.
+     * "<request>\n<accept>\n<decline>", puts the request's own buttons under it, and
+     * "<request>" alone only says which request it is about; empty for none.
      * `reply`, "<label>\n<hint>", puts Reply under it, with a text field; empty for none.
      */
     @android.annotation.TargetApi(Build.VERSION_CODES.O)
@@ -96,11 +111,35 @@ object Notifier {
             openChatIntent(activity, id, peer)?.let { builder.setContentIntent(it) }
             answerButtons(activity, id, answer).forEach { builder.addAction(it) }
             replyButton(activity, id, peer, reply)?.let { builder.addAction(it) }
-            manager.notify(id, builder.build())
+            val request = answer.substringBefore('\n').toLongOrNull()
+            if (request == null) {
+                manager.notify(id, builder.build())
+            } else {
+                manager.notify(REQUEST_TAG, id, builder.build())
+                requests.put(request, id)?.let { manager.cancel(REQUEST_TAG, it) }
+            }
             "ok"
         } catch (e: Exception) {
             android.util.Log.w("GlideSend", "Could not post a notification", e)
             "error"
+        }
+    }
+
+    /** `request` was answered, taken back or ran out of time: its notification goes. */
+    fun requestEnded(context: Context, request: Long) {
+        val id = requests.remove(request) ?: return
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(REQUEST_TAG, id)
+    }
+
+    /** As GlideSend starts: the requests of an earlier run ended with it. */
+    fun clearOldRequests(context: Context) {
+        try {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.activeNotifications
+                .filter { it.tag == REQUEST_TAG && it.id !in requests.values }
+                .forEach { manager.cancel(it.tag, it.id) }
+        } catch (e: RuntimeException) {
+            android.util.Log.w("GlideSend", "Could not clear old requests", e)
         }
     }
 
@@ -154,6 +193,7 @@ object Notifier {
         val intent = Intent(context, TransferForegroundService::class.java)
             .setAction(action)
             .putExtra(EXTRA_REQUEST, request)
+            .putExtra(EXTRA_RUN, run)
             .putExtra(EXTRA_NOTIFICATION, notification)
         val pending = PendingIntent.getService(
             context,
@@ -269,11 +309,22 @@ object Notifier {
     /** Accept or Decline was tapped: the notification goes, and Rust answers the request. */
     fun answerFrom(context: Context, intent: Intent) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.cancel(intent.getIntExtra(EXTRA_NOTIFICATION, 0))
+        val id = intent.getIntExtra(EXTRA_NOTIFICATION, 0)
+        manager.cancel(REQUEST_TAG, id)
         val request = intent.getLongExtra(EXTRA_REQUEST, -1)
         if (request < 0) return
+        if (intent.getStringExtra(EXTRA_RUN) != run) {
+            // Its request ended with the run that asked. An older version gave it no tag.
+            manager.cancel(id)
+            return
+        }
+        answer(request, intent.action == ACTION_ACCEPT_REQUEST)
+    }
+
+    /** Answers `request`, from its notification or from [WaitingScreen]. */
+    fun answer(request: Long, accept: Boolean) {
         try {
-            nativeAnswerRequest(request, intent.action == ACTION_ACCEPT_REQUEST)
+            nativeAnswerRequest(request, accept)
         } catch (e: UnsatisfiedLinkError) {
             android.util.Log.w("GlideSend", "Could not answer a request from its notification", e)
         }
@@ -281,6 +332,20 @@ object Notifier {
 
     @JvmStatic
     external fun nativeAnswerRequest(request: Long, accept: Boolean)
+
+    /**
+     * What GlideSend would lose if it started again now (notice.rs `Holding`), as JSON; null when
+     * nothing is under way.
+     */
+    fun holding(): String? =
+        try {
+            nativeHolding().ifEmpty { null }
+        } catch (e: UnsatisfiedLinkError) {
+            null
+        }
+
+    @JvmStatic
+    external fun nativeHolding(): String
 
     /** Hands Rust the chat that a tapped notification opens, once: the extra is taken off. */
     fun openChatFrom(intent: Intent?) {

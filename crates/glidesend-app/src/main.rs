@@ -591,6 +591,10 @@ fn App() -> Element {
                     batch.files.extend(opened);
                     batch
                 };
+                let problem = crate::notice::pick_problem(batch.failed, batch.cut_at, app_state.peek().lang);
+                if problem.is_some() {
+                    app_state.write().status_banner = problem;
+                }
                 // A picture the keyboard pasted goes to the chat on screen.
                 let on_screen = {
                     let st = app_state.peek();
@@ -661,6 +665,7 @@ fn App() -> Element {
                     }
                     crate::battery::count(crate::battery::Job::NoticeTick);
                     following = false;
+                    crate::actions::follow_requests(&app_state.peek());
                     if !transfer_service_active() {
                         shown = None;
                         continue;
@@ -872,9 +877,12 @@ async fn run_receiving(
     // The discovery running now, and whether it announces this device.
     let mut discovering: Option<(bool, Option<tokio::task::JoinHandle<()>>)> = None;
     let mut discovery_ran = false;
+    let mut starting = true;
     loop {
         let on = *wanted.borrow_and_update();
+        let turned_on = !std::mem::take(&mut starting);
         if on && serving.is_none() {
+            crate::actions::save_into_downloads(app_state, turned_on);
             app_state.write().server_error = None;
             // Another app (LocalSend) may have taken the port while Receive was off, or let the
             // standard one go: looked at each time, not only when GlideSend starts.
@@ -1518,12 +1526,7 @@ fn bootstrap_initial_state() -> AppState {
     let ips: Vec<String> = local_ipv4_addresses().into_iter().map(|ip| ip.to_string()).collect();
     let dest_dir = dirs::download_dir().unwrap_or_else(|| {
         if cfg!(target_os = "android") {
-            let public_dl = PathBuf::from("/storage/emulated/0/Download/GlideSend");
-            if std::fs::create_dir_all(&public_dl).is_ok() {
-                public_dl
-            } else {
-                cfg_dir.join("downloads")
-            }
+            crate::platform::public_downloads().unwrap_or_else(|| cfg_dir.join("downloads"))
         } else {
             // Linux without xdg-user-dirs has no Downloads folder on record: the one in the home
             // folder, not one beside wherever the app was started from (`/` from a launcher).

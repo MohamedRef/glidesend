@@ -176,7 +176,7 @@ pub async fn send_copied(mut app_state: Signal<AppState>, peer: String) {
         app_state.write().status_banner = Some(said);
     } else {
         let note = crate::notice::Shown { title: "GlideSend".to_string(), body: said, expand: false };
-        crate::platform::notify(&note, &peer, false, None);
+        crate::platform::notify(&note, &peer, None, false, None);
     }
 }
 

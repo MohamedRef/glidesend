@@ -481,6 +481,8 @@
     "other": "وصلك {count} ملف من {alias}"
   },
   "main.not_enough_space_here_these_files": "مفيش مساحة كفاية هنا: محتاجين {value}، والفاضي {value2}",
+  "main.only_the_first_files_of_the_folder": "المجلد كبير أوي: اتاخد أول {count} ملف منه بس.",
+  "main.files_stay_inside_glidesend": "الملفات اللي بتوصل هتفضل جوه GlideSend. عشان تلاقيها في التنزيلات، اسمح بالتخزين من إعدادات التطبيق، أو اختار مجلد من الإعدادات › الاستلام.",
   "note_style_hint.only_that_something_came_not_who": "بس إن فيه جديد: لا مين ولا إيه",
   "note_style_hint.who_sent_it_and_one_short": "مين بعت وسطر واحد قصير",
   "note_style_hint.who_sent_it_file_names_and": "مين بعت، وأسماء الملفات وحجمها، ونص الرسالة، وتتفتح لأكتر من سطر",
@@ -691,6 +693,7 @@
   "settings_tab.walkthrough": "جولة في التطبيق",
   "settings_tab.where_files_go": "الملفات بتتحفظ فين",
   "settings_tab.while_glidesend_is_in_the_background": "لما GlideSend يبقى في الخلفية: الطلبات والملفات والرسايل اللي توصل",
+  "settings_tab.inside_glidesend": "جوه GlideSend",
   "share_app_dialog.by_link_and_qr_code": "بلينك وكود QR",
   "share_app_dialog.close": "غلق",
   "share_app_dialog.not_on_the_same_wi_fi": "مش على نفس الواي فاي؟ شغّل الوضع السريع الأول، وخلّيه يصوّر كوده بالكاميرا عشان يدخل الشبكة، وبعدين ابعتله اللينك.",
