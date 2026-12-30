@@ -33,6 +33,7 @@
     "one": "Το μήνυμα διαγράφηκε.",
     "other": "Διαγράφηκαν {count} μηνύματα."
   },
+  "actions.name_could_not_be_read_here": "Το {name} δεν διαβάστηκε σε αυτή τη συσκευή ή άλλαξε κατά την αποστολή.",
   "actions.not_delivered_detail": "Δεν παραδόθηκε: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 αρχείο δεν υπάρχει πια σε αυτή τη συσκευή· τα υπόλοιπα στάλθηκαν",
@@ -427,6 +428,12 @@
     "other": "{count} αρχεία από {alias}"
   },
   "main.not_enough_space_here_these_files": "Ανεπαρκής χώρος: αυτά τα αρχεία χρειάζονται {value}, ενώ είναι ελεύθερα {value2}",
+  "main.not_saved": "Το {name} δεν αποθηκεύτηκε εδώ",
+  "main.not_saved_drive_gone": "Το {name} δεν αποθηκεύτηκε: ο φάκελος δεν υπάρχει ή η μονάδα αποσυνδέθηκε",
+  "main.not_saved_not_allowed": "Το {name} δεν αποθηκεύτηκε: δεν επιτρέπεται η εγγραφή σε αυτόν τον φάκελο. Επιλέξτε άλλον στις ρυθμίσεις",
+  "main.not_saved_too_big": "Το {name} δεν αποθηκεύτηκε: αυτή η μονάδα δεν δέχεται τόσο μεγάλα αρχεία",
+  "main.only_the_first_files_of_the_folder": "Ο φάκελος είναι πολύ μεγάλος: πάρθηκαν μόνο τα πρώτα {count} αρχεία.",
+  "main.files_stay_inside_glidesend": "Τα αρχεία που λαμβάνετε μένουν μέσα στο GlideSend. Για να τα βρίσκετε στο «Λήψεις», επιτρέψτε τον αποθηκευτικό χώρο στις ρυθμίσεις της εφαρμογής ή επιλέξτε φάκελο στο Ρυθμίσεις › Λήψη.",
   "note_style_hint.only_that_something_came_not_who": "Μόνο ότι ήρθε κάτι: όχι από ποιον, όχι τι",
   "note_style_hint.who_sent_it_and_one_short": "Ποιος το έστειλε και μία σύντομη γραμμή",
   "note_style_hint.who_sent_it_file_names_and": "Ποιος το έστειλε, ονόματα και μεγέθη αρχείων, το ίδιο το κείμενο – αναπτύσσεται σε περισσότερες γραμμές",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Περιήγηση",
   "settings_tab.where_files_go": "Πού πηγαίνουν τα αρχεία",
   "settings_tab.while_glidesend_is_in_the_background": "Όσο το GlideSend εκτελείται στο παρασκήνιο: αιτήματα, αρχεία και κείμενα που φτάνουν",
+  "settings_tab.inside_glidesend": "Μέσα στο GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Με σύνδεσμο και κωδικό QR",
   "share_app_dialog.close": "Κλείσιμο",
   "share_app_dialog.not_on_the_same_wi_fi": "Δεν είστε στο ίδιο Wi-Fi; Ενεργοποιήστε πρώτα τη γρήγορη λειτουργία, ζητήστε τους να σαρώσουν τον κωδικό της με την κάμερά τους για να συνδεθούν και, στη συνέχεια, χρησιμοποιήστε τον σύνδεσμο.",

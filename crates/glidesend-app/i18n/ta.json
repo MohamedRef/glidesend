@@ -33,6 +33,7 @@
     "one": "{count} மெசேஜ் நீக்கப்பட்டது.",
     "other": "{count} மெசேஜ்கள் நீக்கப்பட்டன."
   },
+  "actions.name_could_not_be_read_here": "{name} ஐ இந்தச் சாதனத்தில் படிக்க முடியவில்லை, அல்லது அனுப்பும்போது மாறியது.",
   "actions.not_delivered_detail": "சென்றடையவில்லை: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 கோப்பு இனி இந்தச் சாதனத்தில் இல்லை; மற்றவை அனுப்பப்பட்டன",
@@ -427,6 +428,12 @@
     "other": "{alias} அனுப்பிய {count} கோப்புகள்"
   },
   "main.not_enough_space_here_these_files": "இங்கே போதுமான இடம் இல்லை: இந்தக் கோப்புகளுக்கு {value} தேவை, {value2} காலியாக உள்ளது",
+  "main.not_saved": "{name} ஐ இங்கே சேமிக்க முடியவில்லை",
+  "main.not_saved_drive_gone": "{name} ஐ சேமிக்க முடியவில்லை: கோப்புறை இல்லை, அல்லது இயக்ககம் அகற்றப்பட்டது",
+  "main.not_saved_not_allowed": "{name} ஐ சேமிக்க முடியவில்லை: இந்தக் கோப்புறையில் எழுத முடியாது. அமைப்புகளில் வேறொன்றைத் தேர்ந்தெடுக்கவும்",
+  "main.not_saved_too_big": "{name} ஐ சேமிக்க முடியவில்லை: இந்த இயக்ககம் இவ்வளவு பெரிய கோப்பை ஏற்காது",
+  "main.only_the_first_files_of_the_folder": "கோப்புறை மிகப் பெரியது: முதல் {count} கோப்புகள் மட்டுமே எடுக்கப்பட்டன.",
+  "main.files_stay_inside_glidesend": "பெற்ற கோப்புகள் GlideSend-க்குள் இருக்கும். அவற்றை பதிவிறக்கங்கள் இல் காண, பயன்பாட்டின் அமைப்புகளில் சேமிப்பகத்தை அனுமதிக்கவும், அல்லது அமைப்புகள் › பெறுதல் இல் ஒரு கோப்புறையைத் தேர்ந்தெடுக்கவும்.",
   "note_style_hint.only_that_something_came_not_who": "ஏதோ வந்துள்ளது என்பது மட்டும்: யார், என்ன என்பது இல்லை",
   "note_style_hint.who_sent_it_and_one_short": "அனுப்பியவர், ஒரு சிறு வரி",
   "note_style_hint.who_sent_it_file_names_and": "அனுப்பியவர், கோப்புகளின் பெயர்கள், அளவுகள், உரை முழுவதும்; விரிவாக்கினால் மேலும் வரிகள் தெரியும்",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "வழிகாட்டி",
   "settings_tab.where_files_go": "கோப்புகள் எங்கே செல்கின்றன",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend பின்னணியில் இருக்கும்போது: வரும் கோரிக்கைகள், கோப்புகள், உரைகள்",
+  "settings_tab.inside_glidesend": "GlideSend-க்குள்",
   "share_app_dialog.by_link_and_qr_code": "இணைப்பு, QR குறியீடு மூலம்",
   "share_app_dialog.close": "மூடு",
   "share_app_dialog.not_on_the_same_wi_fi": "ஒரே Wi-Fi இல் இல்லையா? முதலில் வேகப் பயன்முறையைத் தொடங்கி, அதில் சேர அவர்களின் கேமராவால் அதன் குறியீட்டை ஸ்கேன் செய்யச் சொல்லவும், பிறகு இணைப்பைத் திறக்கவும்.",

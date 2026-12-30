@@ -33,6 +33,7 @@
     "one": "{count} پیام حذف شد.",
     "other": "{count} پیام حذف شد."
   },
+  "actions.name_could_not_be_read_here": "{name} در این دستگاه خوانده نشد، یا هنگام ارسال تغییر کرد.",
   "actions.not_delivered_detail": "تحویل نشد: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 فایل دیگر در این دستگاه نیست؛ بقیه ارسال شد",
@@ -427,6 +428,12 @@
     "other": "{count} فایل از {alias}"
   },
   "main.not_enough_space_here_these_files": "فضای کافی در اینجا نیست: این فایل\u200cها به {value} نیاز دارند، {value2} خالی است",
+  "main.not_saved": "{name} اینجا ذخیره نشد",
+  "main.not_saved_drive_gone": "{name} ذخیره نشد: پوشه وجود ندارد یا درایو جدا شده است",
+  "main.not_saved_not_allowed": "{name} ذخیره نشد: نمی‌توان در این پوشه نوشت. پوشهٔ دیگری در تنظیمات انتخاب کنید",
+  "main.not_saved_too_big": "{name} ذخیره نشد: این درایو فایلی به این بزرگی نمی‌پذیرد",
+  "main.only_the_first_files_of_the_folder": "پوشه خیلی بزرگ است: فقط {count} فایل اول برداشته شد.",
+  "main.files_stay_inside_glidesend": "فایل‌های دریافتی داخل GlideSend می‌مانند. برای پیدا کردنشان در «بارگیری‌ها»، در تنظیمات برنامه به فضای ذخیره‌سازی اجازه دهید، یا پوشه‌ای در تنظیمات › دریافت انتخاب کنید.",
   "note_style_hint.only_that_something_came_not_who": "فقط اینکه چیزی رسیده است: نه فرستنده، نه محتوا",
   "note_style_hint.who_sent_it_and_one_short": "فرستنده و یک خط کوتاه",
   "note_style_hint.who_sent_it_file_names_and": "فرستنده، نام و اندازهٔ فایل\u200cها، خود متن؛ با باز کردن، خطوط بیشتری نشان داده می\u200cشود",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "راهنمای شروع",
   "settings_tab.where_files_go": "فایل‌ها کجا می‌روند",
   "settings_tab.while_glidesend_is_in_the_background": "وقتی GlideSend در پس\u200cزمینه است: درخواست\u200cها، فایل\u200cها و متن\u200cهایی که می\u200cرسند",
+  "settings_tab.inside_glidesend": "داخل GlideSend",
   "share_app_dialog.by_link_and_qr_code": "با پیوند و کد QR",
   "share_app_dialog.close": "بستن",
   "share_app_dialog.not_on_the_same_wi_fi": "در یک Wi-Fi نیستید؟ ابتدا حالت سریع را شروع کنید و از آن\u200cها بخواهید کدش را با دوربین خود اسکن کنند تا بپیوندند، سپس از پیوند استفاده کنید.",

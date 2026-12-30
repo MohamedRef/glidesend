@@ -31,6 +31,7 @@
   "actions.messages_deleted_then": {
     "other": "Đã xóa {count} tin nhắn."
   },
+  "actions.name_could_not_be_read_here": "Không đọc được {name} trên thiết bị này, hoặc tệp đã thay đổi trong khi gửi.",
   "actions.not_delivered_detail": "Không gửi được: {detail}",
   "actions.some_files_no_longer_here": {
     "other": "{count} tệp không còn trên thiết bị này; đã gửi phần còn lại"
@@ -421,6 +422,12 @@
     "other": "{count} tệp từ {alias}"
   },
   "main.not_enough_space_here_these_files": "Không đủ dung lượng: các tệp này cần {value}, chỉ còn trống {value2}",
+  "main.not_saved": "Không lưu được {name} ở đây",
+  "main.not_saved_drive_gone": "Không lưu được {name}: thư mục không còn hoặc ổ đĩa đã bị rút ra",
+  "main.not_saved_not_allowed": "Không lưu được {name}: không thể ghi vào thư mục này. Hãy chọn thư mục khác trong phần cài đặt",
+  "main.not_saved_too_big": "Không lưu được {name}: ổ đĩa này không nhận tệp lớn như vậy",
+  "main.only_the_first_files_of_the_folder": "Thư mục quá lớn: chỉ lấy {count} tệp đầu tiên.",
+  "main.files_stay_inside_glidesend": "Tệp đã nhận nằm bên trong GlideSend. Để thấy chúng trong Tải về, hãy cho phép quyền bộ nhớ trong cài đặt ứng dụng, hoặc chọn thư mục trong Cài đặt › Nhận.",
   "note_style_hint.only_that_something_came_not_who": "Chỉ báo có nội dung mới, không cho biết ai gửi hay gửi gì",
   "note_style_hint.who_sent_it_and_one_short": "Người gửi và một dòng ngắn",
   "note_style_hint.who_sent_it_file_names_and": "Người gửi, tên và kích thước tệp, nội dung văn bản; có thể mở rộng để xem thêm dòng",
@@ -612,6 +619,7 @@
   "settings_tab.walkthrough": "Hướng dẫn nhanh",
   "settings_tab.where_files_go": "Tệp được lưu ở đâu",
   "settings_tab.while_glidesend_is_in_the_background": "Khi GlideSend chạy trong nền: yêu cầu, tệp và văn bản được gửi đến",
+  "settings_tab.inside_glidesend": "Bên trong GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Qua đường liên kết và mã QR",
   "share_app_dialog.close": "Đóng",
   "share_app_dialog.not_on_the_same_wi_fi": "Không cùng mạng Wi-Fi? Hãy bật Chế độ nhanh trước, nhờ họ quét mã bằng máy ảnh để kết nối, rồi dùng đường liên kết.",

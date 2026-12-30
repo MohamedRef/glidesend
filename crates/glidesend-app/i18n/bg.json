@@ -33,6 +33,7 @@
     "one": "{count} съобщение е изтрито.",
     "other": "{count} съобщения са изтрити."
   },
+  "actions.name_could_not_be_read_here": "{name} не можа да се прочете на това устройство или е променен по време на изпращането.",
   "actions.not_delivered_detail": "Недоставено: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "{count} файл вече не е на това устройство; останалите са изпратени",
@@ -427,6 +428,12 @@
     "other": "{count} файла от {alias}"
   },
   "main.not_enough_space_here_these_files": "Тук няма достатъчно място: тези файлове изискват {value}, а свободни са {value2}",
+  "main.not_saved": "{name} не можа да се запази тук",
+  "main.not_saved_drive_gone": "{name} не можа да се запази: папката я няма или дискът е изключен",
+  "main.not_saved_not_allowed": "{name} не можа да се запази: в тази папка не може да се записва. Изберете друга в Настройки",
+  "main.not_saved_too_big": "{name} не можа да се запази: този диск не приема толкова голям файл",
+  "main.only_the_first_files_of_the_folder": "Папката е твърде голяма: взети са само първите {count} файла.",
+  "main.files_stay_inside_glidesend": "Получените файлове остават в GlideSend. За да ги намирате в „Изтегляния“, разрешете достъп до хранилището в настройките на приложението или изберете папка в Настройки › Получаване.",
   "note_style_hint.only_that_something_came_not_who": "Само че е пристигнало нещо: без подател и съдържание",
   "note_style_hint.who_sent_it_and_one_short": "Кой е изпратил и един кратък ред",
   "note_style_hint.who_sent_it_file_names_and": "Кой е изпратил, имена и размери на файлове, самият текст; разгъва се на повече редове",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Въведение",
   "settings_tab.where_files_go": "Къде отиват файловете",
   "settings_tab.while_glidesend_is_in_the_background": "Докато GlideSend е във фонов режим: пристигащи заявки, файлове и текстове",
+  "settings_tab.inside_glidesend": "В GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Чрез връзка и QR код",
   "share_app_dialog.close": "Затваряне",
   "share_app_dialog.not_on_the_same_wi_fi": "Не сте в една и съща Wi-Fi мрежа? Първо стартирайте бързия режим и нека получателят сканира кода му с камерата си, за да се свърже, а после да използва връзката.",

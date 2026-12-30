@@ -33,6 +33,7 @@
     "one": "Na-delete ang {count} mensahe.",
     "other": "Na-delete ang {count} mensahe."
   },
+  "actions.name_could_not_be_read_here": "Hindi mabasa ang {name} sa device na ito, o nagbago ito habang ipinapadala.",
   "actions.not_delivered_detail": "Hindi naihatid: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "Wala na sa device na ito ang 1 file; naipadala ang iba",
@@ -427,6 +428,12 @@
     "other": "{count} file mula sa {alias}"
   },
   "main.not_enough_space_here_these_files": "Kulang ang espasyo rito: kailangan ng mga file na ito ng {value}, {value2} ang libre",
+  "main.not_saved": "Hindi ma-save ang {name} dito",
+  "main.not_saved_drive_gone": "Hindi ma-save ang {name}: wala na ang folder, o natanggal ang drive",
+  "main.not_saved_not_allowed": "Hindi ma-save ang {name}: hindi maaaring magsulat sa folder na ito. Pumili ng iba sa mga setting",
+  "main.not_saved_too_big": "Hindi ma-save ang {name}: hindi tumatanggap ang drive na ito ng ganito kalaking file",
+  "main.only_the_first_files_of_the_folder": "Masyadong malaki ang folder: ang unang {count} file lang ang kinuha.",
+  "main.files_stay_inside_glidesend": "Nananatili sa loob ng GlideSend ang mga natanggap na file. Para makita ang mga ito sa Mga Download, payagan ang storage sa mga setting ng app, o pumili ng folder sa Mga Setting › Tumanggap.",
   "note_style_hint.only_that_something_came_not_who": "Na may dumating lang: hindi kung sino, hindi kung ano",
   "note_style_hint.who_sent_it_and_one_short": "Kung sino ang nagpadala at isang maikling linya",
   "note_style_hint.who_sent_it_file_names_and": "Kung sino ang nagpadala, mga pangalan at laki ng file, ang mismong text; nabubuksan ito sa mas maraming linya",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Walkthrough",
   "settings_tab.where_files_go": "Kung saan napupunta ang mga file",
   "settings_tab.while_glidesend_is_in_the_background": "Habang nasa background ang GlideSend: mga request, file at text na dumarating",
+  "settings_tab.inside_glidesend": "Sa loob ng GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Sa pamamagitan ng link at QR code",
   "share_app_dialog.close": "Isara",
   "share_app_dialog.not_on_the_same_wi_fi": "Wala sa parehong Wi-Fi? Simulan muna ang Mabilis na Mode at ipa-scan sa kanila ang code nito gamit ang camera nila para sumali, pagkatapos ay gamitin ang link.",

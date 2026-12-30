@@ -33,6 +33,7 @@
     "one": "{count} sõnum kustutati.",
     "other": "{count} sõnumit kustutati."
   },
+  "actions.name_could_not_be_read_here": "Faili {name} ei saanud selles seadmes lugeda või see muutus saatmise ajal.",
   "actions.not_delivered_detail": "Ei jõudnud kohale: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 faili pole enam selles seadmes; ülejäänud saadeti",
@@ -427,6 +428,12 @@
     "other": "{count} faili seadmelt {alias}"
   },
   "main.not_enough_space_here_these_files": "Siin pole piisavalt ruumi: need failid vajavad {value}, vaba on {value2}",
+  "main.not_saved": "Faili {name} ei saanud siia salvestada",
+  "main.not_saved_drive_gone": "Faili {name} ei saanud salvestada: kausta pole või ketas on eemaldatud",
+  "main.not_saved_not_allowed": "Faili {name} ei saanud salvestada: sellesse kausta ei saa kirjutada. Vali seadetes mõni muu",
+  "main.not_saved_too_big": "Faili {name} ei saanud salvestada: see ketas ei võta nii suuri faile",
+  "main.only_the_first_files_of_the_folder": "Kaust on liiga suur: võeti ainult esimesed {count} faili.",
+  "main.files_stay_inside_glidesend": "Vastuvõetud failid jäävad GlideSendi sisse. Et leida need kaustast Allalaadimised, luba rakenduse seadetes salvestusruum või vali kaust: Seaded › Vastuvõtt.",
   "note_style_hint.only_that_something_came_not_who": "Ainult see, et midagi saabus: mitte kellelt ega mis",
   "note_style_hint.who_sent_it_and_one_short": "Saatja ja üks lühike rida",
   "note_style_hint.who_sent_it_file_names_and": "Saatja, failinimed ja -suurused, tekst ise; laieneb mitmele reale",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Tutvustus",
   "settings_tab.where_files_go": "Kuhu failid lähevad",
   "settings_tab.while_glidesend_is_in_the_background": "Kui GlideSend on taustal: saabuvad päringud, failid ja tekstid",
+  "settings_tab.inside_glidesend": "GlideSendi sees",
   "share_app_dialog.by_link_and_qr_code": "Lingi ja QR-koodiga",
   "share_app_dialog.close": "Sulge",
   "share_app_dialog.not_on_the_same_wi_fi": "Pole samas Wi-Fi-võrgus? Käivita esmalt Kiirrežiim ja lase teistel liitumiseks selle kood kaameraga skannida. Seejärel kasuta linki.",

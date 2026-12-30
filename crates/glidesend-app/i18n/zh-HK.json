@@ -31,6 +31,7 @@
   "actions.messages_deleted_then": {
     "other": "已刪除 {count} 則訊息。"
   },
+  "actions.name_could_not_be_read_here": "無法在此裝置上讀取 {name}，或檔案在傳送期間有所變更。",
   "actions.not_delivered_detail": "未能送達：{detail}",
   "actions.some_files_no_longer_here": {
     "other": "有 {count} 個檔案已不在此裝置上，已傳送其餘檔案"
@@ -421,6 +422,12 @@
     "other": "來自 {alias} 的 {count} 個檔案"
   },
   "main.not_enough_space_here_these_files": "此裝置空間不足：這些檔案需要 {value}，可用空間為 {value2}",
+  "main.not_saved": "無法將 {name} 儲存到這裏",
+  "main.not_saved_drive_gone": "無法儲存 {name}：資料夾不存在，或磁碟機已中斷連接",
+  "main.not_saved_not_allowed": "無法儲存 {name}：無法寫入此資料夾。請在設定中選擇其他資料夾",
+  "main.not_saved_too_big": "無法儲存 {name}：此磁碟機不支援這麼大的檔案",
+  "main.only_the_first_files_of_the_folder": "資料夾太大：只選取了首 {count} 個檔案。",
+  "main.files_stay_inside_glidesend": "收到的檔案會留在 GlideSend 內。如要在「下載」中找到它們，請在應用程式設定中允許儲存空間權限，或在 設定 › 接收 中選擇資料夾。",
   "note_style_hint.only_that_something_came_not_who": "只提示收到內容，不顯示傳送者及內容",
   "note_style_hint.who_sent_it_and_one_short": "傳送者及一行簡短內容",
   "note_style_hint.who_sent_it_file_names_and": "傳送者、檔案名稱及大小、文字內容；可展開顯示更多行",
@@ -612,6 +619,7 @@
   "settings_tab.walkthrough": "新手導覽",
   "settings_tab.where_files_go": "檔案儲存位置",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend 在背景運行時收到的要求、檔案和文字",
+  "settings_tab.inside_glidesend": "GlideSend 內",
   "share_app_dialog.by_link_and_qr_code": "透過連結及 QR 碼",
   "share_app_dialog.close": "關閉",
   "share_app_dialog.not_on_the_same_wi_fi": "不在同一個 Wi-Fi？請先開啟快速模式，讓對方用相機掃描 QR 碼加入，然後再使用連結。",

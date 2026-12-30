@@ -33,6 +33,7 @@
     "one": "{count} ta xabar oʻchirildi.",
     "other": "{count} ta xabar oʻchirildi."
   },
+  "actions.name_could_not_be_read_here": "{name} bu qurilmada o‘qilmadi yoki yuborish paytida o‘zgardi.",
   "actions.not_delivered_detail": "Yetkazilmadi: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 ta fayl endi bu qurilmada yoʻq; qolganlari yuborildi",
@@ -427,6 +428,12 @@
     "other": "{alias} qurilmasidan {count} ta fayl"
   },
   "main.not_enough_space_here_these_files": "Bu yerda joy yetarli emas: bu fayllarga {value} kerak, {value2} boʻsh",
+  "main.not_saved": "{name} bu yerga saqlanmadi",
+  "main.not_saved_drive_gone": "{name} saqlanmadi: jild yo‘q yoki disk uzilgan",
+  "main.not_saved_not_allowed": "{name} saqlanmadi: bu jildga yozib bo‘lmaydi. Sozlamalarda boshqasini tanlang",
+  "main.not_saved_too_big": "{name} saqlanmadi: bu disk bunday katta faylni qabul qilmaydi",
+  "main.only_the_first_files_of_the_folder": "Jild juda katta: faqat dastlabki {count} ta fayl olindi.",
+  "main.files_stay_inside_glidesend": "Qabul qilingan fayllar GlideSend ichida qoladi. Ularni Yuklanmalar jildidan topish uchun ilova sozlamalarida xotiraga ruxsat bering yoki Sozlamalar › Qabul qilish bo‘limida jild tanlang.",
   "note_style_hint.only_that_something_came_not_who": "Faqat nimadir kelgani: kimdan va nima ekani emas",
   "note_style_hint.who_sent_it_and_one_short": "Kim yuborgani va bitta qisqa qator",
   "note_style_hint.who_sent_it_file_names_and": "Kim yuborgani, fayl nomlari va hajmlari, matnning oʻzi; koʻproq qatorga ochiladi",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Qoʻllanma",
   "settings_tab.where_files_go": "Fayllar qayerga boradi",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend fonda ishlayotganda: keladigan soʻrovlar, fayllar va matnlar",
+  "settings_tab.inside_glidesend": "GlideSend ichida",
   "share_app_dialog.by_link_and_qr_code": "Havola va QR kod orqali",
   "share_app_dialog.close": "Yopish",
   "share_app_dialog.not_on_the_same_wi_fi": "Bir xil Wi-Fi tarmogʻida emasmisiz? Avval Tezkor rejimni ishga tushiring, ular ulanish uchun uning kodini kamerasi bilan skanerlasin, keyin havoladan foydalaning.",

@@ -60,6 +60,8 @@
     "browser.the_files_changed": "الملفات اتغيرت. دي القايمة دلوقتي."
   },
   "az": {
+    "browser.nobody_answered": "Cihazda heç kim cavab vermədi. Yenidən cəhd edin.",
+    "browser.the_files_changed": "Paylaşılan fayllar dəyişdi. İndiki siyahı budur.",
     "browser.a_correct_pin_is_needed": "Düzgün PIN lazımdır.",
     "browser.browser": "Brauzer",
     "browser.choose_files": "Faylları seçin",
@@ -88,6 +90,8 @@
     "browser.the_device_is_full": "Alıcıda kifayət qədər boş yaddaş yoxdur."
   },
   "be": {
+    "browser.nobody_answered": "На прыладзе ніхто не адказаў. Паспрабуйце яшчэ раз.",
+    "browser.the_files_changed": "Агульныя файлы змяніліся. Вось цяперашні спіс.",
     "browser.a_correct_pin_is_needed": "Патрэбны правільны PIN-код.",
     "browser.browser": "Браўзер",
     "browser.choose_files": "Выбраць файлы",
@@ -116,6 +120,8 @@
     "browser.the_device_is_full": "У атрымальніка недастаткова вольнага месца."
   },
   "bg": {
+    "browser.nobody_answered": "Никой не отговори на устройството. Опитайте отново.",
+    "browser.the_files_changed": "Споделените файлове се промениха. Това е списъкът сега.",
     "browser.a_correct_pin_is_needed": "Нужен е правилен PIN.",
     "browser.browser": "Браузър",
     "browser.choose_files": "Избиране на файлове",
@@ -144,6 +150,8 @@
     "browser.the_device_is_full": "Получателят няма достатъчно свободно място."
   },
   "bn": {
+    "browser.nobody_answered": "ডিভাইসে কেউ সাড়া দেয়নি। আবার চেষ্টা করুন।",
+    "browser.the_files_changed": "শেয়ার করা ফাইলগুলো বদলে গেছে। এটি এখনকার তালিকা।",
     "browser.a_correct_pin_is_needed": "সঠিক PIN দরকার।",
     "browser.browser": "ব্রাউজার",
     "browser.choose_files": "ফাইল বেছে নিন",
@@ -172,6 +180,8 @@
     "browser.the_device_is_full": "প্রাপকের ডিভাইসে যথেষ্ট খালি স্টোরেজ নেই।"
   },
   "ca": {
+    "browser.nobody_answered": "Ningú no ha respost al dispositiu. Torneu-ho a provar.",
+    "browser.the_files_changed": "Els fitxers compartits han canviat. Aquesta és la llista actual.",
     "browser.a_correct_pin_is_needed": "Cal un PIN correcte.",
     "browser.browser": "Navegador",
     "browser.choose_files": "Tria fitxers",
@@ -200,6 +210,8 @@
     "browser.the_device_is_full": "El destinatari no té prou espai d’emmagatzematge lliure."
   },
   "cs": {
+    "browser.nobody_answered": "Na zařízení nikdo neodpověděl. Zkuste to znovu.",
+    "browser.the_files_changed": "Sdílené soubory se změnily. Toto je aktuální seznam.",
     "browser.a_correct_pin_is_needed": "Je potřeba správný PIN.",
     "browser.browser": "Prohlížeč",
     "browser.choose_files": "Vybrat soubory",
@@ -228,6 +240,8 @@
     "browser.the_device_is_full": "Příjemce nemá dost volného místa."
   },
   "da": {
+    "browser.nobody_answered": "Ingen svarede på enheden. Prøv igen.",
+    "browser.the_files_changed": "De delte filer er ændret. Her er listen nu.",
     "browser.a_correct_pin_is_needed": "Der kræves en korrekt PIN.",
     "browser.browser": "Browser",
     "browser.choose_files": "Vælg filer",
@@ -256,6 +270,8 @@
     "browser.the_device_is_full": "Modtageren har ikke nok ledig lagerplads."
   },
   "de": {
+    "browser.nobody_answered": "Am Gerät hat niemand geantwortet. Versuche es noch einmal.",
+    "browser.the_files_changed": "Die geteilten Dateien haben sich geändert. Das ist die Liste jetzt.",
     "browser.a_correct_pin_is_needed": "Eine korrekte PIN ist erforderlich.",
     "browser.browser": "Browser",
     "browser.choose_files": "Dateien auswählen",
@@ -284,6 +300,8 @@
     "browser.the_device_is_full": "Der Empfänger hat nicht genug freien Speicher."
   },
   "el": {
+    "browser.nobody_answered": "Κανείς δεν απάντησε στη συσκευή. Δοκιμάστε ξανά.",
+    "browser.the_files_changed": "Τα κοινόχρηστα αρχεία άλλαξαν. Αυτή είναι η λίστα τώρα.",
     "browser.a_correct_pin_is_needed": "Απαιτείται σωστό PIN.",
     "browser.browser": "Πρόγραμμα περιήγησης",
     "browser.choose_files": "Επιλογή αρχείων",
@@ -339,6 +357,8 @@
     "browser.left_out": "Skipped"
   },
   "es-es": {
+    "browser.nobody_answered": "Nadie ha respondido en el dispositivo. Inténtalo de nuevo.",
+    "browser.the_files_changed": "Los archivos compartidos han cambiado. Esta es la lista actual.",
     "browser.a_correct_pin_is_needed": "Se necesita un PIN correcto.",
     "browser.browser": "Navegador",
     "browser.choose_files": "Elegir archivos",
@@ -367,6 +387,8 @@
     "browser.the_device_is_full": "El destinatario no tiene suficiente almacenamiento libre."
   },
   "et": {
+    "browser.nobody_answered": "Seadmes ei vastanud keegi. Proovi uuesti.",
+    "browser.the_files_changed": "Jagatud failid muutusid. See on praegune loend.",
     "browser.a_correct_pin_is_needed": "Vaja on õiget PIN-koodi.",
     "browser.browser": "Brauser",
     "browser.choose_files": "Vali failid",
@@ -395,6 +417,8 @@
     "browser.the_device_is_full": "Vastuvõtjal pole piisavalt vaba salvestusruumi."
   },
   "eu": {
+    "browser.nobody_answered": "Inork ez du erantzun gailuan. Saiatu berriro.",
+    "browser.the_files_changed": "Partekatutako fitxategiak aldatu dira. Hau da oraingo zerrenda.",
     "browser.a_correct_pin_is_needed": "PIN zuzena behar da.",
     "browser.browser": "Arakatzailea",
     "browser.choose_files": "Aukeratu fitxategiak",
@@ -423,6 +447,8 @@
     "browser.the_device_is_full": "Hartzaileak ez du nahikoa memoria libre."
   },
   "fa": {
+    "browser.nobody_answered": "کسی در دستگاه پاسخ نداد. دوباره امتحان کنید.",
+    "browser.the_files_changed": "فایل‌های هم‌رسانی‌شده تغییر کردند. این فهرست فعلی است.",
     "browser.a_correct_pin_is_needed": "PIN درست لازم است.",
     "browser.browser": "مرورگر",
     "browser.choose_files": "انتخاب فایل‌ها",
@@ -451,6 +477,8 @@
     "browser.the_device_is_full": "گیرنده فضای ذخیره‌سازی خالی کافی ندارد."
   },
   "fi": {
+    "browser.nobody_answered": "Kukaan ei vastannut laitteella. Yritä uudelleen.",
+    "browser.the_files_changed": "Jaetut tiedostot muuttuivat. Tämä on luettelo nyt.",
     "browser.a_correct_pin_is_needed": "Tarvitaan oikea PIN-koodi.",
     "browser.browser": "Selain",
     "browser.choose_files": "Valitse tiedostot",
@@ -479,6 +507,8 @@
     "browser.the_device_is_full": "Vastaanottajalla ei ole tarpeeksi vapaata tallennustilaa."
   },
   "fil-ph": {
+    "browser.nobody_answered": "Walang sumagot sa device. Subukan muli.",
+    "browser.the_files_changed": "Nagbago ang mga ibinahaging file. Ito ang listahan ngayon.",
     "browser.a_correct_pin_is_needed": "Kailangan ng tamang PIN.",
     "browser.browser": "Browser",
     "browser.choose_files": "Pumili ng mga file",
@@ -507,6 +537,8 @@
     "browser.the_device_is_full": "Kulang ang libreng storage ng tatanggap."
   },
   "fr": {
+    "browser.nobody_answered": "Personne n’a répondu sur l’appareil. Réessayez.",
+    "browser.the_files_changed": "Les fichiers partagés ont changé. Voici la liste actuelle.",
     "browser.a_correct_pin_is_needed": "Un code PIN correct est nécessaire.",
     "browser.browser": "Navigateur",
     "browser.choose_files": "Choisir des fichiers",
@@ -535,6 +567,8 @@
     "browser.the_device_is_full": "Le destinataire n’a pas assez d’espace de stockage libre."
   },
   "ga": {
+    "browser.nobody_answered": "Níor fhreagair aon duine ar an ngléas. Bain triail eile as.",
+    "browser.the_files_changed": "D’athraigh na comhaid chomhroinnte. Seo an liosta anois.",
     "browser.a_correct_pin_is_needed": "Tá PIN ceart ag teastáil.",
     "browser.browser": "Brabhsálaí",
     "browser.choose_files": "Roghnaigh comhaid",
@@ -563,6 +597,8 @@
     "browser.the_device_is_full": "Níl go leor stórais saor ag an bhfaighteoir."
   },
   "gl": {
+    "browser.nobody_answered": "Ninguén respondeu no dispositivo. Téntao de novo.",
+    "browser.the_files_changed": "Os ficheiros compartidos cambiaron. Esta é a lista agora.",
     "browser.a_correct_pin_is_needed": "Necesítase un PIN correcto.",
     "browser.browser": "Navegador",
     "browser.choose_files": "Escoller ficheiros",
@@ -591,6 +627,8 @@
     "browser.the_device_is_full": "O destinatario non ten suficiente almacenamento libre."
   },
   "gu": {
+    "browser.nobody_answered": "ડિવાઇસ પર કોઈએ જવાબ આપ્યો નહીં. ફરી પ્રયાસ કરો.",
+    "browser.the_files_changed": "શેર કરેલી ફાઇલો બદલાઈ. હવે આ યાદી છે.",
     "browser.a_correct_pin_is_needed": "સાચો PIN જરૂરી છે.",
     "browser.browser": "બ્રાઉઝર",
     "browser.choose_files": "ફાઇલો પસંદ કરો",
@@ -619,6 +657,8 @@
     "browser.the_device_is_full": "મેળવનાર પાસે પૂરતું ખાલી સ્ટોરેજ નથી."
   },
   "he": {
+    "browser.nobody_answered": "אף אחד לא ענה במכשיר. כדאי לנסות שוב.",
+    "browser.the_files_changed": "הקבצים המשותפים השתנו. זו הרשימה עכשיו.",
     "browser.a_correct_pin_is_needed": "נדרש קוד PIN נכון.",
     "browser.browser": "דפדפן",
     "browser.choose_files": "בחירת קבצים",
@@ -647,6 +687,8 @@
     "browser.the_device_is_full": "אין מספיק שטח אחסון פנוי במכשיר המקבל."
   },
   "hi": {
+    "browser.nobody_answered": "डिवाइस पर किसी ने जवाब नहीं दिया। फिर कोशिश करें।",
+    "browser.the_files_changed": "शेयर की गई फ़ाइलें बदल गईं। अब यह सूची है।",
     "browser.a_correct_pin_is_needed": "सही PIN ज़रूरी है।",
     "browser.browser": "ब्राउज़र",
     "browser.choose_files": "फ़ाइलें चुनें",
@@ -675,6 +717,8 @@
     "browser.the_device_is_full": "पाने वाले डिवाइस में पर्याप्त खाली स्टोरेज नहीं है।"
   },
   "hu": {
+    "browser.nobody_answered": "Senki sem válaszolt az eszközön. Próbáld újra.",
+    "browser.the_files_changed": "A megosztott fájlok megváltoztak. Ez a mostani lista.",
     "browser.a_correct_pin_is_needed": "Helyes PIN-kód szükséges.",
     "browser.browser": "Böngésző",
     "browser.choose_files": "Fájlok kiválasztása",
@@ -703,6 +747,8 @@
     "browser.the_device_is_full": "A címzettnek nincs elég szabad tárhelye."
   },
   "hy": {
+    "browser.nobody_answered": "Սարքում ոչ ոք չպատասխանեց։ Կրկին փորձեք։",
+    "browser.the_files_changed": "Համօգտագործվող ֆայլերը փոխվել են։ Սա ներկայիս ցանկն է։",
     "browser.a_correct_pin_is_needed": "Անհրաժեշտ է ճիշտ PIN։",
     "browser.browser": "Դիտարկիչ",
     "browser.choose_files": "Ընտրել ֆայլեր",
@@ -731,6 +777,8 @@
     "browser.the_device_is_full": "Ստացողը բավարար ազատ հիշողություն չունի։"
   },
   "id": {
+    "browser.nobody_answered": "Tidak ada yang menjawab di perangkat. Coba lagi.",
+    "browser.the_files_changed": "File yang dibagikan berubah. Ini daftarnya sekarang.",
     "browser.a_correct_pin_is_needed": "Diperlukan PIN yang benar.",
     "browser.browser": "Browser",
     "browser.choose_files": "Pilih file",
@@ -759,6 +807,8 @@
     "browser.the_device_is_full": "Ruang penyimpanan penerima tidak cukup."
   },
   "it": {
+    "browser.nobody_answered": "Nessuno ha risposto sul dispositivo. Riprova.",
+    "browser.the_files_changed": "I file condivisi sono cambiati. Questo è l’elenco attuale.",
     "browser.a_correct_pin_is_needed": "È necessario un PIN corretto.",
     "browser.browser": "Browser",
     "browser.choose_files": "Scegli file",
@@ -787,6 +837,8 @@
     "browser.the_device_is_full": "Il destinatario non ha abbastanza spazio libero."
   },
   "ja": {
+    "browser.nobody_answered": "デバイスで応答がありませんでした。もう一度お試しください。",
+    "browser.the_files_changed": "共有ファイルが変更されました。これが現在の一覧です。",
     "browser.a_correct_pin_is_needed": "正しい PIN が必要です。",
     "browser.browser": "ブラウザ",
     "browser.choose_files": "ファイルを選択",
@@ -815,6 +867,8 @@
     "browser.the_device_is_full": "受信側の空き容量が足りません。"
   },
   "km": {
+    "browser.nobody_answered": "គ្មាននរណាឆ្លើយនៅលើឧបករណ៍ទេ។ សូមព្យាយាមម្ដងទៀត។",
+    "browser.the_files_changed": "ឯកសារដែលបានចែករំលែកបានផ្លាស់ប្ដូរ។ នេះជាបញ្ជីឥឡូវនេះ។",
     "browser.a_correct_pin_is_needed": "ត្រូវការ PIN ត្រឹមត្រូវ។",
     "browser.browser": "កម្មវិធីរុករក",
     "browser.choose_files": "ជ្រើសរើសឯកសារ",
@@ -843,6 +897,8 @@
     "browser.the_device_is_full": "អ្នកទទួលមិនមានទំហំផ្ទុកទំនេរគ្រប់គ្រាន់ទេ។"
   },
   "ko": {
+    "browser.nobody_answered": "기기에서 아무도 응답하지 않았습니다. 다시 시도하세요.",
+    "browser.the_files_changed": "공유 파일이 변경되었습니다. 현재 목록입니다.",
     "browser.a_correct_pin_is_needed": "올바른 PIN이 필요합니다.",
     "browser.browser": "브라우저",
     "browser.choose_files": "파일 선택",
@@ -871,6 +927,8 @@
     "browser.the_device_is_full": "받는 기기의 저장공간이 부족합니다."
   },
   "ky": {
+    "browser.nobody_answered": "Түзмөктө эч ким жооп берген жок. Кайра аракет кылыңыз.",
+    "browser.the_files_changed": "Бөлүшүлгөн файлдар өзгөрдү. Азыркы тизме ушул.",
     "browser.a_correct_pin_is_needed": "Туура PIN керек.",
     "browser.browser": "Серепчи",
     "browser.choose_files": "Файлдарды тандоо",
@@ -899,6 +957,8 @@
     "browser.the_device_is_full": "Алуучуда бош орун жетишсиз."
   },
   "lo": {
+    "browser.nobody_answered": "ບໍ່ມີໃຜຕອບຢູ່ອຸປະກອນ. ລອງໃໝ່ອີກຄັ້ງ.",
+    "browser.the_files_changed": "ໄຟລ໌ທີ່ແບ່ງປັນປ່ຽນແປງແລ້ວ. ນີ້ແມ່ນລາຍການຕອນນີ້.",
     "browser.a_correct_pin_is_needed": "ຕ້ອງໃຊ້ PIN ທີ່ຖືກຕ້ອງ.",
     "browser.browser": "ບຣາວເຊີ",
     "browser.choose_files": "ເລືອກໄຟລ໌",
@@ -927,6 +987,8 @@
     "browser.the_device_is_full": "ຜູ້ຮັບມີບ່ອນເກັບຂໍ້ມູນວ່າງບໍ່ພໍ."
   },
   "ml": {
+    "browser.nobody_answered": "ഉപകരണത്തിൽ ആരും മറുപടി നൽകിയില്ല. വീണ്ടും ശ്രമിക്കുക.",
+    "browser.the_files_changed": "പങ്കിട്ട ഫയലുകൾ മാറി. ഇതാണ് ഇപ്പോഴത്തെ പട്ടിക.",
     "browser.a_correct_pin_is_needed": "ശരിയായ PIN ആവശ്യമാണ്.",
     "browser.browser": "ബ്രൗസർ",
     "browser.choose_files": "ഫയലുകൾ തിരഞ്ഞെടുക്കൂ",
@@ -955,6 +1017,8 @@
     "browser.the_device_is_full": "സ്വീകർത്താവിന്റെ ഉപകരണത്തിൽ ആവശ്യത്തിന് ഒഴിവുള്ള ഇടമില്ല."
   },
   "mn": {
+    "browser.nobody_answered": "Төхөөрөмж дээр хэн ч хариулсангүй. Дахин оролдоно уу.",
+    "browser.the_files_changed": "Хуваалцсан файлууд өөрчлөгдсөн. Энэ бол одоогийн жагсаалт.",
     "browser.a_correct_pin_is_needed": "Зөв PIN хэрэгтэй.",
     "browser.browser": "Хөтөч",
     "browser.choose_files": "Файл сонгох",
@@ -983,6 +1047,8 @@
     "browser.the_device_is_full": "Хүлээн авагчид хангалттай сул санах ой алга."
   },
   "ms": {
+    "browser.nobody_answered": "Tiada sesiapa menjawab pada peranti. Cuba lagi.",
+    "browser.the_files_changed": "Fail yang dikongsi telah berubah. Ini senarai sekarang.",
     "browser.a_correct_pin_is_needed": "PIN yang betul diperlukan.",
     "browser.browser": "Penyemak imbas",
     "browser.choose_files": "Pilih fail",
@@ -1011,6 +1077,8 @@
     "browser.the_device_is_full": "Penerima tidak mempunyai storan kosong yang mencukupi."
   },
   "ne": {
+    "browser.nobody_answered": "डिभाइसमा कसैले जवाफ दिएन। फेरि प्रयास गर्नुहोस्।",
+    "browser.the_files_changed": "साझा गरिएका फाइलहरू बदलिए। अहिलेको सूची यही हो।",
     "browser.a_correct_pin_is_needed": "सही PIN चाहिन्छ।",
     "browser.browser": "ब्राउजर",
     "browser.choose_files": "फाइलहरू छान्नुहोस्",
@@ -1039,6 +1107,8 @@
     "browser.the_device_is_full": "प्राप्त गर्ने डिभाइसमा पर्याप्त खाली स्टोरेज छैन।"
   },
   "nl": {
+    "browser.nobody_answered": "Niemand heeft op het apparaat gereageerd. Probeer het opnieuw.",
+    "browser.the_files_changed": "De gedeelde bestanden zijn gewijzigd. Dit is de lijst nu.",
     "browser.a_correct_pin_is_needed": "Er is een juiste PIN nodig.",
     "browser.browser": "Browser",
     "browser.choose_files": "Bestanden kiezen",
@@ -1067,6 +1137,8 @@
     "browser.the_device_is_full": "De ontvanger heeft niet genoeg vrije opslag."
   },
   "pl": {
+    "browser.nobody_answered": "Nikt nie odpowiedział na urządzeniu. Spróbuj ponownie.",
+    "browser.the_files_changed": "Udostępnione pliki się zmieniły. Oto aktualna lista.",
     "browser.a_correct_pin_is_needed": "Wymagany jest prawidłowy PIN.",
     "browser.browser": "Przeglądarka",
     "browser.choose_files": "Wybierz pliki",
@@ -1095,6 +1167,8 @@
     "browser.the_device_is_full": "Odbiorca nie ma wystarczająco dużo wolnego miejsca."
   },
   "pt-br": {
+    "browser.nobody_answered": "Ninguém respondeu no dispositivo. Tente de novo.",
+    "browser.the_files_changed": "Os arquivos compartilhados mudaram. Esta é a lista agora.",
     "browser.a_correct_pin_is_needed": "É necessário um PIN correto.",
     "browser.browser": "Navegador",
     "browser.choose_files": "Escolher arquivos",
@@ -1123,6 +1197,8 @@
     "browser.the_device_is_full": "O destinatário não tem espaço livre suficiente."
   },
   "pt-pt": {
+    "browser.nobody_answered": "Ninguém respondeu no dispositivo. Tente novamente.",
+    "browser.the_files_changed": "Os ficheiros partilhados mudaram. Esta é a lista agora.",
     "browser.a_correct_pin_is_needed": "É necessário um PIN correto.",
     "browser.browser": "Navegador",
     "browser.choose_files": "Escolher ficheiros",
@@ -1151,6 +1227,8 @@
     "browser.the_device_is_full": "O destinatário não tem armazenamento livre suficiente."
   },
   "ro": {
+    "browser.nobody_answered": "Nimeni nu a răspuns pe dispozitiv. Încercați din nou.",
+    "browser.the_files_changed": "Fișierele partajate s-au schimbat. Aceasta este lista acum.",
     "browser.a_correct_pin_is_needed": "Este necesar un PIN corect.",
     "browser.browser": "Browser",
     "browser.choose_files": "Alegeți fișiere",
@@ -1179,6 +1257,8 @@
     "browser.the_device_is_full": "Destinatarul nu are suficient spațiu liber."
   },
   "ru": {
+    "browser.nobody_answered": "На устройстве никто не ответил. Попробуйте ещё раз.",
+    "browser.the_files_changed": "Общие файлы изменились. Вот текущий список.",
     "browser.a_correct_pin_is_needed": "Нужен правильный PIN-код.",
     "browser.browser": "Браузер",
     "browser.choose_files": "Выбрать файлы",
@@ -1207,6 +1287,8 @@
     "browser.the_device_is_full": "У получателя недостаточно свободного места."
   },
   "si": {
+    "browser.nobody_answered": "උපාංගයේ කිසිවෙක් පිළිතුරු දුන්නේ නැත. නැවත උත්සාහ කරන්න.",
+    "browser.the_files_changed": "බෙදාගත් ගොනු වෙනස් විය. දැන් ලැයිස්තුව මෙයයි.",
     "browser.a_correct_pin_is_needed": "නිවැරදි PIN එකක් අවශ්‍යයි.",
     "browser.browser": "බ්‍රව්සරය",
     "browser.choose_files": "ගොනු තෝරන්න",
@@ -1235,6 +1317,8 @@
     "browser.the_device_is_full": "ලබන්නා සතුව ප්‍රමාණවත් නිදහස් ආචයනයක් නැත."
   },
   "sk": {
+    "browser.nobody_answered": "Na zariadení nikto neodpovedal. Skúste to znova.",
+    "browser.the_files_changed": "Zdieľané súbory sa zmenili. Toto je aktuálny zoznam.",
     "browser.a_correct_pin_is_needed": "Je potrebný správny PIN.",
     "browser.browser": "Prehliadač",
     "browser.choose_files": "Vybrať súbory",
@@ -1263,6 +1347,8 @@
     "browser.the_device_is_full": "Príjemca nemá dostatok voľného miesta."
   },
   "sl": {
+    "browser.nobody_answered": "V napravi ni nihče odgovoril. Poskusite znova.",
+    "browser.the_files_changed": "Datoteke v skupni rabi so se spremenile. To je trenutni seznam.",
     "browser.a_correct_pin_is_needed": "Potrebna je pravilna koda PIN.",
     "browser.browser": "Brskalnik",
     "browser.choose_files": "Izberi datoteke",
@@ -1291,6 +1377,8 @@
     "browser.the_device_is_full": "Prejemnik nima dovolj prostega prostora."
   },
   "sr": {
+    "browser.nobody_answered": "Niko nije odgovorio na uređaju. Pokušajte ponovo.",
+    "browser.the_files_changed": "Deljene datoteke su se promenile. Ovo je sadašnji spisak.",
     "browser.a_correct_pin_is_needed": "Potreban je ispravan PIN.",
     "browser.browser": "Pregledač",
     "browser.choose_files": "Izaberite fajlove",
@@ -1319,6 +1407,8 @@
     "browser.the_device_is_full": "Primalac nema dovoljno slobodnog prostora."
   },
   "sr-cyrl": {
+    "browser.nobody_answered": "Нико није одговорио на уређају. Покушајте поново.",
+    "browser.the_files_changed": "Дељене датотеке су се промениле. Ово је садашњи списак.",
     "browser.a_correct_pin_is_needed": "Потребан је исправан PIN.",
     "browser.browser": "Прегледач",
     "browser.choose_files": "Изаберите фајлове",
@@ -1347,6 +1437,8 @@
     "browser.the_device_is_full": "Прималац нема довољно слободног простора."
   },
   "sv": {
+    "browser.nobody_answered": "Ingen svarade på enheten. Försök igen.",
+    "browser.the_files_changed": "De delade filerna har ändrats. Så här ser listan ut nu.",
     "browser.a_correct_pin_is_needed": "En korrekt PIN krävs.",
     "browser.browser": "Webbläsare",
     "browser.choose_files": "Välj filer",
@@ -1375,6 +1467,8 @@
     "browser.the_device_is_full": "Mottagaren har inte tillräckligt med ledigt lagringsutrymme."
   },
   "ta": {
+    "browser.nobody_answered": "சாதனத்தில் யாரும் பதிலளிக்கவில்லை. மீண்டும் முயலவும்.",
+    "browser.the_files_changed": "பகிரப்பட்ட கோப்புகள் மாறின. இதுவே இப்போதைய பட்டியல்.",
     "browser.a_correct_pin_is_needed": "சரியான PIN தேவை.",
     "browser.browser": "உலாவி",
     "browser.choose_files": "கோப்புகளைத் தேர்ந்தெடு",
@@ -1403,6 +1497,8 @@
     "browser.the_device_is_full": "பெறுநரிடம் போதுமான காலிச் சேமிப்பிடம் இல்லை."
   },
   "th": {
+    "browser.nobody_answered": "ไม่มีใครตอบที่อุปกรณ์ ลองอีกครั้ง",
+    "browser.the_files_changed": "ไฟล์ที่แชร์เปลี่ยนไปแล้ว นี่คือรายการตอนนี้",
     "browser.a_correct_pin_is_needed": "ต้องใช้ PIN ที่ถูกต้อง",
     "browser.browser": "เบราว์เซอร์",
     "browser.choose_files": "เลือกไฟล์",
@@ -1431,6 +1527,8 @@
     "browser.the_device_is_full": "พื้นที่เก็บข้อมูลของผู้รับไม่พอ"
   },
   "tr": {
+    "browser.nobody_answered": "Cihazda kimse yanıt vermedi. Yeniden deneyin.",
+    "browser.the_files_changed": "Paylaşılan dosyalar değişti. Şimdiki liste bu.",
     "browser.a_correct_pin_is_needed": "Doğru PIN gerekiyor.",
     "browser.browser": "Tarayıcı",
     "browser.choose_files": "Dosya seç",
@@ -1459,6 +1557,8 @@
     "browser.the_device_is_full": "Alıcıda yeterli boş depolama alanı yok."
   },
   "uk": {
+    "browser.nobody_answered": "На пристрої ніхто не відповів. Спробуйте ще раз.",
+    "browser.the_files_changed": "Спільні файли змінилися. Ось поточний список.",
     "browser.a_correct_pin_is_needed": "Потрібен правильний PIN-код.",
     "browser.browser": "Браузер",
     "browser.choose_files": "Вибрати файли",
@@ -1487,6 +1587,8 @@
     "browser.the_device_is_full": "В отримувача недостатньо вільного місця."
   },
   "ur": {
+    "browser.nobody_answered": "ڈیوائس پر کسی نے جواب نہیں دیا۔ دوبارہ کوشش کریں۔",
+    "browser.the_files_changed": "شیئر کی گئی فائلیں بدل گئیں۔ اب فہرست یہ ہے۔",
     "browser.a_correct_pin_is_needed": "درست PIN درکار ہے۔",
     "browser.browser": "براؤزر",
     "browser.choose_files": "فائلیں منتخب کریں",
@@ -1515,6 +1617,8 @@
     "browser.the_device_is_full": "وصول کنندہ کے پاس کافی خالی اسٹوریج نہیں ہے۔"
   },
   "uz": {
+    "browser.nobody_answered": "Qurilmada hech kim javob bermadi. Qayta urinib ko‘ring.",
+    "browser.the_files_changed": "Ulashilgan fayllar o‘zgardi. Hozirgi ro‘yxat shu.",
     "browser.a_correct_pin_is_needed": "Toʻgʻri PIN kerak.",
     "browser.browser": "Brauzer",
     "browser.choose_files": "Fayllarni tanlash",
@@ -1543,6 +1647,8 @@
     "browser.the_device_is_full": "Qabul qiluvchida yetarli boʻsh xotira yoʻq."
   },
   "vi": {
+    "browser.nobody_answered": "Không ai trả lời trên thiết bị. Hãy thử lại.",
+    "browser.the_files_changed": "Các tệp được chia sẻ đã thay đổi. Đây là danh sách hiện tại.",
     "browser.a_correct_pin_is_needed": "Cần nhập đúng mã PIN.",
     "browser.browser": "Trình duyệt",
     "browser.choose_files": "Chọn tệp",
@@ -1571,6 +1677,8 @@
     "browser.the_device_is_full": "Bên nhận không đủ dung lượng trống."
   },
   "zh-cn": {
+    "browser.nobody_answered": "设备上无人应答。请重试。",
+    "browser.the_files_changed": "共享的文件已更改。这是当前列表。",
     "browser.a_correct_pin_is_needed": "需要正确的 PIN。",
     "browser.browser": "浏览器",
     "browser.choose_files": "选择文件",
@@ -1599,6 +1707,8 @@
     "browser.the_device_is_full": "接收方的可用存储空间不足。"
   },
   "zh-hk": {
+    "browser.nobody_answered": "裝置上無人回應。請再試一次。",
+    "browser.the_files_changed": "分享的檔案已變更。這是目前的清單。",
     "browser.a_correct_pin_is_needed": "需要正確的 PIN。",
     "browser.browser": "瀏覽器",
     "browser.choose_files": "選擇檔案",
@@ -1627,6 +1737,8 @@
     "browser.the_device_is_full": "接收方的可用儲存空間不足。"
   },
   "zh-tw": {
+    "browser.nobody_answered": "裝置上沒有人回應。請再試一次。",
+    "browser.the_files_changed": "分享的檔案已變更。這是目前的清單。",
     "browser.a_correct_pin_is_needed": "需要正確的 PIN。",
     "browser.browser": "瀏覽器",
     "browser.choose_files": "選擇檔案",

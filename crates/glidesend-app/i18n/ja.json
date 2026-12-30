@@ -31,6 +31,7 @@
   "actions.messages_deleted_then": {
     "other": "{count} 件のメッセージを削除しました。"
   },
+  "actions.name_could_not_be_read_here": "{name} をこのデバイスで読み込めなかったか、送信中に変更されました。",
   "actions.not_delivered_detail": "届きませんでした：{detail}",
   "actions.some_files_no_longer_here": {
     "other": "{count} 件のファイルがこのデバイスにないため、残りを送信しました"
@@ -421,6 +422,12 @@
     "other": "{alias} から {count} 個のファイル"
   },
   "main.not_enough_space_here_these_files": "空き容量が足りません：これらのファイルには {value} 必要ですが、空きは {value2} です",
+  "main.not_saved": "{name} をここに保存できませんでした",
+  "main.not_saved_drive_gone": "{name} を保存できませんでした: フォルダーがないか、ドライブが取り外されています",
+  "main.not_saved_not_allowed": "{name} を保存できませんでした: このフォルダーには書き込めません。設定で別のフォルダーを選んでください",
+  "main.not_saved_too_big": "{name} を保存できませんでした: このドライブはこの大きさのファイルに対応していません",
+  "main.only_the_first_files_of_the_folder": "フォルダーが大きすぎます。最初の {count} 個のファイルだけを追加しました。",
+  "main.files_stay_inside_glidesend": "受信したファイルは GlideSend 内に保存されます。「ダウンロード」に保存するには、アプリの設定でストレージを許可するか、設定 › 受信 でフォルダーを選んでください。",
   "note_style_hint.only_that_something_came_not_who": "何かが届いたことだけを表示し、送信者や内容は表示しません",
   "note_style_hint.who_sent_it_and_one_short": "送信者と短い 1 行",
   "note_style_hint.who_sent_it_file_names_and": "送信者、ファイル名とサイズ、テキスト本文。展開するとさらに多くの行を表示",
@@ -612,6 +619,7 @@
   "settings_tab.walkthrough": "ウォークスルー",
   "settings_tab.where_files_go": "ファイルの保存先",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend がバックグラウンドにあるときに届くリクエスト、ファイル、テキスト",
+  "settings_tab.inside_glidesend": "GlideSend 内",
   "share_app_dialog.by_link_and_qr_code": "リンクと QR コードで",
   "share_app_dialog.close": "閉じる",
   "share_app_dialog.not_on_the_same_wi_fi": "同じ Wi-Fi に接続していない場合は、先に高速モードを開始し、相手にカメラでそのコードを読み取って接続してもらってから、リンクを使ってください。",

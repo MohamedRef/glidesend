@@ -33,6 +33,7 @@
     "one": "{count} мессежийг устгалаа.",
     "other": "{count} мессежийг устгалаа."
   },
+  "actions.name_could_not_be_read_here": "{name} файлыг энэ төхөөрөмж дээр уншиж чадсангүй, эсвэл илгээх үед өөрчлөгдсөн.",
   "actions.not_delivered_detail": "Хүргэгдээгүй: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "{count} файл энэ төхөөрөмж дээр байхгүй болсон; бусдыг нь илгээлээ",
@@ -427,6 +428,12 @@
     "other": "{alias} төхөөрөмжөөс {count} файл"
   },
   "main.not_enough_space_here_these_files": "Энд зай хүрэлцэхгүй: эдгээр файлд {value} хэрэгтэй, {value2} сул байна",
+  "main.not_saved": "{name} файлыг энд хадгалж чадсангүй",
+  "main.not_saved_drive_gone": "{name} файлыг хадгалж чадсангүй: хавтас алга, эсвэл диск салгагдсан",
+  "main.not_saved_not_allowed": "{name} файлыг хадгалж чадсангүй: энэ хавтсанд бичих боломжгүй. Тохиргооноос өөрийг сонгоно уу",
+  "main.not_saved_too_big": "{name} файлыг хадгалж чадсангүй: энэ диск ийм том файл авдаггүй",
+  "main.only_the_first_files_of_the_folder": "Хавтас хэт том: зөвхөн эхний {count} файлыг авлаа.",
+  "main.files_stay_inside_glidesend": "Хүлээн авсан файлууд GlideSend дотор үлдэнэ. Тэдгээрийг «Татаж авсан файлууд» дотроос олохын тулд аппын тохиргоонд хадгалах санг зөвшөөрөх, эсвэл Тохиргоо › Хүлээн авах хэсэгт хавтас сонгоно уу.",
   "note_style_hint.only_that_something_came_not_who": "Зөвхөн ямар нэг зүйл ирснийг: хэнээс, юу болохыг биш",
   "note_style_hint.who_sent_it_and_one_short": "Илгээгч болон нэг богино мөр",
   "note_style_hint.who_sent_it_file_names_and": "Илгээгч, файлын нэр, хэмжээ, текст өөрөө; илүү олон мөр болж дэлгэгдэнэ",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Танилцуулга",
   "settings_tab.where_files_go": "Файлууд хаашаа очих",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend арын горимд байх үед: ирж буй хүсэлт, файл, текст",
+  "settings_tab.inside_glidesend": "GlideSend дотор",
   "share_app_dialog.by_link_and_qr_code": "Холбоос болон QR кодоор",
   "share_app_dialog.close": "Хаах",
   "share_app_dialog.not_on_the_same_wi_fi": "Ижил Wi-Fi сүлжээнд биш үү? Эхлээд Хурдан горимыг эхлүүлж, нэгдэхийн тулд кодыг нь камераараа уншуулахыг хүсээд, дараа нь холбоосыг ашиглана уу.",

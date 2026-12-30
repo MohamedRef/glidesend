@@ -31,6 +31,7 @@
   "actions.messages_deleted_then": {
     "other": "ລຶບ {count} ຂໍ້ຄວາມແລ້ວ."
   },
+  "actions.name_could_not_be_read_here": "ອ່ານ {name} ໃນອຸປະກອນນີ້ບໍ່ໄດ້ ຫຼືໄຟລ໌ປ່ຽນແປງໃນຂະນະທີ່ສົ່ງ.",
   "actions.not_delivered_detail": "ສົ່ງບໍ່ສຳເລັດ: {detail}",
   "actions.some_files_no_longer_here": {
     "other": "{count} ໄຟລ໌ບໍ່ຢູ່ໃນອຸປະກອນນີ້ແລ້ວ; ສົ່ງສ່ວນທີ່ເຫຼືອແລ້ວ"
@@ -421,6 +422,12 @@
     "other": "{count} ໄຟລ໌ຈາກ {alias}"
   },
   "main.not_enough_space_here_these_files": "ພື້ນທີ່ຢູ່ນີ້ບໍ່ພໍ: ໄຟລ໌ເຫຼົ່ານີ້ຕ້ອງການ {value}, ວ່າງຢູ່ {value2}",
+  "main.not_saved": "ບັນທຶກ {name} ໄວ້ບ່ອນນີ້ບໍ່ໄດ້",
+  "main.not_saved_drive_gone": "ບັນທຶກ {name} ບໍ່ໄດ້: ບໍ່ມີໂຟນເດີນີ້ ຫຼືໄດຣຟ໌ຖືກຖອດອອກ",
+  "main.not_saved_not_allowed": "ບັນທຶກ {name} ບໍ່ໄດ້: ຂຽນໃສ່ໂຟນເດີນີ້ບໍ່ໄດ້. ເລືອກໂຟນເດີອື່ນໃນການຕັ້ງຄ່າ",
+  "main.not_saved_too_big": "ບັນທຶກ {name} ບໍ່ໄດ້: ໄດຣຟ໌ນີ້ບໍ່ຮັບໄຟລ໌ໃຫຍ່ຂະໜາດນີ້",
+  "main.only_the_first_files_of_the_folder": "ໂຟນເດີໃຫຍ່ເກີນໄປ: ເອົາແຕ່ {count} ໄຟລ໌ທຳອິດ.",
+  "main.files_stay_inside_glidesend": "ໄຟລ໌ທີ່ໄດ້ຮັບຈະຢູ່ພາຍໃນ GlideSend. ເພື່ອໃຫ້ພົບໃນ ດາວໂຫຼດ, ໃຫ້ອະນຸຍາດບ່ອນຈັດເກັບໃນການຕັ້ງຄ່າແອັບ ຫຼືເລືອກໂຟນເດີໃນ ການຕັ້ງຄ່າ › ຮັບ.",
   "note_style_hint.only_that_something_came_not_who": "ພຽງແຕ່ວ່າມີບາງຢ່າງມາ: ບໍ່ບອກວ່າໃຜ ຫຼື ຫຍັງ",
   "note_style_hint.who_sent_it_and_one_short": "ຜູ້ສົ່ງ ແລະ ຂໍ້ຄວາມສັ້ນໆໜຶ່ງແຖວ",
   "note_style_hint.who_sent_it_file_names_and": "ຜູ້ສົ່ງ, ຊື່ ແລະ ຂະໜາດໄຟລ໌, ຕົວຂໍ້ຄວາມ; ຂະຫຍາຍອອກເປັນຫຼາຍແຖວໄດ້",
@@ -612,6 +619,7 @@
   "settings_tab.walkthrough": "ຄູ່ມືແນະນຳ",
   "settings_tab.where_files_go": "ໄຟລ໌ໄປໃສ",
   "settings_tab.while_glidesend_is_in_the_background": "ໃນຂະນະທີ່ GlideSend ເຮັດວຽກໃນພື້ນຫຼັງ: ຄຳຂໍ, ໄຟລ໌ ແລະ ຂໍ້ຄວາມທີ່ເຂົ້າມາ",
+  "settings_tab.inside_glidesend": "ພາຍໃນ GlideSend",
   "share_app_dialog.by_link_and_qr_code": "ຜ່ານລິ້ງ ແລະ ລະຫັດ QR",
   "share_app_dialog.close": "ປິດ",
   "share_app_dialog.not_on_the_same_wi_fi": "ບໍ່ໄດ້ຢູ່ Wi-Fi ດຽວກັນບໍ? ເລີ່ມໂໝດໄວກ່ອນ ແລະ ໃຫ້ເຂົາເຈົ້າສະແກນລະຫັດຂອງມັນດ້ວຍກ້ອງເພື່ອເຂົ້າຮ່ວມ, ແລ້ວຈຶ່ງໃຊ້ລິ້ງ.",

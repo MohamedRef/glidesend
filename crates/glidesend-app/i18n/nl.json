@@ -33,6 +33,7 @@
     "one": "{count} bericht verwijderd.",
     "other": "{count} berichten verwijderd."
   },
+  "actions.name_could_not_be_read_here": "{name} kon niet worden gelezen op dit apparaat, of is tijdens het verzenden gewijzigd.",
   "actions.not_delivered_detail": "Niet afgeleverd: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 bestand staat niet meer op dit apparaat; de rest is verstuurd",
@@ -427,6 +428,12 @@
     "other": "{count} bestanden van {alias}"
   },
   "main.not_enough_space_here_these_files": "Niet genoeg ruimte hier: deze bestanden hebben {value} nodig en er is {value2} vrij",
+  "main.not_saved": "{name} kon hier niet worden opgeslagen",
+  "main.not_saved_drive_gone": "{name} kon niet worden opgeslagen: de map is weg of de schijf is losgekoppeld",
+  "main.not_saved_not_allowed": "{name} kon niet worden opgeslagen: in deze map kan niet worden geschreven. Kies een andere bij de instellingen",
+  "main.not_saved_too_big": "{name} kon niet worden opgeslagen: deze schijf accepteert geen bestand van deze grootte",
+  "main.only_the_first_files_of_the_folder": "De map is te groot: alleen de eerste {count} bestanden zijn meegenomen.",
+  "main.files_stay_inside_glidesend": "Ontvangen bestanden blijven in GlideSend. Om ze in Downloads te vinden, sta je opslag toe in de app-instellingen of kies je een map bij Instellingen › Ontvangen.",
   "note_style_hint.only_that_something_came_not_who": "Alleen dat er iets binnenkwam: niet van wie, niet wat",
   "note_style_hint.who_sent_it_and_one_short": "Wie het stuurde en één korte regel",
   "note_style_hint.who_sent_it_file_names_and": "Wie het stuurde, bestandsnamen en -groottes, de tekst zelf; uit te klappen tot meer regels",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Rondleiding",
   "settings_tab.where_files_go": "Waar bestanden heen gaan",
   "settings_tab.while_glidesend_is_in_the_background": "Terwijl GlideSend op de achtergrond draait: verzoeken, bestanden en teksten die binnenkomen",
+  "settings_tab.inside_glidesend": "In GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Via link en QR-code",
   "share_app_dialog.close": "Sluiten",
   "share_app_dialog.not_on_the_same_wi_fi": "Niet op hetzelfde Wi-Fi? Start eerst Snelle modus en laat de anderen de code met hun camera scannen om verbinding te maken. Gebruik daarna de link.",

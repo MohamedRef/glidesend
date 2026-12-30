@@ -37,6 +37,7 @@
     "many": "Usunięte wiadomości: {count}.",
     "other": "Usunięte wiadomości: {count}."
   },
+  "actions.name_could_not_be_read_here": "Nie udało się odczytać pliku {name} na tym urządzeniu albo zmienił się podczas wysyłania.",
   "actions.not_delivered_detail": "Nie dostarczono: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 pliku nie ma już na tym urządzeniu; resztę wysłano",
@@ -439,6 +440,12 @@
     "other": "Pliki od {alias}: {count}"
   },
   "main.not_enough_space_here_these_files": "Za mało miejsca: te pliki wymagają {value}, a wolne jest {value2}",
+  "main.not_saved": "Nie udało się tu zapisać pliku {name}",
+  "main.not_saved_drive_gone": "Nie udało się zapisać pliku {name}: folder nie istnieje albo dysk odłączono",
+  "main.not_saved_not_allowed": "Nie udało się zapisać pliku {name}: w tym folderze nie można zapisywać. Wybierz inny w ustawieniach",
+  "main.not_saved_too_big": "Nie udało się zapisać pliku {name}: ten dysk nie przyjmuje tak dużych plików",
+  "main.only_the_first_files_of_the_folder": "Folder jest za duży: wzięto tylko pierwsze pliki ({count}).",
+  "main.files_stay_inside_glidesend": "Odebrane pliki zostają w GlideSend. Aby znaleźć je w folderze Pobrane, zezwól na dostęp do pamięci w ustawieniach aplikacji albo wybierz folder w Ustawienia › Odbieranie.",
   "note_style_hint.only_that_something_came_not_who": "Tylko informacja, że coś przyszło – bez nadawcy i treści",
   "note_style_hint.who_sent_it_and_one_short": "Nadawca i jedna krótka linijka",
   "note_style_hint.who_sent_it_file_names_and": "Nadawca, nazwy i rozmiary plików oraz sam tekst; po rozwinięciu więcej linijek",
@@ -630,6 +637,7 @@
   "settings_tab.walkthrough": "Przewodnik",
   "settings_tab.where_files_go": "Gdzie trafiają pliki",
   "settings_tab.while_glidesend_is_in_the_background": "Gdy GlideSend działa w tle: przychodzące żądania, pliki i teksty",
+  "settings_tab.inside_glidesend": "W GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Przez link i kod QR",
   "share_app_dialog.close": "Zamknij",
   "share_app_dialog.not_on_the_same_wi_fi": "Nie w tej samej sieci Wi-Fi? Najpierw włącz tryb szybki – druga osoba dołączy, skanując jego kod aparatem – a potem użyj linku.",

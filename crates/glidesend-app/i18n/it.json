@@ -35,6 +35,7 @@
     "many": "{count} messaggi eliminati.",
     "other": "{count} messaggi eliminati."
   },
+  "actions.name_could_not_be_read_here": "Impossibile leggere {name} su questo dispositivo, oppure è cambiato durante l’invio.",
   "actions.not_delivered_detail": "Non consegnato: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 file non è più su questo dispositivo; gli altri sono stati inviati",
@@ -433,6 +434,12 @@
     "other": "{count} file da {alias}"
   },
   "main.not_enough_space_here_these_files": "Spazio insufficiente: questi file richiedono {value} e qui ci sono {value2} liberi",
+  "main.not_saved": "Impossibile salvare {name} qui",
+  "main.not_saved_drive_gone": "Impossibile salvare {name}: la cartella non c’è più o l’unità è stata scollegata",
+  "main.not_saved_not_allowed": "Impossibile salvare {name}: non si può scrivere in questa cartella. Scegline un’altra nelle impostazioni",
+  "main.not_saved_too_big": "Impossibile salvare {name}: questa unità non accetta file così grandi",
+  "main.only_the_first_files_of_the_folder": "La cartella è troppo grande: sono stati presi solo i primi {count} file.",
+  "main.files_stay_inside_glidesend": "I file ricevuti restano dentro GlideSend. Per trovarli in Download, consenti l’archiviazione nelle impostazioni dell’app o scegli una cartella in Impostazioni › Ricezione.",
   "note_style_hint.only_that_something_came_not_who": "Solo che è arrivato qualcosa: né chi, né cosa",
   "note_style_hint.who_sent_it_and_one_short": "Chi l’ha inviato e una breve riga",
   "note_style_hint.who_sent_it_file_names_and": "Chi l’ha inviato, nomi e dimensioni dei file, il testo stesso; si può espandere su più righe",
@@ -624,6 +631,7 @@
   "settings_tab.walkthrough": "Guida introduttiva",
   "settings_tab.where_files_go": "Dove vanno i file",
   "settings_tab.while_glidesend_is_in_the_background": "Con GlideSend in background: richieste, file e testi in arrivo",
+  "settings_tab.inside_glidesend": "Dentro GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Tramite link e codice QR",
   "share_app_dialog.close": "Chiudi",
   "share_app_dialog.not_on_the_same_wi_fi": "Non siete sulla stessa rete Wi-Fi? Avvia prima la Modalità rapida e chiedi all’altra persona di scansionarne il codice con la fotocamera per connettersi, poi usa il link.",

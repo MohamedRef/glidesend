@@ -33,6 +33,7 @@
     "one": "{count} वटा सन्देश मेटाइयो।",
     "other": "{count} वटा सन्देश मेटाइयो।"
   },
+  "actions.name_could_not_be_read_here": "{name} यस डिभाइसमा पढ्न सकिएन, वा पठाउँदा बदलियो।",
   "actions.not_delivered_detail": "पुगेन: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "१ वटा फाइल अब यो डिभाइसमा छैन; बाँकी पठाइयो",
@@ -427,6 +428,12 @@
     "other": "{alias}बाट {count} वटा फाइल"
   },
   "main.not_enough_space_here_these_files": "यहाँ पर्याप्त ठाउँ छैन: यी फाइलहरूलाई {value} चाहिन्छ, {value2} खाली छ",
+  "main.not_saved": "{name} यहाँ सेभ गर्न सकिएन",
+  "main.not_saved_drive_gone": "{name} सेभ गर्न सकिएन: फोल्डर छैन, वा ड्राइभ निकालिएको छ",
+  "main.not_saved_not_allowed": "{name} सेभ गर्न सकिएन: यो फोल्डरमा लेख्न मिल्दैन। सेटिङमा अर्को छान्नुहोस्",
+  "main.not_saved_too_big": "{name} सेभ गर्न सकिएन: यो ड्राइभले यति ठूलो फाइल लिँदैन",
+  "main.only_the_first_files_of_the_folder": "फोल्डर धेरै ठूलो छ: पहिलो {count} फाइल मात्र लिइयो।",
+  "main.files_stay_inside_glidesend": "प्राप्त फाइलहरू GlideSend भित्रै रहन्छन्। तिनलाई डाउनलोडहरू मा भेट्न एपको सेटिङमा भण्डारणको अनुमति दिनुहोस्, वा सेटिङ › प्राप्त गर्ने मा फोल्डर छान्नुहोस्।",
   "note_style_hint.only_that_something_came_not_who": "केही आएको छ भन्ने मात्र: कसले वा के भन्ने होइन",
   "note_style_hint.who_sent_it_and_one_short": "कसले पठायो र एउटा छोटो लाइन",
   "note_style_hint.who_sent_it_file_names_and": "कसले पठायो, फाइलका नाम र साइज, टेक्स्ट आफैँ; खोल्दा थप लाइनहरू देखिन्छन्",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "वाकथ्रु",
   "settings_tab.where_files_go": "फाइलहरू कहाँ जान्छन्",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend ब्याकग्राउन्डमा हुँदा: आउने अनुरोध, फाइल र टेक्स्टहरू",
+  "settings_tab.inside_glidesend": "GlideSend भित्र",
   "share_app_dialog.by_link_and_qr_code": "लिङ्क र QR कोडमार्फत",
   "share_app_dialog.close": "बन्द गर्नुहोस्",
   "share_app_dialog.not_on_the_same_wi_fi": "एउटै Wi-Fi मा छैनन्? पहिले फास्ट मोड सुरु गर्नुहोस् र जोडिन उहाँहरूलाई आफ्नो क्यामेराले यसको कोड स्क्यान गर्न लगाउनुहोस्, अनि लिङ्क प्रयोग गर्नुहोस्।",

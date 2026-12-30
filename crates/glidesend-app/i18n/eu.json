@@ -33,6 +33,7 @@
     "one": "Mezu {count} ezabatu da.",
     "other": "{count} mezu ezabatu dira."
   },
+  "actions.name_could_not_be_read_here": "Ezin izan da {name} gailu honetan irakurri, edo aldatu egin da bidali bitartean.",
   "actions.not_delivered_detail": "Entregatu gabe: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "Fitxategi 1 ez dago gailu honetan jada; gainerakoa bidali da",
@@ -427,6 +428,12 @@
     "other": "{count} fitxategi {alias} gailutik"
   },
   "main.not_enough_space_here_these_files": "Ez dago leku nahikorik hemen: fitxategi hauek {value} behar dute, eta {value2} dago libre",
+  "main.not_saved": "Ezin izan da {name} hemen gorde",
+  "main.not_saved_drive_gone": "Ezin izan da {name} gorde: karpeta ez dago, edo unitatea deskonektatu da",
+  "main.not_saved_not_allowed": "Ezin izan da {name} gorde: ezin da karpeta honetan idatzi. Aukeratu beste bat ezarpenetan",
+  "main.not_saved_too_big": "Ezin izan da {name} gorde: unitate honek ez du hain fitxategi handirik onartzen",
+  "main.only_the_first_files_of_the_folder": "Karpeta handiegia da: lehen {count} fitxategiak bakarrik hartu dira.",
+  "main.files_stay_inside_glidesend": "Jasotako fitxategiak GlideSend barruan geratzen dira. Deskargak karpetan aurkitzeko, baimendu biltegiratzea aplikazioaren ezarpenetan, edo aukeratu karpeta bat hemen: Ezarpenak › Jaso.",
   "note_style_hint.only_that_something_came_not_who": "Zerbait iritsi dela soilik: ez nork, ez zer",
   "note_style_hint.who_sent_it_and_one_short": "Nork bidali duen eta lerro labur bat",
   "note_style_hint.who_sent_it_file_names_and": "Nork bidali duen, fitxategien izenak eta tamainak, testua bera; lerro gehiagotara zabaltzen da",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Gida",
   "settings_tab.where_files_go": "Nora doazen fitxategiak",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend atzeko planoan dagoenean: iristen diren eskaerak, fitxategiak eta testuak",
+  "settings_tab.inside_glidesend": "GlideSend barruan",
   "share_app_dialog.by_link_and_qr_code": "Esteka eta QR kode bidez",
   "share_app_dialog.close": "Itxi",
   "share_app_dialog.not_on_the_same_wi_fi": "Ez zaude Wi-Fi sare berean? Abiarazi Modu azkarra lehenik, eta eska iezaiezu haren kodea kamerarekin eskaneatzeko sartzeko; gero, erabili esteka.",

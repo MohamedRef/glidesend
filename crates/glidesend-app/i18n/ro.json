@@ -35,6 +35,7 @@
     "few": "{count} mesaje șterse.",
     "other": "{count} de mesaje șterse."
   },
+  "actions.name_could_not_be_read_here": "{name} nu a putut fi citit pe acest dispozitiv sau s-a schimbat în timpul trimiterii.",
   "actions.not_delivered_detail": "Nelivrat: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "Un fișier nu mai este pe acest dispozitiv; restul au fost trimise",
@@ -433,6 +434,12 @@
     "other": "Fișiere de la {alias}: {count}"
   },
   "main.not_enough_space_here_these_files": "Spațiu insuficient: aceste fișiere necesită {value}, iar spațiul liber este de {value2}",
+  "main.not_saved": "{name} nu a putut fi salvat aici",
+  "main.not_saved_drive_gone": "{name} nu a putut fi salvat: dosarul nu mai există sau unitatea a fost deconectată",
+  "main.not_saved_not_allowed": "{name} nu a putut fi salvat: nu se poate scrie în acest dosar. Alegeți altul în setări",
+  "main.not_saved_too_big": "{name} nu a putut fi salvat: această unitate nu acceptă un fișier atât de mare",
+  "main.only_the_first_files_of_the_folder": "Dosarul este prea mare: au fost luate doar primele {count} fișiere.",
+  "main.files_stay_inside_glidesend": "Fișierele primite rămân în GlideSend. Ca să le găsiți în Descărcări, permiteți stocarea în setările aplicației sau alegeți un dosar în Setări › Primire.",
   "note_style_hint.only_that_something_came_not_who": "Doar că a sosit ceva: nu de la cine, nu ce",
   "note_style_hint.who_sent_it_and_one_short": "Cine a trimis și un rând scurt",
   "note_style_hint.who_sent_it_file_names_and": "Cine a trimis, numele și dimensiunile fișierelor, textul propriu-zis; se extinde la mai multe rânduri",
@@ -624,6 +631,7 @@
   "settings_tab.walkthrough": "Ghid",
   "settings_tab.where_files_go": "Unde ajung fișierele",
   "settings_tab.while_glidesend_is_in_the_background": "Cât timp GlideSend rulează în fundal: solicitări, fișiere și texte primite",
+  "settings_tab.inside_glidesend": "În GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Prin link și cod QR",
   "share_app_dialog.close": "Închideți",
   "share_app_dialog.not_on_the_same_wi_fi": "Nu sunteți în aceeași rețea Wi-Fi? Porniți mai întâi modul rapid – celălalt se conectează scanându-i codul cu camera –, apoi folosiți linkul.",

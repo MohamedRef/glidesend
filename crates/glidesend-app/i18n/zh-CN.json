@@ -31,6 +31,7 @@
   "actions.messages_deleted_then": {
     "other": "已删除 {count} 条消息。"
   },
+  "actions.name_could_not_be_read_here": "无法在此设备上读取 {name}，或者它在发送过程中发生了更改。",
   "actions.not_delivered_detail": "未送达：{detail}",
   "actions.some_files_no_longer_here": {
     "other": "有 {count} 个文件已不在此设备上，已发送其余文件"
@@ -421,6 +422,12 @@
     "other": "来自 {alias} 的 {count} 个文件"
   },
   "main.not_enough_space_here_these_files": "此设备空间不足：这些文件需要 {value}，可用空间为 {value2}",
+  "main.not_saved": "无法将 {name} 保存到此处",
+  "main.not_saved_drive_gone": "无法保存 {name}：文件夹不存在，或驱动器已断开",
+  "main.not_saved_not_allowed": "无法保存 {name}：此文件夹无法写入。请在设置中选择其他文件夹",
+  "main.not_saved_too_big": "无法保存 {name}：此驱动器不支持这么大的文件",
+  "main.only_the_first_files_of_the_folder": "文件夹太大：只选取了前 {count} 个文件。",
+  "main.files_stay_inside_glidesend": "收到的文件保留在 GlideSend 内部。要在“下载”中找到它们，请在应用设置中允许存储权限，或在 设置 › 接收 中选择文件夹。",
   "note_style_hint.only_that_something_came_not_who": "只提示收到了内容，不显示发送者和内容",
   "note_style_hint.who_sent_it_and_one_short": "发送者和一行简短内容",
   "note_style_hint.who_sent_it_file_names_and": "发送者、文件名和大小、文本内容；可展开显示更多行",
@@ -612,6 +619,7 @@
   "settings_tab.walkthrough": "新手引导",
   "settings_tab.where_files_go": "文件保存位置",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend 在后台时收到的请求、文件和文本",
+  "settings_tab.inside_glidesend": "GlideSend 内部",
   "share_app_dialog.by_link_and_qr_code": "通过链接和 QR 码",
   "share_app_dialog.close": "关闭",
   "share_app_dialog.not_on_the_same_wi_fi": "不在同一 Wi-Fi？请先开启极速模式，让对方用相机扫描二维码加入，然后再使用链接。",

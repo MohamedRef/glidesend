@@ -33,6 +33,7 @@
     "one": "{count} билдирүү жок кылынды.",
     "other": "{count} билдирүү жок кылынды."
   },
+  "actions.name_could_not_be_read_here": "{name} бул түзмөктө окулган жок же жөнөтүү учурунда өзгөрдү.",
   "actions.not_delivered_detail": "Жеткирилген жок: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 файл бул түзмөктө жок, калганы жөнөтүлдү",
@@ -427,6 +428,12 @@
     "other": "{alias} жөнөткөн {count} файл"
   },
   "main.not_enough_space_here_these_files": "Бул жерде орун жетишсиз: бул файлдарга {value} керек, {value2} бош",
+  "main.not_saved": "{name} бул жерге сакталган жок",
+  "main.not_saved_drive_gone": "{name} сакталган жок: папка жок же диск ажыратылган",
+  "main.not_saved_not_allowed": "{name} сакталган жок: бул папкага жазууга болбойт. Жөндөөлөрдөн башкасын тандаңыз",
+  "main.not_saved_too_big": "{name} сакталган жок: бул диск мынчалык чоң файлды кабыл албайт",
+  "main.only_the_first_files_of_the_folder": "Папка өтө чоң: биринчи {count} файл гана алынды.",
+  "main.files_stay_inside_glidesend": "Алынган файлдар GlideSend ичинде калат. Аларды «Жүктөлүп алынгандар» папкасынан табуу үчүн колдонмонун жөндөөлөрүндө сактагычка уруксат бериңиз же Параметрлер › Кабыл алуу бөлүмүнөн папка тандаңыз.",
   "note_style_hint.only_that_something_came_not_who": "Бир нерсе келгени гана: кимден жана эмне экени көрүнбөйт",
   "note_style_hint.who_sent_it_and_one_short": "Ким жөнөткөнү жана бир кыска сап",
   "note_style_hint.who_sent_it_file_names_and": "Ким жөнөткөнү, файлдардын аттары жана өлчөмдөрү, тексттин өзү; дагы бир нече сапка ачылат",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Таанышуу",
   "settings_tab.where_files_go": "Файлдар кайда барат",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend фондо иштеп жатканда: келген суроо-талаптар, файлдар жана тексттер",
+  "settings_tab.inside_glidesend": "GlideSend ичинде",
   "share_app_dialog.by_link_and_qr_code": "Шилтеме жана QR код аркылуу",
   "share_app_dialog.close": "Жабуу",
   "share_app_dialog.not_on_the_same_wi_fi": "Бир Wi-Fi тармагында эмессизби? Адегенде ылдам режимди иштетиңиз, алар анын кодун камерасы менен скандап туташсын, андан соң шилтемени колдонсун.",

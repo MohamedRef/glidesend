@@ -31,6 +31,7 @@
   "actions.messages_deleted_then": {
     "other": "បានលុបសារ {count}។"
   },
+  "actions.name_could_not_be_read_here": "មិនអាចអាន {name} លើឧបករណ៍នេះបានទេ ឬវាបានផ្លាស់ប្ដូរពេលកំពុងផ្ញើ។",
   "actions.not_delivered_detail": "មិនបានបញ្ជូនដល់៖ {detail}",
   "actions.some_files_no_longer_here": {
     "other": "ឯកសារ {count} លែងមាននៅលើឧបករណ៍នេះ បានផ្ញើឯកសារដែលនៅសល់"
@@ -421,6 +422,12 @@
     "other": "ឯកសារ {count} ពី {alias}"
   },
   "main.not_enough_space_here_these_files": "ទំហំនៅទីនេះមិនគ្រប់ទេ៖ ឯកសារទាំងនេះត្រូវការ {value} តែទំនេរ {value2}",
+  "main.not_saved": "មិនអាចរក្សាទុក {name} នៅទីនេះបានទេ",
+  "main.not_saved_drive_gone": "មិនអាចរក្សាទុក {name}៖ មិនមានថតនេះទេ ឬដ្រាយត្រូវបានដកចេញ",
+  "main.not_saved_not_allowed": "មិនអាចរក្សាទុក {name}៖ មិនអាចសរសេរក្នុងថតនេះបានទេ។ សូមជ្រើសថតផ្សេងក្នុងការកំណត់",
+  "main.not_saved_too_big": "មិនអាចរក្សាទុក {name}៖ ដ្រាយនេះមិនទទួលឯកសារធំប៉ុណ្ណេះទេ",
+  "main.only_the_first_files_of_the_folder": "ថតធំពេក៖ យកតែឯកសារ {count} ដំបូងប៉ុណ្ណោះ។",
+  "main.files_stay_inside_glidesend": "ឯកសារដែលបានទទួលស្ថិតនៅក្នុង GlideSend។ ដើម្បីរកវាក្នុង ការទាញយក សូមអនុញ្ញាតទំហំផ្ទុកក្នុងការកំណត់កម្មវិធី ឬជ្រើសថតក្នុង ការកំណត់ › ទទួល។",
   "note_style_hint.only_that_something_came_not_who": "បង្ហាញតែថាមានអ្វីមួយមកដល់៖ មិនប្រាប់ថាពីនរណា ឬជាអ្វីទេ",
   "note_style_hint.who_sent_it_and_one_short": "អ្នកផ្ញើ និងអត្ថបទខ្លីមួយបន្ទាត់",
   "note_style_hint.who_sent_it_file_names_and": "អ្នកផ្ញើ ឈ្មោះ និងទំហំឯកសារ អត្ថបទផ្ទាល់ ហើយអាចពង្រីកបង្ហាញច្រើនបន្ទាត់ទៀត",
@@ -612,6 +619,7 @@
   "settings_tab.walkthrough": "ការណែនាំ",
   "settings_tab.where_files_go": "ឯកសារទៅណា",
   "settings_tab.while_glidesend_is_in_the_background": "ពេល GlideSend ដំណើរការនៅផ្ទៃខាងក្រោយ៖ សំណើ ឯកសារ និងអត្ថបទដែលមកដល់",
+  "settings_tab.inside_glidesend": "ក្នុង GlideSend",
   "share_app_dialog.by_link_and_qr_code": "តាមរយៈតំណ និងកូដ QR",
   "share_app_dialog.close": "បិទ",
   "share_app_dialog.not_on_the_same_wi_fi": "មិននៅលើ Wi-Fi តែមួយឬ? សូមចាប់ផ្ដើមរបៀបលឿនជាមុនសិន ហើយឱ្យពួកគេស្កេនកូដរបស់វាដោយប្រើកាមេរ៉ាដើម្បីភ្ជាប់ រួចប្រើតំណ។",

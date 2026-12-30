@@ -37,6 +37,7 @@
     "many": "Smazané zprávy: {count}.",
     "other": "Smazané zprávy: {count}."
   },
+  "actions.name_could_not_be_read_here": "Soubor {name} se na tomto zařízení nepodařilo přečíst, nebo se během odesílání změnil.",
   "actions.not_delivered_detail": "Nedoručeno: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 soubor už na tomto zařízení není; zbytek byl odeslán",
@@ -439,6 +440,12 @@
     "other": "Soubory ze zařízení {alias}: {count}"
   },
   "main.not_enough_space_here_these_files": "Nedostatek místa: tyto soubory potřebují {value}, volných je {value2}",
+  "main.not_saved": "Soubor {name} se tu nepodařilo uložit",
+  "main.not_saved_drive_gone": "Soubor {name} se nepodařilo uložit: složka neexistuje nebo byl disk odpojen",
+  "main.not_saved_not_allowed": "Soubor {name} se nepodařilo uložit: do této složky nelze zapisovat. Vyberte jinou v nastavení",
+  "main.not_saved_too_big": "Soubor {name} se nepodařilo uložit: tento disk tak velké soubory nepřijímá",
+  "main.only_the_first_files_of_the_folder": "Složka je příliš velká: vzalo se jen prvních {count} souborů.",
+  "main.files_stay_inside_glidesend": "Přijaté soubory zůstávají uvnitř GlideSendu. Chcete-li je najít ve složce Stažené soubory, povolte úložiště v nastavení aplikace nebo vyberte složku v Nastavení › Příjem.",
   "note_style_hint.only_that_something_came_not_who": "Jen to, že něco přišlo – ne od koho ani co",
   "note_style_hint.who_sent_it_and_one_short": "Kdo poslal a jeden krátký řádek",
   "note_style_hint.who_sent_it_file_names_and": "Kdo poslal, názvy a velikosti souborů i samotný text; po rozbalení více řádků",
@@ -630,6 +637,7 @@
   "settings_tab.walkthrough": "Průvodce",
   "settings_tab.where_files_go": "Kam jdou soubory",
   "settings_tab.while_glidesend_is_in_the_background": "Když GlideSend běží na pozadí: přijaté požadavky, soubory a texty",
+  "settings_tab.inside_glidesend": "Uvnitř GlideSendu",
   "share_app_dialog.by_link_and_qr_code": "Odkazem a QR kódem",
   "share_app_dialog.close": "Zavřít",
   "share_app_dialog.not_on_the_same_wi_fi": "Nejste ve stejné síti Wi-Fi? Nejdřív zapněte rychlý režim – druhá strana se připojí naskenováním jeho kódu fotoaparátem – a pak použijte odkaz.",

@@ -33,6 +33,7 @@
     "one": "{count} besked slettet.",
     "other": "{count} beskeder slettet."
   },
+  "actions.name_could_not_be_read_here": "{name} kunne ikke læses på denne enhed eller blev ændret under afsendelsen.",
   "actions.not_delivered_detail": "Ikke leveret: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 fil er ikke længere på denne enhed; resten blev sendt",
@@ -427,6 +428,12 @@
     "other": "{count} filer fra {alias}"
   },
   "main.not_enough_space_here_these_files": "Ikke nok plads her: Disse filer kræver {value}, og der er {value2} ledig",
+  "main.not_saved": "{name} kunne ikke gemmes her",
+  "main.not_saved_drive_gone": "{name} kunne ikke gemmes: mappen er væk, eller drevet er taget ud",
+  "main.not_saved_not_allowed": "{name} kunne ikke gemmes: der kan ikke skrives i denne mappe. Vælg en anden i indstillingerne",
+  "main.not_saved_too_big": "{name} kunne ikke gemmes: dette drev tager ikke så store filer",
+  "main.only_the_first_files_of_the_folder": "Mappen er for stor: kun de første {count} filer blev taget med.",
+  "main.files_stay_inside_glidesend": "Modtagne filer bliver inde i GlideSend. Hvis du vil finde dem i Downloads, skal du tillade lager i appens indstillinger eller vælge en mappe i Indstillinger › Modtagelse.",
   "note_style_hint.only_that_something_came_not_who": "Kun at der kom noget: ikke fra hvem, ikke hvad",
   "note_style_hint.who_sent_it_and_one_short": "Hvem der sendte det, og én kort linje",
   "note_style_hint.who_sent_it_file_names_and": "Hvem der sendte det, filnavne og -størrelser og selve teksten; kan udvides til flere linjer",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Introduktion",
   "settings_tab.where_files_go": "Hvor filer ender",
   "settings_tab.while_glidesend_is_in_the_background": "Mens GlideSend kører i baggrunden: anmodninger, filer og tekster, der kommer ind",
+  "settings_tab.inside_glidesend": "Inde i GlideSend",
   "share_app_dialog.by_link_and_qr_code": "Via link og QR-kode",
   "share_app_dialog.close": "Luk",
   "share_app_dialog.not_on_the_same_wi_fi": "Ikke på det samme Wi-Fi? Start Hurtigtilstand først, og lad de andre scanne koden med deres kamera for at komme med. Brug derefter linket.",

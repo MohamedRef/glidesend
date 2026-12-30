@@ -37,6 +37,7 @@
     "many": "Удалено сообщений: {count}.",
     "other": "Удалено сообщений: {count}."
   },
+  "actions.name_could_not_be_read_here": "Не удалось прочитать {name} на этом устройстве, или файл изменился во время отправки.",
   "actions.not_delivered_detail": "Не доставлено: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "Файлов, которых больше нет на устройстве: {count}; остальные отправлены",
@@ -439,6 +440,12 @@
     "other": "Файлов от {alias}: {count}"
   },
   "main.not_enough_space_here_these_files": "Здесь недостаточно места: файлам нужно {value}, а свободно {value2}",
+  "main.not_saved": "Не удалось сохранить {name} здесь",
+  "main.not_saved_drive_gone": "Не удалось сохранить {name}: папки нет или диск отключён",
+  "main.not_saved_not_allowed": "Не удалось сохранить {name}: в эту папку нельзя записывать. Выберите другую в настройках",
+  "main.not_saved_too_big": "Не удалось сохранить {name}: этот диск не принимает такие большие файлы",
+  "main.only_the_first_files_of_the_folder": "Папка слишком большая: взяты только первые файлы ({count}).",
+  "main.files_stay_inside_glidesend": "Полученные файлы остаются внутри GlideSend. Чтобы находить их в папке «Загрузки», разрешите доступ к хранилищу в настройках приложения или выберите папку в Настройки › Приём.",
   "note_style_hint.only_that_something_came_not_who": "Только сам факт: без отправителя и содержимого",
   "note_style_hint.who_sent_it_and_one_short": "Отправитель и одна короткая строка",
   "note_style_hint.who_sent_it_file_names_and": "Отправитель, имена и размеры файлов, сам текст; раскрывается на несколько строк",
@@ -630,6 +637,7 @@
   "settings_tab.walkthrough": "Знакомство с приложением",
   "settings_tab.where_files_go": "Куда попадают файлы",
   "settings_tab.while_glidesend_is_in_the_background": "Когда GlideSend работает в фоне: входящие запросы, файлы и тексты",
+  "settings_tab.inside_glidesend": "Внутри GlideSend",
   "share_app_dialog.by_link_and_qr_code": "По ссылке и QR-коду",
   "share_app_dialog.close": "Закрыть",
   "share_app_dialog.not_on_the_same_wi_fi": "Не в одной сети Wi-Fi? Сначала включите быстрый режим: получатель сканирует его код камерой, подключается и затем открывает ссылку.",

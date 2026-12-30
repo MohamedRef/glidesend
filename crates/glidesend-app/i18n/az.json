@@ -33,6 +33,7 @@
     "one": "{count} mesaj silindi.",
     "other": "{count} mesaj silindi."
   },
+  "actions.name_could_not_be_read_here": "{name} bu cihazda oxunmadı və ya göndərilərkən dəyişdi.",
   "actions.not_delivered_detail": "Çatdırılmadı: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 fayl artıq bu cihazda yoxdur; qalanı göndərildi",
@@ -427,6 +428,12 @@
     "other": "{alias} cihazından {count} fayl"
   },
   "main.not_enough_space_here_these_files": "Burada yer çatmır: bu fayllara {value} lazımdır, {value2} boşdur",
+  "main.not_saved": "{name} burada saxlanmadı",
+  "main.not_saved_drive_gone": "{name} saxlanmadı: qovluq yoxdur və ya disk çıxarılıb",
+  "main.not_saved_not_allowed": "{name} saxlanmadı: bu qovluğa yazmaq olmur. Ayarlarda başqasını seçin",
+  "main.not_saved_too_big": "{name} saxlanmadı: bu disk belə böyük faylı qəbul etmir",
+  "main.only_the_first_files_of_the_folder": "Qovluq çox böyükdür: yalnız ilk {count} fayl götürüldü.",
+  "main.files_stay_inside_glidesend": "Alınan fayllar GlideSend daxilində qalır. Onları Endirmələr qovluğunda tapmaq üçün tətbiqin ayarlarında yaddaşa icazə verin və ya Ayarlar › Qəbul bölməsində qovluq seçin.",
   "note_style_hint.only_that_something_came_not_who": "Yalnız nəsə gəldiyi: kimdən gəldiyi və nə olduğu yox",
   "note_style_hint.who_sent_it_and_one_short": "Göndərən və bir qısa sətir",
   "note_style_hint.who_sent_it_file_names_and": "Göndərən, fayl adları və ölçüləri, mətnin özü; daha çox sətrə açılır",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Tanışlıq turu",
   "settings_tab.where_files_go": "Fayllar hara gedir",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend arxa fonda olanda: gələn sorğular, fayllar və mətnlər",
+  "settings_tab.inside_glidesend": "GlideSend daxilində",
   "share_app_dialog.by_link_and_qr_code": "Link və QR kod ilə",
   "share_app_dialog.close": "Bağlayın",
   "share_app_dialog.not_on_the_same_wi_fi": "Eyni Wi-Fi şəbəkəsində deyilsiniz? Əvvəlcə Sürətli rejimi başladın, qoşulmaq üçün onun kodunu kameraları ilə skan etsinlər, sonra linkdən istifadə edin.",

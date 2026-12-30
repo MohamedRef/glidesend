@@ -33,6 +33,7 @@
     "one": "{count} મેસેજ ડિલીટ કર્યો.",
     "other": "{count} મેસેજ ડિલીટ કર્યા."
   },
+  "actions.name_could_not_be_read_here": "{name} આ ડિવાઇસ પર વાંચી શકાઈ નહીં, અથવા મોકલતી વખતે બદલાઈ ગઈ.",
   "actions.not_delivered_detail": "પહોંચ્યું નહીં: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 ફાઇલ હવે આ ડિવાઇસ પર નથી; બાકીની મોકલી દીધી",
@@ -427,6 +428,12 @@
     "other": "{alias} તરફથી {count} ફાઇલ"
   },
   "main.not_enough_space_here_these_files": "અહીં પૂરતી જગ્યા નથી: આ ફાઇલોને {value} જોઈએ, {value2} ખાલી છે",
+  "main.not_saved": "{name} અહીં સાચવી શકાઈ નહીં",
+  "main.not_saved_drive_gone": "{name} સાચવી શકાઈ નહીં: ફોલ્ડર નથી, અથવા ડ્રાઇવ કાઢી લેવાઈ છે",
+  "main.not_saved_not_allowed": "{name} સાચવી શકાઈ નહીં: આ ફોલ્ડરમાં લખી શકાતું નથી. સેટિંગ્સમાં બીજું પસંદ કરો",
+  "main.not_saved_too_big": "{name} સાચવી શકાઈ નહીં: આ ડ્રાઇવ આટલી મોટી ફાઇલ લેતી નથી",
+  "main.only_the_first_files_of_the_folder": "ફોલ્ડર ખૂબ મોટું છે: ફક્ત પહેલી {count} ફાઇલો લેવાઈ.",
+  "main.files_stay_inside_glidesend": "મળેલી ફાઇલો GlideSend ની અંદર રહે છે. તેમને ડાઉનલોડ માં મેળવવા, ઍપના સેટિંગ્સમાં સ્ટોરેજની મંજૂરી આપો, અથવા સેટિંગ › મેળવો માં ફોલ્ડર પસંદ કરો.",
   "note_style_hint.only_that_something_came_not_who": "ફક્ત એટલું કે કંઈક આવ્યું છે: કોણે કે શું, તે નહીં",
   "note_style_hint.who_sent_it_and_one_short": "કોણે મોકલ્યું અને એક ટૂંકી લાઇન",
   "note_style_hint.who_sent_it_file_names_and": "કોણે મોકલ્યું, ફાઇલોનાં નામ અને સાઇઝ, ખુદ ટેક્સ્ટ; ખોલવાથી વધુ લાઇન દેખાય છે",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "વૉકથ્રૂ",
   "settings_tab.where_files_go": "ફાઇલો ક્યાં જાય છે",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend બૅકગ્રાઉન્ડમાં હોય ત્યારે: આવતી વિનંતીઓ, ફાઇલો અને ટેક્સ્ટ",
+  "settings_tab.inside_glidesend": "GlideSend ની અંદર",
   "share_app_dialog.by_link_and_qr_code": "લિંક અને QR કોડથી",
   "share_app_dialog.close": "બંધ કરો",
   "share_app_dialog.not_on_the_same_wi_fi": "એક જ Wi-Fi પર નથી? પહેલાં ફાસ્ટ મોડ શરૂ કરો અને જોડાવા માટે તેમને તેમના કૅમેરાથી તેનો કોડ સ્કૅન કરવા કહો, પછી લિંકનો ઉપયોગ કરો.",

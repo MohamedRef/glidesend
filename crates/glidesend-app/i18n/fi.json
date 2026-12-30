@@ -33,6 +33,7 @@
     "one": "{count} viesti poistettu.",
     "other": "{count} viestiä poistettu."
   },
+  "actions.name_could_not_be_read_here": "Tiedostoa {name} ei voitu lukea tällä laitteella, tai se muuttui lähetyksen aikana.",
   "actions.not_delivered_detail": "Ei toimitettu: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 tiedosto ei ole enää tällä laitteella; loput lähetettiin",
@@ -427,6 +428,12 @@
     "other": "{count} tiedostoa laitteelta {alias}"
   },
   "main.not_enough_space_here_these_files": "Tila ei riitä: nämä tiedostot tarvitsevat {value}, vapaana on {value2}",
+  "main.not_saved": "Tiedostoa {name} ei voitu tallentaa tänne",
+  "main.not_saved_drive_gone": "Tiedostoa {name} ei voitu tallentaa: kansiota ei ole tai asema on irrotettu",
+  "main.not_saved_not_allowed": "Tiedostoa {name} ei voitu tallentaa: tähän kansioon ei voi kirjoittaa. Valitse toinen asetuksista",
+  "main.not_saved_too_big": "Tiedostoa {name} ei voitu tallentaa: tämä asema ei ota näin suuria tiedostoja",
+  "main.only_the_first_files_of_the_folder": "Kansio on liian suuri: vain ensimmäiset {count} tiedostoa otettiin.",
+  "main.files_stay_inside_glidesend": "Vastaanotetut tiedostot jäävät GlideSendin sisään. Jos haluat löytää ne kansiosta Lataukset, salli tallennustila sovelluksen asetuksissa tai valitse kansio kohdassa Asetukset › Vastaanotto.",
   "note_style_hint.only_that_something_came_not_who": "Vain että jotain tuli: ei keneltä eikä mitä",
   "note_style_hint.who_sent_it_and_one_short": "Lähettäjä ja yksi lyhyt rivi",
   "note_style_hint.who_sent_it_file_names_and": "Lähettäjä, tiedostonimet ja -koot sekä itse teksti; laajenee useammalle riville",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "Esittely",
   "settings_tab.where_files_go": "Minne tiedostot menevät",
   "settings_tab.while_glidesend_is_in_the_background": "Kun GlideSend on taustalla: saapuvat pyynnöt, tiedostot ja tekstit",
+  "settings_tab.inside_glidesend": "GlideSendin sisällä",
   "share_app_dialog.by_link_and_qr_code": "Linkillä ja QR-koodilla",
   "share_app_dialog.close": "Sulje",
   "share_app_dialog.not_on_the_same_wi_fi": "Eri Wi-Fi-verkossa? Käynnistä ensin Pikatila ja pyydä muita liittymään skannaamalla sen koodi kameralla. Käytä sitten linkkiä.",

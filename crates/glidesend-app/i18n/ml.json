@@ -33,6 +33,7 @@
     "one": "{count} സന്ദേശം ഇല്ലാതാക്കി.",
     "other": "{count} സന്ദേശങ്ങൾ ഇല്ലാതാക്കി."
   },
+  "actions.name_could_not_be_read_here": "{name} ഈ ഉപകരണത്തിൽ വായിക്കാനായില്ല, അല്ലെങ്കിൽ അയയ്ക്കുന്നതിനിടെ മാറി.",
   "actions.not_delivered_detail": "എത്തിയില്ല: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 ഫയൽ ഇനി ഈ ഉപകരണത്തിലില്ല; ബാക്കിയുള്ളവ അയച്ചു",
@@ -427,6 +428,12 @@
     "other": "{alias} അയച്ച {count} ഫയലുകൾ"
   },
   "main.not_enough_space_here_these_files": "ഇവിടെ മതിയായ ഇടമില്ല: ഈ ഫയലുകൾക്ക് {value} വേണം, {value2} ഒഴിവുണ്ട്",
+  "main.not_saved": "{name} ഇവിടെ സേവ് ചെയ്യാനായില്ല",
+  "main.not_saved_drive_gone": "{name} സേവ് ചെയ്യാനായില്ല: ഫോൾഡർ ഇല്ല, അല്ലെങ്കിൽ ഡ്രൈവ് ഊരിമാറ്റി",
+  "main.not_saved_not_allowed": "{name} സേവ് ചെയ്യാനായില്ല: ഈ ഫോൾഡറിൽ എഴുതാനാവില്ല. ക്രമീകരണങ്ങളിൽ മറ്റൊന്ന് തിരഞ്ഞെടുക്കുക",
+  "main.not_saved_too_big": "{name} സേവ് ചെയ്യാനായില്ല: ഈ ഡ്രൈവ് ഇത്ര വലിയ ഫയൽ സ്വീകരിക്കില്ല",
+  "main.only_the_first_files_of_the_folder": "ഫോൾഡർ വളരെ വലുതാണ്: ആദ്യത്തെ {count} ഫയലുകൾ മാത്രം എടുത്തു.",
+  "main.files_stay_inside_glidesend": "ലഭിച്ച ഫയലുകൾ GlideSend-നുള്ളിൽ തന്നെ ഇരിക്കും. അവ ഡൗൺലോഡുകൾ-ൽ കണ്ടെത്താൻ ആപ്പ് ക്രമീകരണങ്ങളിൽ സ്റ്റോറേജ് അനുവദിക്കുക, അല്ലെങ്കിൽ ക്രമീകരണം › സ്വീകരിക്കൽ-ൽ ഒരു ഫോൾഡർ തിരഞ്ഞെടുക്കുക.",
   "note_style_hint.only_that_something_came_not_who": "എന്തോ വന്നു എന്ന് മാത്രം: ആര്, എന്ത് എന്നില്ല",
   "note_style_hint.who_sent_it_and_one_short": "അയച്ചയാളും ഒരു ചെറിയ വരിയും",
   "note_style_hint.who_sent_it_file_names_and": "അയച്ചയാൾ, ഫയലുകളുടെ പേരുകളും വലുപ്പങ്ങളും, ടെക്\u200cസ്റ്റ് തന്നെ; വികസിപ്പിച്ചാൽ കൂടുതൽ വരികൾ കാണാം",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "ആപ്പ് പരിചയപ്പെടൽ",
   "settings_tab.where_files_go": "ഫയലുകൾ എവിടേക്ക് പോകുന്നു",
   "settings_tab.while_glidesend_is_in_the_background": "GlideSend പശ്ചാത്തലത്തിലായിരിക്കുമ്പോൾ: വരുന്ന അഭ്യർത്ഥനകൾ, ഫയലുകൾ, ടെക്\u200cസ്റ്റുകൾ",
+  "settings_tab.inside_glidesend": "GlideSend-നുള്ളിൽ",
   "share_app_dialog.by_link_and_qr_code": "ലിങ്കും QR കോഡും വഴി",
   "share_app_dialog.close": "അടയ്ക്കൂ",
   "share_app_dialog.not_on_the_same_wi_fi": "ഒരേ Wi-Fi-യിൽ അല്ലേ? ആദ്യം ഫാസ്റ്റ് മോഡ് ആരംഭിക്കൂ, ചേരാനായി അവരുടെ ക്യാമറ ഉപയോഗിച്ച് അതിന്റെ കോഡ് സ്കാൻ ചെയ്യാൻ പറയൂ, തുടർന്ന് ലിങ്ക് ഉപയോഗിക്കൂ.",

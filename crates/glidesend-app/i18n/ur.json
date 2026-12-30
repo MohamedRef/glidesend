@@ -33,6 +33,7 @@
     "one": "{count} پیغام حذف کر دیا گیا۔",
     "other": "{count} پیغامات حذف کر دیے گئے۔"
   },
+  "actions.name_could_not_be_read_here": "{name} اس ڈیوائس پر پڑھی نہیں جا سکی، یا بھیجتے وقت بدل گئی۔",
   "actions.not_delivered_detail": "نہیں پہنچا: {detail}",
   "actions.some_files_no_longer_here": {
     "one": "1 فائل اب اس آلے پر موجود نہیں؛ باقی بھیج دی گئیں",
@@ -427,6 +428,12 @@
     "other": "{alias} سے {count} فائلیں"
   },
   "main.not_enough_space_here_these_files": "یہاں کافی جگہ نہیں ہے: ان فائلوں کو {value} درکار ہے، {value2} خالی ہے",
+  "main.not_saved": "{name} یہاں محفوظ نہیں ہو سکی",
+  "main.not_saved_drive_gone": "{name} محفوظ نہیں ہو سکی: فولڈر موجود نہیں، یا ڈرائیو نکال دی گئی ہے",
+  "main.not_saved_not_allowed": "{name} محفوظ نہیں ہو سکی: اس فولڈر میں لکھا نہیں جا سکتا۔ ترتیبات میں کوئی اور منتخب کریں",
+  "main.not_saved_too_big": "{name} محفوظ نہیں ہو سکی: یہ ڈرائیو اتنی بڑی فائل نہیں لیتی",
+  "main.only_the_first_files_of_the_folder": "فولڈر بہت بڑا ہے: صرف پہلی {count} فائلیں لی گئیں۔",
+  "main.files_stay_inside_glidesend": "موصول فائلیں GlideSend کے اندر رہتی ہیں۔ انہیں ڈاؤن لوڈز میں پانے کے لیے ایپ کی ترتیبات میں اسٹوریج کی اجازت دیں، یا ترتیبات › وصول کریں میں فولڈر منتخب کریں۔",
   "note_style_hint.only_that_something_came_not_who": "صرف یہ کہ کچھ آیا ہے: نہ کون، نہ کیا",
   "note_style_hint.who_sent_it_and_one_short": "کس نے بھیجا اور ایک مختصر سطر",
   "note_style_hint.who_sent_it_file_names_and": "کس نے بھیجا، فائلوں کے نام اور سائز، خود متن؛ کھولنے پر مزید سطریں نظر آتی ہیں",
@@ -618,6 +625,7 @@
   "settings_tab.walkthrough": "رہنمائی",
   "settings_tab.where_files_go": "فائلیں کہاں جاتی ہیں",
   "settings_tab.while_glidesend_is_in_the_background": "جب GlideSend پس منظر میں ہو: آنے والی درخواستیں، فائلیں اور متن",
+  "settings_tab.inside_glidesend": "GlideSend کے اندر",
   "share_app_dialog.by_link_and_qr_code": "لنک اور QR کوڈ کے ذریعے",
   "share_app_dialog.close": "بند کریں",
   "share_app_dialog.not_on_the_same_wi_fi": "ایک ہی Wi-Fi پر نہیں ہیں؟ پہلے فاسٹ موڈ شروع کریں اور شامل ہونے کے لیے ان سے اپنے کیمرے سے اس کا کوڈ اسکین کروائیں، پھر لنک استعمال کریں۔",
