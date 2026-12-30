@@ -39,7 +39,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 use crate::actions::{save_history, send_files, sync_transfer_service};
-use crate::fastmode::{gained_address, new_credentials, Action, FastInput, FastModeGuest, FastModeHost};
+use crate::fastmode::{new_credentials, Action, FastInput, FastModeGuest, FastModeHost};
 use crate::platform::{
     device_model, fast_mode_on_phone, init_platform_queue_channel, load_persisted_alias, load_pref,
     move_to_gallery, resolve_private_config_dir, set_transfer_service_active, show_transfer_notice,
@@ -54,8 +54,8 @@ use glidesend_core::discovery::local_ipv4_addresses;
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
     load_or_create_tls_identity, DeviceType, DiscoveryEvent, DiscoveryService, FileSource, GlideSendClient,
-    GlideSendServer, ProtocolType, QueuedFile, RegisterDto, ServerConfig, ServerEvent, TlsIdentity,
-    TransferTuningConfig, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
+    GlideSendServer, NetworkChange, NetworkWatch, ProtocolType, QueuedFile, RegisterDto, ServerConfig,
+    ServerEvent, TlsIdentity, TransferTuningConfig, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT, WAKE_SETTLE,
 };
 
 /// The page's look. It goes into the page's head so the first paint already has it: a stylesheet
@@ -447,14 +447,16 @@ fn App() -> Element {
     });
 
     // This device's addresses, every 3 s on screen and every 15 s off it. Any change has the
-    // devices on the network checked at once (see check_devices_now). A new one means it
-    // joined another network (a phone's Fast Mode network, a hotspot), where multicast often does
-    // not get through, so that network is scanned at once.
+    // devices on the network checked at once (see check_devices_now), and discovery starts again
+    // (NetworkWatch). A new one means it joined another network (a phone's Fast Mode network, a
+    // hotspot), where multicast often does not get through, so that network is scanned at once.
     use_future(move || async move {
+        let mut watch = NetworkWatch::new();
         loop {
             let on_screen = crate::platform::app_on_screen();
+            let every = if on_screen { ADDRESSES_EVERY } else { ADDRESSES_EVERY_OFF_SCREEN };
             tokio::select! {
-                () = tokio::time::sleep(if on_screen { ADDRESSES_EVERY } else { ADDRESSES_EVERY_OFF_SCREEN }) => {}
+                () = tokio::time::sleep(every) => {}
                 // Back on screen: looked at now, not up to 15 s later. Off screen a phone hears no
                 // announcements, so it also asks around for devices that came meanwhile.
                 () = crate::platform::ON_SCREEN_AGAIN.notified() => {
@@ -464,27 +466,38 @@ fn App() -> Element {
                     }
                 }
             }
+            // A computer that slept on the same address: who is there may have changed, and nothing
+            // else would ask. A phone sleeps between two looks all the time; it asks around when
+            // the app comes back on screen (above).
+            let woke = watch.woke(every) && !cfg!(target_os = "android");
+            if woke {
+                tracing::info!("this computer slept: the devices are checked again");
+                tokio::time::sleep(WAKE_SETTLE).await;
+            }
             crate::battery::count(crate::battery::Job::AddressCheck);
-            let Ok(now) = tokio::task::spawn_blocking(|| {
-                local_ipv4_addresses().into_iter().map(|ip| ip.to_string()).collect::<Vec<_>>()
+            let Ok((now, networks)) = tokio::task::spawn_blocking(|| {
+                let addresses = local_ipv4_addresses().into_iter().map(|ip| ip.to_string());
+                (addresses.collect::<Vec<_>>(), NetworkWatch::networks())
             })
             .await
             else {
                 continue;
             };
-            let before = app_state.peek().local_ips.clone();
-            if now == before {
-                continue;
+            let moved = now != app_state.peek().local_ips;
+            if moved {
+                app_state.write().local_ips = now;
             }
-            let joined = gained_address(&before, &now);
-            app_state.write().local_ips = now;
             // Wi-Fi lost or changed: the devices listed are asked now, and with no local
             // network left they all leave at once, instead of at the next presence round.
-            crate::actions::check_devices_now(app_state);
-            // Discovery starts again there and scans it (see run_receiving). A scan already
-            // running covers the old network only: start_network_scan then runs another after it.
-            if joined {
-                crate::platform::NETWORK_JOINED.notify_one();
+            if moved || woke {
+                crate::actions::check_devices_now(app_state);
+            }
+            // Discovery starts again (see run_receiving), and scans a new network. A scan already
+            // running covers the old one only: start_network_scan then runs another after it.
+            match watch.note(networks, woke, Instant::now()) {
+                Some(NetworkChange::Joined) => crate::platform::NETWORK_JOINED.notify_one(),
+                Some(NetworkChange::Left) => crate::platform::NETWORK_LEFT.notify_one(),
+                None => {}
             }
         }
     });
@@ -931,29 +944,35 @@ async fn run_receiving(
             discovery_ran = true;
             discovering = Some((on, start_discovery(app_state, on, scan, &tuning, &identity, &disc_tx)));
         }
-        tokio::select! {
+        let joined = tokio::select! {
             changed = wanted.changed() => {
                 if changed.is_err() {
                     return;
                 }
+                continue;
             }
             // Multicast is joined network by network as discovery starts, and with no network
-            // it cannot start at all: on a new one it starts again.
-            () = crate::platform::NETWORK_JOINED.notified() => {
-                tracing::info!("a new network: discovery starts again");
-                if let Some((announcing, task)) = discovering.take() {
-                    if let Some(task) = task {
-                        task.abort();
-                        let _ = task.await;
-                    }
-                    let task = start_discovery(app_state, announcing, true, &tuning, &identity, &disc_tx);
-                    discovering = Some((announcing, task));
-                }
-            }
+            // it cannot start at all: on a new one it starts again. So it does when one is gone,
+            // as it may have been announcing from that address.
+            () = crate::platform::NETWORK_JOINED.notified() => true,
+            () = crate::platform::NETWORK_LEFT.notified() => false,
             Some(err) = err_rx.recv() => {
                 app_state.write().server_error = Some(err);
                 note_me(app_state, false);
+                continue;
             }
+        };
+        tracing::info!(
+            "{}: discovery starts again",
+            if joined { "a new network" } else { "an address is gone" }
+        );
+        if let Some((announcing, task)) = discovering.take() {
+            if let Some(task) = task {
+                task.abort();
+                let _ = task.await;
+            }
+            let task = start_discovery(app_state, announcing, joined, &tuning, &identity, &disc_tx);
+            discovering = Some((announcing, task));
         }
     }
 }
