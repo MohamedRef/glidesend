@@ -26,6 +26,7 @@ use glidesend_core::{FileSource, QueuedFile};
 pub const LONGEST: u32 = 2048;
 
 /// JPEG quality of a smaller photo (the phone's decoders on Android use their own 80).
+#[cfg(not(target_os = "android"))]
 const QUALITY: u8 = 82;
 
 /// Smaller copies kept this long, then removed, except those a message still needs.
@@ -129,6 +130,11 @@ fn smaller_bytes(source: &FileSource) -> Option<Vec<u8>> {
             let file = std::fs::File::from(fd.try_clone().ok()?);
             from_file(file, Path::new(""), display_name)
         }
+        // The Android app only holds texts in memory, never a photo. Decoding here would also put
+        // every decoder of the image crate, 0.7 MB, into its APK.
+        #[cfg(target_os = "android")]
+        FileSource::Bytes { .. } => None,
+        #[cfg(not(target_os = "android"))]
         FileSource::Bytes { data, .. } => photo(std::io::Cursor::new(data.as_ref())),
     }
 }
@@ -199,6 +205,7 @@ fn mac_heic(path: &Path) -> Option<Vec<u8>> {
 
 /// A photo in one of the common formats, at most [`LONGEST`] on its longer side (never made
 /// larger), turned as the camera noted, as a JPEG.
+#[cfg(not(target_os = "android"))]
 pub fn photo<R: std::io::BufRead + std::io::Seek>(reader: R) -> Option<Vec<u8>> {
     use image::ImageDecoder as _;
     let mut reader = image::ImageReader::new(reader).with_guessed_format().ok()?;
@@ -217,6 +224,7 @@ pub fn photo<R: std::io::BufRead + std::io::Seek>(reader: R) -> Option<Vec<u8>> 
     jpeg(&picture)
 }
 
+#[cfg(not(target_os = "android"))]
 fn jpeg(picture: &image::DynamicImage) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, QUALITY);
