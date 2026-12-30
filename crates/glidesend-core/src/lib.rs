@@ -19,6 +19,7 @@ pub mod discovery;
 pub mod error;
 pub mod folder;
 pub mod io;
+pub mod leftovers;
 pub mod model;
 pub mod sanitize;
 pub mod server;

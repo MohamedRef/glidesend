@@ -166,6 +166,8 @@ fn main() {
                 // What was typed or sent a moment ago is saved before the app ends.
                 Event::LoopDestroyed => {
                     crate::drafts::flush();
+                    // Nobody can go on with what was half received once this run is gone.
+                    glidesend_core::leftovers::finish(Duration::from_secs(2));
                     crate::keep::settle(Duration::from_secs(3));
                 }
                 // A click on the Dock icon while the window is hidden in the background.
@@ -1665,6 +1667,7 @@ fn bootstrap_initial_state() -> AppState {
     state.sort_by_type = load_pref(&state.config_dir, "sort_by_type").as_deref() == Some("on");
     state.smaller_photos = load_pref(&state.config_dir, "smaller_photos").as_deref() == Some("on");
     state.shortcut_peer = load_pref(&state.config_dir, "shortcut_peer");
+    sweep_leftovers(&state.config_dir);
     restore_save_folder(&mut state);
     state.keep_history = load_pref(&state.config_dir, "keep_history").as_deref() != Some("off");
     state.notifications = load_pref(&state.config_dir, "notifications").as_deref() != Some("off");
@@ -1702,6 +1705,20 @@ fn bootstrap_initial_state() -> AppState {
     }
     crate::drafts::init(&state.config_dir, state.keep_history);
     state
+}
+
+/// Deletes what earlier runs left half received in any folder, whether Receive is on or not.
+fn sweep_leftovers(config_dir: &std::path::Path) {
+    glidesend_core::leftovers::start(config_dir, crate::savefolder::folder);
+    let sweeping = std::thread::spawn(glidesend_core::leftovers::sweep);
+    // On Android the access to a folder picked for one request ends as the save folder is
+    // restored: until then, for a moment.
+    if cfg!(target_os = "android") {
+        let until = Instant::now() + Duration::from_secs(1);
+        while !sweeping.is_finished() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
 }
 
 /// The folder picked in Settings → Save to, when it can still be used. One that cannot (a drive

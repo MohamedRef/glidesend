@@ -38,6 +38,10 @@ pub trait DocumentFolder: Send + Sync + fmt::Debug {
     fn files(&self) -> io::Result<Vec<(PathBuf, SystemTime)>>;
     /// Free bytes on the drive holding the folder, when known.
     fn free_space(&self) -> Option<u64>;
+    /// What the app opens this folder by again in a later run (see [`crate::leftovers`]).
+    fn place(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Where received files go: `dir`, written by path or through `documents`.

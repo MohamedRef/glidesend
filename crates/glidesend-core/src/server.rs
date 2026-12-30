@@ -34,6 +34,7 @@ use crate::crypto::{
 };
 use crate::error::GlideSendError;
 use crate::io::{check_size_limit, flush_many, flush_to_drive, FileWriter};
+use crate::leftovers::is_temp_name;
 use crate::model::{
     DeviceType, FileDto, InfoResponseDto, PeerDevice, PrepareDownloadResponseDto, PrepareUploadRequestDto,
     PrepareUploadResponseDto, ProtocolType, QueuedFile, RegisterDto, TransferTuningConfig,
@@ -582,7 +583,7 @@ impl UnfinishedFile {
 /// How often the destination folder is checked for temp files nothing will finish.
 const SWEEP_EVERY: Duration = Duration::from_secs(10 * 60);
 
-/// A new temp file name for receiving `file_name`: `.{name}.{uuid}.glidesend.part`, with the
+/// A new temp file name for receiving `file_name` (see `leftovers::temp_name`), with the
 /// name cut to at most [`TEMP_NAME_KEEPS`] bytes so the whole stays within the 255 bytes a file
 /// name may have.
 fn temp_part_name(file_name: &str) -> String {
@@ -594,20 +595,14 @@ fn temp_part_name(file_name: &str) -> String {
         }
         leaf.truncate(cut);
     }
-    format!(".{leaf}.{}.glidesend.part", uuid::Uuid::new_v4())
+    crate::leftovers::temp_name(&leaf)
 }
 
 /// The longest part of a received file's name its temp file name keeps, in bytes.
 const TEMP_NAME_KEEPS: usize = 150;
 
-/// Whether `name` is one of this receiver's temp files (`.{name}.{uuid}.glidesend.part`).
-fn is_temp_part_name(name: &str) -> bool {
-    name.starts_with('.') && name.ends_with(".glidesend.part")
-}
-
-/// Deletes temp files in the destination folder that nothing will finish: an earlier run of
-/// the app left them when it was closed or killed during a transfer (what it kept lived in
-/// that run's memory). Only files untouched for `KEEP_UNFINISHED_FOR` go, and none that a
+/// Deletes temp files in the destination folder that nothing will finish and that
+/// [`crate::leftovers`] does not know: of an earlier version, or another computer. Only files untouched for `KEEP_UNFINISHED_FOR` go, and none that a
 /// session or a kept unfinished file still uses, so a transfer that runs keeps its own (every
 /// write touches it), and so does another app saving to the same folder.
 async fn sweep_leftover_parts(shared: &Arc<SharedServerState>) {
@@ -645,7 +640,7 @@ fn delete_stale_parts(
     };
     let mut deleted = 0;
     for (path, changed) in files {
-        let ours = path.file_name().and_then(|n| n.to_str()).is_some_and(is_temp_part_name);
+        let ours = path.file_name().and_then(|n| n.to_str()).is_some_and(is_temp_name);
         let stale = now.duration_since(changed).is_ok_and(|age| age >= max_age);
         if ours && stale && !in_use.contains(&path) {
             folder.remove(&path);
@@ -2308,6 +2303,9 @@ async fn handle_prepare_upload(
         status.into_response()
     };
 
+    let into = folder.clone();
+    let _ = tokio::task::spawn_blocking(move || crate::leftovers::receiving_into(&into)).await;
+
     // A GlideSend sender that asks to continue gets back what a broken transfer of the same
     // file left here: the file goes on from those ranges instead of from the start.
     let mut parted = HashMap::new();
@@ -3760,7 +3758,7 @@ mod admission_tests {
         for name in ["movie.mp4", long.as_str(), "a?b:c.txt", "../../etc/passwd", ""] {
             let temp = temp_part_name(name);
             assert!(temp.len() <= 255, "{} bytes: {temp}", temp.len());
-            assert!(is_temp_part_name(&temp), "{temp}");
+            assert!(is_temp_name(&temp), "{temp}");
             assert!(!temp.contains(['/', '\\', '?', ':']), "{temp}");
         }
     }

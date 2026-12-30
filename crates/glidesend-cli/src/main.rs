@@ -8,10 +8,10 @@ use tokio::sync::mpsc;
 
 use glidesend_core::model::PROTOCOL_VERSION;
 use glidesend_core::{
-    load_or_create_tls_identity, ChecksumMode, DeviceType, DiscoveryEvent, DiscoveryService, FileSource,
-    GlideSendClient, GlideSendServer, PeerDevice, ProtocolType, QueuedFile, RegisterDto, ServerConfig,
-    ServerEvent, TransferTuningConfig, UploadProgressEvent, DEFAULT_MULTICAST_ADDR, DEFAULT_PORT,
-    MAX_PARALLEL_UPLOADS,
+    leftovers, load_or_create_tls_identity, ChecksumMode, DeviceType, DiscoveryEvent, DiscoveryService,
+    FileSource, Folder, GlideSendClient, GlideSendServer, PeerDevice, ProtocolType, QueuedFile, RegisterDto,
+    ServerConfig, ServerEvent, TransferTuningConfig, UploadProgressEvent, DEFAULT_MULTICAST_ADDR,
+    DEFAULT_PORT, MAX_PARALLEL_UPLOADS,
 };
 
 #[derive(Debug, Parser)]
@@ -158,6 +158,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .or_else(dirs::download_dir)
                 .or_else(|| dirs::home_dir().map(|home| home.join("Downloads")))
                 .unwrap_or_else(|| PathBuf::from("./downloads"));
+            // What an earlier run left half received when it was stopped.
+            leftovers::start(&cli_config_dir(), |dir, _| Folder::on_disk(dir));
+            std::thread::spawn(leftovers::sweep);
             let tuning = TransferTuningConfig::default();
             let client = make_client(tuning.clone(), Some(identity.clone()))?;
             let (srv_tx, mut srv_rx) = mpsc::unbounded_channel();

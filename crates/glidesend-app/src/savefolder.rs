@@ -211,6 +211,10 @@ impl DocumentFolder for Documents {
             .collect())
     }
 
+    fn place(&self) -> Option<String> {
+        Some(self.tree.clone())
+    }
+
     fn free_space(&self) -> Option<u64> {
         self.call("glideSendDocFree", &[], "measure the free space").ok()?.parse().ok()
     }

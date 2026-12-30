@@ -1574,6 +1574,7 @@ pub(super) fn install_update(
                 tracing::info!("update: quitting for GlideSend {}", release.version);
                 tokio::time::sleep(Duration::from_millis(300)).await;
                 crate::drafts::flush();
+                glidesend_core::leftovers::finish(Duration::from_secs(2));
                 crate::keep::settle(Duration::from_secs(3));
                 std::process::exit(0);
             }
