@@ -1251,6 +1251,8 @@ pub fn check_devices_now(mut app_state: Signal<AppState>) {
         if networks.is_empty() {
             tracing::info!("no local network: the {} device(s) on it left", peers.len());
             let mut st = app_state.write();
+            // Not reached on another network either.
+            st.fast_spares.clear();
             let mut left = false;
             for peer in &peers {
                 left |= st.went_away(&peer.fingerprint);

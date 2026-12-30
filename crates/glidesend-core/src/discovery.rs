@@ -369,22 +369,176 @@ pub fn mobile_data_addresses() -> Vec<IpAddr> {
         .unwrap_or_default()
 }
 
-/// Returns all local non-loopback IPv4 addresses for LAN reachability and Web Share URLs
-/// (not mobile data's).
-pub fn local_ipv4_addresses() -> Vec<Ipv4Addr> {
+/// One of this device's IPv4 addresses, with its network and the index of its interface: an
+/// interface made anew (a USB adapter plugged in again) has another one, and has joined no
+/// multicast group yet, even when its address is the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LocalNetwork {
+    pub index: Option<u32>,
+    pub ip: Ipv4Addr,
+    pub netmask: Ipv4Addr,
+}
+
+/// This device's networks with the names of their interfaces, as the system lists them (not
+/// loopback, not mobile data).
+fn named_networks() -> Vec<(String, LocalNetwork)> {
     let mut out = Vec::new();
-    if let Ok(ifaces) = if_addrs::get_if_addrs() {
-        for iface in ifaces {
-            if !iface.is_loopback() && !is_mobile_data_interface(&iface.name) {
-                if let IpAddr::V4(ip) = iface.ip() {
-                    if !out.contains(&ip) {
-                        out.push(ip);
-                    }
-                }
-            }
+    for iface in if_addrs::get_if_addrs().unwrap_or_default() {
+        if iface.is_loopback() || is_mobile_data_interface(&iface.name) {
+            continue;
+        }
+        if let if_addrs::IfAddr::V4(v4) = &iface.addr {
+            out.push((iface.name, LocalNetwork { index: iface.index, ip: v4.ip, netmask: v4.netmask }));
         }
     }
     out
+}
+
+/// The address this device uses towards the internet. Connecting a UDP socket sends nothing: the
+/// system only picks the route (192.0.2.1 is for documentation, so the default one).
+fn default_route_address() -> Option<Ipv4Addr> {
+    let socket = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    socket.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
+    match socket.local_addr().ok()?.ip() {
+        IpAddr::V4(ip) => Some(ip),
+        IpAddr::V6(_) => None,
+    }
+}
+
+/// `found` with the network others most likely reach this device on first: the default route's,
+/// then the others, then the networks of virtual machines and containers, then VPNs (also when
+/// the default route is one). An address the device gave itself for want of a router
+/// (169.254.x.x) is left out while there is any other.
+fn by_reach(mut found: Vec<(String, LocalNetwork)>, default: Option<Ipv4Addr>) -> Vec<LocalNetwork> {
+    const VPNS: [&str; 7] = ["tun", "tap", "utun", "wg", "ppp", "tailscale", "zt"];
+    const VIRTUAL: [&str; 6] = ["docker", "br-", "virbr", "vboxnet", "vmnet", "veth"];
+    let named = |name: &str, list: &[&str]| list.iter().any(|prefix| name.starts_with(prefix));
+    if found.iter().any(|(_, net)| !net.ip.is_link_local()) {
+        found.retain(|(_, net)| !net.ip.is_link_local());
+    }
+    found.sort_by_key(|(name, net)| {
+        if net.netmask == Ipv4Addr::BROADCAST || named(name, &VPNS) {
+            3
+        } else if Some(net.ip) == default {
+            0
+        } else if named(name, &VIRTUAL) {
+            2
+        } else {
+            1
+        }
+    });
+    found.into_iter().map(|(_, net)| net).collect()
+}
+
+/// Returns this device's IPv4 addresses for LAN reachability and Web Share URLs (not
+/// loopback's nor mobile data's), the one others most likely reach first (see [`by_reach`]).
+pub fn local_ipv4_addresses() -> Vec<Ipv4Addr> {
+    let mut out = Vec::new();
+    for net in by_reach(named_networks(), default_route_address()) {
+        if !out.contains(&net.ip) {
+            out.push(net.ip);
+        }
+    }
+    out
+}
+
+/// What became of this device's networks, for its discovery.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum NetworkChange {
+    /// An address went. Discovery starts again, as it may be announcing from that address while
+    /// another one on the same network is left (a laptop taken off its dock); nobody new is
+    /// there to scan for.
+    Left,
+    /// A new address, or the device slept: discovery starts again and scans.
+    Joined,
+}
+
+/// Looks for changes of this device's networks. The caller waits between looks.
+///
+/// An address that comes and goes (a loose cable, a weak Wi-Fi) must not have discovery start
+/// and scan each time: after [`CHANGES_AT_ONCE`] changes within [`CHANGES_WITHIN`] the next
+/// waits, and all until then are reported as one.
+pub struct NetworkWatch {
+    seen: Vec<LocalNetwork>,
+    looked: std::time::Instant,
+    looked_wall: std::time::SystemTime,
+    pending: Option<NetworkChange>,
+    reported: Vec<std::time::Instant>,
+}
+
+const CHANGES_AT_ONCE: usize = 3;
+const CHANGES_WITHIN: Duration = Duration::from_secs(60);
+/// How long the network gets to come back after the device woke, before it is looked at.
+pub const WAKE_SETTLE: Duration = Duration::from_secs(5);
+
+impl NetworkWatch {
+    /// Changes count from the networks there are now.
+    pub fn new() -> Self {
+        Self::from(Self::networks())
+    }
+
+    fn from(seen: Vec<LocalNetwork>) -> Self {
+        Self {
+            seen,
+            looked: std::time::Instant::now(),
+            looked_wall: std::time::SystemTime::now(),
+            pending: None,
+            reported: Vec::new(),
+        }
+    }
+
+    /// This device's networks now, for [`Self::note`] (blocking, for a moment).
+    pub fn networks() -> Vec<LocalNetwork> {
+        named_networks().into_iter().map(|(_, net)| net).collect()
+    }
+
+    /// Whether the device slept since the last call, `planned` ago when it did not (see
+    /// [`slept`]).
+    pub fn woke(&mut self, planned: Duration) -> bool {
+        let (now, wall) = (std::time::Instant::now(), std::time::SystemTime::now());
+        let ran = now.saturating_duration_since(self.looked);
+        // A clock set back says nothing.
+        let passed = wall.duration_since(self.looked_wall).unwrap_or_default();
+        (self.looked, self.looked_wall) = (now, wall);
+        slept(planned, ran, passed)
+    }
+
+    /// Notes the networks there are `at` this time, and says when discovery must start again.
+    /// With none left it goes on as it is: it could not start until there is one.
+    pub fn note(
+        &mut self,
+        now: Vec<LocalNetwork>,
+        woke: bool,
+        at: std::time::Instant,
+    ) -> Option<NetworkChange> {
+        if woke || now.iter().any(|net| !self.seen.contains(net)) {
+            self.pending = Some(NetworkChange::Joined);
+        } else if self.seen.iter().any(|net| !now.contains(net)) {
+            self.pending = self.pending.max(Some(NetworkChange::Left));
+        }
+        self.seen = now;
+        self.reported.retain(|then| at.saturating_duration_since(*then) < CHANGES_WITHIN);
+        if self.pending.is_none() || self.seen.is_empty() || self.reported.len() >= CHANGES_AT_ONCE {
+            return None;
+        }
+        self.reported.push(at);
+        self.pending.take()
+    }
+}
+
+impl Default for NetworkWatch {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Whether the device slept during a wait of `planned`: the clock on the wall moved on much
+/// further (`passed`), or the program's own did (`ran`; it stands still in sleep on Linux and
+/// macOS and goes on in it on Windows).
+fn slept(planned: Duration, ran: Duration, passed: Duration) -> bool {
+    /// A busy computer is late by less, and in a shorter sleep nothing is missed.
+    const AT_LEAST: Duration = Duration::from_secs(30);
+    ran.max(passed) >= planned + AT_LEAST
 }
 
 /// This device's IPv4 networks, as address and mask, on the interfaces
@@ -431,43 +585,42 @@ fn shared_udp_socket() -> Result<Socket, GlideSendError> {
     Ok(socket)
 }
 
+/// The addresses a scan asks, at most [`SCAN_MAX_HOSTS`]: the /24 around each of this device's
+/// addresses on `networks` (most likely the others' first). An address with no neighbours
+/// (`/32`, most VPN tunnels) has none.
+fn scan_targets(networks: &[LocalNetwork]) -> Vec<Ipv4Addr> {
+    let own: HashSet<Ipv4Addr> = networks.iter().map(|net| net.ip).collect();
+    let mut seen: HashSet<Ipv4Addr> = HashSet::new();
+    let mut per_net: Vec<Vec<Ipv4Addr>> = Vec::new();
+    for net in networks {
+        if net.ip.is_link_local() || net.netmask == Ipv4Addr::BROADCAST {
+            continue;
+        }
+        let base = u32::from(net.ip) & 0xFFFF_FF00;
+        let hosts = (1..255u32).map(|h| Ipv4Addr::from(base | h));
+        per_net.push(hosts.filter(|ip| !own.contains(ip) && seen.insert(*ip)).collect());
+    }
+    let mut targets: Vec<Ipv4Addr> = Vec::new();
+    // Too many networks to ask all of them: the first one whole, not only the low addresses of
+    // each (a computer's containers and virtual machines crowded out half of its Wi-Fi).
+    if per_net.iter().map(Vec::len).sum::<usize>() > SCAN_MAX_HOSTS {
+        targets = per_net.remove(0);
+    }
+    // Interleave the networks so a busy or dead one does not delay the others.
+    let longest = per_net.iter().map(Vec::len).max().unwrap_or(0);
+    for i in 0..longest {
+        targets.extend(per_net.iter().filter_map(|net| net.get(i)));
+    }
+    targets.truncate(SCAN_MAX_HOSTS);
+    targets
+}
+
 pub fn scan_local_subnets(
     client: GlideSendClient,
     port: u16,
     self_fingerprint: String,
 ) -> impl futures_util::Stream<Item = PeerDevice> + Send + 'static {
-    let mut own: HashSet<Ipv4Addr> = HashSet::new();
-    let mut per_net: Vec<Vec<Ipv4Addr>> = Vec::new();
-    let mut seen: HashSet<Ipv4Addr> = HashSet::new();
-    if let Ok(ifaces) = if_addrs::get_if_addrs() {
-        for iface in ifaces {
-            if iface.is_loopback() || is_mobile_data_interface(&iface.name) {
-                continue;
-            }
-            let IpAddr::V4(ip) = iface.ip() else { continue };
-            if ip.is_link_local() {
-                continue;
-            }
-            own.insert(ip);
-            let base = u32::from(ip) & 0xFFFF_FF00;
-            let hosts: Vec<Ipv4Addr> =
-                (1..255u32).map(|h| Ipv4Addr::from(base | h)).filter(|c| seen.insert(*c)).collect();
-            per_net.push(hosts);
-        }
-    }
-    // Interleave the networks so a busy or dead one does not delay the others.
-    let mut targets: Vec<Ipv4Addr> = Vec::new();
-    let longest = per_net.iter().map(Vec::len).max().unwrap_or(0);
-    for i in 0..longest {
-        for net in &per_net {
-            if let Some(ip) = net.get(i) {
-                if !own.contains(ip) {
-                    targets.push(*ip);
-                }
-            }
-        }
-    }
-    targets.truncate(SCAN_MAX_HOSTS);
+    let targets = scan_targets(&by_reach(named_networks(), default_route_address()));
 
     let mut ports = vec![DEFAULT_PORT];
     if port != DEFAULT_PORT {
@@ -549,13 +702,119 @@ mod tests {
 
 #[cfg(test)]
 mod interface_tests {
-    use super::{is_mobile_data_interface, local_ipv4_addresses, local_ipv4_networks};
+    use super::*;
+
+    fn net(index: u32, ip: [u8; 4], prefix: u32) -> LocalNetwork {
+        let netmask = Ipv4Addr::from(u32::MAX << (32 - prefix));
+        LocalNetwork { index: Some(index), ip: ip.into(), netmask }
+    }
+
+    fn named(name: &str, ip: [u8; 4], prefix: u32) -> (String, LocalNetwork) {
+        (name.into(), net(1, ip, prefix))
+    }
+
+    /// The link's code held the first address: a container's bridge, or 169.254.x.x of a cable
+    /// with nothing behind it.
+    #[test]
+    fn the_address_others_reach_comes_first() {
+        let order = |found: &[(String, LocalNetwork)], default: Option<[u8; 4]>| {
+            let found = by_reach(found.to_vec(), default.map(Ipv4Addr::from));
+            found.iter().map(|net| net.ip.octets()).collect::<Vec<_>>()
+        };
+        let cable = named("eth0", [169, 254, 7, 7], 16);
+        let docker = named("docker0", [172, 17, 0, 1], 16);
+        let other = named("eth1", [10, 0, 0, 5], 24);
+        let wifi = named("wlan0", [192, 168, 1, 20], 24);
+        let vpn = named("tun0", [10, 8, 0, 2], 24);
+        let all = [cable.clone(), docker.clone(), vpn.clone(), other, wifi];
+        let (docker, vpn) = (docker.1.ip.octets(), vpn.1.ip.octets());
+        assert_eq!(order(&all, Some([192, 168, 1, 20])), [[192, 168, 1, 20], [10, 0, 0, 5], docker, vpn]);
+        assert_eq!(order(&all, Some(vpn)), [[10, 0, 0, 5], [192, 168, 1, 20], docker, vpn], "through a VPN");
+        assert_eq!(order(&all, None), [[10, 0, 0, 5], [192, 168, 1, 20], docker, vpn]);
+        assert_eq!(order(&[cable], None), [[169, 254, 7, 7]], "nothing else: two computers on one cable");
+    }
+
+    #[test]
+    fn a_scan_covers_the_main_network_whole_beside_many_others() {
+        let wifi = net(9, [192, 168, 1, 2], 24);
+        let mut networks = vec![wifi, net(8, [10, 9, 0, 2], 32)];
+        let own_range =
+            |targets: &[Ipv4Addr], net: [u8; 3]| targets.iter().filter(|ip| ip.octets()[..3] == net).count();
+        let targets = scan_targets(&networks);
+        assert_eq!(targets.len(), 253, "nobody else is on a /32");
+        networks.extend((1..=6).map(|n| net(u32::from(n), [172, 17 + n, 0, 1], 16)));
+        let targets = scan_targets(&networks);
+        assert_eq!(targets.len(), SCAN_MAX_HOSTS);
+        assert_eq!(own_range(&targets, [192, 168, 1]), 253);
+        assert!(own_range(&targets, [172, 20, 0]) > 100, "the others share the rest");
+        // All fit: none waits for another.
+        let targets = scan_targets(&networks[..4]);
+        assert_eq!(targets.len(), 3 * 253);
+        assert_ne!(targets[0].octets()[..3], targets[1].octets()[..3]);
+    }
+
+    #[test]
+    fn any_change_of_address_starts_discovery_again_and_only_a_new_one_scans() {
+        let t0 = std::time::Instant::now();
+        let after = |secs| t0 + Duration::from_secs(secs);
+        let (cable, wifi) = (net(2, [10, 71, 0, 2], 24), net(3, [10, 71, 0, 3], 24));
+        let mut watch = NetworkWatch::from(vec![cable, wifi]);
+        assert_eq!(watch.note(vec![wifi, cable], false, t0), None, "their order says nothing");
+        assert_eq!(watch.note(vec![wifi], false, after(3)), Some(NetworkChange::Left), "off its dock");
+        assert_eq!(watch.note(vec![wifi], false, after(6)), None);
+        assert_eq!(watch.note(vec![cable, wifi], false, after(9)), Some(NetworkChange::Joined));
+        // Made anew with the same address.
+        let mut watch = NetworkWatch::from(vec![wifi]);
+        assert_eq!(
+            watch.note(vec![LocalNetwork { index: Some(4), ..wifi }], false, t0),
+            Some(NetworkChange::Joined)
+        );
+        // No network at all: discovery cannot start before there is one.
+        assert_eq!(watch.note(Vec::new(), false, after(3)), None);
+        assert_eq!(watch.note(vec![wifi], false, after(6)), Some(NetworkChange::Joined));
+        assert_eq!(watch.note(vec![wifi], true, after(9)), Some(NetworkChange::Joined), "after sleep");
+    }
+
+    #[test]
+    fn an_address_that_comes_and_goes_does_not_start_discovery_each_time() {
+        let t0 = std::time::Instant::now();
+        let (cable, wifi) = (net(2, [10, 71, 0, 2], 24), net(3, [10, 71, 0, 3], 24));
+        let mut watch = NetworkWatch::from(vec![cable, wifi]);
+        let mut starts = 0;
+        // Ten minutes of a loose cable, looked at every 3 s.
+        for look in 0..200u64 {
+            let now = if look % 2 == 0 { vec![wifi] } else { vec![cable, wifi] };
+            starts += usize::from(watch.note(now, false, t0 + Duration::from_secs(3 * look)).is_some());
+        }
+        assert!((3..=33).contains(&starts), "{starts}");
+        // What was held back is not lost once the cable is still.
+        watch.pending = Some(NetworkChange::Joined);
+        assert_eq!(
+            watch.note(vec![cable, wifi], false, t0 + Duration::from_secs(700)),
+            Some(NetworkChange::Joined)
+        );
+    }
+
+    #[test]
+    fn a_sleep_shows_in_either_clock() {
+        let secs = Duration::from_secs;
+        assert!(!slept(secs(3), secs(3), secs(3)));
+        assert!(!slept(secs(15), secs(2), secs(2)), "woken early by the window's focus");
+        assert!(!slept(secs(3), secs(20), secs(20)), "a busy computer");
+        assert!(slept(secs(3), secs(3), secs(3600)), "Linux, macOS");
+        assert!(slept(secs(3), secs(3600), secs(3600)), "Windows");
+        assert!(slept(secs(3), secs(3600), secs(0)), "the wall clock was set back");
+        assert!(!NetworkWatch::from(Vec::new()).woke(secs(3)));
+    }
 
     /// The networks checked when the Wi-Fi changes are those of the addresses offered to others.
     #[test]
     fn the_networks_are_the_addresses_with_their_masks() {
         let mut addresses = local_ipv4_addresses();
         let mut networks: Vec<_> = local_ipv4_networks().into_iter().map(|(ip, _)| ip).collect();
+        if addresses.iter().any(|ip| !ip.is_link_local()) {
+            networks.retain(|ip| !ip.is_link_local());
+        }
         addresses.sort();
         networks.sort();
         networks.dedup();

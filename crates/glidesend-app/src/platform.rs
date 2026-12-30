@@ -240,6 +240,11 @@ pub static PROVE_WAKE: std::sync::LazyLock<tokio::sync::Notify> =
 pub static NETWORK_JOINED: std::sync::LazyLock<tokio::sync::Notify> =
     std::sync::LazyLock::new(tokio::sync::Notify::new);
 
+/// One of this device's addresses is gone while another is left: discovery starts again without
+/// a scan, as it may have been announcing from that one (main.rs).
+pub static NETWORK_LEFT: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
 /// The app came back on screen (Android: its activity resumed; a computer: its window has the
 /// focus): the addresses are looked at now (main.rs).
 pub static ON_SCREEN_AGAIN: std::sync::LazyLock<tokio::sync::Notify> =

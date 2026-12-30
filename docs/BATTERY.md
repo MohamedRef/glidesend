@@ -37,8 +37,8 @@ With Receive off and no transfer running, nothing runs once you leave the app.
 | Show transfer progress on the Dock icon (Mac only) | every 0.5 s during a transfer | every 0.5 s during a transfer |
 
 The network is scanned when the app starts, when Receive is turned on, when the device joins
-another network, when you tap refresh, and on Android when you come back to the app a minute or
-more after the last scan. Each scan runs once and ends after a few seconds.
+another network, when you tap refresh, when a computer wakes from sleep, and on Android when you
+come back to the app a minute or more after the last scan. Each scan runs once and ends after a few seconds.
 
 Each question to a quiet device wakes the Wi-Fi radio. That is why the app asks much less often
 while it is off screen. The "joined" and "left" lines in chats still appear, at most a couple of

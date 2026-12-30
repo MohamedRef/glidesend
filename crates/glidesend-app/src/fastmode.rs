@@ -683,15 +683,13 @@ pub fn qr_svg(text: &str) -> Option<String> {
 /// Android's Wi-Fi Direct network gives out 192.168.49.x addresses, and the phone that opened it
 /// takes 192.168.49.1.
 pub fn on_fast_mode_network(local_ips: &[String]) -> bool {
-    local_ips.iter().filter_map(|ip| ip.parse::<Ipv4Addr>().ok()).any(|ip| {
-        let [a, b, c, d] = ip.octets();
-        (a, b, c) == (192, 168, 49) && d != 1
-    })
+    let mut ips = local_ips.iter().filter_map(|ip| ip.parse::<Ipv4Addr>().ok());
+    ips.any(|ip| is_fast_mode_address(ip.into()) && ip.octets()[3] != 1)
 }
 
-/// Whether `now` has an address `before` did not: this device joined another network.
-pub fn gained_address(before: &[String], now: &[String]) -> bool {
-    now.iter().any(|ip| !before.contains(ip))
+/// Whether `ip` is on a Fast Mode network, the phone that opened it included.
+pub fn is_fast_mode_address(ip: std::net::IpAddr) -> bool {
+    matches!(ip, std::net::IpAddr::V4(ip) if ip.octets()[..3] == [192, 168, 49])
 }
 
 /// What reaches the Fast Mode task: the buttons, and the phone's answers.
@@ -1136,11 +1134,5 @@ mod tests {
         assert!(!on_fast_mode_network(&home));
         assert!(on_fast_mode_network(&direct));
         assert!(!on_fast_mode_network(&["192.168.49.1".to_string()]), "the phone hosting it");
-        assert!(gained_address(&home, &direct));
-        assert!(!gained_address(&home, &home));
-        assert!(
-            !gained_address(&[home[0].clone(), direct[0].clone()], &home),
-            "leaving one is no new network"
-        );
     }
 }

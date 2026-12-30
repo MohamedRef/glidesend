@@ -9,7 +9,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 
-use crate::fastmode::{FastJoin, FastMode};
+use crate::fastmode::{is_fast_mode_address, on_fast_mode_network, FastJoin, FastMode};
 
 use glidesend_core::{
     ChecksumMode, DeviceType, FileDto, FileSource, GlideSendServer, IncomingSessionDecision, PeerDevice,
@@ -1109,11 +1109,13 @@ pub struct AppState {
     /// the Devices page closes the code and opens its chat, as SHAREit does.
     pub guest_arrived: Option<String>,
     /// The devices that have joined the Fast Mode network open now (its name, then theirs). Each
-    /// opens its chat once: a device on the home Wi-Fi too announces itself from both networks,
-    /// so its address keeps changing between them.
+    /// opens its chat once: a device on the home Wi-Fi too announces itself from both networks.
     pub fast_guests: (String, HashSet<String>),
     /// The devices linked to this one by Fast Mode now, and whether this one showed the code.
     pub fast_links: Vec<(String, bool)>,
+    /// Where else a device kept at its Fast Mode address was found (the home Wi-Fi both are on
+    /// too), by its key: it is reached there once that address no longer answers.
+    pub fast_spares: HashMap<String, PeerDevice>,
     /// Connected and Disconnected lines of the chats, oldest first.
     pub link_events: Vec<LinkEvent>,
     /// Joined and Left lines of the chats, oldest first.
@@ -1222,6 +1224,7 @@ impl AppState {
             guest_arrived: None,
             fast_guests: (String::new(), HashSet::new()),
             fast_links: Vec::new(),
+            fast_spares: HashMap::new(),
             link_events: Vec::new(),
             presence_events: Vec::new(),
             my_presence: Vec::new(),
@@ -1581,6 +1584,10 @@ impl AppState {
             self.found(peer);
             return true;
         }
+        // Its other network, proven before.
+        if self.fast_spares.get(key) == Some(&peer) && self.kept_on_fast_mode(&peer) {
+            return false;
+        }
         let now = Instant::now();
         let asked = self.proof_asked.get(key).is_some_and(|at| now.duration_since(*at) < PROOF_EVERY);
         if !asked && self.to_prove.len() < MAX_PROOFS_WAITING {
@@ -1611,6 +1618,48 @@ impl AppState {
             self.guest_arrived = Some(peer.fingerprint.clone());
             self.link_up(&peer.fingerprint, true);
         }
+        if self.kept_on_fast_mode(&peer) {
+            self.fast_spares.insert(peer.fingerprint.clone(), peer);
+            return;
+        }
+        if let Some(before) = self.peers.get(&peer.fingerprint) {
+            if is_fast_mode_address(peer.ip) && !is_fast_mode_address(before.ip) {
+                self.fast_spares.insert(peer.fingerprint.clone(), before.clone());
+            }
+        }
+        self.move_to(peer);
+    }
+
+    /// Whether `peer`, found on another network, stays at its Fast Mode address. A device on the
+    /// home Wi-Fi too is found on both networks in turn, and what is sent to it would go through
+    /// the router instead of straight there. Its being heard on the other one does not count as
+    /// an answer from this one ([`Self::heard`]): so it is still asked there when quiet, and
+    /// moves once it does not answer ([`Self::went_away`]) or the link ends.
+    fn kept_on_fast_mode(&self, peer: &PeerDevice) -> bool {
+        // A computer joins from its Wi-Fi menu: only its own address tells.
+        (self.link_with(&peer.fingerprint).is_some() || on_fast_mode_network(&self.local_ips))
+            && !is_fast_mode_address(peer.ip)
+            && self.peers.get(&peer.fingerprint).is_some_and(|now| is_fast_mode_address(now.ip))
+    }
+
+    /// Moves a device whose Fast Mode address is of no more use to where else it was found, if
+    /// anywhere. It is asked there at the next presence round.
+    fn off_fast_mode(&mut self, key: &str) -> bool {
+        let spare = self.fast_spares.remove(key);
+        if !self.peers.get(key).is_some_and(|now| is_fast_mode_address(now.ip)) {
+            return false;
+        }
+        let moved = spare.is_some();
+        if let Some(spare) = spare {
+            tracing::info!("{:?} is no longer on Fast Mode: reached at {}", spare.alias, spare.ip);
+            self.move_to(spare);
+        }
+        self.heard.remove(key);
+        moved
+    }
+
+    /// Lists `peer` as it is now, and notes it in the contacts and favorites it is in.
+    fn move_to(&mut self, peer: PeerDevice) {
         if let Some(known) = self.contacts.get_mut(&peer.fingerprint) {
             *known = peer.clone();
         }
@@ -1628,7 +1677,11 @@ impl AppState {
     /// `key` stopped answering: it leaves the devices on the network, and its chat says it left.
     /// A device with a chat to keep (transfers, link lines, a heart, or its chat open now) stays
     /// in the list as last seen. Returns whether it was there.
+    /// One that stopped answering on Fast Mode but is on another network too stays, there.
     pub fn went_away(&mut self, key: &str) -> bool {
+        if self.off_fast_mode(key) {
+            return false;
+        }
         self.heard.remove(key);
         let Some(peer) = self.peers.remove(key) else {
             return false;
@@ -1778,6 +1831,7 @@ impl AppState {
         let (ended, kept): (Vec<_>, Vec<_>) = self.fast_links.drain(..).partition(|(_, h)| *h == hosted);
         self.fast_links = kept;
         for (peer, hosted) in ended {
+            self.off_fast_mode(&peer);
             self.link_events.push(LinkEvent { peer, connected: false, hosted, created });
         }
     }
@@ -2904,6 +2958,77 @@ mod tests {
         assert_eq!(st.guest_arrived, None);
         st.found(guest.clone());
         assert_eq!(st.guest_arrived.as_deref(), Some("guest"));
+    }
+
+    /// A device linked by Fast Mode and on the home Wi-Fi too was moved to its address there and
+    /// back every 30 s, so half of what was sent went through the router. It stays at its Fast
+    /// Mode address, and leaves it as soon as that one is of no use.
+    #[test]
+    fn a_device_linked_by_fast_mode_stays_at_that_address_while_it_answers() {
+        use crate::fastmode::{FastJoin, FastMode};
+        let home = device("Phone", "host", 5);
+        let mut fast = home.clone();
+        fast.ip = IpAddr::V4(Ipv4Addr::new(192, 168, 49, 1));
+        let at = |st: &AppState| (st.device("host").unwrap().ip, st.contacts["host"].ip);
+        let linked = || {
+            let mut st = fresh_state();
+            st.remember(home.clone());
+            let host = Ipv4Addr::new(192, 168, 49, 1);
+            st.fast_mode_changed(FastMode::Off, FastJoin::Joined { ssid: "DIRECT-ab".into(), host });
+            // As find_fast_mode_host does.
+            st.probed(fast.clone());
+            st.link_up("host", false);
+            st.heard.clear();
+            st.found(home.clone());
+            st
+        };
+
+        let mut st = linked();
+        assert_eq!(at(&st), (fast.ip, fast.ip), "sends still go straight there");
+        assert!(st.heard.is_empty(), "that address is still asked whether it answers");
+        assert!(!st.claim(home.clone()));
+        assert!(st.to_prove.is_empty(), "no new proof of what is known, at every announcement");
+
+        // Its Fast Mode address stops answering (a failed send, a presence round) with the link
+        // still said to be up: it is reached on the Wi-Fi, and has not left.
+        let mut st = linked();
+        let lines = st.presence_events.len();
+        assert!(!st.went_away("host"));
+        assert_eq!(at(&st), (home.ip, home.ip));
+        assert_eq!(st.presence_events.len(), lines);
+        assert!(!st.heard.contains_key("host"), "asked there at the next round");
+        assert!(st.went_away("host"), "not there either: it left");
+        // Back on Fast Mode, it is reached there again.
+        st.found(home.clone());
+        st.found(fast.clone());
+        assert_eq!(at(&st).0, fast.ip);
+        assert!(!st.went_away("host"), "the address it had before is tried without hearing it again");
+        assert_eq!(at(&st).0, home.ip);
+
+        // The link ends.
+        let mut st = linked();
+        st.fast_mode_changed(FastMode::Off, FastJoin::Off);
+        assert_eq!(at(&st), (home.ip, home.ip));
+        st.found(home.clone());
+        assert_eq!(at(&st).0, home.ip);
+
+        // Found nowhere else: asked at once whether it is still there, and any address is taken.
+        let mut st = linked();
+        st.fast_spares.clear();
+        st.fast_mode_changed(FastMode::Off, FastJoin::Off);
+        assert!(!st.heard.contains_key("host"));
+        st.found(home.clone());
+        assert_eq!(at(&st).0, home.ip);
+
+        // A computer that joined from its Wi-Fi menu knows of no link, only its own address.
+        let mut st = fresh_state();
+        st.found(fast.clone());
+        st.found(home.clone());
+        assert_eq!(st.device("host").unwrap().ip, home.ip, "not on that network");
+        st.local_ips = vec!["192.168.1.20".into(), "192.168.49.23".into()];
+        st.found(fast.clone());
+        st.found(home.clone());
+        assert_eq!(st.device("host").unwrap().ip, fast.ip);
     }
 
     /// A Fast Mode link shows in its chat: Connected when the device joins (or this phone joins
