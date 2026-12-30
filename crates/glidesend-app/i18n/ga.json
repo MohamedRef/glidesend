@@ -623,7 +623,7 @@
   "settings_tab.save_media_to_gallery": "Sábháil meáin sa ghailearaí",
   "settings_tab.save_to": "Fillteán sábhála",
   "settings_tab.save_to_history": "Sábháil sa stair",
-  "settings_tab.save_to_history_about": "Na 500 teachtaireacht is déanaí as na comhráite go léir le chéile. Fanann na comhaid ar an ngléas seo cibé rogha a dhéantar.",
+  "settings_tab.save_to_history_about": "Na 500 teachtaireacht is déanaí as gach comhrá, 2,000 san iomlán ar a mhéad. Fanann na comhaid ar an ngléas seo cibé rogha a dhéantar.",
   "settings_tab.send": "Seol",
   "settings_tab.show": "Taispeáin",
   "settings_tab.start_when_you_log_in": "Tosaigh nuair a logálann tú isteach",
@@ -742,6 +742,9 @@
   "updates.disconnected": "Cailleadh an ceangal. Is féidir leanúint ar aghaidh ón áit ar stop tú.",
   "updates.reconnecting": "Ag athcheangal…",
   "updates.download": "Íoslódáil",
+  "updates.installing_stops_the_files_moving_now": "Tá comhaid á n-aistriú anois. Stopfaidh an tsuiteáil iad.",
+  "updates.once_it_is_installed_restart": "Nuair atá sé suiteáilte, atosaigh GlideSend.",
+  "updates.restart_glidesend": "Atosaigh GlideSend",
   "updates.what_changed_in_each_version": "Cad a d'athraigh i ngach leagan",
   "whats_new.n_changes": {
     "one": "{count} athrú",

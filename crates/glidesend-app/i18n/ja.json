@@ -599,7 +599,7 @@
   "settings_tab.save_media_to_gallery": "メディアをギャラリーに保存",
   "settings_tab.save_to": "保存先フォルダ",
   "settings_tab.save_to_history": "履歴に保存",
-  "settings_tab.save_to_history_about": "すべてのチャットを合わせて最新の 500 件のメッセージ。ファイルはどちらの場合もこのデバイスに残ります。",
+  "settings_tab.save_to_history_about": "各チャットの最新 500 件、全体で最大 2,000 件のメッセージ。ファイルはどちらの場合もこのデバイスに残ります。",
   "settings_tab.send": "送信",
   "settings_tab.show": "表示",
   "settings_tab.start_when_you_log_in": "ログイン時に起動",
@@ -718,6 +718,9 @@
   "updates.disconnected": "接続が切れました。中断したところから再開できます。",
   "updates.reconnecting": "再接続中…",
   "updates.download": "ダウンロード",
+  "updates.installing_stops_the_files_moving_now": "現在ファイルを転送中です。インストールすると転送は中止されます。",
+  "updates.once_it_is_installed_restart": "インストールが終わったら、GlideSend を再起動してください。",
+  "updates.restart_glidesend": "GlideSend を再起動",
   "updates.what_changed_in_each_version": "各バージョンの変更点",
   "whats_new.n_changes": {
     "one": "{count} 件の変更",

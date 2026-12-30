@@ -84,7 +84,7 @@ pub(super) fn ChatFiles(app_state: Signal<AppState>, peer: String, mut open: Sig
             }
             span { class: "chat-title",
                 span { class: "chat-alias", {tr(lang, "chat_files.media_and_files")} }
-                span { class: "chat-sub", "{alias}" }
+                span { class: "chat-sub", dir: "auto", "{alias}" }
             }
             if can_pick {
                 button {

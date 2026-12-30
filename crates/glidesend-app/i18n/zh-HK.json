@@ -599,7 +599,7 @@
   "settings_tab.save_media_to_gallery": "將媒體儲存至圖庫",
   "settings_tab.save_to": "儲存位置",
   "settings_tab.save_to_history": "儲存至記錄",
-  "settings_tab.save_to_history_about": "所有對話合計最近 500 則訊息。無論是否開啟，檔案都會保留在此裝置上。",
+  "settings_tab.save_to_history_about": "每個對話最近 500 則訊息，總共最多 2,000 則。無論是否開啟，檔案都會保留在此裝置上。",
   "settings_tab.send": "傳送",
   "settings_tab.show": "顯示",
   "settings_tab.start_when_you_log_in": "登入時啟動",
@@ -718,6 +718,9 @@
   "updates.disconnected": "連線中斷，可從中斷處繼續下載。",
   "updates.reconnecting": "正在重新連線…",
   "updates.download": "下載",
+  "updates.installing_stops_the_files_moving_now": "正在傳輸檔案，安裝會中斷傳輸。",
+  "updates.once_it_is_installed_restart": "安裝完成後，請重新啟動 GlideSend。",
+  "updates.restart_glidesend": "重新啟動 GlideSend",
   "updates.what_changed_in_each_version": "每個版本的變化",
   "whats_new.n_changes": {
     "one": "{count} 項變更",

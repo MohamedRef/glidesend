@@ -605,7 +605,7 @@
   "settings_tab.save_media_to_gallery": "Gardar fotos e vídeos na galería",
   "settings_tab.save_to": "Gardar en",
   "settings_tab.save_to_history": "Gardar no historial",
-  "settings_tab.save_to_history_about": "As últimas 500 mensaxes de todos os chats xuntos. Os ficheiros quedan no dispositivo en ambos os casos.",
+  "settings_tab.save_to_history_about": "As últimas 500 mensaxes de cada chat, 2.000 en total como máximo. Os ficheiros quedan no dispositivo en ambos os casos.",
   "settings_tab.send": "Enviar",
   "settings_tab.show": "Mostrar",
   "settings_tab.start_when_you_log_in": "Iniciar ao iniciar sesión",
@@ -724,6 +724,9 @@
   "updates.disconnected": "Perdeuse a conexión. Podes retomar a descarga onde quedou.",
   "updates.reconnecting": "Reconectando…",
   "updates.download": "Descargar",
+  "updates.installing_stops_the_files_moving_now": "Agora estanse a transferir ficheiros. A instalación deteraos.",
+  "updates.once_it_is_installed_restart": "Cando estea instalada, reinicia GlideSend.",
+  "updates.restart_glidesend": "Reiniciar GlideSend",
   "updates.what_changed_in_each_version": "Que cambiou en cada versión",
   "whats_new.n_changes": {
     "one": "{count} cambio",

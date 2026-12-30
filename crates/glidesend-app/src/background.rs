@@ -81,10 +81,19 @@ pub fn refresh_start_at_login(config_dir: &Path) {
 /// The program a start at login runs: the AppImage itself when run from one (Linux), else this
 /// executable.
 pub fn program() -> std::io::Result<PathBuf> {
-    if let Some(image) = std::env::var_os("APPIMAGE").filter(|p| !p.is_empty()) {
-        return Ok(PathBuf::from(image));
+    #[cfg(target_os = "linux")]
+    if let Some(image) = crate::appdir::image() {
+        return Ok(image);
     }
-    std::env::current_exe()
+    std::env::current_exe().map(crate::update::plain_path)
+}
+
+/// A Mac app opened from its disk image, or from a download that was never moved (macOS runs
+/// that from a folder made for the occasion): the path is gone at the next login.
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+fn passing_place(program: &Path) -> bool {
+    let text = program.to_string_lossy();
+    text.contains("/AppTranslocation/") || text.starts_with("/Volumes/GlideSend")
 }
 
 /// What starts GlideSend at login on a Mac: a LaunchAgent that runs this executable.
@@ -160,6 +169,9 @@ fn register() -> std::io::Result<()> {
     let program = program()?;
     #[cfg(target_os = "macos")]
     {
+        if passing_place(&program) {
+            return Err(std::io::Error::other("GlideSend is not in the Applications folder yet"));
+        }
         let path = agent_path()?;
         std::fs::create_dir_all(path.parent().expect("a folder"))?;
         std::fs::write(&path, launch_agent(&program))
@@ -402,6 +414,15 @@ mod tests {
             .contains("<string>/Applications/Glide &amp; Send.app/Contents/MacOS/glidesend-app</string>"));
         assert!(plist.contains("<string>--background</string>"));
         assert!(plist.contains("<key>RunAtLoad</key>\n    <true/>"));
+    }
+
+    #[test]
+    fn a_mac_app_not_yet_moved_is_not_started_at_login() {
+        let app = "GlideSend.app/Contents/MacOS/glidesend-app";
+        assert!(passing_place(&Path::new("/Volumes/GlideSend 1").join(app)));
+        assert!(passing_place(&Path::new("/private/var/folders/x/T/AppTranslocation/9F/d").join(app)));
+        assert!(!passing_place(&Path::new("/Applications").join(app)));
+        assert!(!passing_place(&Path::new("/Volumes/Work disk/Applications").join(app)));
     }
 
     #[test]

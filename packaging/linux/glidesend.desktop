@@ -2,7 +2,7 @@
 Type=Application
 Name=GlideSend
 Comment=Send files, folders and text to devices nearby
-Comment[ar]=ابعت ملفات وفولدرات ونصوص للأجهزة القريبة
+Comment[ar]=ابعت ملفات ومجلدات ونصوص للأجهزة القريبة
 Exec={{exec}} %F
 Icon={{icon}}
 Terminal=false

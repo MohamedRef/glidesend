@@ -2148,6 +2148,7 @@ dependencies = [
  "futures-util",
  "glidesend-core",
  "global-hotkey",
+ "gtk",
  "icu_normalizer",
  "image",
  "jni 0.21.1",

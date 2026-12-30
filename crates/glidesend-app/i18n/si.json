@@ -605,7 +605,7 @@
   "settings_tab.save_media_to_gallery": "මාධ්\u200dය ගැලරියට සුරකින්න",
   "settings_tab.save_to": "සුරකින ස්ථානය",
   "settings_tab.save_to_history": "ඉතිහාසයට සුරකින්න",
-  "settings_tab.save_to_history_about": "සියලු කතාබස්වල එකතුව අවසන් පණිවිඩ 500. ගොනු දෙයාකාරයෙන්ම මෙම උපාංගයේ පවතී.",
+  "settings_tab.save_to_history_about": "එක් එක් කතාබහේ අවසන් පණිවිඩ 500, මුළු එකතුව 2,000 දක්වා. ගොනු දෙයාකාරයෙන්ම මෙම උපාංගයේ පවතී.",
   "settings_tab.send": "යවන්න",
   "settings_tab.show": "පෙන්වන්න",
   "settings_tab.start_when_you_log_in": "පිවිසෙන විට ආරම්භ කරන්න",
@@ -724,6 +724,9 @@
   "updates.disconnected": "සම්බන්ධතාව බිඳ වැටුණි. නැවතුණු තැනින් නැවත අරඹන්න.",
   "updates.reconnecting": "යළි සම්බන්ධ වෙමින්…",
   "updates.download": "බාගන්න",
+  "updates.installing_stops_the_files_moving_now": "දැන් ගොනු මාරු වෙමින් පවතී. ස්ථාපනය කිරීමෙන් ඒවා නවතී.",
+  "updates.once_it_is_installed_restart": "ස්ථාපනය වූ පසු GlideSend නැවත අරඹන්න.",
+  "updates.restart_glidesend": "GlideSend නැවත අරඹන්න",
   "updates.what_changed_in_each_version": "එක් එක් අනුවාදයේ වෙනස් වූ දේ",
   "whats_new.n_changes": {
     "one": "{count} වෙනස්කම",

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Build native Linux packages and derive the portable tarball from the Debian package.
+# They run on systems with the build machine's glibc or a newer one, so releases are built on
+# Ubuntu 22.04 (glibc 2.35), see docs/LINUX.md.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -34,6 +36,78 @@ if grep -q 'not found' <<< "$dependencies"; then
   printf '%s\n' "$dependencies" >&2
   exit 1
 fi
+
+# The AppImage from dx holds WebKitGTK without the programs it starts, and that library looks for
+# them in /usr/lib of the system: the app aborted where they are missing and showed an empty window
+# where they are of another version. They go into the image, and the library looks for them below
+# the working folder, which GlideSend sets to the image's usr folder (crates/glidesend-app/src/appdir.rs).
+finish_appimage() {
+  local image="$1" triplet helpers app="$stage/squashfs-root" file lib added offset compression
+  chmod +x "$image"
+  (cd "$stage" && "$image" --appimage-extract > /dev/null)
+  local libs="$app/usr/lib"
+  triplet="$(pkg-config --variable=libdir webkit2gtk-4.1)"
+  triplet="${triplet##*/}"
+  helpers="lib/$triplet/webkit2gtk-4.1"
+
+  mkdir -p "$app/usr/$helpers/injected-bundle"
+  for file in WebKitWebProcess WebKitNetworkProcess injected-bundle/libwebkit2gtkinjectedbundle.so; do
+    install -m 755 "/usr/$helpers/$file" "$app/usr/$helpers/$file"
+  done
+  # Not every version of WebKitGTK has a GPU process.
+  if [[ -e "/usr/$helpers/WebKitGPUProcess" ]]; then
+    install -m 755 "/usr/$helpers/WebKitGPUProcess" "$app/usr/$helpers/"
+  fi
+  for file in "$app/usr/$helpers/"WebKit*Process; do
+    patchelf --set-rpath '$ORIGIN/../..' "$file"
+  done
+  patchelf --set-rpath '$ORIGIN/../../..' "$app/usr/$helpers/injected-bundle/libwebkit2gtkinjectedbundle.so"
+
+  # From here on the system's own library is used: Mesa, which is always the system's, needs a
+  # libwayland-client at least as new as itself and otherwise gets no display under Wayland.
+  rm -f "$libs"/libwayland-client.so.0*
+
+  # The libraries the programs need and the image lacks. Those the app also takes from the system
+  # were left out by linuxdeploy on purpose (its exclude list: glibc, the graphics driver, ...).
+  from_system() { ldd "$@" | awk '$2 == "=>" && $3 ~ /^\// {print $1, $3}' | grep -vF "$app/" | sort -u; }
+  from_system "$app/usr/bin/glidesend-app" > "$stage/left-out"
+  added=1
+  while [[ "$added" == 1 ]]; do
+    added=0
+    while read -r lib file; do
+      # Already there, though a library of the system's own (freetype) also asks for it.
+      [[ ! -e "$libs/$lib" ]] || continue
+      install -m 644 "$(realpath "$file")" "$libs/$lib"
+      patchelf --set-rpath '$ORIGIN' "$libs/$lib"
+      added=1
+    done < <(from_system "$app/usr/$helpers/"WebKit*Process \
+      "$app/usr/$helpers/injected-bundle/libwebkit2gtkinjectedbundle.so" | grep -vxFf "$stage/left-out")
+  done
+
+  python3 - "$libs" "/usr/$helpers" "././/$helpers" <<'PY'
+import pathlib, sys
+folder, old, new = pathlib.Path(sys.argv[1]), sys.argv[2].encode(), sys.argv[3].encode()
+assert len(old) == len(new)
+replaced = {}
+for file in folder.glob("*.so*"):
+    data = file.read_bytes()
+    if old in data:
+        replaced[file.name] = data.count(old)
+        file.write_bytes(data.replace(old, new))
+print("Paths to the web programs replaced:", replaced)
+if not any(name.startswith("libwebkit2gtk-4.1") for name in replaced):
+    sys.exit(f"{old.decode()} is not in the image's libwebkit2gtk: it would look for its programs elsewhere")
+PY
+
+  # The same runtime in front, and the same compression, which that runtime is known to read.
+  offset="$("$image" --appimage-offset)"
+  compression="$(unsquashfs -s -o "$offset" "$image" | awk '$1 == "Compression" {print $2}')"
+  [[ -n "$compression" ]]
+  head -c "$offset" "$image" > "$stage/runtime"
+  mksquashfs "$app" "$stage/files.squashfs" -root-owned -noappend -no-progress -comp "$compression" > /dev/null
+  cat "$stage/runtime" "$stage/files.squashfs" > "$image"
+}
+finish_appimage "${images[0]}"
 
 mkdir -p "$stage/$base"
 cp -a "$stage/deb/usr/." "$stage/$base/"

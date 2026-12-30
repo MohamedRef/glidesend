@@ -127,6 +127,8 @@ impl UiLang {
 
     pub fn from_system_tag(tag: &str) -> Option<Self> {
         let tag = tag.split(['.', '@']).next()?.replace('_', "-");
+        // Android adds the user's regional preferences ("pt-BR-u-fw-mon").
+        let tag = tag.split("-u-").next()?.to_string();
         if let Some(lang) = Self::from_tag(&tag) {
             return Some(lang);
         }
@@ -134,6 +136,7 @@ impl UiLang {
         let language = parts.next()?.to_ascii_lowercase();
         let variant = parts.next().unwrap_or("").to_ascii_lowercase();
         let default = match (language.as_str(), variant.as_str()) {
+            ("zh", "hans") => "zh-CN",
             ("zh", _) if tag.to_ascii_lowercase().ends_with("-hk") => "zh-HK",
             ("zh", "hant" | "mo" | "tw") => "zh-TW",
             ("zh", _) => "zh-CN",
@@ -179,20 +182,35 @@ impl UiLang {
     }
 
     /// The text named `key` with each `{name}` in it replaced by its value from `arguments`.
-    pub fn format(self, key: &'static str, arguments: &[(&str, String)]) -> String {
-        fill(self.t(key), arguments)
+    pub fn format(self, key: &'static str, arguments: &[(&'static str, String)]) -> String {
+        fill(self.t(key), &self.isolated(arguments))
+    }
+
+    /// In a language written right to left, a device's or a file's name keeps its own order
+    /// within the sentence (U+2068 … U+2069): "2024 report.pdf" would swap its two halves, and a
+    /// name in Latin letters could turn the whole line around.
+    fn isolated(self, arguments: &[(&'static str, String)]) -> Vec<(&'static str, String)> {
+        const NAMES: [&str; 5] = ["alias", "name", "gone", "here", "detail"];
+        let mark = self.direction() == "rtl";
+        arguments
+            .iter()
+            .map(|(field, value)| {
+                let name = mark && NAMES.contains(field) && !value.is_empty();
+                (*field, if name { format!("\u{2068}{value}\u{2069}") } else { value.clone() })
+            })
+            .collect()
     }
 
     /// The form of `key` that suits `count` here (one file, two files, …), with `{count}` and
     /// the `arguments` filled in.
-    pub fn plural(self, key: &'static str, count: u64, arguments: &[(&str, String)]) -> String {
+    pub fn plural(self, key: &'static str, count: u64, arguments: &[(&'static str, String)]) -> String {
         let template = match self.entry(key) {
             Some((entry, rules)) => entry.form(plural_category(rules.0, count)),
             None => key,
         };
         let mut all = Vec::with_capacity(arguments.len() + 1);
         all.push(("count", count.to_string()));
-        all.extend(arguments.iter().map(|(name, value)| (*name, value.clone())));
+        all.extend(self.isolated(arguments));
         fill(template, &all)
     }
 }
@@ -304,6 +322,25 @@ fn plural_category(tag: &str, n: u64) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_system_language_is_found_under_its_older_and_longer_tags() {
+        for (system, ours) in [
+            ("zh-Hans-HK", "zh-CN"),
+            ("zh-Hant-HK-u-ca-gregory", "zh-HK"),
+            ("pt-BR-u-fw-mon", "pt-BR"),
+            ("ar_EG.UTF-8", "ar"),
+        ] {
+            assert_eq!(UiLang::from_system_tag(system), UiLang::from_tag(ours), "{system}");
+        }
+    }
+
+    #[test]
+    fn a_name_keeps_its_own_order_in_an_arabic_sentence() {
+        let name = [("alias", "2024 Mac".to_string())];
+        assert!(UiLang::Ar.format("common.message_from_alias", &name).contains("\u{2068}2024 Mac\u{2069}"));
+        assert!(UiLang::En.format("common.message_from_alias", &name).ends_with("2024 Mac"));
+    }
 
     #[test]
     fn region_and_script_preferences_migrate_without_changing_old_settings() {

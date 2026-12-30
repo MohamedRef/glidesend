@@ -277,7 +277,7 @@ pub(super) fn TreeLine(
                         Icon { name: Ic::Folder, size: 22 }
                     }
                     span { class: "file-body",
-                        span { class: "file-name", "{name}" }
+                        span { class: "file-name", dir: "auto", "{name}" }
                         span { class: "file-size", "{summary}" }
                         if running && !done {
                             span { class: "progress-bar thin", "aria-hidden": "true",
@@ -592,7 +592,7 @@ pub(super) fn FileLine(
                 }
             }
             span { class: "file-body",
-                span { class: if found { "file-name find-hit" } else { "file-name" }, "{shown_name}" }
+                span { class: if found { "file-name find-hit" } else { "file-name" }, dir: "auto", "{shown_name}" }
                 span { class: "file-size", "{format_size(f.size)}" }
                 if is_voice {
                     SoundBar { app_state, sound, name: f.name.clone() }

@@ -113,6 +113,8 @@ pub fn holds_update(view: Option<&View>) -> bool {
 }
 
 pub const LAST_CHECK: &str = "last_update_check";
+/// When Android was asked to let GlideSend install its update, until the next start.
+pub const ASKED_PERMISSION: &str = "update_asked_permission";
 pub static SCHEDULE_CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
 const SCHEDULE: &str = "update_schedule";
 const OPENS: &str = "update_launch_count";
@@ -314,8 +316,21 @@ pub fn this_install() -> Install {
     let Ok(exe) = std::env::current_exe() else {
         return Install::Unknown;
     };
-    let exe = exe.canonicalize().unwrap_or(exe);
-    install_of(&exe, std::env::var_os("APPIMAGE").map(PathBuf::from))
+    let exe = plain_path(exe.canonicalize().unwrap_or(exe));
+    #[cfg(target_os = "linux")]
+    let image = crate::appdir::image();
+    #[cfg(not(target_os = "linux"))]
+    let image = None;
+    install_of(&exe, image)
+}
+
+/// `path` without the `\\?\` Windows puts before a full path it worked out: the program started
+/// with it would hand it on to the Run key and the Send to shortcut.
+pub fn plain_path(path: PathBuf) -> PathBuf {
+    match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(plain) if plain.as_bytes().get(1) == Some(&b':') => PathBuf::from(plain),
+        _ => path,
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -636,7 +651,12 @@ if mv "$2" "$2.replaced"; then
   if mv "$3" "$2"; then rm -rf "$2.replaced"; else mv "$2.replaced" "$2"; fi
 fi
 open "$2""#;
-    std::process::Command::new("/bin/sh")
+    let mut shell = std::process::Command::new("/bin/sh");
+    // A group of its own: when macOS started GlideSend at login, it ends what is left of
+    // GlideSend's group as GlideSend quits, and this shell has not begun by then.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut shell, 0);
+    shell
         .arg("-c")
         .arg(SWAP)
         .arg("sh")
@@ -672,11 +692,25 @@ fn unpack(archive: &Path) -> Result<PathBuf, Failure> {
     } else {
         PathBuf::from("tar")
     };
-    let ok = std::process::Command::new(tar)
+    // Names within the folder, never the whole path: Windows' tar loses the letters of an account
+    // name that the system's code page does not have (an Arabic one on an English Windows).
+    let (Some(folder), Some(name), Some(target)) = (archive.parent(), archive.file_name(), into.file_name())
+    else {
+        return Err(Failure::Damaged);
+    };
+    let mut command = std::process::Command::new(tar);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let ok = command
+        .current_dir(folder)
         .arg("-xf")
-        .arg(archive)
+        .arg(name)
         .arg("-C")
-        .arg(&into)
+        .arg(target)
         .stdin(std::process::Stdio::null())
         .status()
         .is_ok_and(|status| status.success());
@@ -844,6 +878,15 @@ fn replace_appimage(new: &Path, image: &Path) -> Result<(), Failure> {
     })
 }
 
+/// Linux, once the system's installer replaced the program under this running one: the new one
+/// opens and this one is to quit.
+pub fn reopen() -> Result<Done, Failure> {
+    let exe = std::env::current_exe().map_err(|err| Failure::Other(err.to_string()))?;
+    // The kernel marks a program whose file was replaced.
+    let path = exe.to_string_lossy().trim_end_matches(" (deleted)").to_string();
+    restart(Path::new(&path))
+}
+
 /// Starts the new GlideSend, which waits for this one to end; the caller then quits.
 fn restart(program: &Path) -> Result<Done, Failure> {
     let mut command = std::process::Command::new(program);
@@ -913,6 +956,14 @@ fn still_running(_pid: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_windows_path_loses_only_the_prefix_programs_do_not_know() {
+        let plain = |p: &str| plain_path(PathBuf::from(p));
+        assert_eq!(plain(r"\\?\C:\Apps\glidesend-app.exe"), PathBuf::from(r"C:\Apps\glidesend-app.exe"));
+        assert_eq!(plain(r"\\?\UNC\nas\apps\a.exe"), PathBuf::from(r"\\?\UNC\nas\apps\a.exe"));
+        assert_eq!(plain("/opt/glidesend"), PathBuf::from("/opt/glidesend"));
+    }
 
     #[test]
     fn downloaded_updates_wait_for_user_and_are_verified_again() {

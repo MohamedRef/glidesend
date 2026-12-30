@@ -2,6 +2,8 @@
 name = "glidesend-app"
 description = "Cross-platform Dioxus 0.7 Desktop & Android Zero-Copy app for GlideSend"
 version.workspace = true
+# The Debian package names it as its maintainer.
+authors = ["GlideSend"]
 edition.workspace = true
 license.workspace = true
 
@@ -67,6 +69,8 @@ futures-util = "0.3"
 # Voice messages on Linux: the microphone for the page (WebKitGTK's media stream and its
 # permission request), through the same webkit2gtk wry uses.
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
+# The clipboard on Linux without clipboard tools (platform/linux_clipboard.rs); the same gtk tao uses.
+gtk = "0.18"
 
 # On Windows: notifications (toasts), Explorer's pictures of files and its Send to menu, through the windows crate tao already uses.
 [target.'cfg(windows)'.dependencies]

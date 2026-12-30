@@ -975,6 +975,9 @@ pub struct AppState {
     pub destination_dir: PathBuf,
     /// The folder picked in Settings → Save to; `None` for the default.
     pub save_folder: Option<crate::savefolder::Picked>,
+    /// The picked folder while it cannot be used (its drive is unplugged): files go to the default
+    /// meanwhile, and back to it once it is there again.
+    pub save_folder_away: Option<crate::savefolder::Picked>,
     /// Android: folders picked before that still hold files of the chats, opened through them.
     pub earlier_folders: Vec<crate::savefolder::Picked>,
     /// Where received files go when no folder is picked (the Downloads folder).
@@ -1163,6 +1166,7 @@ impl AppState {
             default_destination: destination_dir.clone(),
             destination_dir,
             save_folder: None,
+            save_folder_away: None,
             earlier_folders: Vec::new(),
             receive_pin: None,
             quick_save: QuickSave::Off,

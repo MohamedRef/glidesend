@@ -599,7 +599,7 @@
   "settings_tab.save_media_to_gallery": "Lưu ảnh và video vào thư viện",
   "settings_tab.save_to": "Lưu vào",
   "settings_tab.save_to_history": "Lưu vào lịch sử",
-  "settings_tab.save_to_history_about": "500 tin nhắn gần nhất của tất cả cuộc trò chuyện gộp lại. Các tệp vẫn ở trên thiết bị này trong cả hai trường hợp.",
+  "settings_tab.save_to_history_about": "500 tin nhắn gần nhất của mỗi cuộc trò chuyện, tổng cộng tối đa 2.000. Các tệp vẫn ở trên thiết bị này trong cả hai trường hợp.",
   "settings_tab.send": "Gửi",
   "settings_tab.show": "Hiện",
   "settings_tab.start_when_you_log_in": "Khởi động khi đăng nhập",
@@ -718,6 +718,9 @@
   "updates.disconnected": "Mất kết nối. Bạn có thể tiếp tục tải xuống từ chỗ đã dừng.",
   "updates.reconnecting": "Đang kết nối lại…",
   "updates.download": "Tải xuống",
+  "updates.installing_stops_the_files_moving_now": "Đang có tệp được truyền. Việc cài đặt sẽ dừng chúng.",
+  "updates.once_it_is_installed_restart": "Sau khi cài đặt xong, hãy khởi động lại GlideSend.",
+  "updates.restart_glidesend": "Khởi động lại GlideSend",
   "updates.what_changed_in_each_version": "Mỗi phiên bản đã thay đổi gì",
   "whats_new.n_changes": {
     "one": "{count} thay đổi",
