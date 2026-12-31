@@ -45,6 +45,22 @@ BUILD=$((BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3]))
 /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string GlideSend finds nearby devices and sends and receives files over your local network." "$PLIST"
 /usr/libexec/PlistBuddy -c "Delete :NSMicrophoneUsageDescription" "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string GlideSend uses the microphone only while you record a voice message in a chat, and sends it only to that device." "$PLIST"
+# The languages of the app's words. What macOS itself adds (dictation and emoji in the Edit menu,
+# the open and save panels) is in English in an app that names none. Apple's names for them.
+/usr/libexec/PlistBuddy -c "Delete :CFBundleLocalizations" "$PLIST" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations array" "$PLIST"
+for file in i18n/*.json; do
+  tag="$(basename "$file" .json)"
+  case "$tag" in
+    es-ES) tag=es ;;
+    fil-PH) tag=fil ;;
+    sr) tag=sr-Latn ;;
+    sr-Cyrl) tag=sr ;;
+    zh-CN) tag=zh-Hans ;;
+    zh-TW) tag=zh-Hant ;;
+  esac
+  /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations: string $tag" "$PLIST"
+done
 # Open With: any file or folder, never as the default app for it. Finder leaves out an app that
 # claims only the broad types (public.item, public.content, and public.data for files it
 # knows), so the families of files are named one by one; public.data covers the rest.
