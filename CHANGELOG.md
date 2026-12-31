@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.0 (2026-12-31)
 
 ### Added
 
@@ -22,6 +22,11 @@
   Download/GlideSend and photos to its gallery. Before, they stayed inside the app, with a message
   about a Storage permission that Android does not offer there.
 - **Android:** opening a text field no longer makes Android's web view contact Google.
+
+### Known limits
+
+- Tested with automated tests, on an Android 15 emulator with a work profile, and in the app on a
+  Mac. Not tried on a real phone or tablet, or on a real Windows or Linux PC.
 
 ## 1.8.2 (2026-12-31)
 

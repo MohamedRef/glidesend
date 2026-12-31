@@ -1,0 +1,4 @@
+• Work profile: files you receive are saved in that profile's Download/GlideSend, and photos in its gallery.
+• Sending many files no longer stops halfway when the other device takes only a few connections.
+• Automatic update checks can run every 4, 6 or 12 hours.
+• Opening a text field no longer makes Android contact Google.
