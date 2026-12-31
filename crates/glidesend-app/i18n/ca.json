@@ -736,7 +736,19 @@
   "updates.version_history": "Historial de versions",
   "updates.weekly": "Cada setmana",
   "updates.on_launch": "Cada vegada que s’obre",
-  "updates.every_n_launches": "Cada {count} obertures",
+  "updates.every_n_hours": {
+    "other": "Cada {count} hores"
+  },
+  "updates.last_check": "Última comprovació: {when}",
+  "updates.just_now": "ara mateix",
+  "updates.n_minutes_ago": {
+    "one": "fa {count} minut",
+    "other": "fa {count} minuts"
+  },
+  "updates.n_hours_ago": {
+    "one": "fa {count} hora",
+    "other": "fa {count} hores"
+  },
   "updates.pause": "Pausa",
   "updates.resume": "Reprèn",
   "updates.paused": "Baixada en pausa",

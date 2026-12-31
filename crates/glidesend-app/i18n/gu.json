@@ -736,7 +736,17 @@
   "updates.version_history": "સંસ્કરણ ઇતિહાસ",
   "updates.weekly": "દર અઠવાડિયે",
   "updates.on_launch": "દરેક શરૂઆત પર",
-  "updates.every_n_launches": "દર {count} વખત ખોલવા પર",
+  "updates.every_n_hours": {
+    "other": "દર {count} કલાકે"
+  },
+  "updates.last_check": "છેલ્લી તપાસ: {when}",
+  "updates.just_now": "હમણાં જ",
+  "updates.n_minutes_ago": {
+    "other": "{count} મિનિટ પહેલાં"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} કલાક પહેલાં"
+  },
   "updates.pause": "થોભાવો",
   "updates.resume": "ચાલુ રાખો",
   "updates.paused": "ડાઉનલોડ થોભાવ્યું છે",

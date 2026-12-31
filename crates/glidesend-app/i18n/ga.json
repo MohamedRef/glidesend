@@ -754,7 +754,20 @@
   "updates.version_history": "Stair leaganacha",
   "updates.weekly": "Gach seachtain",
   "updates.on_launch": "Gach uair a osclaítear é",
-  "updates.every_n_launches": "Gach {count} oscailt",
+  "updates.every_n_hours": {
+    "few": "Gach {count} huaire an chloig",
+    "many": "Gach {count} n-uaire an chloig",
+    "other": "Gach {count} uair an chloig"
+  },
+  "updates.last_check": "Seiceáil dheireanach: {when}",
+  "updates.just_now": "díreach anois",
+  "updates.n_minutes_ago": {
+    "other": "{count} nóiméad ó shin"
+  },
+  "updates.n_hours_ago": {
+    "many": "{count} n-uair an chloig ó shin",
+    "other": "{count} uair an chloig ó shin"
+  },
   "updates.pause": "Cuir ar sos",
   "updates.resume": "Lean ar aghaidh",
   "updates.paused": "Íoslódáil ar sos",

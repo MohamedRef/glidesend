@@ -730,7 +730,17 @@
   "updates.version_history": "ປະຫວັດເວີຊັນ",
   "updates.weekly": "ທຸກອາທິດ",
   "updates.on_launch": "ທຸກຄັ້ງທີ່ເປີດ",
-  "updates.every_n_launches": "ທຸກ {count} ຄັ້ງທີ່ເປີດ",
+  "updates.every_n_hours": {
+    "other": "ທຸກ {count} ຊົ່ວໂມງ"
+  },
+  "updates.last_check": "ກວດຄັ້ງຫຼ້າສຸດ: {when}",
+  "updates.just_now": "ຫາກໍ່ນີ້",
+  "updates.n_minutes_ago": {
+    "other": "{count} ນາທີກ່ອນ"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} ຊົ່ວໂມງກ່ອນ"
+  },
   "updates.pause": "ຢຸດຊົ່ວຄາວ",
   "updates.resume": "ສືບຕໍ່",
   "updates.paused": "ຢຸດການດາວໂຫຼດຊົ່ວຄາວ",

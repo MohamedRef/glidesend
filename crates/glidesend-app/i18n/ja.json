@@ -730,7 +730,17 @@
   "updates.version_history": "バージョン履歴",
   "updates.weekly": "毎週",
   "updates.on_launch": "起動時に毎回",
-  "updates.every_n_launches": "起動 {count} 回ごと",
+  "updates.every_n_hours": {
+    "other": "{count} 時間ごと"
+  },
+  "updates.last_check": "最終確認: {when}",
+  "updates.just_now": "たった今",
+  "updates.n_minutes_ago": {
+    "other": "{count} 分前"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} 時間前"
+  },
   "updates.pause": "一時停止",
   "updates.resume": "再開",
   "updates.paused": "ダウンロードを一時停止しました",

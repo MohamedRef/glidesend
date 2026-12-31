@@ -736,7 +736,17 @@
   "updates.version_history": "Տարբերակների պատմություն",
   "updates.weekly": "Ամեն շաբաթ",
   "updates.on_launch": "Ամեն գործարկելիս",
-  "updates.every_n_launches": "Ամեն {count} գործարկումից հետո",
+  "updates.every_n_hours": {
+    "other": "Ամեն {count} ժամը մեկ"
+  },
+  "updates.last_check": "Վերջին ստուգումը՝ {when}",
+  "updates.just_now": "հենց նոր",
+  "updates.n_minutes_ago": {
+    "other": "{count} րոպե առաջ"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} ժամ առաջ"
+  },
   "updates.pause": "Դադարեցնել",
   "updates.resume": "Շարունակել",
   "updates.paused": "Ներբեռնումը դադարեցված է",

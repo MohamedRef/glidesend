@@ -736,7 +736,17 @@
   "updates.version_history": "Хувилбарын түүх",
   "updates.weekly": "Долоо хоног бүр",
   "updates.on_launch": "Нээх бүрд",
-  "updates.every_n_launches": "{count} удаа нээх тутамд",
+  "updates.every_n_hours": {
+    "other": "{count} цаг тутам"
+  },
+  "updates.last_check": "Сүүлд шалгасан: {when}",
+  "updates.just_now": "дөнгөж сая",
+  "updates.n_minutes_ago": {
+    "other": "{count} минутын өмнө"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} цагийн өмнө"
+  },
   "updates.pause": "Түр зогсоох",
   "updates.resume": "Үргэлжлүүлэх",
   "updates.paused": "Таталтыг түр зогсоосон",

@@ -1090,6 +1090,8 @@ pub struct AppState {
     pub tour: Option<usize>,
     /// These survive switching tabs. Dropping Settings must not stop the transfer.
     pub update_schedule: crate::update::Schedule,
+    /// When GitHub last answered a check for an update ([`crate::update::last_check`]).
+    pub update_checked: Option<u64>,
     pub update_control: Option<tokio::sync::oneshot::Sender<crate::update::transfer::Control>>,
     pub update: Option<crate::update::View>,
     /// The last check the user asked for did not reach GitHub, and `update` kept what it had.
@@ -1241,6 +1243,7 @@ impl AppState {
             system_dark: None,
             opening: true,
             update_schedule: crate::update::Schedule::load(&config_dir),
+            update_checked: crate::update::last_check(&config_dir),
             update_unanswered: false,
             update_control: None,
             config_dir,

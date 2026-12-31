@@ -736,7 +736,17 @@
   "updates.version_history": "تاریخچهٔ نسخه‌ها",
   "updates.weekly": "هفتگی",
   "updates.on_launch": "با هر بار اجرا",
-  "updates.every_n_launches": "هر {count} بار اجرا",
+  "updates.every_n_hours": {
+    "other": "هر {count} ساعت"
+  },
+  "updates.last_check": "آخرین بررسی: {when}",
+  "updates.just_now": "همین الان",
+  "updates.n_minutes_ago": {
+    "other": "{count} دقیقه پیش"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} ساعت پیش"
+  },
   "updates.pause": "مکث",
   "updates.resume": "ادامه",
   "updates.paused": "دانلود متوقف شده است",

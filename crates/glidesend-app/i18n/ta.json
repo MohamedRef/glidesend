@@ -736,7 +736,18 @@
   "updates.version_history": "பதிப்பு வரலாறு",
   "updates.weekly": "வாரந்தோறும்",
   "updates.on_launch": "ஒவ்வொரு முறையும் திறக்கும்போது",
-  "updates.every_n_launches": "ஒவ்வொரு {count} முறை திறக்கும்போதும்",
+  "updates.every_n_hours": {
+    "other": "ஒவ்வொரு {count} மணிநேரத்திற்கும்"
+  },
+  "updates.last_check": "கடைசி சரிபார்ப்பு: {when}",
+  "updates.just_now": "இப்போதுதான்",
+  "updates.n_minutes_ago": {
+    "one": "{count} நிமிடத்திற்கு முன்",
+    "other": "{count} நிமிடங்களுக்கு முன்"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} மணிநேரம் முன்"
+  },
   "updates.pause": "இடைநிறுத்து",
   "updates.resume": "தொடர்",
   "updates.paused": "பதிவிறக்கம் இடைநிறுத்தப்பட்டது",

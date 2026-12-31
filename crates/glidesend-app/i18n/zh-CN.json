@@ -730,7 +730,17 @@
   "updates.version_history": "版本历史",
   "updates.weekly": "每周",
   "updates.on_launch": "每次启动",
-  "updates.every_n_launches": "每启动 {count} 次",
+  "updates.every_n_hours": {
+    "other": "每 {count} 小时"
+  },
+  "updates.last_check": "上次检查：{when}",
+  "updates.just_now": "刚刚",
+  "updates.n_minutes_ago": {
+    "other": "{count}分钟前"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count}小时前"
+  },
   "updates.pause": "暂停",
   "updates.resume": "继续",
   "updates.paused": "下载已暂停",

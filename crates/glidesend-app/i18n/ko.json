@@ -730,7 +730,17 @@
   "updates.version_history": "버전 기록",
   "updates.weekly": "매주",
   "updates.on_launch": "실행할 때마다",
-  "updates.every_n_launches": "{count}번 실행할 때마다",
+  "updates.every_n_hours": {
+    "other": "{count}시간마다"
+  },
+  "updates.last_check": "마지막 확인: {when}",
+  "updates.just_now": "방금",
+  "updates.n_minutes_ago": {
+    "other": "{count}분 전"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count}시간 전"
+  },
   "updates.pause": "일시 정지",
   "updates.resume": "재개",
   "updates.paused": "다운로드 일시 정지됨",

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- **Updates:** automatic checks every 4, 6 or 12 hours, and a line that says when the last check
+  was.
+
+### Changed
+
+- **Updates:** "Every 3 launches" and "Every 4 launches" are gone. Whoever had one of them now
+  checks every 6 hours.
+
 ### Fixed
 
 - **Settings:** pressing Settings in the menu from inside one of its pages goes back to the list of

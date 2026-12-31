@@ -730,7 +730,17 @@
   "updates.version_history": "Riwayat versi",
   "updates.weekly": "Setiap minggu",
   "updates.on_launch": "Setiap kali dibuka",
-  "updates.every_n_launches": "Setiap {count} kali dibuka",
+  "updates.every_n_hours": {
+    "other": "Setiap {count} jam"
+  },
+  "updates.last_check": "Pemeriksaan terakhir: {when}",
+  "updates.just_now": "baru saja",
+  "updates.n_minutes_ago": {
+    "other": "{count} menit yang lalu"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} jam yang lalu"
+  },
   "updates.pause": "Jeda",
   "updates.resume": "Lanjutkan",
   "updates.paused": "Unduhan dijeda",

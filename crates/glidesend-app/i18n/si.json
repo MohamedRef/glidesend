@@ -736,7 +736,17 @@
   "updates.version_history": "අනුවාද ඉතිහාසය",
   "updates.weekly": "සතිපතා",
   "updates.on_launch": "විවෘත කරන සෑම විටම",
-  "updates.every_n_launches": "විවෘත කිරීම් {count}කට වරක්",
+  "updates.every_n_hours": {
+    "other": "සෑම පැය {count}කට වරක්"
+  },
+  "updates.last_check": "අවසන් පරීක්ෂාව: {when}",
+  "updates.just_now": "මේ දැන්",
+  "updates.n_minutes_ago": {
+    "other": "මිනිත්තු {count}කට පෙර"
+  },
+  "updates.n_hours_ago": {
+    "other": "පැය {count}කට පෙර"
+  },
   "updates.pause": "තාවකාලිකව නවත්වන්න",
   "updates.resume": "නැවත අරඹන්න",
   "updates.paused": "බාගැනීම තාවකාලිකව නවත්වා ඇත",

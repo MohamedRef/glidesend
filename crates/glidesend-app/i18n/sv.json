@@ -736,7 +736,19 @@
   "updates.version_history": "Versionshistorik",
   "updates.weekly": "Varje vecka",
   "updates.on_launch": "Vid varje start",
-  "updates.every_n_launches": "Vid var {count}:e start",
+  "updates.every_n_hours": {
+    "other": "Var {count}:e timme"
+  },
+  "updates.last_check": "Senaste sökning: {when}",
+  "updates.just_now": "just nu",
+  "updates.n_minutes_ago": {
+    "one": "för {count} minut sedan",
+    "other": "för {count} minuter sedan"
+  },
+  "updates.n_hours_ago": {
+    "one": "för {count} timme sedan",
+    "other": "för {count} timmar sedan"
+  },
   "updates.pause": "Pausa",
   "updates.resume": "Återuppta",
   "updates.paused": "Hämtningen är pausad",

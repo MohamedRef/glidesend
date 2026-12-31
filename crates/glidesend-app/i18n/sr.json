@@ -745,7 +745,20 @@
   "updates.version_history": "Istorija verzija",
   "updates.weekly": "Nedeljno",
   "updates.on_launch": "Pri svakom pokretanju",
-  "updates.every_n_launches": "Na svaka {count} pokretanja",
+  "updates.every_n_hours": {
+    "few": "Na svaka {count} sata",
+    "other": "Na svakih {count} sati"
+  },
+  "updates.last_check": "Poslednja provera: {when}",
+  "updates.just_now": "upravo sada",
+  "updates.n_minutes_ago": {
+    "other": "pre {count} minuta"
+  },
+  "updates.n_hours_ago": {
+    "one": "pre {count} sata",
+    "few": "pre {count} sata",
+    "other": "pre {count} sati"
+  },
   "updates.pause": "Pauziraj",
   "updates.resume": "Nastavi",
   "updates.paused": "Preuzimanje je pauzirano",

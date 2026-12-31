@@ -736,7 +736,18 @@
   "updates.version_history": "ورژن کی تاریخ",
   "updates.weekly": "ہفتہ وار",
   "updates.on_launch": "ہر بار کھولنے پر",
-  "updates.every_n_launches": "ہر {count} بار کھولنے پر",
+  "updates.every_n_hours": {
+    "other": "ہر {count} گھنٹے بعد"
+  },
+  "updates.last_check": "آخری جانچ: {when}",
+  "updates.just_now": "ابھی ابھی",
+  "updates.n_minutes_ago": {
+    "other": "{count} منٹ پہلے"
+  },
+  "updates.n_hours_ago": {
+    "one": "{count} گھنٹہ پہلے",
+    "other": "{count} گھنٹے پہلے"
+  },
   "updates.pause": "وقفہ دیں",
   "updates.resume": "جاری رکھیں",
   "updates.paused": "ڈاؤن لوڈ روک دیا گیا ہے",

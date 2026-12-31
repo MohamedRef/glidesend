@@ -736,7 +736,17 @@
   "updates.version_history": "Sürüm geçmişi",
   "updates.weekly": "Her hafta",
   "updates.on_launch": "Her açılışta",
-  "updates.every_n_launches": "Her {count} açılışta bir",
+  "updates.every_n_hours": {
+    "other": "Her {count} saatte bir"
+  },
+  "updates.last_check": "Son kontrol: {when}",
+  "updates.just_now": "az önce",
+  "updates.n_minutes_ago": {
+    "other": "{count} dakika önce"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} saat önce"
+  },
   "updates.pause": "Duraklat",
   "updates.resume": "Sürdür",
   "updates.paused": "İndirme duraklatıldı",

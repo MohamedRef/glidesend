@@ -736,7 +736,17 @@
   "updates.version_history": "Versiya tarixçəsi",
   "updates.weekly": "Hər həftə",
   "updates.on_launch": "Hər açılışda",
-  "updates.every_n_launches": "Hər {count} açılışdan bir",
+  "updates.every_n_hours": {
+    "other": "Hər {count} saatdan bir"
+  },
+  "updates.last_check": "Son yoxlama: {when}",
+  "updates.just_now": "indicə",
+  "updates.n_minutes_ago": {
+    "other": "{count} dəqiqə öncə"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} saat öncə"
+  },
   "updates.pause": "Fasilə ver",
   "updates.resume": "Davam et",
   "updates.paused": "Endirmə dayandırılıb",

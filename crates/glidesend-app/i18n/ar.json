@@ -810,7 +810,29 @@
   "updates.version_history": "سجل النسخ",
   "updates.weekly": "أسبوعيًا",
   "updates.on_launch": "مع كل تشغيل",
-  "updates.every_n_launches": "كل {count} مرات تشغيل",
+  "updates.every_n_hours": {
+    "one": "كل ساعة",
+    "two": "كل ساعتين",
+    "few": "كل {count} ساعات",
+    "many": "كل {count} ساعة",
+    "other": "كل {count} ساعة"
+  },
+  "updates.last_check": "آخر فحص: {when}",
+  "updates.just_now": "دلوقتي",
+  "updates.n_minutes_ago": {
+    "one": "من دقيقة",
+    "two": "من دقيقتين",
+    "few": "من {count} دقايق",
+    "many": "من {count} دقيقة",
+    "other": "من {count} دقيقة"
+  },
+  "updates.n_hours_ago": {
+    "one": "من ساعة",
+    "two": "من ساعتين",
+    "few": "من {count} ساعات",
+    "many": "من {count} ساعة",
+    "other": "من {count} ساعة"
+  },
   "updates.pause": "إيقاف مؤقت",
   "updates.resume": "كمّل",
   "updates.paused": "التنزيل واقف مؤقتًا",

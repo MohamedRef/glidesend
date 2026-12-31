@@ -754,7 +754,23 @@
   "updates.version_history": "Гісторыя версій",
   "updates.weekly": "Штотыдзень",
   "updates.on_launch": "Пры кожным запуску",
-  "updates.every_n_launches": "Кожныя {count} запускі",
+  "updates.every_n_hours": {
+    "few": "Кожныя {count} гадзіны",
+    "many": "Кожныя {count} гадзін",
+    "other": "Кожныя {count} гадзін"
+  },
+  "updates.last_check": "Апошняя праверка: {when}",
+  "updates.just_now": "толькі што",
+  "updates.n_minutes_ago": {
+    "one": "{count} хвіліну таму",
+    "few": "{count} хвіліны таму",
+    "other": "{count} хвілін таму"
+  },
+  "updates.n_hours_ago": {
+    "one": "{count} гадзіну таму",
+    "few": "{count} гадзіны таму",
+    "other": "{count} гадзін таму"
+  },
   "updates.pause": "Прыпыніць",
   "updates.resume": "Працягнуць",
   "updates.paused": "Спампоўванне прыпынена",
