@@ -218,6 +218,36 @@ async fn send(port: u16, files: &[(&str, Vec<u8>)]) -> Result<(), GlideSendError
     client.send_files(&device("mac", 1), &target, queued, None, Arc::new(AtomicBool::new(false)), None).await
 }
 
+/// What is logged on this thread, where a test's own runtime runs everything.
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<u8>>>);
+
+impl Log {
+    /// What was logged since the last call.
+    fn take(&self) -> String {
+        String::from_utf8_lossy(&std::mem::take(&mut *self.0.lock().unwrap())).into_owned()
+    }
+}
+
+impl std::io::Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl tracing_subscriber::fmt::MakeWriter<'_> for Log {
+    type Writer = Self;
+
+    fn make_writer(&self) -> Self {
+        self.clone()
+    }
+}
+
 fn bytes(len: usize, seed: u8) -> Vec<u8> {
     (0..len)
         .map(|i| (i as u32).wrapping_mul(2_654_435_761).wrapping_add(seed as u32).to_le_bytes()[2])
@@ -407,6 +437,12 @@ async fn a_file_that_cannot_be_named_does_not_stop_the_others() {
 #[tokio::test]
 async fn a_file_that_cannot_be_written_is_final_and_says_why() {
     use std::io::ErrorKind as Kind;
+    // The sender logs each time it tries again. How long a send takes says nothing: on a busy
+    // machine one try can take seconds.
+    let log = Log::default();
+    let _logging = tracing::subscriber::set_default(
+        tracing_subscriber::fmt().with_ansi(false).with_writer(log.clone()).finish(),
+    );
     let provider = Provider::new("refused", Some(1 << 40));
     let folder = Folder { dir: TREE.into(), documents: Some(provider.clone()) };
     let (_server, port, mut told) = receive_telling(folder).await;
@@ -420,13 +456,13 @@ async fn a_file_that_cannot_be_written_is_final_and_says_why() {
         *provider.refuse_create.lock().unwrap() = kind;
         provider.refuse_bytes.store(kind.is_none(), Ordering::Relaxed);
         for (name, len) in [("whole.bin", 1000), ("parts.bin", 40 * MIB + 3)] {
-            let started = std::time::Instant::now();
             let sent = send(port, &[(name, bytes(len, 5))]).await;
             assert!(
                 matches!(&sent, Err(GlideSendError::FilesFailed { not_saved, .. }) if not_saved == &[name]),
                 "{name}: {sent:?}"
             );
-            assert!(started.elapsed() < Duration::from_secs(3), "tried again: {:?}", started.elapsed());
+            let log = log.take();
+            assert!(!log.contains("retrying in") && !log.contains("sending it again"), "tried again:\n{log}");
             tokio::time::sleep(Duration::from_millis(100)).await;
             let mut why = Vec::new();
             let mut over = false;
