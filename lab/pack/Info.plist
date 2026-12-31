@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>GlideSend Lab</string>
+<key>CFBundleDisplayName</key><string>GlideSend Lab</string>
+<key>CFBundleIdentifier</key><string>com.glidesend.lab</string>
+<key>CFBundleExecutable</key><string>glidesend-lab</string>
+<key>CFBundleIconFile</key><string>icon.icns</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>11.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>GlideSend Lab finds nearby devices and sends and receives files over your local network.</string>
+<key>NSBonjourServices</key><array>
+<string>_FC9F5ED42C8A._tcp</string><string>_raop._tcp</string><string>_airplay._tcp</string>
+</array>
+</dict></plist>

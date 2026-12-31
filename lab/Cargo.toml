@@ -1,0 +1,67 @@
+# GlideSend Lab: an experiment of its own, kept out of the GlideSend workspace and its releases.
+[workspace]
+
+[package]
+name = "glidesend-lab"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "One window that tries Quick Share, LocalSend, AirDrop and AirPlay on a computer"
+publish = false
+
+[lib]
+name = "glidelab"
+path = "src/lib.rs"
+
+[[bin]]
+name = "glidesend-lab"
+path = "src/main.rs"
+
+[dependencies]
+aes = "0.8"
+aes-gcm = "0.10"
+arboard = { version = "3", default-features = false }
+base64 = "0.22"
+cbc = { version = "0.1", features = ["alloc"] }
+dioxus = { version = "0.7", default-features = false, features = [
+    "desktop", "launch", "macro", "html", "signals", "hooks", "document", "logger",
+] }
+dirs = "6"
+futures-util = "0.3"
+glidesend-core = { path = "../crates/glidesend-core" }
+hkdf = "0.12"
+hmac = "0.12"
+mdns-sd = "0.17"
+mime_guess = "2"
+p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
+prost = "0.13"
+qrcodegen = "1.8"
+rand = "0.8"
+rfd = "0.15"
+sha2 = "0.10"
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "wav", "pcm", "flac", "aac", "isomp4", "vorbis", "ogg"] }
+sys-locale = "0.3"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-util = "0.7"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSSharingService"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSError", "NSString", "NSURL"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = "symbols"
+
+# The same patched Dioxus GlideSend builds with (see ../vendor/README.md).
+[patch.crates-io]
+dioxus-desktop = { path = "../vendor/dioxus-desktop" }
+dioxus-interpreter-js = { path = "../vendor/dioxus-interpreter-js" }
+tao = { path = "../vendor/tao" }
