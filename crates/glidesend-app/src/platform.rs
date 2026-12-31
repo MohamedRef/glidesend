@@ -460,6 +460,8 @@ pub use desktop_alerts::icon_file as app_icon_file;
 pub mod linux_clipboard;
 #[cfg(target_os = "linux")]
 mod linux_dock;
+#[cfg(target_os = "linux")]
+pub mod x11_clipboard;
 
 /// Requests answered with a notification's own Accept or Decline, not yet passed to the app.
 static NOTICE_ANSWERS: std::sync::Mutex<Vec<(u64, bool)>> = std::sync::Mutex::new(Vec::new());
@@ -1805,13 +1807,13 @@ pub fn copy_text(text: &str) -> bool {
     #[cfg(all(unix, not(target_os = "android"), not(target_os = "macos")))]
     {
         // Wayland, then X11: whichever clipboard tool the desktop has.
-        [
+        let tools = [
             ("wl-copy", &[][..]),
             ("xclip", &["-selection", "clipboard"][..]),
             ("xsel", &["--clipboard", "--input"][..]),
-        ]
-        .iter()
-        .any(|(tool, args)| feed(tool, args, text))
+        ];
+        (x11_clipboard::needed() && x11_clipboard::set_text(text))
+            || tools.iter().any(|(tool, args)| feed(tool, args, text))
             || linux_clipboard::set_text(text)
     }
 }
@@ -2132,7 +2134,7 @@ pub fn clipboard_text() -> Option<String> {
             ("xclip", &["-selection", "clipboard", "-o"]),
             ("xsel", &["--clipboard", "--output"]),
         ];
-        tools
+        linux_clipboard::reading_tools(&tools)
             .iter()
             .find_map(|(tool, args)| {
                 let out = std::process::Command::new(tool).args(*args).output().ok()?;
@@ -2195,7 +2197,7 @@ pub fn clipboard_holds_files() -> bool {
 fn linux_clipboard_types() -> Option<Vec<String>> {
     let tools: [(&str, &[&str]); 2] =
         [("wl-paste", &["--list-types"]), ("xclip", &["-selection", "clipboard", "-t", "TARGETS", "-o"])];
-    tools
+    linux_clipboard::reading_tools(&tools)
         .iter()
         .find_map(|(tool, args)| {
             let out = std::process::Command::new(tool).args(*args).output().ok()?;
@@ -2265,7 +2267,7 @@ pub fn clipboard_picture() -> Option<(Vec<u8>, String)> {
         pictures.sort_by_key(|t| *t != "image/png");
         pictures.first().map(|t| t.to_string())
     };
-    tools
+    linux_clipboard::reading_tools(&tools)
         .iter()
         .find_map(|(tool, list, read)| {
             let mime = picture(&String::from_utf8(run(tool, list)?).ok()?)?;

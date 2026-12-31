@@ -2,12 +2,16 @@
 //! `xclip` or `xsel`, as Ubuntu comes: those are asked first, since what they copy outlives
 //! GlideSend and they also read under Wayland while GlideSend is behind other windows.
 //!
+//! Under GNOME on Wayland those tools take the focus each time, so there [`x11_clipboard`] is
+//! asked instead of them.
+//!
 //! GTK is used on its own thread only, and its answers come through its loop: reading waits for
 //! that loop, so nothing here reads from GTK's own thread.
 
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
+use super::x11_clipboard;
 use gtk::glib::MainContext;
 
 /// How long an app that holds the copied content gets to hand it over.
@@ -35,8 +39,22 @@ pub fn set_text(text: &str) -> bool {
     finished.recv_timeout(PATIENCE).is_ok()
 }
 
+/// The clipboard tools to read with: none where they would take the focus.
+pub fn reading_tools<T>(tools: &[T]) -> &[T] {
+    if x11_clipboard::needed() {
+        &[]
+    } else {
+        tools
+    }
+}
+
 /// The copied text.
 pub fn text() -> Option<String> {
+    if x11_clipboard::needed() {
+        if let Ok(text) = x11_clipboard::text() {
+            return text;
+        }
+    }
     ask(|clipboard, answer| {
         clipboard.request_text(move |_, text| answer(text.map(str::to_string)));
     })
@@ -44,6 +62,11 @@ pub fn text() -> Option<String> {
 
 /// The types the copied content can be had in ("text/uri-list", "image/png").
 pub fn types() -> Vec<String> {
+    if x11_clipboard::needed() {
+        if let Ok(types) = x11_clipboard::types() {
+            return types;
+        }
+    }
     ask(|clipboard, answer| {
         clipboard.request_contents(&gtk::gdk::Atom::intern("TARGETS"), move |_, data| {
             answer(data.targets().map(|types| types.iter().map(|t| t.name().to_string()).collect()))
@@ -54,6 +77,11 @@ pub fn types() -> Vec<String> {
 
 /// The copied content as `kind`, one of [`types`].
 pub fn contents(kind: &str) -> Option<Vec<u8>> {
+    if x11_clipboard::needed() {
+        if let Ok(contents) = x11_clipboard::contents(kind) {
+            return contents;
+        }
+    }
     let kind = kind.to_string();
     ask(move |clipboard, answer| {
         clipboard.request_contents(&gtk::gdk::Atom::intern(&kind), move |_, data| {

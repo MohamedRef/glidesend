@@ -2175,6 +2175,7 @@ dependencies = [
  "uuid",
  "webkit2gtk",
  "windows",
+ "x11rb",
  "zbus",
 ]
 

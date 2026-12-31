@@ -68,6 +68,8 @@ futures-util = "0.3"
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
 # The clipboard on Linux without clipboard tools (platform/linux_clipboard.rs); the same gtk tao uses.
 gtk = "0.18"
+# The clipboard under GNOME on Wayland (platform/x11_clipboard.rs); the same x11rb global-hotkey uses.
+x11rb = "0.13"
 
 # On Windows: notifications (toasts), Explorer's pictures of files and its Send to menu, through the windows crate tao already uses.
 [target.'cfg(windows)'.dependencies]

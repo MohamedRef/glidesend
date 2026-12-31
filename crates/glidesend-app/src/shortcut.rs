@@ -10,7 +10,8 @@
 //! What was copied, by platform:
 //! - **Windows:** files and pictures through PowerShell's clipboard, text directly.
 //! - **macOS:** files and pictures through `osascript`, text through `pbpaste`.
-//! - **Linux:** `wl-paste` or `xclip` (`text/uri-list`, then pictures, then text).
+//! - **Linux:** `wl-paste` or `xclip` (`text/uri-list`, then pictures, then text); without
+//!   them, and under GNOME on Wayland, `platform::linux_clipboard`.
 
 use std::path::PathBuf;
 
@@ -301,7 +302,7 @@ fn copied_files() -> Option<Vec<PathBuf>> {
             ("xclip", &["-selection", "clipboard", "-t", "text/uri-list", "-o"][..]),
         ];
         let files = |list: Vec<u8>| existing(file_uris(&String::from_utf8_lossy(&list)));
-        lists
+        crate::platform::linux_clipboard::reading_tools(&lists)
             .iter()
             .find_map(|(tool, args)| files(run(tool, args)?))
             .or_else(|| files(crate::platform::linux_clipboard::contents("text/uri-list")?))
