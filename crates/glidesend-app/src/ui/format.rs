@@ -229,6 +229,19 @@ pub(super) fn hour_minute(created: u64) -> String {
     local_time(created).map(|t| format!("{:02}:{:02}", t.4, t.5)).unwrap_or_default()
 }
 
+/// How long ago something was: "just now", "5 minutes ago", "2 hours ago", then its day.
+pub(super) fn ago(then: u64, now: u64, lang: UiLang) -> String {
+    match now.saturating_sub(then) / 60 {
+        0 => tr(lang, "updates.just_now").to_string(),
+        minutes @ 1..=59 => lang.plural("updates.n_minutes_ago", minutes, &[]),
+        minutes @ 60..=1439 => lang.plural("updates.n_hours_ago", minutes / 60, &[]),
+        _ => match (local_day(then), local_day(now)) {
+            (Some(day), Some(today)) => day_label(day, today, lang),
+            _ => String::new(),
+        },
+    }
+}
+
 /// A local calendar day: a running number (consecutive days differ by one), the year, the month
 /// (1 to 12), the day of the month, and the day of the week (0 is Sunday).
 #[derive(Debug, Clone, Copy, PartialEq)]

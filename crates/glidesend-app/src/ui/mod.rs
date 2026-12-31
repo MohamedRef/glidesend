@@ -526,6 +526,30 @@ mod tests {
         UI_FILES.iter().map(|(_, source)| *source).collect::<Vec<_>>().join("\n")
     }
 
+    #[test]
+    fn the_last_check_is_told_in_minutes_then_hours_then_its_day() {
+        let now = 1_800_000_000;
+        let told = |seconds: u64, tag: &str| ago(now - seconds, now, UiLang::from_tag(tag).unwrap());
+        for (seconds, english, arabic) in [
+            (0, "just now", "دلوقتي"),
+            (59, "just now", "دلوقتي"),
+            (60, "1 minute ago", "من دقيقة"),
+            (5 * 60, "5 minutes ago", "من 5 دقايق"),
+            (59 * 60 + 59, "59 minutes ago", "من 59 دقيقة"),
+            (2 * 3600, "2 hours ago", "من ساعتين"),
+            (86_399, "23 hours ago", "من 23 ساعة"),
+        ] {
+            assert_eq!((told(seconds, "en").as_str(), told(seconds, "ar").as_str()), (english, arabic));
+        }
+        assert_eq!(told(86_400, "en"), "Yesterday");
+        assert_eq!(ago(now + 500, now, UiLang::En), "just now", "the clock went back");
+        // The choices of the schedule, in a language with three plural forms.
+        let russian = UiLang::from_tag("ru").unwrap();
+        let hours = |schedule| settings::schedule_label(schedule, russian);
+        assert_eq!(hours(crate::update::Schedule::FourHours), "Каждые 4 часа");
+        assert_eq!(hours(crate::update::Schedule::TwelveHours), "Каждые 12 часов");
+    }
+
     /// No file of the interface is left out of [`UI_FILES`].
     #[test]
     fn an_address_typed_on_an_arabic_keyboard_is_read() {

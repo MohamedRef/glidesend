@@ -736,7 +736,19 @@
   "updates.version_history": "Versiohistoria",
   "updates.weekly": "Viikoittain",
   "updates.on_launch": "Joka käynnistyksellä",
-  "updates.every_n_launches": "Joka {count}. käynnistyksellä",
+  "updates.every_n_hours": {
+    "other": "{count} tunnin välein"
+  },
+  "updates.last_check": "Viimeisin tarkistus: {when}",
+  "updates.just_now": "juuri nyt",
+  "updates.n_minutes_ago": {
+    "one": "{count} minuutti sitten",
+    "other": "{count} minuuttia sitten"
+  },
+  "updates.n_hours_ago": {
+    "one": "{count} tunti sitten",
+    "other": "{count} tuntia sitten"
+  },
   "updates.pause": "Keskeytä",
   "updates.resume": "Jatka",
   "updates.paused": "Lataus keskeytetty",

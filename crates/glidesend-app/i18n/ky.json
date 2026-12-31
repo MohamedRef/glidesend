@@ -736,7 +736,17 @@
   "updates.version_history": "Версиялар тарыхы",
   "updates.weekly": "Апта сайын",
   "updates.on_launch": "Ар бир ачканда",
-  "updates.every_n_launches": "Ар {count} ачканда",
+  "updates.every_n_hours": {
+    "other": "Ар {count} саат сайын"
+  },
+  "updates.last_check": "Акыркы текшерүү: {when}",
+  "updates.just_now": "азыр эле",
+  "updates.n_minutes_ago": {
+    "other": "{count} мүнөт мурун"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} саат мурун"
+  },
   "updates.pause": "Тындыруу",
   "updates.resume": "Улантуу",
   "updates.paused": "Жүктөп алуу тындырылды",

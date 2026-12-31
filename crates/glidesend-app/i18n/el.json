@@ -736,7 +736,19 @@
   "updates.version_history": "Ιστορικό εκδόσεων",
   "updates.weekly": "Εβδομαδιαία",
   "updates.on_launch": "Σε κάθε εκκίνηση",
-  "updates.every_n_launches": "Κάθε {count} εκκινήσεις",
+  "updates.every_n_hours": {
+    "other": "Κάθε {count} ώρες"
+  },
+  "updates.last_check": "Τελευταίος έλεγχος: {when}",
+  "updates.just_now": "μόλις τώρα",
+  "updates.n_minutes_ago": {
+    "one": "πριν από {count} λεπτό",
+    "other": "πριν από {count} λεπτά"
+  },
+  "updates.n_hours_ago": {
+    "one": "πριν από {count} ώρα",
+    "other": "πριν από {count} ώρες"
+  },
   "updates.pause": "Παύση",
   "updates.resume": "Συνέχεια",
   "updates.paused": "Η λήψη είναι σε παύση",

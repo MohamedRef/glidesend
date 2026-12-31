@@ -1507,12 +1507,12 @@ pub(crate) async fn scheduled_updates(mut app_state: Signal<AppState>) {
         }
     }
     let initial = app_state.peek().update_schedule;
-    if initial.on_launch(&dir, offered) {
+    if initial == update::Schedule::EachLaunch {
         check_for_update(app_state, true);
     }
     loop {
         let schedule = app_state.peek().update_schedule;
-        let last = crate::platform::load_pref(&dir, update::LAST_CHECK).and_then(|v| v.parse().ok());
+        let last = app_state.peek().update_checked;
         let Some(delay) = schedule.next_check(last, update::now()) else {
             SCHEDULE_CHANGED.notified().await;
             continue;
@@ -1547,7 +1547,9 @@ pub(super) fn check_for_update(mut app_state: Signal<AppState>, automatic: bool)
         // Only an answer counts as a check: one that failed (no network yet after waking up) is
         // due again within the hour, not a day or a week later.
         if answer.is_ok() {
-            save_pref(&dir, update::LAST_CHECK, &update::now().to_string());
+            let now = update::now();
+            save_pref(&dir, update::LAST_CHECK, &now.to_string());
+            app_state.write().update_checked = Some(now);
         }
         let view = match answer {
             Ok(None) => Some(View::UpToDate),
@@ -1717,13 +1719,12 @@ pub(super) fn schedule_label(schedule: crate::update::Schedule, lang: UiLang) ->
     use crate::update::Schedule::*;
     match schedule {
         Off => tr(lang, "settings_tab.off").to_owned(),
+        EachLaunch => tr(lang, "updates.on_launch").to_owned(),
         Daily => tr(lang, "updates.daily").to_owned(),
         Weekly => tr(lang, "updates.weekly").to_owned(),
-        EachLaunch => tr(lang, "updates.on_launch").to_owned(),
-        ThirdLaunch | FourthLaunch => lang.format(
-            "updates.every_n_launches",
-            &[("count", if schedule == ThirdLaunch { "3" } else { "4" }.to_owned())],
-        ),
+        FourHours | SixHours | TwelveHours => {
+            lang.plural("updates.every_n_hours", schedule.hours().unwrap_or_default(), &[])
+        }
     }
 }
 
@@ -1736,6 +1737,20 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
         let moving = st.transfers.iter().any(|t| t.status.is_active());
         (st.lang, st.update_schedule, st.update.clone(), st.update_unanswered, moving)
     };
+    // "2 hours ago" moves on while the page stays open.
+    let mut minute = use_signal(update::now);
+    use_future(move || async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            minute.set(update::now());
+        }
+    });
+    let last_check = app_state
+        .read()
+        .update_checked
+        .filter(|_| matches!(view, None | Some(View::UpToDate | View::Available(_) | View::Failed(_))))
+        .map(|at| ago(at, update::now().max(minute()), lang))
+        .filter(|when| !when.is_empty());
     // An update found earlier may not be the newest any more.
     let again = update::holds_update(view.as_ref());
     let check = move |_| check_for_update(app_state, false);
@@ -1826,6 +1841,11 @@ pub(super) fn UpdatePanel(mut app_state: Signal<AppState>) -> Element {
                 div { class: "update-detail",
                     if !compact && !text.is_empty() {
                         div { class: "update-status", role: "status", "{text}" }
+                    }
+                    if let Some(when) = last_check {
+                        div { class: "body-small muted", "data-last-check": "1",
+                            {lang.format("updates.last_check", &[("when", when)])}
+                        }
                     }
                     if moving && matches!(view, Some(View::Ready { .. })) {
                         div { class: "update-status update-warning", role: "status",

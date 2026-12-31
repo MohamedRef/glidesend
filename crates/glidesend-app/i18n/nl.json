@@ -736,7 +736,18 @@
   "updates.version_history": "Versiegeschiedenis",
   "updates.weekly": "Wekelijks",
   "updates.on_launch": "Bij elke start",
-  "updates.every_n_launches": "Elke {count} keer opstarten",
+  "updates.every_n_hours": {
+    "other": "Elke {count} uur"
+  },
+  "updates.last_check": "Laatste controle: {when}",
+  "updates.just_now": "zojuist",
+  "updates.n_minutes_ago": {
+    "one": "{count} minuut geleden",
+    "other": "{count} minuten geleden"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} uur geleden"
+  },
   "updates.pause": "Pauzeren",
   "updates.resume": "Hervatten",
   "updates.paused": "Download gepauzeerd",

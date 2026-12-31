@@ -730,7 +730,17 @@
   "updates.version_history": "ប្រវត្តិកំណែ",
   "updates.weekly": "រាល់សប្តាហ៍",
   "updates.on_launch": "រាល់ពេលបើក",
-  "updates.every_n_launches": "រាល់ការបើក {count} ដង",
+  "updates.every_n_hours": {
+    "other": "រៀងរាល់ {count} ម៉ោង"
+  },
+  "updates.last_check": "ពិនិត្យចុងក្រោយ៖ {when}",
+  "updates.just_now": "អម្បាញ់មិញ",
+  "updates.n_minutes_ago": {
+    "other": "{count} នាទីមុន"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} ម៉ោងមុន"
+  },
   "updates.pause": "ផ្អាក",
   "updates.resume": "បន្ត",
   "updates.paused": "បានផ្អាកការទាញយក",

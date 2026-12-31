@@ -736,7 +736,17 @@
   "updates.version_history": "সংস্করণের ইতিহাস",
   "updates.weekly": "প্রতি সপ্তাহে",
   "updates.on_launch": "প্রতিবার চালু হলে",
-  "updates.every_n_launches": "প্রতি {count} বার চালু হলে",
+  "updates.every_n_hours": {
+    "other": "প্রতি {count} ঘণ্টায়"
+  },
+  "updates.last_check": "শেষ যাচাই: {when}",
+  "updates.just_now": "এইমাত্র",
+  "updates.n_minutes_ago": {
+    "other": "{count} মিনিট আগে"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} ঘণ্টা আগে"
+  },
   "updates.pause": "বিরতি",
   "updates.resume": "চালিয়ে যান",
   "updates.paused": "ডাউনলোড থামানো হয়েছে",

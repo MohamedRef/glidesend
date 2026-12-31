@@ -754,7 +754,22 @@
   "updates.version_history": "Zgodovina različic",
   "updates.weekly": "Tedensko",
   "updates.on_launch": "Ob vsakem zagonu",
-  "updates.every_n_launches": "Vsakih {count} zagonov",
+  "updates.every_n_hours": {
+    "few": "Vsake {count} ure",
+    "other": "Vsakih {count} ur"
+  },
+  "updates.last_check": "Zadnje preverjanje: {when}",
+  "updates.just_now": "pravkar",
+  "updates.n_minutes_ago": {
+    "one": "pred {count} minuto",
+    "two": "pred {count} minutama",
+    "other": "pred {count} minutami"
+  },
+  "updates.n_hours_ago": {
+    "one": "pred {count} uro",
+    "two": "pred {count} urama",
+    "other": "pred {count} urami"
+  },
   "updates.pause": "Začasno ustavi",
   "updates.resume": "Nadaljuj",
   "updates.paused": "Prenos je začasno ustavljen",

@@ -742,7 +742,20 @@
   "updates.version_history": "Version history",
   "updates.weekly": "Weekly",
   "updates.on_launch": "Every launch",
-  "updates.every_n_launches": "Every {count} launches",
+  "updates.every_n_hours": {
+    "one": "Every {count} hour",
+    "other": "Every {count} hours"
+  },
+  "updates.last_check": "Last check: {when}",
+  "updates.just_now": "just now",
+  "updates.n_minutes_ago": {
+    "one": "{count} minute ago",
+    "other": "{count} minutes ago"
+  },
+  "updates.n_hours_ago": {
+    "one": "{count} hour ago",
+    "other": "{count} hours ago"
+  },
   "updates.pause": "Pause",
   "updates.resume": "Resume",
   "updates.paused": "Download paused",

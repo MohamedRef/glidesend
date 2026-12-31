@@ -745,7 +745,22 @@
   "updates.version_history": "Istoricul versiunilor",
   "updates.weekly": "Săptămânal",
   "updates.on_launch": "La fiecare pornire",
-  "updates.every_n_launches": "La fiecare {count} porniri",
+  "updates.every_n_hours": {
+    "few": "La fiecare {count} ore",
+    "other": "La fiecare {count} de ore"
+  },
+  "updates.last_check": "Ultima verificare: {when}",
+  "updates.just_now": "chiar acum",
+  "updates.n_minutes_ago": {
+    "one": "acum {count} minut",
+    "few": "acum {count} minute",
+    "other": "acum {count} de minute"
+  },
+  "updates.n_hours_ago": {
+    "one": "acum {count} oră",
+    "few": "acum {count} ore",
+    "other": "acum {count} de ore"
+  },
   "updates.pause": "Pauză",
   "updates.resume": "Reia",
   "updates.paused": "Descărcare întreruptă",

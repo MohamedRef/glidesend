@@ -736,7 +736,17 @@
   "updates.version_history": "Verziótörténet",
   "updates.weekly": "Hetente",
   "updates.on_launch": "Minden indításkor",
-  "updates.every_n_launches": "Minden {count}. indításkor",
+  "updates.every_n_hours": {
+    "other": "{count} óránként"
+  },
+  "updates.last_check": "Utolsó ellenőrzés: {when}",
+  "updates.just_now": "az imént",
+  "updates.n_minutes_ago": {
+    "other": "{count} perccel ezelőtt"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} órával ezelőtt"
+  },
   "updates.pause": "Szünet",
   "updates.resume": "Folytatás",
   "updates.paused": "Letöltés szüneteltetve",

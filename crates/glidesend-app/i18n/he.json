@@ -742,7 +742,21 @@
   "updates.version_history": "היסטוריית גרסאות",
   "updates.weekly": "מדי שבוע",
   "updates.on_launch": "בכל הפעלה",
-  "updates.every_n_launches": "כל {count} הפעלות",
+  "updates.every_n_hours": {
+    "other": "כל {count} שעות"
+  },
+  "updates.last_check": "בדיקה אחרונה: {when}",
+  "updates.just_now": "ממש עכשיו",
+  "updates.n_minutes_ago": {
+    "one": "לפני דקה",
+    "two": "לפני שתי דקות",
+    "other": "לפני {count} דקות"
+  },
+  "updates.n_hours_ago": {
+    "one": "לפני שעה",
+    "two": "לפני שעתיים",
+    "other": "לפני {count} שעות"
+  },
   "updates.pause": "השהיה",
   "updates.resume": "המשך",
   "updates.paused": "ההורדה הושהתה",

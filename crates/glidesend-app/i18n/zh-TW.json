@@ -730,7 +730,17 @@
   "updates.version_history": "版本紀錄",
   "updates.weekly": "每週",
   "updates.on_launch": "每次啟動",
-  "updates.every_n_launches": "每啟動 {count} 次",
+  "updates.every_n_hours": {
+    "other": "每 {count} 小時"
+  },
+  "updates.last_check": "上次檢查：{when}",
+  "updates.just_now": "剛剛",
+  "updates.n_minutes_ago": {
+    "other": "{count} 分鐘前"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} 小時前"
+  },
   "updates.pause": "暫停",
   "updates.resume": "繼續",
   "updates.paused": "下載已暫停",

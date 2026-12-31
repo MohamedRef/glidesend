@@ -754,7 +754,23 @@
   "updates.version_history": "Історія версій",
   "updates.weekly": "Щотижня",
   "updates.on_launch": "Під час кожного запуску",
-  "updates.every_n_launches": "Кожні {count} запуски",
+  "updates.every_n_hours": {
+    "few": "Кожні {count} години",
+    "many": "Кожні {count} годин",
+    "other": "Кожні {count} годин"
+  },
+  "updates.last_check": "Остання перевірка: {when}",
+  "updates.just_now": "щойно",
+  "updates.n_minutes_ago": {
+    "one": "{count} хвилину тому",
+    "few": "{count} хвилини тому",
+    "other": "{count} хвилин тому"
+  },
+  "updates.n_hours_ago": {
+    "one": "{count} годину тому",
+    "few": "{count} години тому",
+    "other": "{count} годин тому"
+  },
   "updates.pause": "Призупинити",
   "updates.resume": "Продовжити",
   "updates.paused": "Завантаження призупинено",

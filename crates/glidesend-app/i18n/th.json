@@ -730,7 +730,17 @@
   "updates.version_history": "ประวัติเวอร์ชัน",
   "updates.weekly": "ทุกสัปดาห์",
   "updates.on_launch": "ทุกครั้งที่เปิดแอป",
-  "updates.every_n_launches": "ทุก {count} ครั้งที่เปิดแอป",
+  "updates.every_n_hours": {
+    "other": "ทุก {count} ชั่วโมง"
+  },
+  "updates.last_check": "ตรวจสอบล่าสุด: {when}",
+  "updates.just_now": "เมื่อสักครู่",
+  "updates.n_minutes_ago": {
+    "other": "{count} นาทีที่ผ่านมา"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} ชั่วโมงที่ผ่านมา"
+  },
   "updates.pause": "หยุดชั่วคราว",
   "updates.resume": "ทำต่อ",
   "updates.paused": "หยุดดาวน์โหลดชั่วคราว",

@@ -754,7 +754,23 @@
   "updates.version_history": "История версий",
   "updates.weekly": "Еженедельно",
   "updates.on_launch": "При каждом запуске",
-  "updates.every_n_launches": "Каждые {count} запуска",
+  "updates.every_n_hours": {
+    "few": "Каждые {count} часа",
+    "many": "Каждые {count} часов",
+    "other": "Каждые {count} часов"
+  },
+  "updates.last_check": "Последняя проверка: {when}",
+  "updates.just_now": "только что",
+  "updates.n_minutes_ago": {
+    "one": "{count} минуту назад",
+    "few": "{count} минуты назад",
+    "other": "{count} минут назад"
+  },
+  "updates.n_hours_ago": {
+    "one": "{count} час назад",
+    "few": "{count} часа назад",
+    "other": "{count} часов назад"
+  },
   "updates.pause": "Пауза",
   "updates.resume": "Продолжить",
   "updates.paused": "Загрузка приостановлена",

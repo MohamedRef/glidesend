@@ -742,7 +742,19 @@
   "updates.version_history": "Historial de versiones",
   "updates.weekly": "Cada semana",
   "updates.on_launch": "Al iniciar la aplicación",
-  "updates.every_n_launches": "Cada {count} inicios",
+  "updates.every_n_hours": {
+    "other": "Cada {count} horas"
+  },
+  "updates.last_check": "Última comprobación: {when}",
+  "updates.just_now": "ahora mismo",
+  "updates.n_minutes_ago": {
+    "one": "hace {count} minuto",
+    "other": "hace {count} minutos"
+  },
+  "updates.n_hours_ago": {
+    "one": "hace {count} hora",
+    "other": "hace {count} horas"
+  },
   "updates.pause": "Pausar",
   "updates.resume": "Reanudar",
   "updates.paused": "Descarga en pausa",

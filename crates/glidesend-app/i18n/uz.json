@@ -736,7 +736,17 @@
   "updates.version_history": "Versiyalar tarixi",
   "updates.weekly": "Har hafta",
   "updates.on_launch": "Har ochilganda",
-  "updates.every_n_launches": "Har {count} marta ochilganda",
+  "updates.every_n_hours": {
+    "other": "Har {count} soatda"
+  },
+  "updates.last_check": "Oxirgi tekshiruv: {when}",
+  "updates.just_now": "hozirgina",
+  "updates.n_minutes_ago": {
+    "other": "{count} daqiqa oldin"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} soat oldin"
+  },
   "updates.pause": "Pauza",
   "updates.resume": "Davom ettirish",
   "updates.paused": "Yuklab olish toʻxtatildi",

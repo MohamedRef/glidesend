@@ -117,35 +117,48 @@ pub const LAST_CHECK: &str = "last_update_check";
 pub const ASKED_PERMISSION: &str = "update_asked_permission";
 pub static SCHEDULE_CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
 const SCHEDULE: &str = "update_schedule";
-const OPENS: &str = "update_launch_count";
 
+/// How often GlideSend asks GitHub by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Schedule {
     Off,
+    EachLaunch,
+    FourHours,
+    SixHours,
+    TwelveHours,
     Daily,
     Weekly,
-    EachLaunch,
-    ThirdLaunch,
-    FourthLaunch,
 }
 
 impl Schedule {
-    pub const ALL: [Self; 6] =
-        [Self::Off, Self::Daily, Self::Weekly, Self::EachLaunch, Self::ThirdLaunch, Self::FourthLaunch];
+    pub const ALL: [Self; 7] = [
+        Self::Off,
+        Self::EachLaunch,
+        Self::FourHours,
+        Self::SixHours,
+        Self::TwelveHours,
+        Self::Daily,
+        Self::Weekly,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
             Self::Off => "off",
+            Self::EachLaunch => "launch",
+            Self::FourHours => "4h",
+            Self::SixHours => "6h",
+            Self::TwelveHours => "12h",
             Self::Daily => "daily",
             Self::Weekly => "weekly",
-            Self::EachLaunch => "launch",
-            Self::ThirdLaunch => "launch3",
-            Self::FourthLaunch => "launch4",
         }
     }
 
     pub fn parse(key: &str) -> Self {
-        Self::ALL.into_iter().find(|s| s.key() == key).unwrap_or(Self::Off)
+        match key {
+            // "Every 3 launches" and "Every 4 launches", offered until 1.8.2.
+            "launch3" | "launch4" => Self::SixHours,
+            _ => Self::ALL.into_iter().find(|s| s.key() == key).unwrap_or(Self::Off),
+        }
     }
 
     pub fn load(dir: &Path) -> Self {
@@ -153,39 +166,33 @@ impl Schedule {
     }
 
     pub fn save(self, dir: &Path) {
-        crate::platform::save_pref(dir, OPENS, "0");
         crate::platform::save_pref(dir, SCHEDULE, self.key());
         SCHEDULE_CHANGED.notify_one();
     }
 
-    /// Called once by the app root, never when a tab mounts or Android resumes an activity.
-    pub fn on_launch(self, dir: &Path, offered: bool) -> bool {
-        if !offered {
-            return false;
+    /// The hours between two checks; `None` when no clock starts them.
+    pub fn hours(self) -> Option<u64> {
+        match self {
+            Self::Off | Self::EachLaunch => None,
+            Self::FourHours => Some(4),
+            Self::SixHours => Some(6),
+            Self::TwelveHours => Some(12),
+            Self::Daily => Some(24),
+            Self::Weekly => Some(7 * 24),
         }
-        let count = match self {
-            Self::EachLaunch => return true,
-            Self::ThirdLaunch => 3,
-            Self::FourthLaunch => 4,
-            _ => return false,
-        };
-        let previous =
-            crate::platform::load_pref(dir, OPENS).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
-        let next = (previous % count + 1) % count;
-        crate::platform::save_pref(dir, OPENS, &next.to_string());
-        next == 0
     }
 
-    /// Launch-based policies never start a timer. A clock adjustment cannot postpone a check forever.
+    /// How long until the next check. A clock adjustment cannot postpone a check forever.
     pub fn next_check(self, last: Option<u64>, now: u64) -> Option<std::time::Duration> {
-        let interval = match self {
-            Self::Daily => 86400u64,
-            Self::Weekly => 7 * 86400,
-            _ => return None,
-        };
+        let interval = self.hours()? * 3600;
         let elapsed = last.and_then(|at| now.checked_sub(at)).unwrap_or(interval);
         Some(std::time::Duration::from_secs(interval.saturating_sub(elapsed)))
     }
+}
+
+/// When GitHub last answered a check, in seconds since 1970.
+pub fn last_check(dir: &Path) -> Option<u64> {
+    crate::platform::load_pref(dir, LAST_CHECK)?.parse().ok()
 }
 
 pub fn now() -> u64 {
@@ -1001,39 +1008,36 @@ mod tests {
         use std::time::Duration;
         use Schedule::*;
         assert_eq!(Schedule::parse("unknown"), Off);
-        for schedule in [Off, EachLaunch, ThirdLaunch, FourthLaunch] {
+        for schedule in [Off, EachLaunch] {
             assert_eq!(schedule.next_check(None, 100), None);
         }
-        assert_eq!(Daily.next_check(None, 100), Some(Duration::ZERO));
-        assert_eq!(Daily.next_check(Some(100), 86499), Some(Duration::from_secs(1)));
-        assert_eq!(Daily.next_check(Some(100), 86500), Some(Duration::ZERO));
-        assert_eq!(Weekly.next_check(Some(100), 86500), Some(Duration::from_secs(6 * 86400)));
-        assert_eq!(Weekly.next_check(Some(100), 604900), Some(Duration::ZERO));
-        assert_eq!(Daily.next_check(Some(200), 100), Some(Duration::ZERO));
+        for (schedule, hours) in
+            [(FourHours, 4), (SixHours, 6), (TwelveHours, 12), (Daily, 24), (Weekly, 168)]
+        {
+            let due = 100 + hours * 3600;
+            assert_eq!(schedule.next_check(None, 100), Some(Duration::ZERO), "never checked");
+            assert_eq!(schedule.next_check(Some(100), 100), Some(Duration::from_secs(hours * 3600)));
+            assert_eq!(schedule.next_check(Some(100), due - 1), Some(Duration::from_secs(1)));
+            assert_eq!(schedule.next_check(Some(100), due), Some(Duration::ZERO));
+            assert_eq!(schedule.next_check(Some(200), 100), Some(Duration::ZERO), "the clock went back");
+        }
     }
 
     #[test]
-    fn launch_schedules_persist_count_once_and_reset_on_change() {
-        use Schedule::*;
+    fn schedules_are_kept_and_the_launch_counts_became_six_hours() {
         let dir = std::env::temp_dir().join(format!("gs-schedule-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(Schedule::load(&dir), Off);
-        for (schedule, interval) in [(EachLaunch, 1), (ThirdLaunch, 3), (FourthLaunch, 4)] {
+        assert_eq!((Schedule::load(&dir), last_check(&dir)), (Schedule::Off, None));
+        for schedule in Schedule::ALL {
             schedule.save(&dir);
-            for n in 1..=12 {
-                assert!(!Schedule::load(&dir).on_launch(&dir, false));
-                assert_eq!(Schedule::load(&dir).on_launch(&dir, true), n % interval == 0);
-            }
+            assert_eq!(Schedule::load(&dir), schedule);
         }
-        ThirdLaunch.save(&dir);
-        assert!(!ThirdLaunch.on_launch(&dir, true));
-        FourthLaunch.save(&dir);
-        for _ in 0..3 {
-            assert!(!FourthLaunch.on_launch(&dir, true));
+        for old in ["launch3", "launch4"] {
+            crate::platform::save_pref(&dir, SCHEDULE, old);
+            assert_eq!(Schedule::load(&dir), Schedule::SixHours);
         }
-        assert!(FourthLaunch.on_launch(&dir, true));
-        Off.save(&dir);
-        assert!(!Schedule::load(&dir).on_launch(&dir, true));
+        crate::platform::save_pref(&dir, LAST_CHECK, "1700000000");
+        assert_eq!(last_check(&dir), Some(1_700_000_000));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

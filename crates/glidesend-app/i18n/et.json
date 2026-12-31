@@ -736,7 +736,17 @@
   "updates.version_history": "Versioonide ajalugu",
   "updates.weekly": "Iga nädal",
   "updates.on_launch": "Igal käivitamisel",
-  "updates.every_n_launches": "Igal {count}. käivitamisel",
+  "updates.every_n_hours": {
+    "other": "Iga {count} tunni järel"
+  },
+  "updates.last_check": "Viimane kontroll: {when}",
+  "updates.just_now": "äsja",
+  "updates.n_minutes_ago": {
+    "other": "{count} minuti eest"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} tunni eest"
+  },
   "updates.pause": "Peata",
   "updates.resume": "Jätka",
   "updates.paused": "Allalaadimine peatatud",

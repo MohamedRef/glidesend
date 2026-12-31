@@ -736,7 +736,17 @@
   "updates.version_history": "Kasaysayan ng bersyon",
   "updates.weekly": "Linggo-linggo",
   "updates.on_launch": "Sa bawat pagbukas",
-  "updates.every_n_launches": "Kada {count} pagbukas",
+  "updates.every_n_hours": {
+    "other": "Kada {count} oras"
+  },
+  "updates.last_check": "Huling pagsusuri: {when}",
+  "updates.just_now": "ngayon lang",
+  "updates.n_minutes_ago": {
+    "other": "{count} minuto ang nakalipas"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} oras ang nakalipas"
+  },
   "updates.pause": "I-pause",
   "updates.resume": "Ipagpatuloy",
   "updates.paused": "Naka-pause ang pag-download",

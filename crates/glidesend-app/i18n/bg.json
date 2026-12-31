@@ -736,7 +736,19 @@
   "updates.version_history": "История на версиите",
   "updates.weekly": "Всяка седмица",
   "updates.on_launch": "При всяко стартиране",
-  "updates.every_n_launches": "На всеки {count} стартирания",
+  "updates.every_n_hours": {
+    "other": "На всеки {count} часа"
+  },
+  "updates.last_check": "Последна проверка: {when}",
+  "updates.just_now": "току-що",
+  "updates.n_minutes_ago": {
+    "one": "преди {count} минута",
+    "other": "преди {count} минути"
+  },
+  "updates.n_hours_ago": {
+    "one": "преди {count} час",
+    "other": "преди {count} часа"
+  },
   "updates.pause": "Пауза",
   "updates.resume": "Продължи",
   "updates.paused": "Изтеглянето е на пауза",

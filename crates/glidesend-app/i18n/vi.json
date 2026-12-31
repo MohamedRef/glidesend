@@ -730,7 +730,17 @@
   "updates.version_history": "Lịch sử phiên bản",
   "updates.weekly": "Hằng tuần",
   "updates.on_launch": "Mỗi lần mở",
-  "updates.every_n_launches": "Mỗi {count} lần mở",
+  "updates.every_n_hours": {
+    "other": "Mỗi {count} giờ"
+  },
+  "updates.last_check": "Lần kiểm tra gần nhất: {when}",
+  "updates.just_now": "vừa xong",
+  "updates.n_minutes_ago": {
+    "other": "{count} phút trước"
+  },
+  "updates.n_hours_ago": {
+    "other": "{count} giờ trước"
+  },
   "updates.pause": "Tạm dừng",
   "updates.resume": "Tiếp tục",
   "updates.paused": "Đã tạm dừng tải xuống",

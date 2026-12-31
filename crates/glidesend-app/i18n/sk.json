@@ -751,7 +751,20 @@
   "updates.version_history": "História verzií",
   "updates.weekly": "Týždenne",
   "updates.on_launch": "Pri každom spustení",
-  "updates.every_n_launches": "Každé {count} spustenia",
+  "updates.every_n_hours": {
+    "few": "Každé {count} hodiny",
+    "other": "Každých {count} hodín"
+  },
+  "updates.last_check": "Posledná kontrola: {when}",
+  "updates.just_now": "práve teraz",
+  "updates.n_minutes_ago": {
+    "one": "pred {count} minútou",
+    "other": "pred {count} minútami"
+  },
+  "updates.n_hours_ago": {
+    "one": "pred {count} hodinou",
+    "other": "pred {count} hodinami"
+  },
   "updates.pause": "Pozastaviť",
   "updates.resume": "Pokračovať",
   "updates.paused": "Sťahovanie pozastavené",

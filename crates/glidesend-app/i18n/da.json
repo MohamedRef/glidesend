@@ -736,7 +736,19 @@
   "updates.version_history": "Versionshistorik",
   "updates.weekly": "Ugentligt",
   "updates.on_launch": "Ved hver start",
-  "updates.every_n_launches": "Ved hver {count}. start",
+  "updates.every_n_hours": {
+    "other": "Hver {count}. time"
+  },
+  "updates.last_check": "Seneste tjek: {when}",
+  "updates.just_now": "lige nu",
+  "updates.n_minutes_ago": {
+    "one": "for {count} minut siden",
+    "other": "for {count} minutter siden"
+  },
+  "updates.n_hours_ago": {
+    "one": "for {count} time siden",
+    "other": "for {count} timer siden"
+  },
   "updates.pause": "Sæt på pause",
   "updates.resume": "Fortsæt",
   "updates.paused": "Download sat på pause",
