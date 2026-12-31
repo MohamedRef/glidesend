@@ -420,8 +420,10 @@ async fn a_file_that_cannot_be_written_is_final_and_says_why() {
         *provider.refuse_create.lock().unwrap() = kind;
         provider.refuse_bytes.store(kind.is_none(), Ordering::Relaxed);
         for (name, len) in [("whole.bin", 1000), ("parts.bin", 40 * MIB + 3)] {
+            // Made before the clock starts: in a debug build this takes longer than the send.
+            let data = bytes(len, 5);
             let started = std::time::Instant::now();
-            let sent = send(port, &[(name, bytes(len, 5))]).await;
+            let sent = send(port, &[(name, data)]).await;
             assert!(
                 matches!(&sent, Err(GlideSendError::FilesFailed { not_saved, .. }) if not_saved == &[name]),
                 "{name}: {sent:?}"
