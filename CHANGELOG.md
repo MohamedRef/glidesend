@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Settings:** pressing Settings in the menu from inside one of its pages goes back to the list of
+  pages.
+
 ## 1.8.2 (2026-12-31)
 
 ### Fixed
