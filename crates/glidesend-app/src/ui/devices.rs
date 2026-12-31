@@ -601,7 +601,7 @@ pub(super) fn DeviceList(mut app_state: Signal<AppState>) -> Element {
                 div {
                     div { class: "quick-save-label",
                         {tr(lang, "common.quick_save")}
-                        // Phone only (CSS): the explanation below opens from here.
+                        // Not on a wide window (CSS): the explanation below opens from here.
                         button {
                             class: "quick-save-info",
                             title: tr(lang, "device_list.info"),
