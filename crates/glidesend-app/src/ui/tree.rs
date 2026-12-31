@@ -386,12 +386,20 @@ pub(super) fn saved_places(files: &[TransferFile], home: Option<&Path>) -> Optio
     Some((place, full))
 }
 
+/// The part of a path below the phone's storage: /storage/emulated/0, or another number for a
+/// work profile or a second user of the phone.
+fn on_phone_storage(dir: &Path) -> Option<&Path> {
+    if let Ok(rest) = dir.strip_prefix("/sdcard") {
+        return Some(rest);
+    }
+    let mut parts = dir.strip_prefix("/storage/emulated").ok()?.components();
+    parts.next()?.as_os_str().to_str()?.parse::<u32>().ok()?;
+    Some(parts.as_path())
+}
+
 /// A folder named from the phone's storage or the home folder down, its parts joined by "›".
 pub(super) fn short_place(dir: &Path, home: Option<&Path>) -> String {
-    const PHONE_STORAGE: [&str; 2] = ["/storage/emulated/0", "/sdcard"];
-    let rest = PHONE_STORAGE
-        .iter()
-        .find_map(|top| dir.strip_prefix(top).ok())
+    let rest = on_phone_storage(dir)
         .or_else(|| home.and_then(|home| dir.strip_prefix(home).ok()))
         .filter(|rest| !rest.as_os_str().is_empty());
     match rest {

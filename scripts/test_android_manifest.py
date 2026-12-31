@@ -7,7 +7,13 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from patch_android_project import PROGUARD_RULES, patch_main_activity, patch_manifest, patch_wry_activity
+from patch_android_project import (
+    PROGUARD_RULES,
+    patch_main_activity,
+    patch_manifest,
+    patch_rust_webview,
+    patch_wry_activity,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = ROOT / "android/gradle/app/src/main"
@@ -146,6 +152,13 @@ class ActivityTest(unittest.TestCase):
     def test_a_changed_wry_stops_the_build(self):
         with self.assertRaises(RuntimeError):
             self.patched("WryActivity.kt", WRY_ACTIVITY.replace("onActivityDestroy()", "ended()"), patch_wry_activity)
+
+    def test_the_page_has_no_way_to_the_internet(self):
+        page = "class RustWebView(context: Context, val id: String): WebView(context) {\n}\n"
+        kotlin = self.patched("RustWebView.kt", page, patch_rust_webview)
+        self.assertEqual(kotlin.count("setProxyOverride("), 1)
+        # Port 1, where Android lets no app listen, and no rule that lets anything out directly.
+        self.assertEqual(re.findall(r"\.add\w+\([^)]*\)", kotlin), ['.addProxyRule("127.0.0.1:1")'])
 
     def test_every_method_rust_calls_is_there_and_kept(self):
         source = (MAIN / "kotlin/dev/dioxus/main/MainActivity.kt").read_text(encoding="utf-8")

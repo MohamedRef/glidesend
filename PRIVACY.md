@@ -15,6 +15,9 @@ GlideSend sends no crash reports or usage counts. It connects to devices on your
 network or to an address you enter. Transfers between GlideSend devices are encrypted with
 each device's own certificate.
 
+On Android the system's web view draws GlideSend's screens. GlideSend gives it no way to the
+internet, so it cannot ask Google what could fill a text field, as it does in other apps.
+
 On direct installations, **Settings › Updates** checks GitHub for the latest release when you
 choose **Check now** or enable a schedule. Scheduled checks are off by default. When you start
 an update download, GlideSend first asks GitHub whether a newer release came out, then can retry
