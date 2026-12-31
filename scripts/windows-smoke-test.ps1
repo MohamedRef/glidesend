@@ -24,10 +24,20 @@ try {
     } finally {
         if (-not $app.HasExited) {
             $null = $app.CloseMainWindow()
-            if (-not $app.WaitForExit(5000)) { $app.Kill() }
+            if (-not $app.WaitForExit(5000)) {
+                $app.Kill()
+                $null = $app.WaitForExit(10000)
+            }
         }
         $app.Dispose()
     }
 } finally {
-    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    # Windows can hold a program file for a moment after its process ends.
+    for ($try = 1; Test-Path -LiteralPath $stage; $try++) {
+        try { Remove-Item -LiteralPath $stage -Recurse -Force }
+        catch {
+            if ($try -ge 15) { throw }
+            Start-Sleep -Seconds 1
+        }
+    }
 }
