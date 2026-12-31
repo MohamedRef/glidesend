@@ -545,9 +545,10 @@ button:disabled {
   display: none;
 }
 
-/* Compact rail (700-1199px): icons with their labels below, 80px wide. A full one would leave an
-   open chat beside the list too little room for its message field. */
-@media (max-width: 1199px) {
+/* Compact rail (700-1399px): icons with their labels below, 80px wide. A full one would leave an
+   open chat beside the list too little room for its message field, and a tablet on its side a
+   narrow list. */
+@media (max-width: 1399px) {
   .rail {
     width: 80px;
     padding-top: 20px;
@@ -1239,8 +1240,22 @@ button:disabled {
   flex-direction: column;
 }
 
-/* Below 1000px one pane at a time: the list, or the open chat. */
-@media (max-width: 999px) {
+/* A tablet held upright: a narrower list, so the open chat still fits beside it. */
+@media (min-width: 780px) and (max-width: 999px) {
+  .device-pane {
+    width: 44vw;
+  }
+}
+
+/* A tablet on its side: the room the compact rail leaves goes to the list. */
+@media (min-width: 1000px) and (max-width: 1399px) {
+  .device-pane {
+    width: clamp(380px, 35vw, 450px);
+  }
+}
+
+/* Below 780px, or on a phone on its side, one pane at a time: the list, or the open chat. */
+@media (max-width: 779px), (max-width: 999px) and (max-height: 550px) {
   .device-pane {
     width: 100%;
     border-inline-end: none;
@@ -1390,6 +1405,21 @@ button:disabled {
   color: var(--on-surface);
 }
 
+/* Quick Save on one line up to a tablet on its side: what it does opens from its (i). */
+@media (max-width: 1399px) {
+  .quick-save-row .quick-save-hint {
+    display: none;
+  }
+
+  .quick-save-info {
+    display: inline-flex;
+  }
+
+  .quick-save-help {
+    display: block;
+  }
+}
+
 /* A phone: less above the device list, so the list starts near the middle of the screen. */
 @media (max-width: 699px) {
   .me-card {
@@ -1420,18 +1450,6 @@ button:disabled {
   .quick-save-row {
     padding: 2px 4px;
     margin-bottom: 4px;
-  }
-
-  .quick-save-row .quick-save-hint {
-    display: none;
-  }
-
-  .quick-save-info {
-    display: inline-flex;
-  }
-
-  .quick-save-help {
-    display: block;
   }
 
   .send-bar {
@@ -1529,6 +1547,72 @@ button:disabled {
 .send-chip > span:last-child {
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+/* All seven choices of a phone or tablet in two rows, not three with a lone one. */
+@media (min-width: 600px) {
+  .send-bar:has(> .send-chip:nth-child(7):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .send-bar > .send-chip:nth-child(7):last-child {
+    grid-column: span 2;
+  }
+
+  .send-bar:has(> .send-chip:nth-child(7):last-child) > .send-chip {
+    gap: 4px;
+    padding: 9px 2px;
+  }
+}
+
+/* A phone on its side: what to send on one side and the devices on the other, both in view.
+   Everything up to the send buttons floats; the rest of the list runs beside it. */
+@supports selector(:has(a)) {
+  @media (min-width: 600px) and (max-width: 999px) and (max-height: 550px) {
+    .device-list:not(.searching):has(> .send-bar) > :is(.send-bar, :has(~ .send-bar)) {
+      float: left;
+      clear: left;
+      width: calc(44% - 24px);
+      margin: 8px 12px 0;
+    }
+
+    [dir="rtl"] .device-list:not(.searching):has(> .send-bar) > :is(.send-bar, :has(~ .send-bar)) {
+      float: right;
+      clear: right;
+    }
+
+    .device-list:not(.searching) > .send-bar ~ * {
+      margin-inline-start: 44%;
+    }
+
+    .quick-save-row {
+      padding: 0 4px;
+    }
+
+    .device-list:has(> .send-bar) {
+      max-width: none;
+    }
+  }
+}
+
+/* The same card in a column narrower than a phone: a smaller logo and name. */
+@media (min-width: 780px) and (max-width: 999px), (min-width: 600px) and (max-width: 999px) and (max-height: 550px) {
+  .me-card {
+    gap: 10px;
+    row-gap: 6px;
+    padding: 10px;
+  }
+
+  .me-card > .emblem {
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  .me-alias {
+    font-size: 17px;
+    line-height: 1.29;
+  }
 }
 
 @media (hover: hover) {
@@ -2659,7 +2743,7 @@ button:disabled {
   .voice-wave svg.played { transition: none; }
 }
 
-@media (max-width: 699px) {
+@media (max-width: 999px) {
   .composer-label {
     display: none;
   }
