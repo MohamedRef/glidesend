@@ -26,8 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - run: pack/macos.sh
       - run: cargo test --locked
+      - run: pack/macos.sh
       - name: Start the app and look at its log and window
         run: |
           open "dist/GlideSend Lab.app"

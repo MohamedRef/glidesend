@@ -113,14 +113,32 @@ pub async fn send(addresses: &[SocketAddr], job: Job<'_>) -> Result<Outcome, Fai
     }
     let _ = job.events.send(Event::Pin { id: job.id.into(), pin: keys.pin() });
     let (tx, mut rx) = plain.secure(&keys);
-    let result = tokio::select! {
+    let mut result = tokio::select! {
         result = talk(&tx, &mut rx, &keys.auth, going, &job) => result,
         () = job.stop.cancelled() => Err(Failure::Cancelled),
     };
-    if result.is_err() {
-        let _ = tx.sharing(FrameV1 { kind: Some(CANCEL), ..Default::default() }).await;
+    if let Err(Failure::Other(_)) = &result {
+        // A phone that cancels and leaves at once can break the connection before its cancel was read.
+        let said = async {
+            loop {
+                match rx.next().await {
+                    Incoming::Closed(_) => return false,
+                    incoming => {
+                        if stopped(incoming).is_err() {
+                            return true;
+                        }
+                    }
+                }
+            }
+        };
+        if tokio::time::timeout(Duration::from_millis(500), said).await == Ok(true) {
+            result = Err(Failure::Cancelled);
+        }
     }
-    tx.close().await;
+    match &result {
+        Ok(_) => tx.close().await,
+        Err(_) => tx.call_off().await,
+    }
     result
 }
 

@@ -119,10 +119,19 @@ pub struct Sender {
 
 impl Sender {
     pub async fn send(&self, v1: OfflineV1) -> Result<(), Failure> {
-        let mut inner = self.inner.lock().await;
-        let (write, seal) = &mut *inner;
-        let sealed = seal.seal(&frame(v1));
-        write_raw(write, &sealed).await.map_err(|e| bad(format!("the connection broke: {e}")))
+        let mut inner = self.inner.clone().lock_owned().await;
+        // In a task of its own: a stop in the middle must not leave half a frame on the wire, or
+        // the other side could not read the cancel that follows.
+        let written = tokio::spawn(async move {
+            let (write, seal) = &mut *inner;
+            let sealed = seal.seal(&frame(v1));
+            write_raw(write, &sealed).await
+        });
+        match written.await {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(e)) => Err(bad(format!("the connection broke: {e}"))),
+            Err(e) => Err(bad(e)),
+        }
     }
 
     async fn chunk(
@@ -183,6 +192,15 @@ impl Sender {
         self.chunk(header, offset as i64, body, last).await
     }
 
+    /// Tells the other side that the transfer is off, and closes this side.
+    pub async fn call_off(&self) {
+        let _ = tokio::time::timeout(Duration::from_secs(5), async {
+            let _ = self.sharing(FrameV1 { kind: Some(CANCEL), ..Default::default() }).await;
+            self.close().await;
+        })
+        .await;
+    }
+
     /// Says goodbye and closes this side.
     pub async fn close(&self) {
         let _ =
@@ -223,6 +241,14 @@ impl Drop for Receiver {
 impl Receiver {
     pub async fn next(&mut self) -> Incoming {
         self.rx.recv().await.unwrap_or_else(|| Incoming::Closed("closed".into()))
+    }
+
+    /// Reads on until the other side closes, for `limit` at most. Closing with data unread resets
+    /// the connection, and the other side could lose the last words sent to it.
+    pub async fn drain(&mut self, limit: Duration) {
+        let _ =
+            tokio::time::timeout(limit, async { while !matches!(self.next().await, Incoming::Closed(_)) {} })
+                .await;
     }
 
     /// Something that is here already, without waiting.

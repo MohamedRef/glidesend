@@ -145,16 +145,13 @@ async fn run(
         Ok(outcome) => {
             tx.close().await;
             // Lets the phone close first, so that the goodbye reaches it.
-            let _ = tokio::time::timeout(Duration::from_secs(3), async {
-                while !matches!(rx.next().await, Incoming::Closed(_)) {}
-            })
-            .await;
+            rx.drain(Duration::from_secs(3)).await;
             Ok(outcome)
         }
         Err(why) => {
             coming.discard().await;
-            let _ = tx.sharing(FrameV1 { kind: Some(CANCEL), ..Default::default() }).await;
-            tx.close().await;
+            tx.call_off().await;
+            rx.drain(Duration::from_secs(3)).await;
             Err(why)
         }
     }
