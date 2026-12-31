@@ -252,7 +252,7 @@ fn make(file: std::fs::File, place: &str, kind: Visual) -> Option<Vec<u8>> {
 
 /// A photo in one of the common formats, made `size` pixels on its longer side, turned as the
 /// camera noted, as a JPEG. (Android uses its own decoders instead.)
-#[cfg_attr(all(target_os = "android", not(test)), allow(dead_code))]
+#[cfg(not(target_os = "android"))]
 pub fn photo<R: std::io::BufRead + std::io::Seek>(reader: R, size: u32) -> Option<Vec<u8>> {
     use image::ImageDecoder as _;
     let mut reader = image::ImageReader::new(reader).with_guessed_format().ok()?;
@@ -269,6 +269,7 @@ pub fn photo<R: std::io::BufRead + std::io::Seek>(reader: R, size: u32) -> Optio
     jpeg(&picture)
 }
 
+#[cfg(not(target_os = "android"))]
 fn jpeg(picture: &image::DynamicImage) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80);
