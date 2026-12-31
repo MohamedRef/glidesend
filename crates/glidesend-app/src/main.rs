@@ -17,6 +17,8 @@ mod fit;
 mod icons;
 mod keep;
 mod locale;
+#[cfg(all(target_os = "macos", feature = "desktop"))]
+mod menu_bar;
 mod notice;
 mod opened;
 mod paste;
@@ -189,13 +191,10 @@ fn main() {
                 _ => {}
             }
         });
-        // No menu bar: Dioxus's default one is in English in every language, and its Hide on
-        // Windows hides the window where nothing brings it back. Copying and pasting by keys
-        // belong to the page there. A Mac's menu bar is the system's, and Cmd+C needs it.
-        #[cfg(any(windows, target_os = "linux"))]
-        {
-            config = config.with_menu(None::<dioxus::desktop::muda::Menu>);
-        }
+        // Not Dioxus's menu bar: it is in English in every language, and its Hide on Windows
+        // hides the window where nothing brings it back. Copying and pasting by keys belong to
+        // the page there. A Mac gets its own once the app is up (menu_bar.rs).
+        config = config.with_menu(None::<dioxus::desktop::muda::Menu>);
         #[cfg(any(windows, target_os = "linux"))]
         if let Some(icon) = window_icon(load_accent(&resolve_private_config_dir())) {
             config = config.with_icon(icon);
@@ -255,6 +254,8 @@ fn App() -> Element {
     });
     #[cfg(feature = "desktop")]
     crate::background::use_background(app_state);
+    #[cfg(all(target_os = "macos", feature = "desktop"))]
+    crate::menu_bar::use_menu_bar(app_state);
     #[cfg(debug_assertions)]
     devpage::use_dev_page();
 
