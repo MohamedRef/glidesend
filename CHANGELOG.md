@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.8.2 (2026-12-31)
+
+### Fixed
+
+- **Phone on its side:** what to send is on one side and the devices are on the other. Before, no
+  device was in view.
+- **Tablets:** more devices show at once, and an upright tablet has the list and the chat side by
+  side.
+- **Linux, GNOME on Wayland:** syncing the clipboard no longer takes the focus from the window you
+  type in, and needs no extra tools.
+- **Mac:** the menu bar is in the app's language and changes with it.
+
+### Known limits
+
+- Tested with automated tests, and in the app on Linux. Not tried on a phone, a tablet, a real
+  Windows PC, a Mac or a full GNOME desktop.
+- The new layout for a phone on its side needs Android System WebView 105 or later. An older one
+  keeps the previous layout.
+
 ## 1.8.1 (2026-12-31)
 
 ### Fixed
