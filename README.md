@@ -31,7 +31,7 @@
   <a href="#sending-and-receiving">Sending</a> ·
   <a href="#fast-mode">Fast Mode</a> ·
   <a href="#colors-and-dark-mode">Colors</a> ·
-  <a href="#tablet-layout">Tablet</a> ·
+  <a href="#tablets-and-a-phone-on-its-side">Tablet</a> ·
   <a href="#right-to-left-languages">Right-to-left</a> ·
   <a href="#works-with-localsend">LocalSend</a> ·
   <a href="#speed">Speed</a> ·
@@ -70,7 +70,8 @@
 
 <p align="center"><sub>Forward what arrived to another device, copy texts as they come, delete a message and the files it brought, and pick up a broken transfer where it stopped.</sub></p>
 
-- **Search** every chat, or inside one. Arabic words match with or without hamza and diacritics.
+- **Open any file with a tap,** sent or received, in a chat or in Media and files. On Android every type opens, APKs included. On computers, programs, installers and archives open their folder, never themselves.
+- **Search** every chat, or inside one. Arabic words match with or without hamza and diacritics, and Arabic, Persian and Latin digits match each other.
 - **Media and files** gathers a chat's photos and videos in a grid and its other files in a list.
 - **Select all** works in chats, Media and files, incoming requests and folders. Single files can be picked out of a message to forward or delete.
 - **Attach before sending:** pasted pictures and picked files wait above the message field, with room for a caption. Unsent words and files are still there after the app closes.
@@ -97,8 +98,10 @@ With the message field empty, a microphone takes the place of Send. Bars move wi
 
 ## Sending and receiving
 
-- **Broken sends go on by themselves.** Between GlideSend devices, a send continues from where it stopped once the other device can be reached again.
-- **Clipboard sync.** Copied text goes to a chosen device, or both ways when both turn it on. Text that a password manager marks as secret is left out. On Android, the clipboard is read only while GlideSend is on screen.
+- **Broken sends go on by themselves.** Between GlideSend devices, a send continues from where it stopped once the other device can be reached again. A file that changed or cannot be read fails alone, and the rest go on.
+- **Saved means saved.** A file counts as received only once it is on the drive. A full or missing drive is said on both devices at once.
+- **In the background on Android 8 or later,** sending and receiving go on when GlideSend is swiped out of the recent apps.
+- **Clipboard sync.** Copied text goes to a chosen device, or both ways when both turn it on. Text that a password manager marks as secret is left out. On Android, the clipboard is read only while GlideSend is on screen; text copied while it was closed is synced when it opens. On Linux it needs no extra tools, GNOME on Wayland included.
 - **Send shortcut on computers.** One key combination sends whatever was copied last to a chosen device: files, a picture or text. On Linux with Wayland it needs KDE Plasma, GNOME 48 or later, or Hyprland.
 - **Smaller photos.** Photos can go as smaller JPEGs without the place they were taken. The originals are not changed. HEIC photos on Windows and Linux need the system's HEIF support ([Windows](docs/WINDOWS.md#in-explorer), [Linux](docs/LINUX.md#what-each-desktop-has)).
 - **From the file manager.** Send to in Explorer on Windows, the menus of Files, Nemo, Caja, Thunar and Dolphin on Linux, and the Share menu on a Mac.
@@ -144,18 +147,28 @@ With the message field empty, a microphone takes the place of Send. Bars move wi
 
 <br>
 
-## Tablet layout
+## Tablets and a phone on its side
 
 <table align="center">
 <tr>
-<td align="center"><img src="docs/images/readme/tablet-light.webp" alt="GlideSend on an Android tablet in landscape: the navigation rail, the device list and the chat with a MacBook side by side" width="440"></td>
+<td align="center"><img src="docs/images/readme/tablet-light.webp" alt="GlideSend on an Android tablet in landscape: a narrow navigation rail, the send buttons with four devices in view below them, and the chat with a MacBook side by side" width="440"></td>
 <td align="center"><img src="docs/images/readme/tablet-dark.webp" alt="The same tablet screen in dark mode" width="440"></td>
 </tr>
 <tr>
 <td align="center"><sub>The device list and the chat side by side</sub></td>
 <td align="center"><sub>The same screen in dark mode</sub></td>
 </tr>
+<tr>
+<td align="center"><img src="docs/images/readme/phone-sideways.webp" alt="GlideSend on a phone held sideways: this phone's card and the send buttons on the left, the devices nearby on the right" width="440"></td>
+<td align="center"><img src="docs/images/readme/tablet-upright.webp" alt="GlideSend on a tablet held upright: the device list on the left and the chat with a MacBook on the right, with a folder, a reply and a voice message" width="300"></td>
+</tr>
+<tr>
+<td align="center"><sub>A phone on its side: what to send, and the devices beside it</sub></td>
+<td align="center"><sub>A tablet held upright keeps the list and the chat side by side</sub></td>
+</tr>
 </table>
+
+<p align="center"><sub>The layout for a phone on its side needs Android System WebView 105 or later.</sub></p>
 
 <br>
 
@@ -219,7 +232,7 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 | Android 7.0 or later | ✅ Stable; recent releases checked by automated tests, not on a phone | ARM64 and 32-bit ARM APKs ([guide](docs/ANDROID.md)) |
 | macOS 11 or later (Apple silicon), 13 or later (Intel) | ✅ Stable; recent releases checked by automated tests, not by hand on a Mac | `.app` and `.dmg`, with a Share menu extension |
 | Windows 10 and 11 | 🚧 Builds, not yet tested on a real machine | x64, ARM64 and 32-bit (x86) portable ZIPs ([guide](docs/WINDOWS.md)) |
-| Linux | 🚧 Builds, not yet tested on a real machine | x86-64 and ARM64 `.deb`, `.rpm`, AppImage and archive, signed with GPG ([guide](docs/LINUX.md), [checking a download](docs/LINUX.md#checking-a-download)) |
+| Linux | 🚧 Builds, not yet tested on a real machine | x86-64 and ARM64 `.deb`, `.rpm`, AppImage and archive, signed with GPG, for Ubuntu 22.04, Mint 21, Debian 12, Fedora 36 or later ([guide](docs/LINUX.md), [checking a download](docs/LINUX.md#checking-a-download)) |
 | iPhone and iPad | 🚫 Not planned | Use LocalSend there: GlideSend works with it |
 
 <br>
@@ -229,7 +242,7 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 | Area | Status |
 |---|---|
 | Send files, photos, folders and text; receive several at once; Quick Save for favorite devices | ✅ |
-| A chat per device: forward, delete with the files, copy texts as they arrive, day dividers, joined and left lines | ✅ |
+| A chat per device: open any file with a tap, forward, delete with the files, copy texts as they arrive, day dividers, joined and left lines | ✅ |
 | Search in chats, Media and files, Select all, drafts that are kept | ✅ |
 | [Voice messages](#voice-messages) with waveforms and playback speed | ✅ |
 | [Clipboard sync, smaller photos](#sending-and-receiving); on computers, a send shortcut and sorting by type | ✅ |
@@ -240,6 +253,7 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 | Mac: the Share menu, Open With, drag and drop, progress on the Dock icon | ✅ |
 | Computers: keep receiving with the window closed, from an icon in the menu bar or by the clock, and start at login (off until turned on) | ✅ |
 | Three colors, light and dark, and an app icon that follows the color | ✅ |
+| Layouts for phones, phones on their side, tablets and computers | ✅ |
 | Works with the LocalSend app, checked against its command-line tool | ✅ |
 | Updates from inside the app on every platform, checked against GitHub's SHA-256, with a version history | ✅ |
 | A walkthrough of the main screen on the first start | ✅ |
