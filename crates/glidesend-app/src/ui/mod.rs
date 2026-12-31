@@ -221,6 +221,7 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
     };
     let accent = st.accent.as_str();
     let current_tab = st.tab;
+    let settings_restarts = st.settings_restarts;
     let banner = st.status_banner.clone();
     let app_class = if st.opening { "app opening" } else { "app" };
     drop(st);
@@ -242,7 +243,8 @@ pub fn AppShell(mut app_state: Signal<AppState>) -> Element {
             main { class: if current_tab == ActiveTab::Devices { "content devices-content" } else { "content" },
                 match current_tab {
                     ActiveTab::Devices => rsx! { DevicesPage { app_state } },
-                    ActiveTab::Settings => rsx! { SettingsTab { app_state } },
+                    // Keyed, so going back to its list also ends a search and scrolls to the top.
+                    ActiveTab::Settings => rsx! { SettingsTab { key: "{settings_restarts}", app_state } },
                 }
             }
 
@@ -322,7 +324,7 @@ fn NavItem(
             "data-tour": if tab == ActiveTab::Settings { "settings" } else { "" },
             // Back from another tab comes here (see `install_back`).
             "data-back": if !active && tab == ActiveTab::Devices { "0" } else { "" },
-            onclick: move |_| app_state.write().tab = tab,
+            onclick: move |_| app_state.write().open_tab(tab),
             span { class: "nav-pill",
                 Icon { name: icon }
                 if tab == ActiveTab::Settings && !active && settings::update_waiting(app_state.read().update.as_ref()) {

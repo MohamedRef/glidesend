@@ -1063,6 +1063,8 @@ pub struct AppState {
     pub shortcut_peer: Option<String>,
     /// The page of Settings open, if any (None: the list of pages).
     pub settings_page: Option<SettingsPage>,
+    /// How often Settings went back to its list from the menu: a new count draws it afresh.
+    pub settings_restarts: u32,
     /// Whether finished transfers are kept between runs (LocalSend's "Save to history").
     pub keep_history: bool,
     /// "Receive via link": browsers on the network can send files from a page.
@@ -1259,6 +1261,7 @@ impl AppState {
             smaller_photos: false,
             shortcut_peer: None,
             settings_page: None,
+            settings_restarts: 0,
             keep_history: true,
             receive_link: false,
             notifications: true,
@@ -2378,6 +2381,16 @@ impl AppState {
         }
     }
 
+    /// Opens a tab from the menu. Settings, pressed from inside it, goes back to its list of
+    /// pages; from another tab it opens where it was left.
+    pub fn open_tab(&mut self, tab: ActiveTab) {
+        if tab == ActiveTab::Settings && self.tab == tab {
+            self.settings_page = None;
+            self.settings_restarts = self.settings_restarts.wrapping_add(1);
+        }
+        self.tab = tab;
+    }
+
     /// The device whose chat is on screen now: an open one stays open behind the other tabs.
     pub fn chat_on_screen(&self) -> Option<&str> {
         self.open_chat.as_deref().filter(|_| self.tab == ActiveTab::Devices)
@@ -3479,6 +3492,28 @@ mod tests {
             download: false,
         };
         AppState::new(PathBuf::from("cfg"), me, Vec::new(), PathBuf::from("dl"))
+    }
+
+    #[test]
+    fn settings_pressed_again_goes_back_to_its_list() {
+        use super::{ActiveTab, SettingsPage};
+        let mut st = fresh_state();
+        st.open_tab(ActiveTab::Settings);
+        st.settings_page = Some(SettingsPage::Updates);
+
+        // From another tab it opens where it was left.
+        st.open_tab(ActiveTab::Devices);
+        st.open_tab(ActiveTab::Settings);
+        assert_eq!((st.settings_page, st.settings_restarts), (Some(SettingsPage::Updates), 0));
+
+        // From inside it: the list, drawn afresh.
+        st.open_tab(ActiveTab::Settings);
+        assert_eq!((st.tab, st.settings_page, st.settings_restarts), (ActiveTab::Settings, None, 1));
+
+        // An open chat stays open behind it.
+        st.open_chat = Some("a".into());
+        st.open_tab(ActiveTab::Settings);
+        assert_eq!(st.open_chat.as_deref(), Some("a"));
     }
 
     /// A search finds devices by name, then texts and files, the newest first; Arabic letter
