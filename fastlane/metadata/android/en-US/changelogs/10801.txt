@@ -1,0 +1,5 @@
+• Goes on sending and receiving when swiped out of Recents.
+• A broken send goes on by itself, and a file counts as saved only once it is on the drive.
+• Finds devices again after sleep or a change of network.
+• Sent files still open after a restart. Search finds Arabic and Latin digits.
+• Smaller to download.

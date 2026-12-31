@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.8.1 (2026-12-31)
+
+### Fixed
+
+- **Receiving:** a file counts as saved only once it is on the drive. A full or missing drive, or a
+  file too big for it, is said on both sides at once. A slow drive no longer holds up other devices.
+- **Sending:** a file that changed or cannot be read fails alone and the rest go on. A broken send
+  goes on by itself, also with a PIN, and Retry works after a restart.
+- **Finding devices:** the search starts again after sleep and when the network changes.
+- **Browser pages** keep working when files are added or removed, and a broken download goes on from
+  where it stopped.
+- **Android:** GlideSend goes on sending and receiving when it is swiped out of Recents (Android 8
+  and later). Android 7 to 10 asks for Storage and saves in Download/GlideSend. Sent files still
+  open after a restart, and text copied while the app was closed is synced when it opens.
+- **Voice messages** can be recorded on Windows. A recording that ends by itself is kept.
+- **Notifications** also come when GlideSend starts at login without a window. A reply that was not
+  delivered is said.
+- **Search** finds Arabic, Persian and Latin digits, accents and other Arabic spellings.
+- **Linux:** the packages are built to run on Ubuntu 22.04, Mint 21, Debian 12, Fedora 36 and later. Copy and
+  paste need no extra tools.
+- **Windows, Mac and Linux:** the computer stays awake while files move, the window cannot get lost,
+  and an update no longer fails because of the user's name on Windows.
+- **Settings:** a PIN being typed is kept when you go back. When the drive of the save folder is away,
+  Settings says where files go meanwhile.
+- **Arabic:** file and device names keep their order, and connection errors are translated.
+- The Android app is about 0.4 MB smaller to download. It no longer carries photo decoders that only the computer
+  apps use.
+
+### Known limits
+
+- Tested with automated tests, and in the app on Linux. Not tried on a phone, a real Windows PC or a
+  Mac. Check a transfer once after you swipe the app out of Recents.
+- A send in which one file failed shows as Failed, although the other files arrived.
+
 ## 1.8.0 (2026-12-29)
 
 ### Added
