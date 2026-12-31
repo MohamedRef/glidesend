@@ -2570,12 +2570,23 @@ pub async fn ask_storage() -> bool {
     true
 }
 
+/// Android: the GlideSend folder in one that all apps share, "Download" or "Pictures". Android
+/// says where those are: a work profile, or another user of the phone, has its own, and may not
+/// open the ones at /storage/emulated/0.
+#[cfg(target_os = "android")]
+fn public_folder(kind: &str) -> PathBuf {
+    let shared = call_activity_strings("glideSendPublicFolder", &[kind])
+        .filter(|dir| dir.starts_with('/'))
+        .unwrap_or_else(|| format!("/storage/emulated/0/{kind}"));
+    Path::new(&shared).join("GlideSend")
+}
+
 /// Android: Download/GlideSend, made if need be, where received files go. `None` while Android
 /// lets this app save nowhere but inside itself ([`ask_storage`]).
 pub fn public_downloads() -> Option<PathBuf> {
     #[cfg(target_os = "android")]
     {
-        let dir = PathBuf::from("/storage/emulated/0/Download/GlideSend");
+        let dir = public_folder("Download");
         let allowed = call_activity_strings("glideSendStorageAllowed", &[]).as_deref() != Some("no");
         (allowed && std::fs::create_dir_all(&dir).is_ok()).then_some(dir)
     }
@@ -3187,17 +3198,20 @@ pub extern "system" fn Java_dev_glidesend_app_FastModeHost_nativeOnFastModeEvent
 
 pub const CAN_SAVE_TO_GALLERY: bool = cfg!(target_os = "android");
 
-const GALLERY_DIR: &str = "/storage/emulated/0/Pictures/GlideSend";
-
 /// Moves a received photo or video into the gallery folder; `None` leaves it where it is
 /// (not media, not Android, or the move failed).
 pub fn move_to_gallery(file: &Path) -> Option<PathBuf> {
     if !CAN_SAVE_TO_GALLERY || !is_media_file(file) {
         return None;
     }
-    let dir = Path::new(GALLERY_DIR);
-    std::fs::create_dir_all(dir).ok()?;
-    take_free_path(file, dir, file.file_name()?.to_str()?).ok()
+    #[cfg(target_os = "android")]
+    {
+        let dir = public_folder("Pictures");
+        std::fs::create_dir_all(&dir).ok()?;
+        take_free_path(file, &dir, file.file_name()?.to_str()?).ok()
+    }
+    #[cfg(not(target_os = "android"))]
+    None
 }
 
 /// Computers can put what arrives in the folder for its type; Android already sends photos

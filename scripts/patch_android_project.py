@@ -49,6 +49,8 @@ Automatically patches Dioxus's generated Android Gradle project (`MainActivity.k
   entry's `android.app.shortcuts` meta-data) and when the app icon is held
 - The Receive tile in Quick Settings (`ReceiveTile`): told of each Receive change through
   `setGlideSendReceiving`; a tap on it while dark opens the app with Receive on
+- The page has no way to the internet (`patch_rust_webview`), and the shared folders are those of
+  the profile the app runs in (`glideSendPublicFolder`).
 - Resources from `android/res` (DayNight theme so the WebView follows the system dark mode,
   app name, the launcher icon as vectors only, the shared-files paths), copied over the ones dx
   generates.
@@ -98,6 +100,7 @@ PROGUARD_RULES = """
     public void askGlideSendStorage();
     public java.lang.String glideSendStorageAnswer();
     public java.lang.String glideSendStorageAllowed();
+    public java.lang.String glideSendPublicFolder(java.lang.String);
     public void shareGlideSendApp(java.lang.String, java.lang.String);
     public void shareGlideSendLog(java.lang.String, java.lang.String);
     public java.lang.String glideSendAppShareAnswer();
@@ -731,6 +734,12 @@ def patch_main_activity(main_kt_path: Path) -> None:
 
     fun glideSendStorageAllowed(): String = if (glideSendMayStore()) "yes" else "no"
 
+    // "Download" or "Pictures" of whoever runs GlideSend (Rust, platform.rs `public_folder`): a
+    // work profile has its own at /storage/emulated/10 or so, and may not open the one at 0.
+    @Suppress("DEPRECATION")
+    fun glideSendPublicFolder(kind: String): String =
+        android.os.Environment.getExternalStoragePublicDirectory(kind).absolutePath
+
     fun askGlideSendStorage() {
         if (glideSendStorageAnswer == "asking") return // The question is still open.
         glideSendStorageAnswer = "asking"
@@ -982,12 +991,27 @@ WEBVIEW_INPUT = """
     // GlideSend: keyboards may paste pictures into the message field (ImagePaste.kt).
     override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? =
         dev.glidesend.app.ImagePaste.wrap(context, outAttrs, super.onCreateInputConnection(outAttrs))
+
+    // GlideSend: the page needs nothing from the internet, yet Android's web view describes each
+    // text field to Google (content-autofill.googleapis.com) to learn what could fill it, and has
+    // no setting against that. So whatever it asks of another machine goes to a port of this
+    // device where nothing can listen. Addresses of the device itself are reached as before.
+    init {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+            androidx.webkit.ProxyController.getInstance().setProxyOverride(
+                androidx.webkit.ProxyConfig.Builder().addProxyRule("127.0.0.1:1").build(),
+                { it.run() },
+                {},
+            )
+        }
+    }
 """
 
 
 def patch_rust_webview(kt_path: Path) -> None:
-    """Lets the keyboard paste pictures: Wry's RustWebView asks ImagePaste for its input
-    connection. Wry writes RustWebView.kt during the Rust build, before this script runs."""
+    """Lets the keyboard paste pictures (Wry's RustWebView asks ImagePaste for its input
+    connection) and keeps the page off the internet. Wry writes RustWebView.kt during the Rust
+    build, before this script runs."""
     src = kt_path.read_text(encoding="utf-8")
     if WEBVIEW_MARKER in src:
         return

@@ -1262,6 +1262,12 @@ mod tests {
             saved_places(&phone, None),
             Some(("Download › GlideSend".to_string(), "/storage/emulated/0/Download/GlideSend".to_string()))
         );
+        // In a work profile, whose storage has a number of its own.
+        assert_eq!(
+            short_place(Path::new("/storage/emulated/10/Download/GlideSend"), None),
+            "Download › GlideSend"
+        );
+        assert_eq!(short_place(Path::new("/storage/emulated/obb"), None), "/storage/emulated/obb");
         // A folder send: where the folder went, not the folder itself.
         let folder = [
             file("Atlas/docs/guide.md", Some("/Users/me/Downloads/Atlas/docs/guide.md")),

@@ -86,6 +86,8 @@ Checked in https://github.com/localsend/localsend. Recheck against the upstream 
 3. **Every performance change is measured before and after** (section 7), alternating old and new
    runs because results are noisy. No number means no claim.
 4. **Keep at most 6 parallel uploads.** Upstream receivers drop connections beyond 8 per IP.
+   Its limit skips connections from 127.0.0.1, so a test on one machine has to use the
+   machine's network address to meet it.
 5. **Keep HTTP/1.1 + mTLS + pinning** for compatibility with upstream.
 6. **No `panic!`/`assert!`/`unwrap` in request paths.** Release builds use `panic = "abort"`, so
    one panic closes the whole app.

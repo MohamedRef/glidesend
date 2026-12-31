@@ -24,7 +24,8 @@ use crate::model::{
 const MAX_UPLOAD_ATTEMPTS: usize = 3;
 /// The default number of parallel uploads, and the cap towards official LocalSend, which
 /// accepts at most 8 connections per IP: 6 leaves room for the control requests
-/// (prepare-upload, cancel).
+/// (prepare-upload, cancel). The HTTP client opens some connections it turns out not to need,
+/// so the limit is met now and then, and a file refused for it goes again ([`never_connected`]).
 pub const MAX_PARALLEL_UPLOADS: usize = 6;
 /// The cap when the receiver is GlideSend (it announces `glidesendRanges`). Its server accepts
 /// 16 connections per IP, so 12 leaves the same room. Only an explicit setting goes past
@@ -46,6 +47,10 @@ const PART_MAX_BYTES: u64 = 32 * 1024 * 1024;
 /// from the first: 0.5 + 1 + 2 + 4 s in all.
 const PART_ATTEMPTS: u32 = 5;
 const PART_RETRY_FIRST_DELAY: Duration = Duration::from_millis(500);
+/// The wait before asking again after a connection that never came to be, doubled each time.
+/// LocalSend hangs up at once on a ninth connection from one address, and one of the eight is
+/// free again as soon as a file is through.
+const CONNECT_RETRY_FIRST_DELAY: Duration = Duration::from_millis(100);
 /// After a break, what is left of a part goes in pieces, each twice the one before, starting
 /// with this many bytes. On a link that keeps breaking, a part sent whole each time would start
 /// over for ever; a piece that arrived stays, and the attempts count anew from there.
@@ -957,7 +962,15 @@ impl GlideSendClient {
         };
         let enc_sid = utf8_percent_encode(session_id, NON_ALPHANUMERIC);
         let url = format!("{}/api/localsend/v2/cancel?sessionId={enc_sid}", peer.base_url());
-        let _ = http.post(&url).timeout(Duration::from_secs(3)).send().await;
+        // A receiver that misses this stays busy with a send that is over, and refuses the next.
+        let mut delay = CONNECT_RETRY_FIRST_DELAY;
+        for _ in 0..PART_ATTEMPTS {
+            match http.post(&url).timeout(Duration::from_secs(3)).send().await {
+                Err(err) if never_connected(&err) => tokio::time::sleep(delay).await,
+                _ => break,
+            }
+            delay *= 2;
+        }
         Ok(())
     }
 }
@@ -980,6 +993,12 @@ fn finished(
         let _ = tx.send(UploadProgressEvent::SessionFinished);
     }
     Ok(())
+}
+
+/// Whether a request ended before it had a connection, so that the receiver saw nothing of it and
+/// it can go again as it is. Not when nobody answered in time: the device has most likely left.
+fn never_connected(err: &reqwest::Error) -> bool {
+    err.is_connect() && !err.is_timeout()
 }
 
 /// How long to wait before a message goes again, when the receiver says it takes no more now.
@@ -1265,7 +1284,11 @@ async fn upload_single_file_with_retry(
         });
     }
 
-    for attempt in 1..=MAX_UPLOAD_ATTEMPTS {
+    let mut attempt = 1;
+    let mut connects = 0;
+    let mut delay = CONNECT_RETRY_FIRST_DELAY;
+    let mut arrived = pulse.arrived.load(Ordering::Relaxed);
+    loop {
         if cancel_flag.load(Ordering::Relaxed) {
             return Err(GlideSendError::Cancelled);
         }
@@ -1329,7 +1352,22 @@ async fn upload_single_file_with_retry(
                     qf.source.display_name()
                 );
                 if !to_glidesend {
-                    return Err(err.into());
+                    // While other files of this send get through, the device is there and only
+                    // takes no more connections now: the attempts count anew.
+                    let arrived_now = pulse.arrived.load(Ordering::Relaxed);
+                    if arrived_now != arrived {
+                        arrived = arrived_now;
+                        connects = 0;
+                        delay = CONNECT_RETRY_FIRST_DELAY;
+                    }
+                    connects += 1;
+                    // LocalSend takes a file it saw a part of no second time.
+                    if !never_connected(&err) || connects >= PART_ATTEMPTS {
+                        return Err(err.into());
+                    }
+                    tokio::time::sleep(delay).await;
+                    delay *= 2;
+                    continue;
                 }
                 match upload_fate(client, &url, qf.source.display_name(), err.into()).await {
                     Ok(FileEnd::Arrived) => {}
@@ -1388,7 +1426,7 @@ async fn upload_single_file_with_retry(
                 return Ok(FileEnd::Arrived);
             }
             StatusCode::UNPROCESSABLE_ENTITY if attempt < MAX_UPLOAD_ATTEMPTS => {
-                continue;
+                attempt += 1;
             }
             StatusCode::UNPROCESSABLE_ENTITY => return Err(GlideSendError::ChecksumMismatch),
             StatusCode::FORBIDDEN => return Err(refused(&resp)),
@@ -1410,8 +1448,6 @@ async fn upload_single_file_with_retry(
             }
         }
     }
-
-    Err(GlideSendError::ChecksumMismatch)
 }
 
 #[cfg(test)]

@@ -16,6 +16,12 @@
 
 - **Settings:** pressing Settings in the menu from inside one of its pages goes back to the list of
   pages.
+- **Sending many files:** a receiver that takes only a few connections at once no longer ends the
+  send halfway, or stays busy after one that failed.
+- **Android, work profile and other users:** received files go to that profile's own
+  Download/GlideSend and photos to its gallery. Before, they stayed inside the app, with a message
+  about a Storage permission that Android does not offer there.
+- **Android:** opening a text field no longer makes Android's web view contact Google.
 
 ## 1.8.2 (2026-12-31)
 
