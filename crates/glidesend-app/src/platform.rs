@@ -3220,6 +3220,19 @@ pub fn move_to_gallery(file: &Path, root: &Path) -> Option<PathBuf> {
     None
 }
 
+/// Android: a photo or video received by path is in the gallery once the system is asked to look
+/// at it, which it otherwise does only now and then. Wherever it is: also inside a folder.
+pub fn show_in_gallery(file: &Path) {
+    #[cfg(target_os = "android")]
+    if is_media_file(file) {
+        if let Some(path) = file.to_str() {
+            call_activity_strings("glideSendShowInGallery", &[path]);
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = file;
+}
+
 /// Computers can put what arrives in the folder for its type; Android already sends photos
 /// and videos to the gallery, and its other files belong in Downloads, where its apps look.
 pub const CAN_SORT_BY_TYPE: bool = !cfg!(target_os = "android");
