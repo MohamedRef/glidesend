@@ -1,0 +1,3 @@
+• Sending from a browser: a Stop button, the percent sent and the time left.
+• Manual sending takes an address pasted with its port.
+• Favorites on another network or behind a VPN show without sending to them first.

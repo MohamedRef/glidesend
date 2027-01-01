@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.5 (2027-01-01)
 
 ### Added
 
@@ -14,9 +14,11 @@
   ("192.168.1.20:53317"); the port goes to its own field.
 - **Favorites on another network or behind a VPN** are asked at their last address when the app starts and
   at every scan, so they show as on the network without sending to them first.
-- **All languages:** wording review. Left-out files are counted with proper plurals instead of
-  "file(s)", the port message says "this device" on phones too, the battery log says "in the
-  background" instead of "screen off", and texts name buttons by the words on them.
+
+### Known limits
+
+- Tested with automated tests, and the browser page in Chromium in Arabic and English. Not tried on a real
+  phone or tablet, in Safari on iPhone or over a real VPN.
 
 ## 1.9.4 (2027-01-01)
 
