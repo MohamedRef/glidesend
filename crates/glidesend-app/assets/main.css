@@ -3180,6 +3180,8 @@ button:disabled {
   left: 50%;
   transform: translateX(-50%);
   z-index: 70;
+  /* As wide as its words need: with `left: 50%` alone it would stop at half the screen. */
+  width: max-content;
   max-width: min(560px, calc(100% - 32px));
   min-height: 48px;
   display: flex;
