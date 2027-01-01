@@ -8,6 +8,8 @@ its name, such as `tr(lang, "chat_view.disconnect_from_alias")`.
   the English words for it, so a missing translation never breaks anything.
 - **Every language is complete** (since 1.0.1). A new text is written in English and Arabic first;
   the other languages get it before the release that shows it.
+- **Arabic is standard Arabic**, in the plain words people know from other apps (حذف, إعادة توجيه,
+  رمز PIN), not a dialect. Buttons are nouns (إرسال), and instructions speak to the reader (اضغط).
 - **Names** read as `<where>.<what>`: the screen or part of the app first (`bubble_view`,
   `notice`, `actions`, `date`), then a few words of the English text. `common.` holds the words
   used in several places (`common.cancel`, `common.n_files`). A name never changes when its
@@ -27,9 +29,9 @@ falls back to it.
 ```json
 "common.n_files": {
   "one": "ملف واحد",
-  "two": "ملفين",
+  "two": "ملفان",
   "few": "{count} ملفات",
-  "many": "{count} ملف",
+  "many": "{count} ملفًا",
   "other": "{count} ملف"
 }
 ```
