@@ -854,6 +854,9 @@ fn App() -> Element {
                         let file = from.clone();
                         let moved = tokio::task::spawn_blocking(move || {
                             let to = to_gallery.then(|| move_to_gallery(&file, &root)).flatten();
+                            if to_gallery {
+                                crate::platform::show_in_gallery(to.as_deref().unwrap_or(&file));
+                            }
                             if !sort_into {
                                 return to;
                             }

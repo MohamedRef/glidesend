@@ -52,6 +52,7 @@ Automatically patches Dioxus's generated Android Gradle project (`MainActivity.k
   `setGlideSendReceiving`; a tap on it while dark opens the app with Receive on
 - The page has no way to the internet (`patch_rust_webview`), and the shared folders are those of
   the profile the app runs in (`glideSendPublicFolder`).
+- Photos and videos that arrived are shown to the system's gallery (`glideSendShowInGallery`).
 - Resources from `android/res` (DayNight theme so the WebView follows the system dark mode,
   app name, the launcher icon as vectors only, the shared-files paths), copied over the ones dx
   generates.
@@ -102,6 +103,7 @@ PROGUARD_RULES = """
     public java.lang.String glideSendStorageAnswer();
     public java.lang.String glideSendStorageAllowed();
     public java.lang.String glideSendPublicFolder(java.lang.String);
+    public java.lang.String glideSendShowInGallery(java.lang.String);
     public void shareGlideSendApp(java.lang.String, java.lang.String);
     public void shareGlideSendLog(java.lang.String, java.lang.String);
     public java.lang.String glideSendAppShareAnswer();
@@ -750,6 +752,13 @@ def patch_main_activity(main_kt_path: Path) -> None:
     @Suppress("DEPRECATION")
     fun glideSendPublicFolder(kind: String): String =
         android.os.Environment.getExternalStoragePublicDirectory(kind).absolutePath
+
+    // A photo or video that arrived (Rust, platform.rs `show_in_gallery`): written by path, it
+    // stays out of the gallery until Android is asked to look at it.
+    fun glideSendShowInGallery(path: String): String {
+        android.media.MediaScannerConnection.scanFile(applicationContext, arrayOf(path), null, null)
+        return "ok"
+    }
 
     fun askGlideSendStorage() {
         if (glideSendStorageAnswer == "asking") return // The question is still open.
