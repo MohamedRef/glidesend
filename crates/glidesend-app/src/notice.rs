@@ -776,9 +776,9 @@ mod tests {
             "{}",
             n.title
         );
-        assert_eq!(n.text, "بيبعت لـ Galaxy: a.bin (+1 كمان)");
+        assert_eq!(n.text, "جارٍ الإرسال إلى Galaxy: a.bin (+1 أخرى)");
         // 3 GiB at 513 KiB/s: the hours show.
-        assert!(n.details.contains("فاضل 1 س 42 د"), "{}", n.details);
+        assert!(n.details.contains("متبقٍ 1 س 42 د"), "{}", n.details);
         // Files picked on Android have no folder line.
         assert!(!n.details.contains("من:"), "{}", n.details);
     }
@@ -877,7 +877,7 @@ mod tests {
         assert_eq!(time_left(9, UiLang::En), "9 s left");
         assert_eq!(time_left(185, UiLang::En), "3 min 05 s left");
         assert_eq!(time_left(3840, UiLang::En), "1 h 04 min left");
-        assert_eq!(time_left(185, UiLang::Ar), "فاضل 3 د 05 ث");
+        assert_eq!(time_left(185, UiLang::Ar), "متبقٍ 3 د 05 ث");
     }
 
     #[test]
@@ -1078,7 +1078,7 @@ mod tests {
         );
         st.alert_arrival(done);
         let alerts = st.take_alerts();
-        assert_eq!(alerts[0].title, "وصلك ملفين من \u{2068}Mac\u{2069}");
+        assert_eq!(alerts[0].title, "ملفان من \u{2068}Mac\u{2069}");
         assert_eq!(alerts[0].body, format!("a.apk، b.apk ({})", format_size(2 * MIB)));
 
         // A text too long for its request, which came as a file.

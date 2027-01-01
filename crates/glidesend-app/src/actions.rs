@@ -1738,16 +1738,16 @@ mod delete_tests {
         let mixed = Discarded { gone: 1, failed: 2 };
         assert_eq!(deleted_text(Deleted::Message, none, UiLang::En), "Message deleted.");
         // Arabic counts: two have their own word, 3 to 10 the plural, 11 and up the singular.
-        assert_eq!(deleted_text(Deleted::Chats(2), none, UiLang::Ar), "اتمسحت المحادثتين.");
-        assert_eq!(deleted_text(Deleted::Chats(3), none, UiLang::Ar), "اتمسحت 3 محادثات.");
-        assert_eq!(deleted_text(Deleted::Chats(12), none, UiLang::Ar), "اتمسحت 12 محادثة.");
+        assert_eq!(deleted_text(Deleted::Chats(2), none, UiLang::Ar), "تم حذف المحادثتين.");
+        assert_eq!(deleted_text(Deleted::Chats(3), none, UiLang::Ar), "تم حذف 3 محادثات.");
+        assert_eq!(deleted_text(Deleted::Chats(12), none, UiLang::Ar), "تم حذف 12 محادثة.");
         assert_eq!(deleted_text(Deleted::Messages(4), none, UiLang::En), "4 messages deleted.");
-        assert_eq!(deleted_text(Deleted::Messages(2), none, UiLang::Ar), "اتمسحت رسالتين.");
+        assert_eq!(deleted_text(Deleted::Messages(2), none, UiLang::Ar), "تم حذف رسالتين.");
         let en = deleted_text(Deleted::Message, three, UiLang::En);
         let ar = deleted_text(Deleted::Message, three, UiLang::Ar);
         if cfg!(target_os = "macos") {
             assert_eq!(en, "Message deleted. 3 files moved to the Trash.");
-            assert_eq!(ar, "اتمسحت الرسالة، وراح 3 ملفات لسلة المهملات.");
+            assert_eq!(ar, "تم حذف الرسالة، ونُقل 3 ملفات إلى سلة المهملات.");
         }
         let failed = deleted_text(Deleted::Chats(1), mixed, UiLang::En);
         assert!(failed.starts_with("Chat deleted. 1 file "), "{failed}");

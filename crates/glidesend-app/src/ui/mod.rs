@@ -531,13 +531,13 @@ mod tests {
         let now = 1_800_000_000;
         let told = |seconds: u64, tag: &str| ago(now - seconds, now, UiLang::from_tag(tag).unwrap());
         for (seconds, english, arabic) in [
-            (0, "just now", "دلوقتي"),
-            (59, "just now", "دلوقتي"),
-            (60, "1 minute ago", "من دقيقة"),
-            (5 * 60, "5 minutes ago", "من 5 دقايق"),
-            (59 * 60 + 59, "59 minutes ago", "من 59 دقيقة"),
-            (2 * 3600, "2 hours ago", "من ساعتين"),
-            (86_399, "23 hours ago", "من 23 ساعة"),
+            (0, "just now", "الآن"),
+            (59, "just now", "الآن"),
+            (60, "1 minute ago", "قبل دقيقة"),
+            (5 * 60, "5 minutes ago", "قبل 5 دقائق"),
+            (59 * 60 + 59, "59 minutes ago", "قبل 59 دقيقة"),
+            (2 * 3600, "2 hours ago", "قبل ساعتين"),
+            (86_399, "23 hours ago", "قبل 23 ساعة"),
         ] {
             assert_eq!((told(seconds, "en").as_str(), told(seconds, "ar").as_str()), (english, arabic));
         }
@@ -1033,8 +1033,8 @@ mod tests {
         assert_eq!(words(back(7, 11, 29, 2026), UiLang::En), "Sun 29 Nov");
         assert_eq!(words(back(339, 1, 1, 2026), UiLang::En), "Thu 1 Jan");
         assert_eq!(words(back(340, 12, 31, 2025), UiLang::En), "31 Dec 2025");
-        assert_eq!(words(today, UiLang::Ar), "النهارده");
-        assert_eq!(words(back(1, 12, 5, 2026), UiLang::Ar), "امبارح");
+        assert_eq!(words(today, UiLang::Ar), "اليوم");
+        assert_eq!(words(back(1, 12, 5, 2026), UiLang::Ar), "أمس");
         assert_eq!(words(back(2, 12, 4, 2026), UiLang::Ar), "الجمعة");
         assert_eq!(words(back(340, 12, 31, 2025), UiLang::Ar), "31 ديسمبر 2025");
         // The real calendar agrees: this day number is a Sunday, 6 December 2026.
@@ -1356,7 +1356,7 @@ mod tests {
         let one = Bubble { files: vec![file("a", 8 * GB)], total: 8 * GB, ..asked.clone() };
         let v = SpaceView::of(&one, &none, false, UiLang::Ar).expect("no space card");
         assert!(v.over && v.picks.is_empty());
-        assert!(v.note.as_deref().is_some_and(|n| n.contains("فضّي")), "{:?}", v.note);
+        assert!(v.note.as_deref().is_some_and(|n| n.contains("أفرغ")), "{:?}", v.note);
         // A send shows no card: the receiver decides.
         assert!(SpaceView::of(&Bubble { sending: true, ..asked }, &none, false, UiLang::En).is_none());
     }
