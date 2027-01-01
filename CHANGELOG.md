@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.9.1 (2027-01-01)
+
+### Changed
+
+- **Android:** the 32-bit and the 64-bit APK each have their own internal version number, so F-Droid
+  can offer GlideSend to both kinds of phones. Updates install over older versions as before.
+
+### Fixed
+
+- **Android, phones whose web view was never updated:** dialogs and the navigation bar take the
+  whole width of the screen, and the button at the end of a device's row is in its place. Back goes
+  one step back instead of leaving the app, and the walkthrough opens on the first start.
+
+### Known limits
+
+- Tested with automated tests and on emulators: the 64-bit APK on Android 15, the 32-bit one on
+  Android 11. Not tried on a real phone or tablet, 32-bit phones included.
+- On web views older than Chrome 84, buttons and texts in a row still sit close together. Updating
+  Android System WebView fixes it.
+
 ## 1.9.0 (2026-12-31)
 
 ### Added

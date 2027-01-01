@@ -20,7 +20,8 @@ Builds:
       - apt-get update
       - apt-get install -y build-essential rustup
     output: target/android/app/build/outputs/apk/release/app-release-unsigned.apk
-    binary: https://github.com/MohamedRef/glidesend/releases/download/v%v/GlideSend-%v-android-arm32v7.apk
+    binary: 
+      https://github.com/MohamedRef/glidesend/releases/download/v%v/GlideSend-%v-android-arm32v7.apk
     scanignore:
       - vendor/dioxus-desktop/src/assets/default_icon.bin
     build:
@@ -39,7 +40,8 @@ Builds:
       - apt-get update
       - apt-get install -y build-essential rustup
     output: target/android/app/build/outputs/apk/release/app-release-unsigned.apk
-    binary: https://github.com/MohamedRef/glidesend/releases/download/v%v/GlideSend-%v-android-arm64v8.apk
+    binary: 
+      https://github.com/MohamedRef/glidesend/releases/download/v%v/GlideSend-%v-android-arm64v8.apk
     scanignore:
       - vendor/dioxus-desktop/src/assets/default_icon.bin
     build:

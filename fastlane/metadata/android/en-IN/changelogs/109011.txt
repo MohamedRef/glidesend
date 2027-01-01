@@ -1,0 +1,2 @@
+• Android: the 32-bit and the 64-bit app now have their own version numbers, so F-Droid can offer both.
+• Android, phones with an old web view: dialogs and the bottom menu take the whole width, and Back goes one step back instead of leaving the app.
