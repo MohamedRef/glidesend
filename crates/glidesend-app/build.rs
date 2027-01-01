@@ -1,7 +1,9 @@
 //! Bakes the short release notes into the app, for its "What's new" window.
 //!
 //! Each release has one note per language under `fastlane/metadata/android/<locale>/changelogs/`,
-//! named by its versionCode (MAJOR * 10000 + MINOR * 100 + PATCH), the same files F-Droid shows.
+//! named by its version's number, MAJOR * 10000 + MINOR * 100 + PATCH. F-Droid looks for them under
+//! the versionCode of each APK instead, which is that number and a digit for the processor;
+//! scripts/release.sh copies them there, and the copies are left out here.
 //! The release date comes from the release's heading in CHANGELOG.md ("## 0.5.23 (2026-12-08)").
 
 use std::collections::BTreeMap;
@@ -43,9 +45,10 @@ fn main() {
     std::fs::write(dest, out).expect("write release_notes.rs");
 }
 
-/// The notes of one language, by versionCode. Files not named `<number>.txt` are left out.
+/// The notes of one language, by version number. Files not named `<number>.txt` are left out, and so
+/// are F-Droid's copies: 109012.txt with the text of 10901.txt is 1.9.1's again, not 10.90.12's.
 fn read_notes(dir: &Path) -> BTreeMap<u32, String> {
-    let mut notes = BTreeMap::new();
+    let mut notes: BTreeMap<u32, String> = BTreeMap::new();
     let Ok(entries) = std::fs::read_dir(dir) else {
         return notes;
     };
@@ -63,6 +66,14 @@ fn read_notes(dir: &Path) -> BTreeMap<u32, String> {
                 notes.insert(code, text.to_string());
             }
         }
+    }
+    let copies: Vec<u32> = notes
+        .iter()
+        .filter(|(code, text)| notes.get(&(*code / 10)) == Some(*text))
+        .map(|(code, _)| *code)
+        .collect();
+    for copy in copies {
+        notes.remove(&copy);
     }
     notes
 }

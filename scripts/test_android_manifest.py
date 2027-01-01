@@ -8,11 +8,15 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from patch_android_project import (
+    ABI_DIGIT,
     PROGUARD_RULES,
+    patch_gradle,
     patch_main_activity,
     patch_manifest,
     patch_rust_webview,
     patch_wry_activity,
+    release_code,
+    version_code,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -171,6 +175,46 @@ class ActivityTest(unittest.TestCase):
         for name in called:
             self.assertIn(f"fun {name}(", kotlin)
             self.assertIn(f" {name}(", PROGUARD_RULES)
+
+
+class VersionCodeTest(unittest.TestCase):
+    def test_each_processor_has_its_own_code_64_bit_above_32_bit(self):
+        self.assertEqual(release_code("1.9.1"), 10901)
+        self.assertEqual(version_code("1.9.1", "armeabi-v7a"), 109011)
+        self.assertEqual(version_code("1.9.1", "arm64-v8a"), 109012)
+        self.assertEqual(len(set(ABI_DIGIT.values())), len(ABI_DIGIT))
+        with self.assertRaises(ValueError):
+            version_code("1.9.1", "mips")
+        with self.assertRaises(ValueError):
+            version_code("1.100.0", "arm64-v8a")
+
+    def test_every_apk_updates_every_older_one(self):
+        # Up to 1.9.0 all APKs of a version had its number as their code.
+        self.assertLess(release_code("1.9.0"), min(version_code("1.9.1", abi) for abi in ABI_DIGIT))
+        for older, newer in (("1.9.1", "1.9.2"), ("1.9.99", "1.10.0"), ("1.99.99", "2.0.0")):
+            self.assertLess(
+                max(version_code(older, abi) for abi in ABI_DIGIT),
+                min(version_code(newer, abi) for abi in ABI_DIGIT),
+            )
+
+    def test_the_gradle_project_gets_the_code_of_its_apk(self):
+        source = (ROOT / "android/gradle/app/build.gradle.kts").read_text(encoding="utf-8")
+        number = int(re.search(r"versionCode = (\d+)", source).group(1))
+        version = f"{number // 10000}.{number // 100 % 100}.{number % 100}"
+        for abi, digit in ABI_DIGIT.items():
+            with tempfile.TemporaryDirectory() as directory:
+                gradle = Path(directory) / "build.gradle.kts"
+                gradle.write_text(source.replace("@version@", version), encoding="utf-8")
+                patch_gradle(Path(directory), abi)
+                self.assertIn(f"versionCode = {number * 10 + digit}\n", gradle.read_text(encoding="utf-8"))
+
+    def test_a_gradle_project_of_another_version_stops_the_build(self):
+        source = (ROOT / "android/gradle/app/build.gradle.kts").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            gradle = Path(directory) / "build.gradle.kts"
+            gradle.write_text(source.replace("@version@", "0.0.1"), encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                patch_gradle(Path(directory), "arm64-v8a")
 
 
 if __name__ == "__main__":

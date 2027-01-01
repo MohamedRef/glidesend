@@ -38,7 +38,7 @@ if [[ ! "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || (( BASH_REMATCH[2] > 
   echo "ERROR: the version is not MAJOR.MINOR.PATCH with MINOR and PATCH below 100: $VERSION" >&2
   exit 1
 fi
-# The build number, the same as the APK's versionCode: MAJOR * 10000 + MINOR * 100 + PATCH.
+# The build number: MAJOR * 10000 + MINOR * 100 + PATCH.
 BUILD=$((BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3]))
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$PLIST"
 /usr/libexec/PlistBuddy -c "Delete :NSLocalNetworkUsageDescription" "$PLIST" 2>/dev/null || true

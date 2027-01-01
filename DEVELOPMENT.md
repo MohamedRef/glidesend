@@ -145,8 +145,9 @@ android/kotlin/dev/glidesend/app/  thin shims only (logic stays in Rust): ZeroCo
 android/res/                  theme, app name, launcher icon (vectors only), FileProvider paths
 android/AndroidManifest.patch.xml, scripts/patch_android_project.py  Android manifest and Kotlin bridge configuration
 macos/share/                  the Share menu extension (Swift) bundled into the Mac app
-fastlane/metadata/android/{en-US,ar}/changelogs/<versionCode>.txt  each release's short notes
-                              (500 characters at most), shown in What's new and by F-Droid
+fastlane/metadata/android/{en-US,ar}/changelogs/<number>.txt  each release's short notes, 10901 for 1.9.1
+                              (500 characters at most), shown in What's new and by F-Droid;
+                              109011 and 109012 are release.sh's copies under F-Droid's names
 scripts/release.sh            [patch|minor|major] [--build]: moves the version (stops when its notes
                               are missing); --build also builds the signed APKs and Mac apps here
 scripts/release-notes.py      a GitHub release's notes: the CHANGELOG entry and which file to take
@@ -190,8 +191,8 @@ works).
 ## 8. Before each release
 
 - Tests, clippy (Mac and Android targets) and fmt pass.
-- The short notes exist for the new versionCode in both languages
-  (`fastlane/metadata/android/{en-US,ar}/changelogs/<code>.txt`) and CHANGELOG.md has the entry;
+- The short notes exist for the new version in both languages
+  (`fastlane/metadata/android/{en-US,ar}/changelogs/<number>.txt`) and CHANGELOG.md has the entry;
   `release.sh` refuses to build otherwise.
 - `scripts/release.sh patch` (or minor/major) moves the version; `--build` also builds the signed
   APKs and Mac apps here, to try on the phone, the tablet and this Mac before the tag. Say what

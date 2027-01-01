@@ -17,8 +17,9 @@
 #   dist/android/GlideSend-0.5.1-android-arm64v8.apk
 #   dist/macos/GlideSend-0.5.1-macos-arm64.dmg
 #
-# Android's versionCode and macOS's CFBundleVersion are worked out from it by the bundle scripts,
-# MAJOR * 10000 + MINOR * 100 + PATCH (0.5.1 -> 501): they only go up, and are not shown.
+# macOS's CFBundleVersion is worked out from it by the bundle script, MAJOR * 10000 + MINOR * 100 +
+# PATCH (1.9.1 -> 10901). Android's versionCode is that number and a digit for the processor: 1 for
+# 32-bit ARM, 2 for 64-bit ARM (109011, 109012). They only go up, and are not shown.
 #
 # --build signs the APK with ANDROID_KEYSTORE_PATH and ANDROID_KEYSTORE_PASS (see android-bundle.sh).
 set -euo pipefail
@@ -66,6 +67,11 @@ for locale in en-US ar; do
     exit 1
   fi
 done
+# F-Droid takes each APK's notes from a file named by its versionCode (patch_android_project.py).
+for note in fastlane/metadata/android/*/changelogs/"$code".txt; do
+  cp "$note" "${note%.txt}1.txt"
+  cp "$note" "${note%.txt}2.txt"
+done
 
 # A local build without its APK is no build: stop before anything changes.
 if [[ "$build" == 1 && ( -z "${ANDROID_KEYSTORE_PATH:-}" || -z "${ANDROID_KEYSTORE_PASS:-}" ) ]]; then
@@ -78,7 +84,7 @@ fi
 # The bundle scripts build with --locked, so Cargo.lock takes the workspace crates' new version
 # too (only theirs: --workspace leaves every dependency where it is).
 sed -i '' "/^\[workspace.package\]/,/^\[/ s/^version = \"$current\"/version = \"$version\"/" Cargo.toml
-# The Gradle project holds the versionCode too, where F-Droid's update check reads it.
+# The Gradle project holds the version's number too, where F-Droid's update check reads it.
 current_code="$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' android/gradle/app/build.gradle.kts)"
 sed -i '' "s/^\( *versionCode = \)$current_code\$/\1$code/" android/gradle/app/build.gradle.kts
 cargo update --workspace --offline --quiet

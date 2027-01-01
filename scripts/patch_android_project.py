@@ -23,8 +23,9 @@ Automatically patches Dioxus's generated Android Gradle project (`MainActivity.k
   `glideSendDocRename`, `glideSendDocRemove`, `glideSendDocOpen`, `glideSendDocList`, `glideSendDocFree`)
 - Sharing the app itself (`shareGlideSendApp` / `glideSendAppShareAnswer`, `AppSharer`): its own
   APK copied to the cache and offered to the system share sheet through a `FileProvider`
-- `versionCode` worked out from the Gradle project’s `versionName` (MAJOR.MINOR.PATCH):
-  MAJOR * 10000 + MINOR * 100 + PATCH, so 0.5.1 is 501.
+- `versionCode` worked out from the Gradle project’s `versionName` (MAJOR.MINOR.PATCH) and the
+  APK's processor: (MAJOR * 10000 + MINOR * 100 + PATCH) * 10 + 1 for 32-bit ARM, 2 for 64-bit
+  ARM, 3 for x86-64, so 1.9.1 is 109011, 109012 and 109013.
 - R8 keep rules for the members Rust reaches over JNI by name (release builds minify).
 - One activity for the whole process: `singleTask` (a share from another app reaches the running
   activity through `onNewIntent` instead of opening a second one), configuration changes handled
@@ -405,8 +406,14 @@ def copy_resources(repo_root: Path, src_main: Path) -> None:
             generated.unlink()
 
 
-def version_code(version_name: str) -> int:
-    """Android's versionCode for a MAJOR.MINOR.PATCH version: MAJOR * 10000 + MINOR * 100 + PATCH
+# The last digit of an APK's versionCode. One store holds the APKs of all processors, and tells
+# them apart by it. A phone that runs several of them is offered the highest, so 64-bit comes after
+# 32-bit. Up to 1.9.0 every APK of a version had the same code, without this digit.
+ABI_DIGIT = {"armeabi-v7a": 1, "arm64-v8a": 2, "x86_64": 3}
+
+
+def release_code(version_name: str) -> int:
+    """The number of a MAJOR.MINOR.PATCH version: MAJOR * 10000 + MINOR * 100 + PATCH
     (0.5.1 -> 501, 1.2.3 -> 10203). It goes up with every version, and the version can be read
     back from it. MINOR and PATCH stay below 100."""
     found = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version_name)
@@ -415,13 +422,20 @@ def version_code(version_name: str) -> int:
     major, minor, patch = (int(part) for part in found.groups())
     if minor > 99 or patch > 99:
         raise ValueError(f"MINOR and PATCH must stay below 100 for the versionCode: {version_name}")
-    code = major * 10000 + minor * 100 + patch
-    if not 1 <= code <= 2_100_000_000:
+    return major * 10000 + minor * 100 + patch
+
+
+def version_code(version_name: str, abi: str) -> int:
+    """The versionCode of a version's APK for one processor: 1.9.1 -> 109012 for arm64-v8a."""
+    if abi not in ABI_DIGIT:
+        raise ValueError(f"no versionCode for the processor {abi!r} (known: {', '.join(ABI_DIGIT)})")
+    code = release_code(version_name) * 10 + ABI_DIGIT[abi]
+    if not 10 <= code <= 2_100_000_000:
         raise ValueError(f"versionCode out of Android's range: {code}")
     return code
 
 
-def patch_gradle(app_dir: Path) -> None:
+def patch_gradle(app_dir: Path, abi: str) -> None:
     gradle = app_dir / "build.gradle.kts"
     if gradle.exists():
         text = gradle.read_text(encoding="utf-8")
@@ -431,17 +445,18 @@ def patch_gradle(app_dir: Path) -> None:
         if int(found.group(1)) < MIN_COMPILE_SDK:
             text = text[: found.start()] + f"compileSdk = {MIN_COMPILE_SDK}" + text[found.end() :]
         # Android installs a build over another only when its versionCode is not lower, and tells
-        # builds apart by it. android/gradle/app/build.gradle.kts holds the release's code too
+        # builds apart by it. android/gradle/app/build.gradle.kts holds the release's number
         # (scripts/release.sh moves it), where F-Droid's update check reads it; it must agree.
         name = re.search(r'versionName\s*=\s*"([^"]*)"', text)
         if name is None:
             raise RuntimeError(f"versionName not found in {gradle}")
-        code = version_code(name.group(1))
+        release = release_code(name.group(1))
         written = re.search(r"versionCode\s*=\s*(\d+)", text)
-        if written is not None and int(written.group(1)) not in (1, code):
+        if written is not None and int(written.group(1)) not in (1, release):
             raise RuntimeError(
-                f"{gradle} has versionCode {written.group(1)}, but version {name.group(1)} needs {code}"
+                f"{gradle} has versionCode {written.group(1)}, but version {name.group(1)} needs {release}"
             )
+        code = version_code(name.group(1), abi)
         text, count = re.subn(r"versionCode\s*=\s*\d+", f"versionCode = {code}", text, count=1)
         if count != 1:
             raise RuntimeError(f"versionCode not found in {gradle}")
@@ -1059,8 +1074,8 @@ def patch_wry_activity(kt_path: Path) -> None:
 
 
 def main() -> None:
-    if len(sys.argv) != 3:
-        print("Usage: patch_android_project.py <repo_root> <generated_src_main_or_gradle_dir>")
+    if len(sys.argv) != 4:
+        print("Usage: patch_android_project.py <repo_root> <generated_src_main_or_gradle_dir> <abi>")
         sys.exit(1)
 
     repo_root = Path(sys.argv[1]).resolve()
@@ -1083,7 +1098,7 @@ def main() -> None:
     copy_resources(repo_root, src_main)
     patch_manifest(src_main / "AndroidManifest.xml")
     # src/main sits in the Gradle module (app/), next to build.gradle.kts and proguard-rules.pro.
-    patch_gradle(src_main.parent.parent)
+    patch_gradle(src_main.parent.parent, sys.argv[3])
 
     for main_kt in list(src_main.rglob("MainActivity.kt")):
         patch_main_activity(main_kt)

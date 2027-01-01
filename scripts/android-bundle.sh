@@ -55,7 +55,7 @@ mkdir -p "$NATIVE_DIR"
 cp "$CARGO_TARGET_DIR/$RUST_TARGET/release/libglidesend_app.so" "$NATIVE_DIR/libmain.so"
 
 echo "[2/3] Adding GlideSend's Android resources and Kotlin bridge"
-python3 "$ROOT_DIR/scripts/patch_android_project.py" "$ROOT_DIR" "$SRC_MAIN_DIR"
+python3 "$ROOT_DIR/scripts/patch_android_project.py" "$ROOT_DIR" "$SRC_MAIN_DIR" "$ABI"
 
 GRADLE_TASK="${GLIDESEND_GRADLE_TASK:-assembleRelease}"
 # Gradle: GLIDESEND_GRADLE, else `gradle` on the PATH (CI installs it), else the newest one a
