@@ -79,7 +79,12 @@
   "bubble_view.accept_taking": "Прыняць ({taking})",
   "bubble_view.alias_asks_for_a_pin": "{alias} запытвае PIN-код",
   "bubble_view.alias_declined": "{alias}: адхілена",
-  "bubble_view.alias_left_out_skipped_file_s": "{alias}: прапушчана файлаў — {skipped}",
+  "bubble_view.alias_left_out_skipped_file_s": {
+    "one": "{alias}: прапушчаны {skipped} файл",
+    "few": "{alias}: прапушчаны {skipped} файлы",
+    "many": "{alias}: прапушчана {skipped} файлаў",
+    "other": "{alias}: прапушчана {skipped} файлаў"
+  },
   "bubble_view.cancelled": "Скасавана",
   "bubble_view.copied": "Скапіравана",
   "bubble_view.copy": "Капіраваць",
@@ -106,8 +111,18 @@
   "bubble_view.usual_folder": "Папка па змаўчанні",
   "bubble_view.went_on_from_the_size_already": "Працягнута з ужо атрыманых {size}",
   "bubble_view.you_declined": "Вы адхілілі",
-  "bubble_view.you_left_out_dropped_file_s": "Прапушчана файлаў, якім там не хапіла месца: {dropped}",
-  "bubble_view.you_left_out_skipped_file_s": "Прапушчана файлаў: {skipped}",
+  "bubble_view.you_left_out_dropped_file_s": {
+    "one": "Прапушчаны {dropped} файл, якому там не хапіла месца",
+    "few": "Прапушчаны {dropped} файлы, якім там не хапіла месца",
+    "many": "Прапушчана {dropped} файлаў, якім там не хапіла месца",
+    "other": "Прапушчана {dropped} файлаў, якім там не хапіла месца"
+  },
+  "bubble_view.you_left_out_skipped_file_s": {
+    "one": "Прапушчаны {skipped} файл",
+    "few": "Прапушчаны {skipped} файлы",
+    "many": "Прапушчана {skipped} файлаў",
+    "other": "Прапушчана {skipped} файлаў"
+  },
   "chat_pick.delete_count": "Выдаліць ({count})",
   "chat_pick.forward_count": "Перадаслаць ({count})",
   "chat_pick.select": "Выбраць",
@@ -310,7 +325,7 @@
   "device_list.open_glidesend_on_the_other_device": "Адкрыйце GlideSend на іншай прыладзе.",
   "device_list.open_this_link_in_a_browser": "Адкрыйце гэту спасылку ў браўзеры ў той жа сетцы Wi-Fi, каб адправіць файлы на гэту прыладу:",
   "device_list.please_ensure_that_the_desired_target": "Пераканайцеся, што атрымальнік падключаны да той жа сеткі Wi-Fi.",
-  "device_list.port_default_port_is_in_use": "Порт {DEFAULT_PORT} на гэтым камп’ютары заняты іншай праграмай, таму прыём працуе праз порт {port}.",
+  "device_list.port_default_port_is_in_use": "Порт {DEFAULT_PORT} на гэтай прыладзе заняты іншай праграмай, таму прыём працуе праз порт {port}.",
   "device_list.ready_to_receive": " · Гатова да прыёму",
   "device_list.receive": "Прыём",
   "device_list.receive_is_off_so_others_cannot": "Прыём выключаны, таму іншыя прылады не бачаць гэтую.",
@@ -582,7 +597,7 @@
   "settings_tab.advanced_about": "Журнал і налады для распрацоўшчыкаў",
   "settings_tab.alias": "Бачнае імя",
   "settings_tab.appearance": "Выгляд",
-  "settings_tab.appearance_about": "Яркасць, колер і мова",
+  "settings_tab.appearance_about": "Тэма, колер і мова",
   "settings_tab.asks_github_for_a_newer_version": "Пытаецца ў GitHub пра новую версію толькі пасля націску «Праверыць».",
   "settings_tab.back_to_downloads": "Вярнуць папку «Спампоўкі»",
   "settings_tab.battery_use": "Расход зараду",

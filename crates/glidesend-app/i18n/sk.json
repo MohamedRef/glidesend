@@ -79,7 +79,11 @@
   "bubble_view.accept_taking": "Prijať ({taking})",
   "bubble_view.alias_asks_for_a_pin": "{alias} žiada PIN",
   "bubble_view.alias_declined": "Zariadenie {alias} odmietlo",
-  "bubble_view.alias_left_out_skipped_file_s": "Zariadenie {alias} vynechalo súbory: {skipped}",
+  "bubble_view.alias_left_out_skipped_file_s": {
+    "one": "Zariadenie {alias} vynechalo {skipped} súbor",
+    "few": "Zariadenie {alias} vynechalo {skipped} súbory",
+    "other": "Zariadenie {alias} vynechalo {skipped} súborov"
+  },
   "bubble_view.cancelled": "Zrušené",
   "bubble_view.copied": "Skopírované",
   "bubble_view.copy": "Kopírovať",
@@ -106,8 +110,16 @@
   "bubble_view.usual_folder": "Predvolený priečinok",
   "bubble_view.went_on_from_the_size_already": "Nadviazané na už prenesených {size}",
   "bubble_view.you_declined": "Odmietli ste",
-  "bubble_view.you_left_out_dropped_file_s": "Vynechali ste súbory, pre ktoré tam nebolo miesto: {dropped}",
-  "bubble_view.you_left_out_skipped_file_s": "Vynechali ste súbory: {skipped}",
+  "bubble_view.you_left_out_dropped_file_s": {
+    "one": "Vynechali ste {dropped} súbor, pre ktorý tam nebolo miesto",
+    "few": "Vynechali ste {dropped} súbory, pre ktoré tam nebolo miesto",
+    "other": "Vynechali ste {dropped} súborov, pre ktoré tam nebolo miesto"
+  },
+  "bubble_view.you_left_out_skipped_file_s": {
+    "one": "Vynechali ste {skipped} súbor",
+    "few": "Vynechali ste {skipped} súbory",
+    "other": "Vynechali ste {skipped} súborov"
+  },
   "chat_pick.delete_count": "Odstrániť: {count}",
   "chat_pick.forward_count": "Preposlať: {count}",
   "chat_pick.select": "Vybrať",
@@ -308,7 +320,7 @@
   "device_list.open_glidesend_on_the_other_device": "Otvorte GlideSend na druhom zariadení.",
   "device_list.open_this_link_in_a_browser": "Otvorte tento odkaz v prehliadači v tej istej sieti Wi-Fi a pošlite súbory do tohto zariadenia:",
   "device_list.please_ensure_that_the_desired_target": "Skontrolujte, či je cieľové zariadenie tiež v tej istej sieti Wi-Fi.",
-  "device_list.port_default_port_is_in_use": "Port {DEFAULT_PORT} na tomto počítači používa iná aplikácia, takže príjem beží na porte {port}.",
+  "device_list.port_default_port_is_in_use": "Port {DEFAULT_PORT} na tomto zariadení používa iná aplikácia, takže príjem beží na porte {port}.",
   "device_list.ready_to_receive": " · Pripravené na príjem",
   "device_list.receive": "Príjem",
   "device_list.receive_is_off_so_others_cannot": "Príjem je vypnutý, takže ostatné zariadenia toto nevidia.",
@@ -579,7 +591,7 @@
   "settings_tab.advanced_about": "Záznam a možnosti pre vývojárov",
   "settings_tab.alias": "Alias",
   "settings_tab.appearance": "Vzhľad",
-  "settings_tab.appearance_about": "Jas, farba a jazyk",
+  "settings_tab.appearance_about": "Motív, farba a jazyk",
   "settings_tab.asks_github_for_a_newer_version": "Opýta sa GitHubu na novšiu verziu, len keď stlačíte Skontrolovať.",
   "settings_tab.back_to_downloads": "Späť na priečinok Stiahnuté súbory",
   "settings_tab.battery_use": "Využitie batérie",

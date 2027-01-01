@@ -73,7 +73,10 @@
   "bubble_view.accept_taking": "قبول کریں ({taking})",
   "bubble_view.alias_asks_for_a_pin": "{alias} PIN مانگ رہا ہے",
   "bubble_view.alias_declined": "{alias} نے مسترد کیا",
-  "bubble_view.alias_left_out_skipped_file_s": "{alias} کی چھوڑی ہوئی فائلیں: {skipped}",
+  "bubble_view.alias_left_out_skipped_file_s": {
+    "one": "{alias} نے {skipped} فائل چھوڑی",
+    "other": "{alias} نے {skipped} فائلیں چھوڑیں"
+  },
   "bubble_view.cancelled": "منسوخ ہو گیا",
   "bubble_view.copied": "کاپی ہو گیا",
   "bubble_view.copy": "کاپی کریں",
@@ -100,8 +103,14 @@
   "bubble_view.usual_folder": "ڈیفالٹ فولڈر",
   "bubble_view.went_on_from_the_size_already": "پہلے سے موجود {size} سے آگے جاری رکھا",
   "bubble_view.you_declined": "آپ نے مسترد کیا",
-  "bubble_view.you_left_out_dropped_file_s": "وہاں جگہ نہ ہونے کی وجہ سے چھوڑی گئی فائلیں: {dropped}",
-  "bubble_view.you_left_out_skipped_file_s": "آپ کی چھوڑی ہوئی فائلیں: {skipped}",
+  "bubble_view.you_left_out_dropped_file_s": {
+    "one": "آپ نے {dropped} فائل چھوڑی جس کے لیے وہاں جگہ نہیں تھی",
+    "other": "آپ نے {dropped} فائلیں چھوڑیں جن کے لیے وہاں جگہ نہیں تھی"
+  },
+  "bubble_view.you_left_out_skipped_file_s": {
+    "one": "آپ نے {skipped} فائل چھوڑی",
+    "other": "آپ نے {skipped} فائلیں چھوڑیں"
+  },
   "chat_pick.delete_count": "{count} حذف کریں",
   "chat_pick.forward_count": "{count} فارورڈ کریں",
   "chat_pick.select": "منتخب کریں",
@@ -296,7 +305,7 @@
   "device_list.open_glidesend_on_the_other_device": "دوسرے آلے پر GlideSend کھولیں۔",
   "device_list.open_this_link_in_a_browser": "اس آلے پر فائلیں بھیجنے کے لیے اسی Wi-Fi پر کسی براؤزر میں یہ لنک کھولیں:",
   "device_list.please_ensure_that_the_desired_target": "یقینی بنائیں کہ جس آلے کو بھیجنا ہے وہ بھی اسی Wi-Fi نیٹ ورک پر ہے۔",
-  "device_list.port_default_port_is_in_use": "اس کمپیوٹر پر پورٹ {DEFAULT_PORT} کسی دوسری ایپ کے استعمال میں ہے، اس لیے پورٹ {port} پر وصول کیا جا رہا ہے۔",
+  "device_list.port_default_port_is_in_use": "اس آلے پر پورٹ {DEFAULT_PORT} کسی دوسری ایپ کے استعمال میں ہے، اس لیے پورٹ {port} پر وصول کیا جا رہا ہے۔",
   "device_list.ready_to_receive": " · وصول کرنے کے لیے تیار",
   "device_list.receive": "وصول کریں",
   "device_list.receive_is_off_so_others_cannot": "وصول کرنا بند ہے، اس لیے دوسرے آلات اسے نہیں دیکھ سکتے۔",
@@ -564,7 +573,7 @@
   "settings_tab.advanced_about": "لاگ اور ڈیولپر اختیارات",
   "settings_tab.alias": "عرفی نام",
   "settings_tab.appearance": "ظاہری شکل",
-  "settings_tab.appearance_about": "چمک، رنگ اور زبان",
+  "settings_tab.appearance_about": "تھیم، رنگ اور زبان",
   "settings_tab.asks_github_for_a_newer_version": "صرف \"ابھی جانچیں\" دبانے پر GitHub سے نیا ورژن پوچھتا ہے۔",
   "settings_tab.back_to_downloads": "ڈاؤن لوڈز پر ری سیٹ کریں",
   "settings_tab.battery_use": "بیٹری کا استعمال",
@@ -580,7 +589,7 @@
   "settings_tab.indigo": "نیلا",
   "settings_tab.notifications_about": "درخواستوں، فائلوں اور متن کی اطلاعات",
   "settings_tab.notifications_about_computer": "اطلاعات، اور پس منظر میں چلنا",
-  "settings_tab.receive_about": "فوری محفوظ، PIN اور فائلیں کہاں جاتی ہیں",
+  "settings_tab.receive_about": "کوئک سیو، PIN اور فائلیں کہاں جاتی ہیں",
   "settings_tab.search_settings": "ترتیبات میں تلاش کریں",
   "settings_tab.send_about": "چھوٹی تصاویر، چیک سم اور مزید",
   "settings_tab.send_shortcut": "بھیجنے کا شارٹ کٹ",

@@ -73,7 +73,10 @@
   "bubble_view.accept_taking": "स्वीकार करें ({taking})",
   "bubble_view.alias_asks_for_a_pin": "{alias} PIN मांग रहा है",
   "bubble_view.alias_declined": "{alias} ने अस्वीकार किया",
-  "bubble_view.alias_left_out_skipped_file_s": "{alias} की छोड़ी हुई फ़ाइलें: {skipped}",
+  "bubble_view.alias_left_out_skipped_file_s": {
+    "one": "{alias} ने {skipped} फ़ाइल छोड़ी",
+    "other": "{alias} ने {skipped} फ़ाइलें छोड़ीं"
+  },
   "bubble_view.cancelled": "रद्द किया गया",
   "bubble_view.copied": "कॉपी किया गया",
   "bubble_view.copy": "कॉपी करें",
@@ -100,8 +103,14 @@
   "bubble_view.usual_folder": "डिफ़ॉल्ट फ़ोल्डर",
   "bubble_view.went_on_from_the_size_already": "पहले से मौजूद {size} के आगे से जारी रखा",
   "bubble_view.you_declined": "आपने अस्वीकार किया",
-  "bubble_view.you_left_out_dropped_file_s": "वहां जगह न होने से छोड़ी गई फ़ाइलें: {dropped}",
-  "bubble_view.you_left_out_skipped_file_s": "आपकी छोड़ी हुई फ़ाइलें: {skipped}",
+  "bubble_view.you_left_out_dropped_file_s": {
+    "one": "आपने {dropped} फ़ाइल छोड़ी, जिसके लिए वहां जगह नहीं थी",
+    "other": "आपने {dropped} फ़ाइलें छोड़ीं, जिनके लिए वहां जगह नहीं थी"
+  },
+  "bubble_view.you_left_out_skipped_file_s": {
+    "one": "आपने {skipped} फ़ाइल छोड़ी",
+    "other": "आपने {skipped} फ़ाइलें छोड़ीं"
+  },
   "chat_pick.delete_count": "{count} मिटाएं",
   "chat_pick.forward_count": "{count} फ़ॉरवर्ड करें",
   "chat_pick.select": "चुनें",
@@ -296,7 +305,7 @@
   "device_list.open_glidesend_on_the_other_device": "दूसरे डिवाइस पर GlideSend खोलें।",
   "device_list.open_this_link_in_a_browser": "इस डिवाइस पर फ़ाइलें भेजने के लिए, उसी Wi-Fi पर किसी ब्राउज़र में यह लिंक खोलें:",
   "device_list.please_ensure_that_the_desired_target": "पक्का करें कि जिस डिवाइस पर भेजना है, वह भी उसी Wi-Fi नेटवर्क पर है।",
-  "device_list.port_default_port_is_in_use": "इस कंप्यूटर पर पोर्ट {DEFAULT_PORT} किसी दूसरे ऐप के इस्तेमाल में है, इसलिए फ़ाइलें पोर्ट {port} पर प्राप्त की जा रही हैं।",
+  "device_list.port_default_port_is_in_use": "इस डिवाइस पर पोर्ट {DEFAULT_PORT} किसी दूसरे ऐप के इस्तेमाल में है, इसलिए फ़ाइलें पोर्ट {port} पर प्राप्त की जा रही हैं।",
   "device_list.ready_to_receive": " · प्राप्त करने के लिए तैयार",
   "device_list.receive": "प्राप्त करें",
   "device_list.receive_is_off_so_others_cannot": "प्राप्त करना बंद है, इसलिए दूसरे डिवाइस इसे नहीं देख सकते।",
@@ -564,7 +573,7 @@
   "settings_tab.advanced_about": "लॉग और डेवलपर विकल्प",
   "settings_tab.alias": "उपनाम",
   "settings_tab.appearance": "रूप",
-  "settings_tab.appearance_about": "चमक, रंग और भाषा",
+  "settings_tab.appearance_about": "थीम, रंग और भाषा",
   "settings_tab.asks_github_for_a_newer_version": "सिर्फ़ \"अभी जाँचें\" दबाने पर GitHub से नया वर्शन पूछता है।",
   "settings_tab.back_to_downloads": "डाउनलोड पर रीसेट करें",
   "settings_tab.battery_use": "बैटरी का उपयोग",
