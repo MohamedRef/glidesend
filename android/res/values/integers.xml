@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- android:configChanges of MainActivity: every change it handles itself instead of being
+         re-created. A re-created activity would end the Rust side (and any transfer), so the list
+         is complete: mcc, mnc, locale, touchscreen, keyboard, keyboardHidden, navigation,
+         orientation, screenLayout, uiMode, screenSize, smallestScreenSize, density,
+         layoutDirection, colorMode and grammaticalGender (0xffff), fontWeightAdjustment
+         (0x10000000), fontScale (0x40000000) and assetsPaths (0x80000000): the system's colors
+         changed, with the wallpaper from Android 12 on.
+         A number, because the tools of compileSdk 35 do not know the name assetsPaths. -->
+    <integer name="glidesend_handled_changes">0xd000ffff</integer>
+</resources>

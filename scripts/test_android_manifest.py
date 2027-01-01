@@ -32,6 +32,15 @@ class AndroidManifestTest(unittest.TestCase):
             patch_manifest(path)
             self.manifest = ET.parse(path)
 
+    def test_no_change_of_the_system_re_creates_the_screen(self):
+        # Re-created, GlideSend closes: it did when the wallpaper's colors changed (assetsPaths).
+        (main,) = (a for a in self.manifest.iter("activity") if a.get(ANDROID + "name").endswith("MainActivity"))
+        self.assertEqual(main.get(ANDROID + "configChanges"), "@integer/glidesend_handled_changes")
+        integers = ET.parse(ROOT / "android/res/values/integers.xml")
+        (handled,) = (i.text for i in integers.iter("integer") if i.get("name") == "glidesend_handled_changes")
+        font_scale, font_weight, assets_paths = 0x40000000, 0x10000000, 0x80000000
+        self.assertEqual(int(handled, 16), 0xFFFF | font_scale | font_weight | assets_paths)
+
     def test_cleartext_only_for_the_webview_loopback_address(self):
         app = self.manifest.find("application")
         self.assertEqual(app.get(ANDROID + "usesCleartextTraffic"), "false")

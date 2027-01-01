@@ -186,15 +186,9 @@ SHARE_INTENT_FILTERS = """
                 <data android:mimeType="*/*" />
             </intent-filter>"""
 
-# Every change the activity handles itself instead of being re-created. A re-created activity
-# would end the Rust side (and any transfer), so the list is complete: the set Flutter uses for
-# its single engine activity, and the SIM / network country (mcc, mnc), keyboard and touch
-# changes, wide colour, bold text and grammatical gender.
-CONFIG_CHANGES = (
-    "orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection"
-    "|fontScale|screenLayout|density|uiMode|mcc|mnc|navigation|touchscreen|colorMode"
-    "|fontWeightAdjustment|grammaticalGender"
-)
+# Every change the activity handles itself instead of being re-created, which would end the Rust
+# side: a number in android/res/values/integers.xml, since these build tools do not know them all.
+CONFIG_CHANGES = "@integer/glidesend_handled_changes"
 
 SERVICE_DECL = """
         <service
@@ -533,6 +527,8 @@ def patch_main_activity(main_kt_path: Path) -> None:
     // Swiped out of Recents while the service runs, the Rust side goes on without a screen: it
     // receives, and its transfers go on. It keeps calling this activity, which stays in memory;
     // what it calls here needs only the app's context.
+    // The same when Android re-creates this activity for a change it does not handle itself
+    // (integers.xml): the new one then opens GlideSend afresh. Ended here, GlideSend would close.
     private var glideSendGoesOn = false
 
     override fun glideSendUiEnds(): Boolean = !glideSendGoesOn
@@ -851,7 +847,7 @@ def patch_main_activity(main_kt_path: Path) -> None:
     override fun onDestroy() {
         glideSendWaiting?.end()
         glideSendGoesOn = glideSendOwnsUi() &&
-            (TransferForegroundService.outlivesScreen() || WaitingScreen.isOpen())
+            (isChangingConfigurations || TransferForegroundService.outlivesScreen() || WaitingScreen.isOpen())
         multicastLock?.let { if (it.isHeld) it.release() }
         if (::glideSendBridge.isInitialized) {
             glideSendBridge.shutdown()
