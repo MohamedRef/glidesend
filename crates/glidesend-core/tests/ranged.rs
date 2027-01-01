@@ -1040,7 +1040,15 @@ async fn a_transfer_the_receiver_gave_up_waiting_for_broke_off() {
             matches!(outcome, Err(glidesend_core::error::GlideSendError::BrokeOff)),
             "outcome: {outcome:?}"
         );
-        assert!(matches!(rx.sessions.lock().unwrap().last(), Some(Seen::Stopped(_))));
+        // The sender may hear it a moment before the receiver's own list has it.
+        let stopped = || matches!(rx.sessions.lock().unwrap().last(), Some(Seen::Stopped(_)));
+        for _ in 0..50 {
+            if stopped() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert!(stopped(), "sessions: {:?}", rx.sessions.lock().unwrap());
     }
     let _ = (std::fs::remove_dir_all(&dest), std::fs::remove_dir_all(&src));
 }
