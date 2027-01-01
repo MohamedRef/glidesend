@@ -4997,6 +4997,25 @@ mod tests {
         assert_eq!(UiAccent::ALL[0], UiAccent::Indigo, "the default comes first (Android's icon too)");
     }
 
+    /// Dialogs and the navigation bar covered part of the screen on a phone whose web view was
+    /// never updated (Android 11's own is Chrome 83): `inset` is known from Chrome 87 on.
+    #[test]
+    fn whole_area_rules_work_in_old_web_views() {
+        let css = include_str!("../assets/main.css");
+        let short = |line: &&str| {
+            ["inset:", "inset-inline:", "inset-block:"].iter().any(|p| line.trim_start().starts_with(p))
+        };
+        assert_eq!(css.lines().find(short), None, "write top, right, bottom and left");
+        // The sides that follow the language have their fallback at the end of the file.
+        let (rules, fallback) = css.split_once("@supports not (inset: 0) {").expect("the fallback");
+        for (at, _) in rules.match_indices("  inset-inline-") {
+            let selector =
+                rules[..at].rsplit('}').next().and_then(|rule| rule.split('{').next()).expect("a rule");
+            let selector = selector.rsplit("*/").next().unwrap_or(selector).trim();
+            assert!(fallback.contains(&format!("  {selector} {{")), "no fallback for {selector}");
+        }
+    }
+
     /// main.css has each color in light, dark and the system's dark, and the page background the
     /// window opens with is that color's `--surface`.
     #[test]

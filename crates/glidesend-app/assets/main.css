@@ -443,7 +443,10 @@ button:disabled {
 .segment::after {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: currentColor;
   opacity: 0;
   transition: opacity 150ms ease;
@@ -586,7 +589,8 @@ button:disabled {
   .navbar {
     display: flex;
     position: fixed;
-    inset-inline: 0;
+    left: 0;
+    right: 0;
     bottom: 0;
     height: 80px;
     background: var(--surface-container);
@@ -1091,7 +1095,10 @@ button:disabled {
 
 .scrim {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 60;
   background: rgba(0, 0, 0, 0.42);
   display: flex;
@@ -1276,7 +1283,10 @@ button:disabled {
 @media (max-width: 699px) {
   .devices.chat-open .chat-pane {
     position: fixed;
-    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     z-index: 30;
     background: var(--surface);
     animation: page-in 220ms cubic-bezier(0.2, 0, 0, 1);
@@ -1385,7 +1395,10 @@ button:disabled {
 .more-files::after {
   content: "";
   position: absolute;
-  inset: -8px;
+  top: -8px;
+  right: -8px;
+  bottom: -8px;
+  left: -8px;
 }
 
 .quick-save-help {
@@ -2682,7 +2695,10 @@ button:disabled {
 
 .voice-wave svg {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   fill: none;
@@ -2700,7 +2716,10 @@ button:disabled {
 /* The slider over the bars: only its thumb shows. */
 .voice-wave input {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   margin: 0;
@@ -3422,7 +3441,10 @@ body:has(.pick-actions) .snackbar {
 
 .menu-scrim {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 40;
 }
 
@@ -3963,7 +3985,10 @@ body:has(.pick-actions) .snackbar {
 
 .scan-screen {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 70;
   background: #000;
   color: #fff;
@@ -3972,7 +3997,10 @@ body:has(.pick-actions) .snackbar {
 
 .scan-video {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -4016,7 +4044,10 @@ body:has(.pick-actions) .snackbar {
 
 .scan-catch {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
 }
 
 .scan-corner {
@@ -4130,7 +4161,10 @@ body:has(.pick-actions) .snackbar {
    leave: the scanner fades away. */
 .scan-dim {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: rgba(0, 0, 0, 0.6);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
@@ -4171,7 +4205,10 @@ body:has(.pick-actions) .snackbar {
 
 .scan-shot {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   overflow: hidden;
   border-radius: inherit;
 }
@@ -4186,7 +4223,10 @@ body:has(.pick-actions) .snackbar {
    move, and enlarged). It shows where the reading line has passed. */
 .scan-sharp {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   clip-path: inset(0 0 100% 0);
 }
 
@@ -4222,7 +4262,8 @@ body:has(.pick-actions) .snackbar {
 .scan-read {
   position: absolute;
   top: 0;
-  inset-inline: 0;
+  left: 0;
+  right: 0;
   height: 30%;
   border-bottom: 2px solid #5ce0a0;
   background: linear-gradient(rgba(92, 224, 160, 0), rgba(92, 224, 160, 0.4));
@@ -4257,7 +4298,10 @@ body:has(.pick-actions) .snackbar {
 /* Rings going out from the code: into the network. */
 .scan-pulse {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   border: 2px solid #5ce0a0;
   border-radius: 18px;
   opacity: 0;
@@ -4311,7 +4355,8 @@ body:has(.pick-actions) .snackbar {
 .scan-top {
   position: absolute;
   top: 0;
-  inset-inline: 0;
+  left: 0;
+  right: 0;
   display: flex;
   justify-content: flex-end;
   padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px 24px;
@@ -4326,7 +4371,8 @@ body:has(.pick-actions) .snackbar {
 .scan-bottom {
   position: absolute;
   bottom: 0;
-  inset-inline: 0;
+  left: 0;
+  right: 0;
   display: grid;
   gap: 8px;
   justify-items: center;
@@ -4620,7 +4666,10 @@ a {
 
 .thumb-play {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   margin: auto;
   width: 22px;
   height: 22px;
@@ -4960,7 +5009,10 @@ a {
 /* Over the whole row while picking: a tap picks the message, not a button inside it. */
 .pick-cover {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   border: 0;
   padding: 0;
   border-radius: inherit;
@@ -5483,7 +5535,10 @@ button.part-row:disabled {
    spot gliding to the next stop. The transitions run only when the stop changes. */
 .tour {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 1000;
   animation: tour-in 260ms ease-out;
 }
@@ -5813,4 +5868,48 @@ button.part-row:disabled {
 
 .media-tile.picked {
   background: color-mix(in srgb, var(--primary) 30%, var(--surface));
+}
+
+/* ---------- Old web views ---------- */
+
+/* Web views before Chrome 87 (a phone whose web view was never updated) know neither `inset` nor
+ * `inset-inline-*`: dialogs and the navigation bar covered part of the screen, and the button at a
+ * row's end sat at its start. Above, whole-area rules use top, right, bottom and left; the sides
+ * that follow the language are here. */
+@supports not (inset: 0) {
+  .media-locate { bottom: 4px; }
+  .online-dot { right: 1px; }
+  [dir="rtl"] .online-dot { right: auto; left: 1px; }
+  .settings-page-icon .update-dot { right: 0; }
+  [dir="rtl"] .settings-page-icon .update-dot { right: auto; left: 0; }
+  .timeline-item::before { left: 7px; }
+  [dir="rtl"] .timeline-item::before { left: auto; right: 7px; }
+  .timeline-node { left: 2px; }
+  [dir="rtl"] .timeline-node { left: auto; right: 2px; }
+  .switch-thumb { left: 6px; }
+  [dir="rtl"] .switch-thumb { left: auto; right: 6px; }
+  .switch.on .switch-thumb { left: 22px; }
+  [dir="rtl"] .switch.on .switch-thumb { left: auto; right: 22px; }
+  .device-row-wrap > .row-info { right: 8px; }
+  [dir="rtl"] .device-row-wrap > .row-info { right: auto; left: 8px; }
+  .device-row-wrap > .row-again { right: 56px; }
+  [dir="rtl"] .device-row-wrap > .row-again { right: auto; left: 56px; }
+  .menu { right: 0; }
+  [dir="rtl"] .menu { right: auto; left: 0; }
+  .thumb-remove { right: -4px; }
+  [dir="rtl"] .thumb-remove { right: auto; left: -4px; }
+  .release::before { left: 6px; }
+  [dir="rtl"] .release::before { left: auto; right: 6px; }
+  .release-dot { left: 1px; }
+  [dir="rtl"] .release-dot { left: auto; right: 1px; }
+  .pick-tick { left: 10px; }
+  [dir="rtl"] .pick-tick { left: auto; right: 10px; }
+  .update-dot { right: 6px; }
+  [dir="rtl"] .update-dot { right: auto; left: 6px; }
+  .notes-table tr > :first-child { left: 0; }
+  [dir="rtl"] .notes-table tr > :first-child { left: auto; right: 0; }
+  .media-locate { right: 4px; }
+  [dir="rtl"] .media-locate { right: auto; left: 4px; }
+  .media-tile .pick-tick { left: 6px; }
+  [dir="rtl"] .media-tile .pick-tick { left: auto; right: 6px; }
 }
