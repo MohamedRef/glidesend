@@ -73,7 +73,10 @@
   "bubble_view.accept_taking": "അംഗീകരിക്കൂ ({taking})",
   "bubble_view.alias_asks_for_a_pin": "{alias} PIN ചോദിക്കുന്നു",
   "bubble_view.alias_declined": "{alias} നിരസിച്ചു",
-  "bubble_view.alias_left_out_skipped_file_s": "{alias} {skipped} ഫയൽ(കൾ) ഒഴിവാക്കി",
+  "bubble_view.alias_left_out_skipped_file_s": {
+    "one": "{alias} {skipped} ഫയൽ ഒഴിവാക്കി",
+    "other": "{alias} {skipped} ഫയലുകൾ ഒഴിവാക്കി"
+  },
   "bubble_view.cancelled": "റദ്ദാക്കി",
   "bubble_view.copied": "പകർത്തി",
   "bubble_view.copy": "പകർത്തൂ",
@@ -100,8 +103,14 @@
   "bubble_view.usual_folder": "ഡിഫോൾട്ട് ഫോൾഡർ",
   "bubble_view.went_on_from_the_size_already": "ഇതിനകമുള്ള {size} കഴിഞ്ഞ് തുടർന്നു",
   "bubble_view.you_declined": "നിങ്ങൾ നിരസിച്ചു",
-  "bubble_view.you_left_out_dropped_file_s": "അവിടെ ഇടമില്ലാത്തതിനാൽ നിങ്ങൾ {dropped} ഫയൽ(കൾ) ഒഴിവാക്കി",
-  "bubble_view.you_left_out_skipped_file_s": "നിങ്ങൾ {skipped} ഫയൽ(കൾ) ഒഴിവാക്കി",
+  "bubble_view.you_left_out_dropped_file_s": {
+    "one": "അവിടെ ഇടമില്ലാത്തതിനാൽ നിങ്ങൾ {dropped} ഫയൽ ഒഴിവാക്കി",
+    "other": "അവിടെ ഇടമില്ലാത്തതിനാൽ നിങ്ങൾ {dropped} ഫയലുകൾ ഒഴിവാക്കി"
+  },
+  "bubble_view.you_left_out_skipped_file_s": {
+    "one": "നിങ്ങൾ {skipped} ഫയൽ ഒഴിവാക്കി",
+    "other": "നിങ്ങൾ {skipped} ഫയലുകൾ ഒഴിവാക്കി"
+  },
   "chat_pick.delete_count": "{count} ഇല്ലാതാക്കൂ",
   "chat_pick.forward_count": "{count} ഫോർവേഡ് ചെയ്യൂ",
   "chat_pick.select": "തിരഞ്ഞെടുക്കൂ",
@@ -296,7 +305,7 @@
   "device_list.open_glidesend_on_the_other_device": "മറ്റേ ഉപകരണത്തിൽ GlideSend തുറക്കൂ.",
   "device_list.open_this_link_in_a_browser": "ഈ ഉപകരണത്തിലേക്ക് ഫയലുകൾ അയയ്ക്കാൻ, അതേ Wi-Fi-യിലുള്ള ഒരു ബ്രൗസറിൽ ഈ ലിങ്ക് തുറക്കൂ:",
   "device_list.please_ensure_that_the_desired_target": "അയയ്ക്കേണ്ട ഉപകരണവും അതേ Wi-Fi നെറ്റ്\u200cവർക്കിലാണെന്ന് ഉറപ്പാക്കൂ.",
-  "device_list.port_default_port_is_in_use": "ഈ കമ്പ്യൂട്ടറിലെ പോർട്ട് {DEFAULT_PORT} മറ്റൊരു ആപ്പ് ഉപയോഗിക്കുന്നതിനാൽ, പോർട്ട് {port}-ൽ സ്വീകരിക്കുന്നു.",
+  "device_list.port_default_port_is_in_use": "ഈ ഉപകരണത്തിലെ പോർട്ട് {DEFAULT_PORT} മറ്റൊരു ആപ്പ് ഉപയോഗിക്കുന്നതിനാൽ, പോർട്ട് {port}-ൽ സ്വീകരിക്കുന്നു.",
   "device_list.ready_to_receive": " · സ്വീകരിക്കാൻ തയ്യാർ",
   "device_list.receive": "സ്വീകരിക്കൽ",
   "device_list.receive_is_off_so_others_cannot": "സ്വീകരിക്കൽ ഓഫാണ്, അതിനാൽ മറ്റ് ഉപകരണങ്ങൾക്ക് ഇത് കാണാനാകില്ല.",
@@ -564,7 +573,7 @@
   "settings_tab.advanced_about": "ലോഗും ഡെവലപ്പർ ഓപ്ഷനുകളും",
   "settings_tab.alias": "അപരനാമം",
   "settings_tab.appearance": "രൂപം",
-  "settings_tab.appearance_about": "തെളിച്ചം, നിറം, ഭാഷ",
+  "settings_tab.appearance_about": "തീം, നിറം, ഭാഷ",
   "settings_tab.asks_github_for_a_newer_version": "പുതിയ പതിപ്പിനായി GitHub-നോട് ചോദിക്കുന്നത് ഇപ്പോൾ പരിശോധിക്കൂ അമർത്തുമ്പോൾ മാത്രം.",
   "settings_tab.back_to_downloads": "ഡൗൺലോഡുകളിലേക്ക് റീസെറ്റ് ചെയ്യൂ",
   "settings_tab.battery_use": "ബാറ്ററി ഉപയോഗം",
@@ -580,7 +589,7 @@
   "settings_tab.indigo": "ഇൻഡിഗോ",
   "settings_tab.notifications_about": "അഭ്യർത്ഥനകൾ, ഫയലുകൾ, ടെക്സ്റ്റുകൾ എന്നിവയുടെ അറിയിപ്പുകൾ",
   "settings_tab.notifications_about_computer": "അറിയിപ്പുകളും പശ്ചാത്തലത്തിൽ പ്രവർത്തിക്കലും",
-  "settings_tab.receive_about": "ദ്രുത സേവ്, PIN, ഫയലുകൾ പോകുന്നിടം",
+  "settings_tab.receive_about": "ക്വിക്ക് സേവ്, PIN, ഫയലുകൾ പോകുന്നിടം",
   "settings_tab.search_settings": "ക്രമീകരണങ്ങളിൽ തിരയുക",
   "settings_tab.send_about": "ചെറിയ ഫോട്ടോകൾ, ചെക്ക്സം എന്നിവയും മറ്റും",
   "settings_tab.send_shortcut": "അയയ്ക്കാനുള്ള കുറുക്കുവഴി",

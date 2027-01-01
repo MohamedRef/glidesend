@@ -73,7 +73,10 @@
   "bubble_view.accept_taking": "ஏற்றுக்கொள் ({taking})",
   "bubble_view.alias_asks_for_a_pin": "{alias} PIN கேட்கிறது",
   "bubble_view.alias_declined": "{alias} நிராகரித்தது",
-  "bubble_view.alias_left_out_skipped_file_s": "{alias} தவிர்த்தவை: {skipped} கோப்பு(கள்)",
+  "bubble_view.alias_left_out_skipped_file_s": {
+    "one": "{alias} தவிர்த்தது: {skipped} கோப்பு",
+    "other": "{alias} தவிர்த்தவை: {skipped} கோப்புகள்"
+  },
   "bubble_view.cancelled": "ரத்துசெய்யப்பட்டது",
   "bubble_view.copied": "நகலெடுக்கப்பட்டது",
   "bubble_view.copy": "நகலெடு",
@@ -100,8 +103,14 @@
   "bubble_view.usual_folder": "இயல்புநிலைக் கோப்புறை",
   "bubble_view.went_on_from_the_size_already": "ஏற்கனவே உள்ள {size} இலிருந்து தொடரப்பட்டது",
   "bubble_view.you_declined": "நீங்கள் நிராகரித்தீர்கள்",
-  "bubble_view.you_left_out_dropped_file_s": "அங்கு இடமில்லாததால் நீங்கள் தவிர்த்தவை: {dropped} கோப்பு(கள்)",
-  "bubble_view.you_left_out_skipped_file_s": "நீங்கள் தவிர்த்தவை: {skipped} கோப்பு(கள்)",
+  "bubble_view.you_left_out_dropped_file_s": {
+    "one": "அங்கு இடமில்லாததால் நீங்கள் தவிர்த்தது: {dropped} கோப்பு",
+    "other": "அங்கு இடமில்லாததால் நீங்கள் தவிர்த்தவை: {dropped} கோப்புகள்"
+  },
+  "bubble_view.you_left_out_skipped_file_s": {
+    "one": "நீங்கள் தவிர்த்தது: {skipped} கோப்பு",
+    "other": "நீங்கள் தவிர்த்தவை: {skipped} கோப்புகள்"
+  },
   "chat_pick.delete_count": "{count} நீக்கு",
   "chat_pick.forward_count": "{count} முன்னனுப்பு",
   "chat_pick.select": "தேர்ந்தெடு",
@@ -296,7 +305,7 @@
   "device_list.open_glidesend_on_the_other_device": "மற்ற சாதனத்தில் GlideSend ஐத் திறக்கவும்.",
   "device_list.open_this_link_in_a_browser": "கோப்புகளை இந்தச் சாதனத்திற்கு அனுப்ப, அதே Wi-Fi இல் உள்ள உலாவியில் இந்த இணைப்பைத் திறக்கவும்:",
   "device_list.please_ensure_that_the_desired_target": "அனுப்ப வேண்டிய சாதனமும் அதே Wi-Fi நெட்வொர்க்கில் இருப்பதை உறுதிசெய்யவும்.",
-  "device_list.port_default_port_is_in_use": "இந்தக் கணினியில் போர்ட் {DEFAULT_PORT} ஐ வேறொரு ஆப்ஸ் பயன்படுத்துவதால், போர்ட் {port} இல் பெறப்படுகிறது.",
+  "device_list.port_default_port_is_in_use": "இந்தச் சாதனத்தில் போர்ட் {DEFAULT_PORT} ஐ வேறொரு ஆப்ஸ் பயன்படுத்துவதால், போர்ட் {port} இல் பெறப்படுகிறது.",
   "device_list.ready_to_receive": " · பெறத் தயார்",
   "device_list.receive": "பெறுதல்",
   "device_list.receive_is_off_so_others_cannot": "பெறுதல் முடக்கத்தில் உள்ளது, எனவே மற்ற சாதனங்களுக்கு இது தெரியாது.",
@@ -564,7 +573,7 @@
   "settings_tab.advanced_about": "பதிவு மற்றும் டெவலப்பர் விருப்பங்கள்",
   "settings_tab.alias": "மாற்றுப்பெயர்",
   "settings_tab.appearance": "தோற்றம்",
-  "settings_tab.appearance_about": "ஒளிர்வு, நிறம், மொழி",
+  "settings_tab.appearance_about": "தீம், நிறம், மொழி",
   "settings_tab.asks_github_for_a_newer_version": "\"இப்போது சோதி\" என்பதை அழுத்தும்போது மட்டும் GitHub இடம் புதிய பதிப்பைக் கேட்கும்.",
   "settings_tab.back_to_downloads": "பதிவிறக்கங்களுக்கு மீட்டமை",
   "settings_tab.battery_use": "பேட்டரி பயன்பாடு",

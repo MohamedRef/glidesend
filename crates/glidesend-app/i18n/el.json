@@ -73,7 +73,10 @@
   "bubble_view.accept_taking": "Αποδοχή ({taking})",
   "bubble_view.alias_asks_for_a_pin": "Η συσκευή {alias} ζητά PIN",
   "bubble_view.alias_declined": "Η συσκευή {alias} απέρριψε",
-  "bubble_view.alias_left_out_skipped_file_s": "Η συσκευή {alias} παρέλειψε αρχεία: {skipped}",
+  "bubble_view.alias_left_out_skipped_file_s": {
+    "one": "Η συσκευή {alias} παρέλειψε {skipped} αρχείο",
+    "other": "Η συσκευή {alias} παρέλειψε {skipped} αρχεία"
+  },
   "bubble_view.cancelled": "Ακυρώθηκε",
   "bubble_view.copied": "Αντιγράφηκε",
   "bubble_view.copy": "Αντιγραφή",
@@ -100,8 +103,14 @@
   "bubble_view.usual_folder": "Προεπιλεγμένος φάκελος",
   "bubble_view.went_on_from_the_size_already": "Συνεχίστηκε από τα {size} που υπήρχαν ήδη",
   "bubble_view.you_declined": "Απορρίψατε",
-  "bubble_view.you_left_out_dropped_file_s": "Παραλείψατε αρχεία για τα οποία δεν υπήρχε χώρος εκεί: {dropped}",
-  "bubble_view.you_left_out_skipped_file_s": "Παραλείψατε αρχεία: {skipped}",
+  "bubble_view.you_left_out_dropped_file_s": {
+    "one": "Παραλείψατε {dropped} αρχείο για το οποίο δεν υπήρχε χώρος εκεί",
+    "other": "Παραλείψατε {dropped} αρχεία για τα οποία δεν υπήρχε χώρος εκεί"
+  },
+  "bubble_view.you_left_out_skipped_file_s": {
+    "one": "Παραλείψατε {skipped} αρχείο",
+    "other": "Παραλείψατε {skipped} αρχεία"
+  },
   "chat_pick.delete_count": "Διαγραφή ({count})",
   "chat_pick.forward_count": "Προώθηση ({count})",
   "chat_pick.select": "Επιλογή",
@@ -296,7 +305,7 @@
   "device_list.open_glidesend_on_the_other_device": "Ανοίξτε το GlideSend στην άλλη συσκευή.",
   "device_list.open_this_link_in_a_browser": "Ανοίξτε αυτόν τον σύνδεσμο σε ένα πρόγραμμα περιήγησης στο ίδιο Wi-Fi για να στείλετε αρχεία σε αυτή τη συσκευή:",
   "device_list.please_ensure_that_the_desired_target": "Βεβαιωθείτε ότι και η συσκευή προορισμού βρίσκεται στο ίδιο δίκτυο Wi-Fi.",
-  "device_list.port_default_port_is_in_use": "Η θύρα {DEFAULT_PORT} χρησιμοποιείται από άλλη εφαρμογή σε αυτόν τον υπολογιστή, οπότε η λήψη γίνεται στη θύρα {port}.",
+  "device_list.port_default_port_is_in_use": "Η θύρα {DEFAULT_PORT} χρησιμοποιείται από άλλη εφαρμογή σε αυτή τη συσκευή, οπότε η λήψη γίνεται στη θύρα {port}.",
   "device_list.ready_to_receive": " · Έτοιμη για λήψη",
   "device_list.receive": "Λήψη",
   "device_list.receive_is_off_so_others_cannot": "Η λήψη είναι ανενεργή, οπότε οι άλλες συσκευές δεν βλέπουν αυτήν.",
@@ -564,7 +573,7 @@
   "settings_tab.advanced_about": "Καταγραφή και επιλογές προγραμματιστή",
   "settings_tab.alias": "Ψευδώνυμο",
   "settings_tab.appearance": "Εμφάνιση",
-  "settings_tab.appearance_about": "Φωτεινότητα, χρώμα και γλώσσα",
+  "settings_tab.appearance_about": "Θέμα, χρώμα και γλώσσα",
   "settings_tab.asks_github_for_a_newer_version": "Ρωτά το GitHub για νεότερη έκδοση, μόνο όταν πατήσετε Έλεγχος τώρα.",
   "settings_tab.back_to_downloads": "Επιστροφή στις Λήψεις",
   "settings_tab.battery_use": "Χρήση μπαταρίας",
