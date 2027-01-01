@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **All languages:** wording review. Left-out files are counted with proper plurals instead of
+  "file(s)", the port message says "this device" on phones too, the battery log says "in the
+  background" instead of "screen off", and texts name buttons by the words on them.
+
 ## 1.9.3 (2027-01-01)
 
 ### Fixed

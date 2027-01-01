@@ -79,7 +79,12 @@
   "bubble_view.accept_taking": "Принять ({taking})",
   "bubble_view.alias_asks_for_a_pin": "{alias} запрашивает PIN-код",
   "bubble_view.alias_declined": "{alias}: отклонено",
-  "bubble_view.alias_left_out_skipped_file_s": "{alias}: исключено файлов — {skipped}",
+  "bubble_view.alias_left_out_skipped_file_s": {
+    "one": "{alias}: исключён {skipped} файл",
+    "few": "{alias}: исключено {skipped} файла",
+    "many": "{alias}: исключено {skipped} файлов",
+    "other": "{alias}: исключено {skipped} файлов"
+  },
   "bubble_view.cancelled": "Отменено",
   "bubble_view.copied": "Скопировано",
   "bubble_view.copy": "Копировать",
@@ -106,8 +111,18 @@
   "bubble_view.usual_folder": "Папка по умолчанию",
   "bubble_view.went_on_from_the_size_already": "Продолжено с уже полученных {size}",
   "bubble_view.you_declined": "Вы отклонили",
-  "bubble_view.you_left_out_dropped_file_s": "Исключено файлов, которым там не хватило места: {dropped}",
-  "bubble_view.you_left_out_skipped_file_s": "Исключено файлов: {skipped}",
+  "bubble_view.you_left_out_dropped_file_s": {
+    "one": "Исключён {dropped} файл, которому там не хватило места",
+    "few": "Исключено {dropped} файла, которым там не хватило места",
+    "many": "Исключено {dropped} файлов, которым там не хватило места",
+    "other": "Исключено {dropped} файлов, которым там не хватило места"
+  },
+  "bubble_view.you_left_out_skipped_file_s": {
+    "one": "Исключён {skipped} файл",
+    "few": "Исключено {skipped} файла",
+    "many": "Исключено {skipped} файлов",
+    "other": "Исключено {skipped} файлов"
+  },
   "chat_pick.delete_count": "Удалить ({count})",
   "chat_pick.forward_count": "Переслать ({count})",
   "chat_pick.select": "Выбрать",
@@ -310,7 +325,7 @@
   "device_list.open_glidesend_on_the_other_device": "Откройте GlideSend на другом устройстве.",
   "device_list.open_this_link_in_a_browser": "Откройте эту ссылку в браузере в той же сети Wi-Fi, чтобы отправить файлы на это устройство:",
   "device_list.please_ensure_that_the_desired_target": "Убедитесь, что получатель подключён к той же сети Wi-Fi.",
-  "device_list.port_default_port_is_in_use": "Порт {DEFAULT_PORT} на этом компьютере занят другим приложением, поэтому приём работает через порт {port}.",
+  "device_list.port_default_port_is_in_use": "Порт {DEFAULT_PORT} на этом устройстве занят другим приложением, поэтому приём работает через порт {port}.",
   "device_list.ready_to_receive": " · Готово к приёму",
   "device_list.receive": "Приём",
   "device_list.receive_is_off_so_others_cannot": "Приём выключен, поэтому другие устройства не видят это.",
@@ -582,7 +597,7 @@
   "settings_tab.advanced_about": "Журнал и параметры для разработчиков",
   "settings_tab.alias": "Отображаемое имя",
   "settings_tab.appearance": "Внешний вид",
-  "settings_tab.appearance_about": "Яркость, цвет и язык",
+  "settings_tab.appearance_about": "Тема, цвет и язык",
   "settings_tab.asks_github_for_a_newer_version": "Запрашивает у GitHub новую версию только при нажатии «Проверить».",
   "settings_tab.back_to_downloads": "Вернуть папку «Загрузки»",
   "settings_tab.battery_use": "Расход заряда",

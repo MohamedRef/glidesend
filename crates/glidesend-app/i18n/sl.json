@@ -79,7 +79,12 @@
   "bubble_view.accept_taking": "Sprejmi ({taking})",
   "bubble_view.alias_asks_for_a_pin": "{alias} prosi za PIN",
   "bubble_view.alias_declined": "Naprava {alias} je zavrnila",
-  "bubble_view.alias_left_out_skipped_file_s": "Naprava {alias} je izpustila datoteke: {skipped}",
+  "bubble_view.alias_left_out_skipped_file_s": {
+    "one": "Naprava {alias} je izpustila {skipped} datoteko",
+    "two": "Naprava {alias} je izpustila {skipped} datoteki",
+    "few": "Naprava {alias} je izpustila {skipped} datoteke",
+    "other": "Naprava {alias} je izpustila {skipped} datotek"
+  },
   "bubble_view.cancelled": "Preklicano",
   "bubble_view.copied": "Kopirano",
   "bubble_view.copy": "Kopiraj",
@@ -106,8 +111,18 @@
   "bubble_view.usual_folder": "Privzeta mapa",
   "bubble_view.went_on_from_the_size_already": "Nadaljevano od že prenesenih {size}",
   "bubble_view.you_declined": "Zavrnili ste",
-  "bubble_view.you_left_out_dropped_file_s": "Izpustili ste datoteke, za katere tam ni bilo prostora: {dropped}",
-  "bubble_view.you_left_out_skipped_file_s": "Izpustili ste datoteke: {skipped}",
+  "bubble_view.you_left_out_dropped_file_s": {
+    "one": "Izpustili ste {dropped} datoteko, za katero tam ni bilo prostora",
+    "two": "Izpustili ste {dropped} datoteki, za kateri tam ni bilo prostora",
+    "few": "Izpustili ste {dropped} datoteke, za katere tam ni bilo prostora",
+    "other": "Izpustili ste {dropped} datotek, za katere tam ni bilo prostora"
+  },
+  "bubble_view.you_left_out_skipped_file_s": {
+    "one": "Izpustili ste {skipped} datoteko",
+    "two": "Izpustili ste {skipped} datoteki",
+    "few": "Izpustili ste {skipped} datoteke",
+    "other": "Izpustili ste {skipped} datotek"
+  },
   "chat_pick.delete_count": "Izbriši: {count}",
   "chat_pick.forward_count": "Posreduj: {count}",
   "chat_pick.select": "Izberi",
@@ -310,7 +325,7 @@
   "device_list.open_glidesend_on_the_other_device": "Odprite GlideSend v drugi napravi.",
   "device_list.open_this_link_in_a_browser": "Odprite to povezavo v brskalniku v istem omrežju Wi-Fi, da pošljete datoteke v to napravo:",
   "device_list.please_ensure_that_the_desired_target": "Prepričajte se, da je tudi ciljna naprava v istem omrežju Wi-Fi.",
-  "device_list.port_default_port_is_in_use": "Vrata {DEFAULT_PORT} v tem računalniku uporablja druga aplikacija, zato prejemanje teče na vratih {port}.",
+  "device_list.port_default_port_is_in_use": "Vrata {DEFAULT_PORT} v tej napravi uporablja druga aplikacija, zato prejemanje teče na vratih {port}.",
   "device_list.ready_to_receive": " · Pripravljena na prejemanje",
   "device_list.receive": "Prejemanje",
   "device_list.receive_is_off_so_others_cannot": "Prejemanje je izklopljeno, zato druge naprave ne vidijo te.",
@@ -582,7 +597,7 @@
   "settings_tab.advanced_about": "Dnevnik in možnosti za razvijalce",
   "settings_tab.alias": "Vzdevek",
   "settings_tab.appearance": "Videz",
-  "settings_tab.appearance_about": "Svetlost, barva in jezik",
+  "settings_tab.appearance_about": "Tema, barva in jezik",
   "settings_tab.asks_github_for_a_newer_version": "Vpraša GitHub za novejšo različico samo, ko pritisnete Preveri zdaj.",
   "settings_tab.back_to_downloads": "Nazaj na mapo Prenosi",
   "settings_tab.battery_use": "Poraba baterije",

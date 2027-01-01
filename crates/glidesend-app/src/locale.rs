@@ -385,6 +385,13 @@ mod tests {
                     forms(base).into_iter().flat_map(|(_, text)| named_fields(text)).collect();
                 for (category, text) in forms(entry) {
                     assert!(!text.trim().is_empty(), "empty translation for {}: {key}", language.tag);
+                    // A counted text has plural forms for this: never "file(s)".
+                    if matches!(base, Entry::Forms(_)) {
+                        let hedged = text.match_indices('(').any(|(at, _)| {
+                            text[..at].chars().next_back().is_some_and(|c| !c.is_whitespace())
+                        });
+                        assert!(!hedged, "{}: {key} hedges its plural: {text}", language.tag);
+                    }
                     assert!(
                         ["zero", "one", "two", "few", "many", "other"].contains(&category),
                         "{}: {key} has an unknown plural form {category}",
