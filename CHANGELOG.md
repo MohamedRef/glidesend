@@ -8,6 +8,29 @@
   "file(s)", the port message says "this device" on phones too, the battery log says "in the
   background" instead of "screen off", and texts name buttons by the words on them.
 
+## 1.9.4 (2027-01-01)
+
+### Changed
+
+- **Arabic:** every text is standard Arabic instead of Egyptian dialect: the app, the browser pages and
+  the release notes. Numbers take the right form, and a chat's status line fits on small phones.
+- **Finnish:** clearer words for transfers, clipboard settings and browser sharing. Thanks to Ewoc2026.
+- **57 languages:** wording corrected in a review of every language. Left-out files are counted with
+  plural forms, and the port message and the battery log say the same thing everywhere.
+
+### Fixed
+
+- **Short messages** at the bottom of the screen were never wider than half of it, so on a phone one
+  sentence took four lines or more and was gone before it could be read. They now use the whole width.
+- **Finnish, Android:** two different buttons were both called "Sulje". Both buttons of the notification
+  show in full.
+
+### Known limits
+
+- Tested with automated tests on every system, and by hand on an Android 15 emulator in Arabic and
+  Finnish. Not tried on a real phone or tablet, and the corrected languages were not checked by native
+  speakers.
+
 ## 1.9.3 (2027-01-01)
 
 ### Fixed
