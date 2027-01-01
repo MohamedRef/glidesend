@@ -502,7 +502,7 @@
     "browser.waiting_for_the_device_to_accept": "Odotetaan vastaanottajan hyväksyntää…",
     "browser.web_share_currently_has_no_active": "Tällä linkillä ei ole nyt jaossa tiedostoja.",
     "browser.not_sent": "Ei lähetetty",
-    "browser.send_again": "Lähetä uudelleen",
+    "browser.send_again": "Yritä uudelleen (vain epäonnistuneet)",
     "browser.left_out": "Vastaanottaja ohitti",
     "browser.the_device_is_full": "Vastaanottavassa laitteessa ei ole riittävästi vapaata tilaa."
   },
