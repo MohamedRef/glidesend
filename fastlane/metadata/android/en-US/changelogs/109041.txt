@@ -1,0 +1,3 @@
+• Arabic is now standard Arabic in the whole app, instead of Egyptian dialect.
+• Clearer Finnish, with notification buttons that show in full, and wording corrected in 57 languages.
+• Short messages at the bottom use the whole width of the screen, so you can read them before they go away.
