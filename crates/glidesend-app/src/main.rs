@@ -74,6 +74,13 @@ use dioxus::desktop::Config as ShellConfig;
 #[cfg(not(feature = "desktop"))]
 use dioxus::mobile::Config as ShellConfig;
 
+/// What Dioxus's page script needs and web views before Chrome 84 lack (Android 11's own, never
+/// updated, is 83). Without it none of the app's scripts ran there: Back left the app from
+/// anywhere, and the walkthrough did not open. A finished script is then only not cleaned up.
+const OLD_WEB_VIEWS: &str =
+    "window.WeakRef||(window.WeakRef=class{constructor(to){this.to=to}deref(){return this.to}});\
+    window.FinalizationRegistry||(window.FinalizationRegistry=class{register(){}unregister(){}});";
+
 /// The page's head: the theme's background, then the look. The background is in place from the
 /// very first paint, in the theme and color the app opens in, instead of a white page until the
 /// app draws.
@@ -85,7 +92,7 @@ fn page_head(theme: UiTheme, accent: UiAccent) -> String {
         UiTheme::Dark => css(dark),
         UiTheme::System => format!("{}@media (prefers-color-scheme:dark){{{}}}", css(light), css(dark)),
     };
-    format!("<style>{ground}</style><style>{MAIN_CSS}</style>")
+    format!("<script>{OLD_WEB_VIEWS}</script><style>{ground}</style><style>{MAIN_CSS}</style>")
 }
 
 /// What the window opens with, the same on Android and the Mac: the look in the page's head and,
