@@ -1174,6 +1174,7 @@ async fn watch_presence(
     };
     let mut misses: HashMap<String, u8> = HashMap::new();
     let mut saved = app_state.peek().presence_events.last().cloned();
+    let mut favorites = app_state.peek().favorites.clone();
     let mut tick = tokio::time::interval(PRESENCE_TICK);
     let mut stamped = Instant::now();
     // The battery log, while it is on, takes its samples here, on a tick that runs anyway.
@@ -1284,6 +1285,11 @@ async fn watch_presence(
         if st.presence_events.last() != saved.as_ref() {
             saved = st.presence_events.last().cloned();
             save_history(&st);
+        }
+        // A favorite that moved is asked at its new address after a restart.
+        if st.favorites != favorites {
+            favorites = st.favorites.clone();
+            crate::actions::save_favorites(&st);
         }
     }
 }

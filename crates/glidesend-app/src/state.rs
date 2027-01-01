@@ -1950,6 +1950,19 @@ impl AppState {
         quiet
     }
 
+    /// The favorites that are not on the network now, where each was last reached. Not those last
+    /// reached on a Fast Mode network, which is gone with its link.
+    pub fn absent_favorites(&self) -> Vec<PeerDevice> {
+        let mut absent: Vec<PeerDevice> = self
+            .favorites
+            .values()
+            .filter(|f| !self.peers.contains_key(&f.fingerprint) && !is_fast_mode_address(f.ip))
+            .cloned()
+            .collect();
+        absent.sort_by(|a, b| a.fingerprint.cmp(&b.fingerprint));
+        absent
+    }
+
     /// This device became visible to others, or stopped being: every chat says "You joined" or
     /// "You left". The same state twice in a row this run is noted once (a server that failed
     /// to start, then was turned off). Returns whether a line was added.
@@ -3935,6 +3948,28 @@ mod tests {
         // The heart again takes it off.
         assert!(!restarted.toggle_favorite("aa"));
         assert!(restarted.favorites.is_empty());
+    }
+
+    /// After a restart the favorites are asked where they were last reached, until they are found.
+    #[test]
+    fn favorites_away_from_the_network_are_asked_at_their_last_address() {
+        let mut st = fresh_state();
+        for (alias, key, n) in [("Phone", "aa", 10), ("Laptop", "bb", 11), ("Tablet", "cc", 12)] {
+            st.found(device(alias, key, n));
+            assert!(key == "cc" || st.toggle_favorite(key));
+        }
+        assert!(st.absent_favorites().is_empty());
+
+        let mut restarted = fresh_state();
+        restarted.load_favorites(&st.favorites_json());
+        let asked = |st: &AppState| st.absent_favorites().into_iter().map(|p| p.alias).collect::<Vec<_>>();
+        assert_eq!(asked(&restarted), ["Phone", "Laptop"]);
+        assert_eq!(restarted.absent_favorites()[0].ip, IpAddr::V4(Ipv4Addr::new(192, 168, 1, 10)));
+        restarted.found(device("Phone", "aa", 10));
+        assert_eq!(asked(&restarted), ["Laptop"]);
+        // A Fast Mode network ends with its link: its addresses lead nowhere.
+        restarted.favorites.get_mut("bb").unwrap().ip = IpAddr::V4(Ipv4Addr::new(192, 168, 49, 5));
+        assert!(restarted.absent_favorites().is_empty());
     }
 
     #[test]

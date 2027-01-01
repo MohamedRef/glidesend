@@ -27,7 +27,11 @@
     "browser.left_out": "Skipped",
     "browser.nobody_answered": "Nobody answered on the device. Try again.",
     "browser.the_device_is_full": "The receiver does not have enough free storage.",
-    "browser.the_files_changed": "The shared files changed. This is the list now."
+    "browser.the_files_changed": "The shared files changed. This is the list now.",
+    "browser.stop": "Stop",
+    "browser.h_h_m_min_left": "{h} h {m} min left",
+    "browser.m_min_s_s_left": "{m} min {s} s left",
+    "browser.s_s_left": "{s} s left"
   },
   "ar": {
     "browser.a_correct_pin_is_needed": "يلزم إدخال رمز PIN صحيح.",
@@ -57,7 +61,11 @@
     "browser.left_out": "استبعده الجهاز",
     "browser.nobody_answered": "لم يرد الجهاز الآخر. حاول مجددًا.",
     "browser.the_device_is_full": "لا توجد مساحة كافية على الجهاز الآخر.",
-    "browser.the_files_changed": "تغيّرت الملفات. هذه هي القائمة الحالية."
+    "browser.the_files_changed": "تغيّرت الملفات. هذه هي القائمة الحالية.",
+    "browser.stop": "إيقاف",
+    "browser.h_h_m_min_left": "متبقٍ {h} س {m} د",
+    "browser.m_min_s_s_left": "متبقٍ {m} د {s} ث",
+    "browser.s_s_left": "متبقٍ {s} ث"
   },
   "az": {
     "browser.nobody_answered": "Cihazda heç kim cavab vermədi. Yenidən cəhd edin.",
@@ -87,7 +95,11 @@
     "browser.not_sent": "Göndərilmədi",
     "browser.send_again": "Yenidən göndər",
     "browser.left_out": "Ötürüldü",
-    "browser.the_device_is_full": "Alıcıda kifayət qədər boş yaddaş yoxdur."
+    "browser.the_device_is_full": "Alıcıda kifayət qədər boş yaddaş yoxdur.",
+    "browser.stop": "Dayandırın",
+    "browser.h_h_m_min_left": "{h} saat {m} dəq qalıb",
+    "browser.m_min_s_s_left": "{m} dəq {s} san qalıb",
+    "browser.s_s_left": "{s} san qalıb"
   },
   "be": {
     "browser.nobody_answered": "На прыладзе ніхто не адказаў. Паспрабуйце яшчэ раз.",
@@ -117,7 +129,11 @@
     "browser.not_sent": "Не адпраўлена",
     "browser.send_again": "Адправіць зноў",
     "browser.left_out": "Прапушчана",
-    "browser.the_device_is_full": "У атрымальніка недастаткова вольнага месца."
+    "browser.the_device_is_full": "У атрымальніка недастаткова вольнага месца.",
+    "browser.stop": "Спыніць",
+    "browser.h_h_m_min_left": "Засталося {h} гадз {m} хв",
+    "browser.m_min_s_s_left": "Засталося {m} хв {s} с",
+    "browser.s_s_left": "Засталося {s} с"
   },
   "bg": {
     "browser.nobody_answered": "Никой не отговори на устройството. Опитайте отново.",
@@ -147,7 +163,11 @@
     "browser.not_sent": "Не е изпратено",
     "browser.send_again": "Изпрати отново",
     "browser.left_out": "Пропуснато",
-    "browser.the_device_is_full": "Получателят няма достатъчно свободно място."
+    "browser.the_device_is_full": "Получателят няма достатъчно свободно място.",
+    "browser.stop": "Спиране",
+    "browser.h_h_m_min_left": "Остават {h} ч {m} мин",
+    "browser.m_min_s_s_left": "Остават {m} мин {s} сек",
+    "browser.s_s_left": "Остават {s} сек"
   },
   "bn": {
     "browser.nobody_answered": "ডিভাইসে কেউ সাড়া দেয়নি। আবার চেষ্টা করুন।",
@@ -177,7 +197,11 @@
     "browser.not_sent": "পাঠানো হয়নি",
     "browser.send_again": "আবার পাঠান",
     "browser.left_out": "বাদ দেওয়া হয়েছে",
-    "browser.the_device_is_full": "প্রাপকের ডিভাইসে যথেষ্ট খালি স্টোরেজ নেই।"
+    "browser.the_device_is_full": "প্রাপকের ডিভাইসে যথেষ্ট খালি স্টোরেজ নেই।",
+    "browser.stop": "থামান",
+    "browser.h_h_m_min_left": "{h} ঘণ্টা {m} মিনিট বাকি",
+    "browser.m_min_s_s_left": "{m} মিনিট {s} সেকেন্ড বাকি",
+    "browser.s_s_left": "{s} সেকেন্ড বাকি"
   },
   "ca": {
     "browser.nobody_answered": "Ningú no ha respost al dispositiu. Torneu-ho a provar.",
@@ -207,7 +231,11 @@
     "browser.not_sent": "No enviat",
     "browser.send_again": "Torna a enviar",
     "browser.left_out": "Omès",
-    "browser.the_device_is_full": "El destinatari no té prou espai d’emmagatzematge lliure."
+    "browser.the_device_is_full": "El destinatari no té prou espai d’emmagatzematge lliure.",
+    "browser.stop": "Atura",
+    "browser.h_h_m_min_left": "Queden {h} h {m} min",
+    "browser.m_min_s_s_left": "Queden {m} min {s} s",
+    "browser.s_s_left": "Queden {s} s"
   },
   "cs": {
     "browser.nobody_answered": "Na zařízení nikdo neodpověděl. Zkuste to znovu.",
@@ -237,7 +265,11 @@
     "browser.not_sent": "Neodesláno",
     "browser.send_again": "Odeslat znovu",
     "browser.left_out": "Vynecháno",
-    "browser.the_device_is_full": "Příjemce nemá dost volného místa."
+    "browser.the_device_is_full": "Příjemce nemá dost volného místa.",
+    "browser.stop": "Zastavit",
+    "browser.h_h_m_min_left": "Zbývá {h} h {m} min",
+    "browser.m_min_s_s_left": "Zbývá {m} min {s} s",
+    "browser.s_s_left": "Zbývá {s} s"
   },
   "da": {
     "browser.nobody_answered": "Ingen svarede på enheden. Prøv igen.",
@@ -267,7 +299,11 @@
     "browser.not_sent": "Ikke sendt",
     "browser.send_again": "Send igen",
     "browser.left_out": "Sprunget over",
-    "browser.the_device_is_full": "Modtageren har ikke nok ledig lagerplads."
+    "browser.the_device_is_full": "Modtageren har ikke nok ledig lagerplads.",
+    "browser.stop": "Stop",
+    "browser.h_h_m_min_left": "{h} t {m} min tilbage",
+    "browser.m_min_s_s_left": "{m} min {s} sek. tilbage",
+    "browser.s_s_left": "{s} sek. tilbage"
   },
   "de": {
     "browser.nobody_answered": "Am Gerät hat niemand geantwortet. Versuche es noch einmal.",
@@ -297,7 +333,11 @@
     "browser.not_sent": "Nicht gesendet",
     "browser.send_again": "Erneut senden",
     "browser.left_out": "Ausgelassen",
-    "browser.the_device_is_full": "Der Empfänger hat nicht genug freien Speicher."
+    "browser.the_device_is_full": "Der Empfänger hat nicht genug freien Speicher.",
+    "browser.stop": "Stoppen",
+    "browser.h_h_m_min_left": "Noch {h} h {m} min",
+    "browser.m_min_s_s_left": "Noch {m} min {s} s",
+    "browser.s_s_left": "Noch {s} s"
   },
   "el": {
     "browser.nobody_answered": "Κανείς δεν απάντησε στη συσκευή. Δοκιμάστε ξανά.",
@@ -327,7 +367,11 @@
     "browser.not_sent": "Δεν στάλθηκε",
     "browser.send_again": "Αποστολή ξανά",
     "browser.left_out": "Παραλείφθηκε",
-    "browser.the_device_is_full": "Ο παραλήπτης δεν έχει αρκετό ελεύθερο χώρο."
+    "browser.the_device_is_full": "Ο παραλήπτης δεν έχει αρκετό ελεύθερο χώρο.",
+    "browser.stop": "Διακοπή",
+    "browser.h_h_m_min_left": "Υπόλοιπο: {h} ώρ. {m} λεπ.",
+    "browser.m_min_s_s_left": "Υπόλοιπο: {m} λεπ. {s} δευτ.",
+    "browser.s_s_left": "Υπόλοιπο: {s} δευτ."
   },
   "en-in": {
     "browser.a_correct_pin_is_needed": "A correct PIN is needed.",
@@ -384,7 +428,11 @@
     "browser.not_sent": "No enviado",
     "browser.send_again": "Enviar de nuevo",
     "browser.left_out": "Omitido",
-    "browser.the_device_is_full": "El destinatario no tiene suficiente almacenamiento libre."
+    "browser.the_device_is_full": "El destinatario no tiene suficiente almacenamiento libre.",
+    "browser.stop": "Detener",
+    "browser.h_h_m_min_left": "Quedan {h} h {m} min",
+    "browser.m_min_s_s_left": "Quedan {m} min {s} s",
+    "browser.s_s_left": "Quedan {s} s"
   },
   "et": {
     "browser.nobody_answered": "Seadmes ei vastanud keegi. Proovi uuesti.",
@@ -414,7 +462,11 @@
     "browser.not_sent": "Saatmata",
     "browser.send_again": "Saada uuesti",
     "browser.left_out": "Vahele jäetud",
-    "browser.the_device_is_full": "Vastuvõtjal pole piisavalt vaba salvestusruumi."
+    "browser.the_device_is_full": "Vastuvõtjal pole piisavalt vaba salvestusruumi.",
+    "browser.stop": "Peata",
+    "browser.h_h_m_min_left": "{h} h {m} min jäänud",
+    "browser.m_min_s_s_left": "{m} min {s} s jäänud",
+    "browser.s_s_left": "{s} s jäänud"
   },
   "eu": {
     "browser.nobody_answered": "Inork ez du erantzun gailuan. Saiatu berriro.",
@@ -444,7 +496,11 @@
     "browser.not_sent": "Bidali gabe",
     "browser.send_again": "Bidali berriro",
     "browser.left_out": "Baztertuta",
-    "browser.the_device_is_full": "Hartzaileak ez du nahikoa memoria libre."
+    "browser.the_device_is_full": "Hartzaileak ez du nahikoa memoria libre.",
+    "browser.stop": "Gelditu",
+    "browser.h_h_m_min_left": "{h} h {m} min falta",
+    "browser.m_min_s_s_left": "{m} min {s} s falta",
+    "browser.s_s_left": "{s} s falta"
   },
   "fa": {
     "browser.nobody_answered": "کسی در دستگاه پاسخ نداد. دوباره امتحان کنید.",
@@ -474,7 +530,11 @@
     "browser.not_sent": "ارسال نشد",
     "browser.send_again": "ارسال دوباره",
     "browser.left_out": "رد شد",
-    "browser.the_device_is_full": "گیرنده فضای ذخیره‌سازی خالی کافی ندارد."
+    "browser.the_device_is_full": "گیرنده فضای ذخیره‌سازی خالی کافی ندارد.",
+    "browser.stop": "توقف",
+    "browser.h_h_m_min_left": "{h} ساعت و {m} دقیقه مانده",
+    "browser.m_min_s_s_left": "{m} دقیقه و {s} ثانیه مانده",
+    "browser.s_s_left": "{s} ثانیه مانده"
   },
   "fi": {
     "browser.nobody_answered": "Vastaanottaja ei vastannut. Yritä uudelleen.",
@@ -504,7 +564,11 @@
     "browser.not_sent": "Ei lähetetty",
     "browser.send_again": "Yritä uudelleen (vain epäonnistuneet)",
     "browser.left_out": "Vastaanottaja ohitti",
-    "browser.the_device_is_full": "Vastaanottavassa laitteessa ei ole riittävästi vapaata tilaa."
+    "browser.the_device_is_full": "Vastaanottavassa laitteessa ei ole riittävästi vapaata tilaa.",
+    "browser.stop": "Lopeta Pikatila",
+    "browser.h_h_m_min_left": "{h} h {m} min jäljellä",
+    "browser.m_min_s_s_left": "{m} min {s} s jäljellä",
+    "browser.s_s_left": "{s} s jäljellä"
   },
   "fil-ph": {
     "browser.nobody_answered": "Walang sumagot sa device. Subukan muli.",
@@ -534,7 +598,11 @@
     "browser.not_sent": "Hindi naipadala",
     "browser.send_again": "Ipadala muli",
     "browser.left_out": "Nilaktawan",
-    "browser.the_device_is_full": "Kulang ang libreng storage ng tatanggap."
+    "browser.the_device_is_full": "Kulang ang libreng storage ng tatanggap.",
+    "browser.stop": "Ihinto",
+    "browser.h_h_m_min_left": "{h} oras {m} min ang natitira",
+    "browser.m_min_s_s_left": "{m} min {s} seg ang natitira",
+    "browser.s_s_left": "{s} seg ang natitira"
   },
   "fr": {
     "browser.nobody_answered": "Personne n’a répondu sur l’appareil. Réessayez.",
@@ -564,7 +632,11 @@
     "browser.not_sent": "Non envoyé",
     "browser.send_again": "Renvoyer",
     "browser.left_out": "Ignoré",
-    "browser.the_device_is_full": "Le destinataire n’a pas assez d’espace de stockage libre."
+    "browser.the_device_is_full": "Le destinataire n’a pas assez d’espace de stockage libre.",
+    "browser.stop": "Arrêter",
+    "browser.h_h_m_min_left": "Encore {h} h {m} min",
+    "browser.m_min_s_s_left": "Encore {m} min {s} s",
+    "browser.s_s_left": "Encore {s} s"
   },
   "ga": {
     "browser.nobody_answered": "Níor fhreagair aon duine ar an ngléas. Bain triail eile as.",
@@ -594,7 +666,11 @@
     "browser.not_sent": "Níor seoladh",
     "browser.send_again": "Seol arís",
     "browser.left_out": "Fágtha ar lár",
-    "browser.the_device_is_full": "Níl go leor stórais saor ag an bhfaighteoir."
+    "browser.the_device_is_full": "Níl go leor stórais saor ag an bhfaighteoir.",
+    "browser.stop": "Stop",
+    "browser.h_h_m_min_left": "{h} u {m} nóim fágtha",
+    "browser.m_min_s_s_left": "{m} nóim {s} s fágtha",
+    "browser.s_s_left": "{s} s fágtha"
   },
   "gl": {
     "browser.nobody_answered": "Ninguén respondeu no dispositivo. Téntao de novo.",
@@ -624,7 +700,11 @@
     "browser.not_sent": "Non enviado",
     "browser.send_again": "Enviar de novo",
     "browser.left_out": "Omitido",
-    "browser.the_device_is_full": "O destinatario non ten suficiente almacenamento libre."
+    "browser.the_device_is_full": "O destinatario non ten suficiente almacenamento libre.",
+    "browser.stop": "Deter",
+    "browser.h_h_m_min_left": "Quedan {h} h {m} min",
+    "browser.m_min_s_s_left": "Quedan {m} min {s} s",
+    "browser.s_s_left": "Quedan {s} s"
   },
   "gu": {
     "browser.nobody_answered": "ડિવાઇસ પર કોઈએ જવાબ આપ્યો નહીં. ફરી પ્રયાસ કરો.",
@@ -654,7 +734,11 @@
     "browser.not_sent": "મોકલાયું નથી",
     "browser.send_again": "ફરી મોકલો",
     "browser.left_out": "છોડી દીધું",
-    "browser.the_device_is_full": "મેળવનાર પાસે પૂરતું ખાલી સ્ટોરેજ નથી."
+    "browser.the_device_is_full": "મેળવનાર પાસે પૂરતું ખાલી સ્ટોરેજ નથી.",
+    "browser.stop": "રોકો",
+    "browser.h_h_m_min_left": "{h} કલાક {m} મિનિટ બાકી",
+    "browser.m_min_s_s_left": "{m} મિનિટ {s} સેકન્ડ બાકી",
+    "browser.s_s_left": "{s} સેકન્ડ બાકી"
   },
   "he": {
     "browser.nobody_answered": "אף אחד לא ענה במכשיר. כדאי לנסות שוב.",
@@ -684,7 +768,11 @@
     "browser.not_sent": "לא נשלח",
     "browser.send_again": "שליחה חוזרת",
     "browser.left_out": "דולג",
-    "browser.the_device_is_full": "אין מספיק שטח אחסון פנוי במכשיר המקבל."
+    "browser.the_device_is_full": "אין מספיק שטח אחסון פנוי במכשיר המקבל.",
+    "browser.stop": "עצירה",
+    "browser.h_h_m_min_left": "נותרו {h} שע׳ {m} דק׳",
+    "browser.m_min_s_s_left": "נותרו {m} דק׳ {s} שנ׳",
+    "browser.s_s_left": "נותרו {s} שנ׳"
   },
   "hi": {
     "browser.nobody_answered": "डिवाइस पर किसी ने जवाब नहीं दिया। फिर कोशिश करें।",
@@ -714,7 +802,11 @@
     "browser.not_sent": "नहीं भेजा गया",
     "browser.send_again": "फिर से भेजें",
     "browser.left_out": "छोड़ा गया",
-    "browser.the_device_is_full": "पाने वाले डिवाइस में पर्याप्त खाली स्टोरेज नहीं है।"
+    "browser.the_device_is_full": "पाने वाले डिवाइस में पर्याप्त खाली स्टोरेज नहीं है।",
+    "browser.stop": "रोकें",
+    "browser.h_h_m_min_left": "{h} घंटे {m} मिनट बाकी",
+    "browser.m_min_s_s_left": "{m} मिनट {s} सेकंड बाकी",
+    "browser.s_s_left": "{s} सेकंड बाकी"
   },
   "hu": {
     "browser.nobody_answered": "Senki sem válaszolt az eszközön. Próbáld újra.",
@@ -744,7 +836,11 @@
     "browser.not_sent": "Nincs elküldve",
     "browser.send_again": "Küldés újra",
     "browser.left_out": "Kihagyva",
-    "browser.the_device_is_full": "A címzettnek nincs elég szabad tárhelye."
+    "browser.the_device_is_full": "A címzettnek nincs elég szabad tárhelye.",
+    "browser.stop": "Leállítás",
+    "browser.h_h_m_min_left": "Még {h} óra {m} perc",
+    "browser.m_min_s_s_left": "Még {m} perc {s} mp",
+    "browser.s_s_left": "Még {s} mp"
   },
   "hy": {
     "browser.nobody_answered": "Սարքում ոչ ոք չպատասխանեց։ Կրկին փորձեք։",
@@ -774,7 +870,11 @@
     "browser.not_sent": "Չի ուղարկվել",
     "browser.send_again": "Նորից ուղարկել",
     "browser.left_out": "Բաց է թողնվել",
-    "browser.the_device_is_full": "Ստացողը բավարար ազատ հիշողություն չունի։"
+    "browser.the_device_is_full": "Ստացողը բավարար ազատ հիշողություն չունի։",
+    "browser.stop": "Կանգնեցնել",
+    "browser.h_h_m_min_left": "Մնաց {h} ժ {m} ր",
+    "browser.m_min_s_s_left": "Մնաց {m} ր {s} վ",
+    "browser.s_s_left": "Մնաց {s} վ"
   },
   "id": {
     "browser.nobody_answered": "Tidak ada yang menjawab di perangkat. Coba lagi.",
@@ -804,7 +904,11 @@
     "browser.not_sent": "Tidak terkirim",
     "browser.send_again": "Kirim lagi",
     "browser.left_out": "Dilewati",
-    "browser.the_device_is_full": "Ruang penyimpanan penerima tidak cukup."
+    "browser.the_device_is_full": "Ruang penyimpanan penerima tidak cukup.",
+    "browser.stop": "Hentikan",
+    "browser.h_h_m_min_left": "Sisa {h} jam {m} menit",
+    "browser.m_min_s_s_left": "Sisa {m} menit {s} detik",
+    "browser.s_s_left": "Sisa {s} detik"
   },
   "it": {
     "browser.nobody_answered": "Nessuno ha risposto sul dispositivo. Riprova.",
@@ -834,7 +938,11 @@
     "browser.not_sent": "Non inviato",
     "browser.send_again": "Invia di nuovo",
     "browser.left_out": "Ignorato",
-    "browser.the_device_is_full": "Il destinatario non ha abbastanza spazio libero."
+    "browser.the_device_is_full": "Il destinatario non ha abbastanza spazio libero.",
+    "browser.stop": "Interrompi",
+    "browser.h_h_m_min_left": "Ancora {h} h {m} min",
+    "browser.m_min_s_s_left": "Ancora {m} min {s} s",
+    "browser.s_s_left": "Ancora {s} s"
   },
   "ja": {
     "browser.nobody_answered": "デバイスで応答がありませんでした。もう一度お試しください。",
@@ -864,7 +972,11 @@
     "browser.not_sent": "未送信",
     "browser.send_again": "もう一度送信",
     "browser.left_out": "スキップ",
-    "browser.the_device_is_full": "受信側の空き容量が足りません。"
+    "browser.the_device_is_full": "受信側の空き容量が足りません。",
+    "browser.stop": "停止",
+    "browser.h_h_m_min_left": "残り {h} 時間 {m} 分",
+    "browser.m_min_s_s_left": "残り {m} 分 {s} 秒",
+    "browser.s_s_left": "残り {s} 秒"
   },
   "km": {
     "browser.nobody_answered": "គ្មាននរណាឆ្លើយនៅលើឧបករណ៍ទេ។ សូមព្យាយាមម្ដងទៀត។",
@@ -894,7 +1006,11 @@
     "browser.not_sent": "មិនបានផ្ញើ",
     "browser.send_again": "ផ្ញើម្ដងទៀត",
     "browser.left_out": "បានរំលង",
-    "browser.the_device_is_full": "អ្នកទទួលមិនមានទំហំផ្ទុកទំនេរគ្រប់គ្រាន់ទេ។"
+    "browser.the_device_is_full": "អ្នកទទួលមិនមានទំហំផ្ទុកទំនេរគ្រប់គ្រាន់ទេ។",
+    "browser.stop": "បញ្ឈប់",
+    "browser.h_h_m_min_left": "នៅសល់ {h} ម៉ោង {m} នាទី",
+    "browser.m_min_s_s_left": "នៅសល់ {m} នាទី {s} វិនាទី",
+    "browser.s_s_left": "នៅសល់ {s} វិនាទី"
   },
   "ko": {
     "browser.nobody_answered": "기기에서 아무도 응답하지 않았습니다. 다시 시도하세요.",
@@ -924,7 +1040,11 @@
     "browser.not_sent": "보내지 못함",
     "browser.send_again": "다시 보내기",
     "browser.left_out": "건너뜀",
-    "browser.the_device_is_full": "받는 기기의 저장공간이 부족합니다."
+    "browser.the_device_is_full": "받는 기기의 저장공간이 부족합니다.",
+    "browser.stop": "중지",
+    "browser.h_h_m_min_left": "{h}시간 {m}분 남음",
+    "browser.m_min_s_s_left": "{m}분 {s}초 남음",
+    "browser.s_s_left": "{s}초 남음"
   },
   "ky": {
     "browser.nobody_answered": "Түзмөктө эч ким жооп берген жок. Кайра аракет кылыңыз.",
@@ -954,7 +1074,11 @@
     "browser.not_sent": "Жөнөтүлгөн жок",
     "browser.send_again": "Кайра жөнөтүү",
     "browser.left_out": "Өткөрүлдү",
-    "browser.the_device_is_full": "Алуучуда бош орун жетишсиз."
+    "browser.the_device_is_full": "Алуучуда бош орун жетишсиз.",
+    "browser.stop": "Токтотуу",
+    "browser.h_h_m_min_left": "{h} саат {m} мүн калды",
+    "browser.m_min_s_s_left": "{m} мүн {s} сек калды",
+    "browser.s_s_left": "{s} сек калды"
   },
   "lo": {
     "browser.nobody_answered": "ບໍ່ມີໃຜຕອບຢູ່ອຸປະກອນ. ລອງໃໝ່ອີກຄັ້ງ.",
@@ -984,7 +1108,11 @@
     "browser.not_sent": "ບໍ່ໄດ້ສົ່ງ",
     "browser.send_again": "ສົ່ງອີກຄັ້ງ",
     "browser.left_out": "ຂ້າມແລ້ວ",
-    "browser.the_device_is_full": "ຜູ້ຮັບມີບ່ອນເກັບຂໍ້ມູນວ່າງບໍ່ພໍ."
+    "browser.the_device_is_full": "ຜູ້ຮັບມີບ່ອນເກັບຂໍ້ມູນວ່າງບໍ່ພໍ.",
+    "browser.stop": "ຢຸດ",
+    "browser.h_h_m_min_left": "ເຫຼືອອີກ {h} ຊົ່ວໂມງ {m} ນາທີ",
+    "browser.m_min_s_s_left": "ເຫຼືອອີກ {m} ນາທີ {s} ວິນາທີ",
+    "browser.s_s_left": "ເຫຼືອອີກ {s} ວິນາທີ"
   },
   "ml": {
     "browser.nobody_answered": "ഉപകരണത്തിൽ ആരും മറുപടി നൽകിയില്ല. വീണ്ടും ശ്രമിക്കുക.",
@@ -1014,7 +1142,11 @@
     "browser.not_sent": "അയച്ചിട്ടില്ല",
     "browser.send_again": "വീണ്ടും അയയ്ക്കുക",
     "browser.left_out": "ഒഴിവാക്കി",
-    "browser.the_device_is_full": "സ്വീകർത്താവിന്റെ ഉപകരണത്തിൽ ആവശ്യത്തിന് ഒഴിവുള്ള ഇടമില്ല."
+    "browser.the_device_is_full": "സ്വീകർത്താവിന്റെ ഉപകരണത്തിൽ ആവശ്യത്തിന് ഒഴിവുള്ള ഇടമില്ല.",
+    "browser.stop": "നിർത്തൂ",
+    "browser.h_h_m_min_left": "{h} മണിക്കൂർ {m} മിനിറ്റ് ശേഷിക്കുന്നു",
+    "browser.m_min_s_s_left": "{m} മിനിറ്റ് {s} സെക്കൻഡ് ശേഷിക്കുന്നു",
+    "browser.s_s_left": "{s} സെക്കൻഡ് ശേഷിക്കുന്നു"
   },
   "mn": {
     "browser.nobody_answered": "Төхөөрөмж дээр хэн ч хариулсангүй. Дахин оролдоно уу.",
@@ -1044,7 +1176,11 @@
     "browser.not_sent": "Илгээгдээгүй",
     "browser.send_again": "Дахин илгээх",
     "browser.left_out": "Алгассан",
-    "browser.the_device_is_full": "Хүлээн авагчид хангалттай сул санах ой алга."
+    "browser.the_device_is_full": "Хүлээн авагчид хангалттай сул санах ой алга.",
+    "browser.stop": "Зогсоох",
+    "browser.h_h_m_min_left": "{h} цаг {m} мин үлдсэн",
+    "browser.m_min_s_s_left": "{m} мин {s} сек үлдсэн",
+    "browser.s_s_left": "{s} сек үлдсэн"
   },
   "ms": {
     "browser.nobody_answered": "Tiada sesiapa menjawab pada peranti. Cuba lagi.",
@@ -1074,7 +1210,11 @@
     "browser.not_sent": "Tidak dihantar",
     "browser.send_again": "Hantar semula",
     "browser.left_out": "Dilangkau",
-    "browser.the_device_is_full": "Penerima tidak mempunyai storan kosong yang mencukupi."
+    "browser.the_device_is_full": "Penerima tidak mempunyai storan kosong yang mencukupi.",
+    "browser.stop": "Henti",
+    "browser.h_h_m_min_left": "{h} j {m} min lagi",
+    "browser.m_min_s_s_left": "{m} min {s} s lagi",
+    "browser.s_s_left": "{s} s lagi"
   },
   "ne": {
     "browser.nobody_answered": "डिभाइसमा कसैले जवाफ दिएन। फेरि प्रयास गर्नुहोस्।",
@@ -1104,7 +1244,11 @@
     "browser.not_sent": "पठाइएन",
     "browser.send_again": "फेरि पठाउनुहोस्",
     "browser.left_out": "छोडियो",
-    "browser.the_device_is_full": "प्राप्त गर्ने डिभाइसमा पर्याप्त खाली स्टोरेज छैन।"
+    "browser.the_device_is_full": "प्राप्त गर्ने डिभाइसमा पर्याप्त खाली स्टोरेज छैन।",
+    "browser.stop": "रोक्नुहोस्",
+    "browser.h_h_m_min_left": "{h} घण्टा {m} मिनेट बाँकी",
+    "browser.m_min_s_s_left": "{m} मिनेट {s} सेकेन्ड बाँकी",
+    "browser.s_s_left": "{s} सेकेन्ड बाँकी"
   },
   "nl": {
     "browser.nobody_answered": "Niemand heeft op het apparaat gereageerd. Probeer het opnieuw.",
@@ -1134,7 +1278,11 @@
     "browser.not_sent": "Niet verzonden",
     "browser.send_again": "Opnieuw verzenden",
     "browser.left_out": "Overgeslagen",
-    "browser.the_device_is_full": "De ontvanger heeft niet genoeg vrije opslag."
+    "browser.the_device_is_full": "De ontvanger heeft niet genoeg vrije opslag.",
+    "browser.stop": "Stoppen",
+    "browser.h_h_m_min_left": "Nog {h} u {m} min",
+    "browser.m_min_s_s_left": "Nog {m} min {s} s",
+    "browser.s_s_left": "Nog {s} s"
   },
   "pl": {
     "browser.nobody_answered": "Nikt nie odpowiedział na urządzeniu. Spróbuj ponownie.",
@@ -1164,7 +1312,11 @@
     "browser.not_sent": "Nie wysłano",
     "browser.send_again": "Wyślij ponownie",
     "browser.left_out": "Pominięto",
-    "browser.the_device_is_full": "Odbiorca nie ma wystarczająco dużo wolnego miejsca."
+    "browser.the_device_is_full": "Odbiorca nie ma wystarczająco dużo wolnego miejsca.",
+    "browser.stop": "Zatrzymaj",
+    "browser.h_h_m_min_left": "Pozostało {h} godz. {m} min",
+    "browser.m_min_s_s_left": "Pozostało {m} min {s} s",
+    "browser.s_s_left": "Pozostało {s} s"
   },
   "pt-br": {
     "browser.nobody_answered": "Ninguém respondeu no dispositivo. Tente de novo.",
@@ -1194,7 +1346,11 @@
     "browser.not_sent": "Não enviado",
     "browser.send_again": "Enviar de novo",
     "browser.left_out": "Ignorado",
-    "browser.the_device_is_full": "O destinatário não tem espaço livre suficiente."
+    "browser.the_device_is_full": "O destinatário não tem espaço livre suficiente.",
+    "browser.stop": "Parar",
+    "browser.h_h_m_min_left": "Faltam {h} h {m} min",
+    "browser.m_min_s_s_left": "Faltam {m} min {s} s",
+    "browser.s_s_left": "Faltam {s} s"
   },
   "pt-pt": {
     "browser.nobody_answered": "Ninguém respondeu no dispositivo. Tente novamente.",
@@ -1224,7 +1380,11 @@
     "browser.not_sent": "Não enviado",
     "browser.send_again": "Enviar novamente",
     "browser.left_out": "Ignorado",
-    "browser.the_device_is_full": "O destinatário não tem armazenamento livre suficiente."
+    "browser.the_device_is_full": "O destinatário não tem armazenamento livre suficiente.",
+    "browser.stop": "Parar",
+    "browser.h_h_m_min_left": "Faltam {h} h {m} min",
+    "browser.m_min_s_s_left": "Faltam {m} min {s} s",
+    "browser.s_s_left": "Faltam {s} s"
   },
   "ro": {
     "browser.nobody_answered": "Nimeni nu a răspuns pe dispozitiv. Încercați din nou.",
@@ -1254,7 +1414,11 @@
     "browser.not_sent": "Netrimis",
     "browser.send_again": "Trimite din nou",
     "browser.left_out": "Omis",
-    "browser.the_device_is_full": "Destinatarul nu are suficient spațiu liber."
+    "browser.the_device_is_full": "Destinatarul nu are suficient spațiu liber.",
+    "browser.stop": "Opriți",
+    "browser.h_h_m_min_left": "Timp rămas: {h} h {m} min",
+    "browser.m_min_s_s_left": "Timp rămas: {m} min {s} s",
+    "browser.s_s_left": "Timp rămas: {s} s"
   },
   "ru": {
     "browser.nobody_answered": "На устройстве никто не ответил. Попробуйте ещё раз.",
@@ -1284,7 +1448,11 @@
     "browser.not_sent": "Не отправлено",
     "browser.send_again": "Отправить снова",
     "browser.left_out": "Пропущено",
-    "browser.the_device_is_full": "У получателя недостаточно свободного места."
+    "browser.the_device_is_full": "У получателя недостаточно свободного места.",
+    "browser.stop": "Остановить",
+    "browser.h_h_m_min_left": "Осталось {h} ч {m} мин",
+    "browser.m_min_s_s_left": "Осталось {m} мин {s} с",
+    "browser.s_s_left": "Осталось {s} с"
   },
   "si": {
     "browser.nobody_answered": "උපාංගයේ කිසිවෙක් පිළිතුරු දුන්නේ නැත. නැවත උත්සාහ කරන්න.",
@@ -1314,7 +1482,11 @@
     "browser.not_sent": "යවා නැත",
     "browser.send_again": "නැවත යවන්න",
     "browser.left_out": "මඟ හැරිණි",
-    "browser.the_device_is_full": "ලබන්නා සතුව ප්‍රමාණවත් නිදහස් ආචයනයක් නැත."
+    "browser.the_device_is_full": "ලබන්නා සතුව ප්‍රමාණවත් නිදහස් ආචයනයක් නැත.",
+    "browser.stop": "නවත්වන්න",
+    "browser.h_h_m_min_left": "පැය {h} මිනිත්තු {m}ක් ඉතිරියි",
+    "browser.m_min_s_s_left": "මිනිත්තු {m} තත්පර {s}ක් ඉතිරියි",
+    "browser.s_s_left": "තත්පර {s}ක් ඉතිරියි"
   },
   "sk": {
     "browser.nobody_answered": "Na zariadení nikto neodpovedal. Skúste to znova.",
@@ -1344,7 +1516,11 @@
     "browser.not_sent": "Neodoslané",
     "browser.send_again": "Odoslať znova",
     "browser.left_out": "Vynechané",
-    "browser.the_device_is_full": "Príjemca nemá dostatok voľného miesta."
+    "browser.the_device_is_full": "Príjemca nemá dostatok voľného miesta.",
+    "browser.stop": "Zastaviť",
+    "browser.h_h_m_min_left": "Zostáva {h} h {m} min",
+    "browser.m_min_s_s_left": "Zostáva {m} min {s} s",
+    "browser.s_s_left": "Zostáva {s} s"
   },
   "sl": {
     "browser.nobody_answered": "V napravi ni nihče odgovoril. Poskusite znova.",
@@ -1374,7 +1550,11 @@
     "browser.not_sent": "Ni poslano",
     "browser.send_again": "Pošlji znova",
     "browser.left_out": "Izpuščeno",
-    "browser.the_device_is_full": "Prejemnik nima dovolj prostega prostora."
+    "browser.the_device_is_full": "Prejemnik nima dovolj prostega prostora.",
+    "browser.stop": "Ustavi",
+    "browser.h_h_m_min_left": "Še {h} h {m} min",
+    "browser.m_min_s_s_left": "Še {m} min {s} s",
+    "browser.s_s_left": "Še {s} s"
   },
   "sr": {
     "browser.nobody_answered": "Niko nije odgovorio na uređaju. Pokušajte ponovo.",
@@ -1404,7 +1584,11 @@
     "browser.not_sent": "Nije poslato",
     "browser.send_again": "Pošalji ponovo",
     "browser.left_out": "Preskočeno",
-    "browser.the_device_is_full": "Primalac nema dovoljno slobodnog prostora."
+    "browser.the_device_is_full": "Primalac nema dovoljno slobodnog prostora.",
+    "browser.stop": "Zaustavi",
+    "browser.h_h_m_min_left": "Preostalo {h} h {m} min",
+    "browser.m_min_s_s_left": "Preostalo {m} min {s} s",
+    "browser.s_s_left": "Preostalo {s} s"
   },
   "sr-cyrl": {
     "browser.nobody_answered": "Нико није одговорио на уређају. Покушајте поново.",
@@ -1434,7 +1618,11 @@
     "browser.not_sent": "Није послато",
     "browser.send_again": "Пошаљи поново",
     "browser.left_out": "Прескочено",
-    "browser.the_device_is_full": "Прималац нема довољно слободног простора."
+    "browser.the_device_is_full": "Прималац нема довољно слободног простора.",
+    "browser.stop": "Заустави",
+    "browser.h_h_m_min_left": "Преостало {h} ч {m} мин",
+    "browser.m_min_s_s_left": "Преостало {m} мин {s} с",
+    "browser.s_s_left": "Преостало {s} с"
   },
   "sv": {
     "browser.nobody_answered": "Ingen svarade på enheten. Försök igen.",
@@ -1464,7 +1652,11 @@
     "browser.not_sent": "Inte skickat",
     "browser.send_again": "Skicka igen",
     "browser.left_out": "Hoppades över",
-    "browser.the_device_is_full": "Mottagaren har inte tillräckligt med ledigt lagringsutrymme."
+    "browser.the_device_is_full": "Mottagaren har inte tillräckligt med ledigt lagringsutrymme.",
+    "browser.stop": "Stoppa",
+    "browser.h_h_m_min_left": "{h} h {m} min kvar",
+    "browser.m_min_s_s_left": "{m} min {s} s kvar",
+    "browser.s_s_left": "{s} s kvar"
   },
   "ta": {
     "browser.nobody_answered": "சாதனத்தில் யாரும் பதிலளிக்கவில்லை. மீண்டும் முயலவும்.",
@@ -1494,7 +1686,11 @@
     "browser.not_sent": "அனுப்பப்படவில்லை",
     "browser.send_again": "மீண்டும் அனுப்பு",
     "browser.left_out": "தவிர்க்கப்பட்டது",
-    "browser.the_device_is_full": "பெறுநரிடம் போதுமான காலிச் சேமிப்பிடம் இல்லை."
+    "browser.the_device_is_full": "பெறுநரிடம் போதுமான காலிச் சேமிப்பிடம் இல்லை.",
+    "browser.stop": "நிறுத்து",
+    "browser.h_h_m_min_left": "{h} மணி {m} நிமிடம் மீதமுள்ளது",
+    "browser.m_min_s_s_left": "{m} நிமிடம் {s} வினாடி மீதமுள்ளது",
+    "browser.s_s_left": "{s} வினாடி மீதமுள்ளது"
   },
   "th": {
     "browser.nobody_answered": "ไม่มีใครตอบที่อุปกรณ์ ลองอีกครั้ง",
@@ -1524,7 +1720,11 @@
     "browser.not_sent": "ไม่ได้ส่ง",
     "browser.send_again": "ส่งอีกครั้ง",
     "browser.left_out": "ข้ามแล้ว",
-    "browser.the_device_is_full": "พื้นที่เก็บข้อมูลของผู้รับไม่พอ"
+    "browser.the_device_is_full": "พื้นที่เก็บข้อมูลของผู้รับไม่พอ",
+    "browser.stop": "หยุด",
+    "browser.h_h_m_min_left": "เหลืออีก {h} ชม. {m} นาที",
+    "browser.m_min_s_s_left": "เหลืออีก {m} นาที {s} วินาที",
+    "browser.s_s_left": "เหลืออีก {s} วินาที"
   },
   "tr": {
     "browser.nobody_answered": "Cihazda kimse yanıt vermedi. Yeniden deneyin.",
@@ -1554,7 +1754,11 @@
     "browser.not_sent": "Gönderilmedi",
     "browser.send_again": "Yeniden gönder",
     "browser.left_out": "Atlandı",
-    "browser.the_device_is_full": "Alıcıda yeterli boş depolama alanı yok."
+    "browser.the_device_is_full": "Alıcıda yeterli boş depolama alanı yok.",
+    "browser.stop": "Durdur",
+    "browser.h_h_m_min_left": "{h} sa {m} dk kaldı",
+    "browser.m_min_s_s_left": "{m} dk {s} sn kaldı",
+    "browser.s_s_left": "{s} sn kaldı"
   },
   "uk": {
     "browser.nobody_answered": "На пристрої ніхто не відповів. Спробуйте ще раз.",
@@ -1584,7 +1788,11 @@
     "browser.not_sent": "Не надіслано",
     "browser.send_again": "Надіслати знову",
     "browser.left_out": "Пропущено",
-    "browser.the_device_is_full": "В отримувача недостатньо вільного місця."
+    "browser.the_device_is_full": "В отримувача недостатньо вільного місця.",
+    "browser.stop": "Зупинити",
+    "browser.h_h_m_min_left": "Залишилося {h} год {m} хв",
+    "browser.m_min_s_s_left": "Залишилося {m} хв {s} с",
+    "browser.s_s_left": "Залишилося {s} с"
   },
   "ur": {
     "browser.nobody_answered": "ڈیوائس پر کسی نے جواب نہیں دیا۔ دوبارہ کوشش کریں۔",
@@ -1614,7 +1822,11 @@
     "browser.not_sent": "نہیں بھیجا گیا",
     "browser.send_again": "دوبارہ بھیجیں",
     "browser.left_out": "چھوڑ دیا گیا",
-    "browser.the_device_is_full": "وصول کنندہ کے پاس کافی خالی اسٹوریج نہیں ہے۔"
+    "browser.the_device_is_full": "وصول کنندہ کے پاس کافی خالی اسٹوریج نہیں ہے۔",
+    "browser.stop": "روکیں",
+    "browser.h_h_m_min_left": "{h} گھنٹے {m} منٹ باقی",
+    "browser.m_min_s_s_left": "{m} منٹ {s} سیکنڈ باقی",
+    "browser.s_s_left": "{s} سیکنڈ باقی"
   },
   "uz": {
     "browser.nobody_answered": "Qurilmada hech kim javob bermadi. Qayta urinib ko‘ring.",
@@ -1644,7 +1856,11 @@
     "browser.not_sent": "Yuborilmadi",
     "browser.send_again": "Qayta yuborish",
     "browser.left_out": "Oʻtkazib yuborildi",
-    "browser.the_device_is_full": "Qabul qiluvchida yetarli boʻsh xotira yoʻq."
+    "browser.the_device_is_full": "Qabul qiluvchida yetarli boʻsh xotira yoʻq.",
+    "browser.stop": "Toʻxtatish",
+    "browser.h_h_m_min_left": "{h} soat {m} daqiqa qoldi",
+    "browser.m_min_s_s_left": "{m} daqiqa {s} soniya qoldi",
+    "browser.s_s_left": "{s} soniya qoldi"
   },
   "vi": {
     "browser.nobody_answered": "Không ai trả lời trên thiết bị. Hãy thử lại.",
@@ -1674,7 +1890,11 @@
     "browser.not_sent": "Chưa gửi",
     "browser.send_again": "Gửi lại",
     "browser.left_out": "Đã bỏ qua",
-    "browser.the_device_is_full": "Bên nhận không đủ dung lượng trống."
+    "browser.the_device_is_full": "Bên nhận không đủ dung lượng trống.",
+    "browser.stop": "Dừng",
+    "browser.h_h_m_min_left": "Còn {h} giờ {m} phút",
+    "browser.m_min_s_s_left": "Còn {m} phút {s} giây",
+    "browser.s_s_left": "Còn {s} giây"
   },
   "zh-cn": {
     "browser.nobody_answered": "设备上无人应答。请重试。",
@@ -1704,7 +1924,11 @@
     "browser.not_sent": "未发送",
     "browser.send_again": "重新发送",
     "browser.left_out": "已跳过",
-    "browser.the_device_is_full": "接收方的可用存储空间不足。"
+    "browser.the_device_is_full": "接收方的可用存储空间不足。",
+    "browser.stop": "停止",
+    "browser.h_h_m_min_left": "剩余 {h} 小时 {m} 分钟",
+    "browser.m_min_s_s_left": "剩余 {m} 分 {s} 秒",
+    "browser.s_s_left": "剩余 {s} 秒"
   },
   "zh-hk": {
     "browser.nobody_answered": "裝置上無人回應。請再試一次。",
@@ -1734,7 +1958,11 @@
     "browser.not_sent": "未傳送",
     "browser.send_again": "再次傳送",
     "browser.left_out": "已略過",
-    "browser.the_device_is_full": "接收方的可用儲存空間不足。"
+    "browser.the_device_is_full": "接收方的可用儲存空間不足。",
+    "browser.stop": "停止",
+    "browser.h_h_m_min_left": "尚餘 {h} 小時 {m} 分鐘",
+    "browser.m_min_s_s_left": "尚餘 {m} 分 {s} 秒",
+    "browser.s_s_left": "尚餘 {s} 秒"
   },
   "zh-tw": {
     "browser.nobody_answered": "裝置上沒有人回應。請再試一次。",
@@ -1764,6 +1992,10 @@
     "browser.not_sent": "未傳送",
     "browser.send_again": "再次傳送",
     "browser.left_out": "已略過",
-    "browser.the_device_is_full": "接收端的可用儲存空間不足。"
+    "browser.the_device_is_full": "接收端的可用儲存空間不足。",
+    "browser.stop": "停止",
+    "browser.h_h_m_min_left": "剩餘 {h} 小時 {m} 分鐘",
+    "browser.m_min_s_s_left": "剩餘 {m} 分 {s} 秒",
+    "browser.s_s_left": "剩餘 {s} 秒"
   }
 }

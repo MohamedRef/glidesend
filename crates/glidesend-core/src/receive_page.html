@@ -14,6 +14,7 @@
   .muted { color: var(--muted); font-size: 14px; }
   .card { background: var(--card); border-radius: 16px; padding: 16px; margin: 16px 0; }
   button, .pick { background: var(--primary); color: var(--on-primary); border: none; border-radius: 999px; padding: 10px 20px; font: inherit; font-weight: 500; cursor: pointer; }
+  button.plain { background: none; color: var(--primary); box-shadow: inset 0 0 0 1px var(--muted); }
   button:disabled { opacity: .5; cursor: default; }
   input[type=password] { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--muted); background: transparent; color: inherit; font: inherit; width: 140px; }
   input[type=file] { display: none; }
@@ -37,6 +38,7 @@
     <label class="pick" for="files" id="pick-label"></label>
     <input id="files" type="file" multiple>
     <button id="send" disabled></button>
+    <button id="stop" class="plain" hidden></button>
   </div>
   <div class="row" id="pin-row" style="display:none;margin-top:12px">
     <input id="pin" type="password" autocomplete="off">
@@ -53,6 +55,7 @@
   $("sub").textContent = t("browser.send_files_to_this_device_from");
   $("pick-label").textContent = t("browser.choose_files");
   $("send").textContent = t("browser.send");
+  $("stop").textContent = t("browser.stop");
   $("pin").placeholder = "PIN";
 
   fetch("/api/localsend/v2/info").then(function (r) { return r.json(); }).then(function (info) {
@@ -102,14 +105,64 @@
     say("");
   });
 
-  // Resolves with 200 or so when the file went, else with what the device answered (0: no answer).
-  var upload = function (url, file, done, total) {
+  // The transfer under way, or null: its session on the device once it has accepted, and
+  // `abort`, which ends the request being made now.
+  var running = null;
+  // Frees the device for a new transfer right away. `leaving`: the page is going, and only a
+  // beacon still gets through.
+  var cancel = function (session, leaving) {
+    var url = "/api/localsend/v2/cancel?sessionId=" + encodeURIComponent(session);
+    if (leaving && navigator.sendBeacon) navigator.sendBeacon(url);
+    else fetch(url, { method: "POST" }).catch(function () {});
+  };
+  var stop = function (leaving) {
+    if (!running || running.stopped) return;
+    running.stopped = true;
+    running.abort();
+    if (running.session) cancel(running.session, leaving);
+  };
+  $("stop").addEventListener("click", function () { stop(false); });
+  // Leaving ends the transfer: the browser asks first. Those that don't ask (iPhone) still tell
+  // the device that it ended.
+  window.addEventListener("beforeunload", function (e) {
+    if (running) { e.preventDefault(); e.returnValue = ""; }
+  });
+  window.addEventListener("pagehide", function () { stop(true); });
+
+  // "Sending… 42%" and the time left, told by the speed of the last ten seconds.
+  var progress = function (total) {
+    var seen = [], shown = 0;
+    return function (sent) {
+      var part = Math.min(sent * 100 / Math.max(total, 1), 100);
+      $("fill").style.width = part + "%";
+      var now = Date.now();
+      seen.push({ at: now, sent: sent });
+      while (seen.length > 2 && now - seen[0].at > 10000) seen.shift();
+      if (now - shown < 500) return;
+      shown = now;
+      // Kept left to right inside Arabic and Hebrew text.
+      var text = t("browser.sending") + " \u2066" + Math.floor(part) + "%\u2069";
+      var ms = now - seen[0].at, moved = sent - seen[0].sent;
+      if (ms >= 1000 && moved > 0) {
+        var left = Math.ceil((total - sent) * ms / moved / 1000);
+        var h = Math.floor(left / 3600), m = Math.floor(left / 60) % 60;
+        var words = h ? "browser.h_h_m_min_left" : m ? "browser.m_min_s_s_left" : "browser.s_s_left";
+        text += " · " + t(words).replace("{h}", h).replace("{m}", m).replace("{s}", left % 60);
+      }
+      say(text);
+    };
+  };
+
+  // Resolves with 200 or so when the file went, else with what the device answered (0: no
+  // answer, or stopped here).
+  var upload = function (url, file, moved) {
     return new Promise(function (resolve) {
       var x = new XMLHttpRequest();
       x.open("POST", url);
-      x.upload.onprogress = function (e) { $("fill").style.width = ((done + e.loaded) * 100 / Math.max(total, 1)) + "%"; };
+      x.upload.onprogress = function (e) { moved(e.loaded); };
       x.onload = function () { resolve(x.status); };
-      x.onerror = function () { resolve(0); };
+      x.onerror = x.onabort = function () { resolve(0); };
+      running.abort = function () { x.abort(); };
       x.send(file);
     });
   };
@@ -120,6 +173,9 @@
     if (!going.length) return;
     $("send").disabled = true;
     $("files").disabled = true;
+    $("stop").hidden = false;
+    var asking = window.AbortController ? new AbortController() : null;
+    var now = running = { session: null, stopped: false, abort: function () { if (asking) asking.abort(); } };
     var files = {};
     going.forEach(function (c) {
       files[c.id] = { id: c.id, fileName: c.file.name, size: c.file.size, fileType: c.file.type || "application/octet-stream" };
@@ -134,7 +190,7 @@
     var pin = $("pin").value;
     say(t("browser.waiting_for_the_device_to_accept"));
     fetch("/api/localsend/v2/prepare-upload" + (pin ? "?pin=" + encodeURIComponent(pin) : ""), {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: asking ? asking.signal : undefined
     }).then(function (r) {
       if (r.status === 401) { $("pin-row").style.display = "flex"; throw t("browser.a_correct_pin_is_needed"); }
       if (r.status === 403) throw t(r.headers.has("x-glidesend-no-answer") ? "browser.nobody_answered" : "browser.the_device_declined");
@@ -145,6 +201,9 @@
       if (!r.ok) throw t("browser.error_status").replace("{status}", r.status);
       return r.json();
     }).then(function (d) {
+      now.session = d.sessionId;
+      // Stopped just as the device accepted.
+      if (now.stopped) { cancel(d.sessionId, false); throw ""; }
       var tokens = d.files || {};
       var picked = going.filter(function (c) {
         if (tokens[c.id]) return true;
@@ -156,12 +215,13 @@
       // The device ended the transfer: nothing more can go in it.
       var over = false, full = false;
       say(t("browser.sending"));
+      var show = progress(total);
       return picked.reduce(function (p, c) {
         return p.then(function () {
-          if (over) return mark(c, "failed", t("browser.not_sent"));
+          if (over || now.stopped) return mark(c, "failed", t("browser.not_sent"));
           var url = "/api/localsend/v2/upload?sessionId=" + encodeURIComponent(d.sessionId) +
             "&fileId=" + encodeURIComponent(c.id) + "&token=" + encodeURIComponent(tokens[c.id]);
-          return upload(url, c.file, done, total).then(function (status) {
+          return upload(url, c.file, function (n) { show(done + Math.min(n, c.file.size)); }).then(function (status) {
             done += c.file.size;
             var ok = status >= 200 && status < 300;
             over = status === 403;
@@ -173,9 +233,10 @@
         var failed = picked.filter(function (c) { return c.state === "failed"; }).length;
         if (failed) {
           // Lets the device take the failed files in a new transfer right away.
-          if (!over) fetch("/api/localsend/v2/cancel?sessionId=" + encodeURIComponent(d.sessionId), { method: "POST" }).catch(function () {});
+          if (!over && !now.stopped) cancel(d.sessionId, false);
           $("fill").style.width = "0";
           $("send").textContent = t("browser.send_again");
+          if (now.stopped) return say(t("browser.the_transfer_stopped"));
           return say(t("browser.not_sent") + ": " + failed + (full ? ". " + t("browser.the_device_is_full") : ""), true);
         }
         $("fill").style.width = "100%";
@@ -183,8 +244,10 @@
         say(skipped ? t("browser.sent_the_device_left_out_count").replace("{count}", skipped) : t("browser.sent"));
       });
     }).catch(function (e) {
-      say(typeof e === "string" ? e : t("browser.the_transfer_stopped"), true);
+      say(typeof e === "string" && e ? e : t("browser.the_transfer_stopped"), !now.stopped);
     }).then(function () {
+      running = null;
+      $("stop").hidden = true;
       $("send").disabled = toSend().length === 0;
       $("files").disabled = false;
     });

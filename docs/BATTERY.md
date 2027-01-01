@@ -45,6 +45,7 @@ away, swiping it away still ends it.
 The network is scanned when the app starts, when Receive is turned on, when the device joins
 another network, when you tap refresh, when a computer wakes from sleep, and on Android when you
 come back to the app a minute or more after the last scan. Each scan runs once and ends after a few seconds.
+With each scan, favorites that are not on the network are asked once at their last address.
 
 Each question to a quiet device wakes the Wi-Fi radio. That is why the app asks much less often
 while it is off screen. The "joined" and "left" lines in chats still appear, at most a couple of

@@ -413,10 +413,19 @@ pub(super) fn typed_number(text: &str) -> String {
     glidesend_core::latin_digits(text.trim()).replace('٫', ".")
 }
 
+/// The address and port in `text` when it holds both, as another device's Troubleshoot page shows
+/// them: "192.168.1.20:53317", or "[fe80::1]:53317".
+pub(super) fn typed_address_and_port(text: &str) -> Option<(IpAddr, u16)> {
+    typed_number(text).parse::<std::net::SocketAddr>().ok().map(|a| (a.ip(), a.port()))
+}
+
 #[component]
 pub(super) fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bool>) -> Element {
     let mut ip_draft = use_signal(String::new);
     let mut port_draft = use_signal(|| DEFAULT_PORT.to_string());
+    // Counts the pastes that were split over the two fields: each makes the fields anew, with
+    // their part in them.
+    let mut split = use_signal(|| 0_u32);
     let mut status = use_signal(|| None::<String>);
     let mut busy = use_signal(|| false);
     let lang = app_state.read().lang;
@@ -426,9 +435,12 @@ pub(super) fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bo
             return;
         }
         spawn(async move {
-            let ip: Option<IpAddr> = typed_number(&ip_draft.read()).parse().ok();
-            let port: Option<u16> = typed_number(&port_draft.read()).parse().ok();
-            let (Some(ip), Some(port)) = (ip, port) else {
+            // A port written after the address is the one meant.
+            let both = typed_address_and_port(&ip_draft.read()).or_else(|| {
+                let ip = typed_number(&ip_draft.read()).parse().ok()?;
+                Some((ip, typed_number(&port_draft.read()).parse().ok()?))
+            });
+            let Some((ip, port)) = both else {
                 status.set(Some(tr(lang, "address_dialog.that_address_is_not_valid").to_string()));
                 return;
             };
@@ -463,6 +475,7 @@ pub(super) fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bo
                 div { class: "dialog-title", {tr(lang, "address_dialog.manual_sending")} }
                 div { class: "field-row", dir: "ltr",
                     input {
+                        key: "ip-{split}",
                         class: "filled-field grow",
                         placeholder: "IP (192.168.1.20)",
                         "aria-label": "IP",
@@ -473,9 +486,29 @@ pub(super) fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bo
                                 confirm();
                             }
                         },
-                        oninput: move |ev| ip_draft.set(ev.value()),
+                        initial_value: ip_draft.peek().clone(),
+                        oninput: move |ev| {
+                            let before = ip_draft.peek().chars().count();
+                            ip_draft.set(ev.value());
+                            // Pasted whole, the port goes to its own field. While it is being
+                            // typed, "192.168.1.20:5" is not finished yet.
+                            if ev.value().chars().count() > before + 1 {
+                                if let Some((ip, port)) = typed_address_and_port(&ev.value()) {
+                                    ip_draft.set(ip.to_string());
+                                    port_draft.set(port.to_string());
+                                    split += 1;
+                                }
+                            }
+                        },
+                        onmounted: move |ev| async move {
+                            // Enter still sends after the paste.
+                            if *split.peek() > 0 {
+                                let _ = ev.set_focus(true).await;
+                            }
+                        },
                     }
                     input {
+                        key: "port-{split}",
                         class: "filled-field port",
                         inputmode: "numeric",
                         "aria-label": tr(lang, "settings_tab.port"),
@@ -484,7 +517,7 @@ pub(super) fn AddressDialog(mut app_state: Signal<AppState>, mut open: Signal<bo
                                 confirm();
                             }
                         },
-                        initial_value: DEFAULT_PORT.to_string(),
+                        initial_value: port_draft.peek().clone(),
                         oninput: move |ev| port_draft.set(ev.value()),
                     }
                 }
@@ -529,6 +562,7 @@ pub fn start_network_scan(mut app_state: Signal<AppState>) {
         st.scanning = true;
         st.scanned_at = crate::state::unix_now();
     }
+    ask_absent_favorites(app_state, client.clone(), me.clone());
     // Detached: a scan cut short with its screen would leave `scanning` set for good.
     crate::actions::spawn_detached(async move {
         let mut found = std::pin::pin!(scan_local_subnets(client.clone(), port, me.fingerprint.clone()));
@@ -551,6 +585,38 @@ pub fn start_network_scan(mut app_state: Signal<AppState>) {
         };
         if again {
             start_network_scan(app_state);
+        }
+    });
+}
+
+/// Asks the favorites that are not on the network whether they are at their last address. The
+/// scan covers this device's own networks only, so a favorite on another one or behind a VPN
+/// would show as away until something was sent to it. Once per scan, not again and again.
+fn ask_absent_favorites(
+    mut app_state: Signal<AppState>,
+    client: GlideSendClient,
+    me: glidesend_core::RegisterDto,
+) {
+    let absent = app_state.peek().absent_favorites();
+    if absent.is_empty() {
+        return;
+    }
+    crate::battery::count_n(crate::battery::Job::Probe, absent.len() as u64);
+    crate::actions::spawn_detached(async move {
+        let asks = absent.iter().map(|p| client.probe(p.ip, p.port, crate::PRESENCE_WAIT));
+        let answers = futures_util::future::join_all(asks).await;
+        for (favorite, answer) in absent.iter().zip(answers) {
+            // On this network the same address may belong to someone else.
+            let Some(peer) = answer.filter(|p| p.fingerprint == favorite.fingerprint) else {
+                continue;
+            };
+            if app_state.peek().receiving {
+                let (client, me, to) = (client.clone(), me.clone(), peer.clone());
+                tokio::spawn(async move {
+                    client.register_with(&to, &me, Duration::from_secs(2)).await;
+                });
+            }
+            app_state.write().probed(peer);
         }
     });
 }

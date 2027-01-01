@@ -559,6 +559,15 @@ mod tests {
         );
         assert_eq!(typed_number("۵۳۳۱۷").parse::<u16>(), Ok(53317));
         assert_eq!(typed_number("fe80::1"), "fe80::1");
+        // The form Troubleshoot shows, pasted whole.
+        let both = |text: &str| {
+            super::network::typed_address_and_port(text).map(|(ip, port)| (ip.to_string(), port))
+        };
+        assert_eq!(both(" 192.168.1.20:53318\n"), Some(("192.168.1.20".into(), 53318)));
+        assert_eq!(both("١٩٢٫١٦٨٫١٫٢٠:٥٣٣١٧"), Some(("192.168.1.20".into(), 53317)));
+        assert_eq!(both("[fe80::1]:53317"), Some(("fe80::1".into(), 53317)));
+        assert_eq!(both("192.168.1.20"), None);
+        assert_eq!(both("fe80::1"), None);
     }
 
     /// Every field says its name to a screen reader: a placeholder goes once something is typed.

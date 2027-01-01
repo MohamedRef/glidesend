@@ -2,8 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- **Sending from a browser** ("Receive via link"): a Stop button, the percent sent and the time left. The
+  browser asks before the page is closed in the middle of a transfer (Safari on iPhone may not ask), and the
+  device is free for the next one right away.
+
 ### Fixed
 
+- **Manual sending** takes an address pasted with its port, as Troubleshoot shows it
+  ("192.168.1.20:53317"); the port goes to its own field.
+- **Favorites on another network or behind a VPN** are asked at their last address when the app starts and
+  at every scan, so they show as on the network without sending to them first.
 - **All languages:** wording review. Left-out files are counted with proper plurals instead of
   "file(s)", the port message says "this device" on phones too, the battery log says "in the
   background" instead of "screen off", and texts name buttons by the words on them.
