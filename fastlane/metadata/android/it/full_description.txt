@@ -2,8 +2,13 @@ GlideSend condivide file, cartelle e testo con telefoni e computer vicini tramit
 
 • Invia foto, video o intere cartelle mantenendone intatta la struttura.
 • Segui trasferimenti e messaggi in una chat separata per ogni dispositivo.
+• Apri qualsiasi file di una chat con un tocco.
+• Registra messaggi vocali e ascoltali nella chat, con la forma d’onda.
+• Cerca nelle tue chat e vedi le foto e i file di ciascuna in un unico posto.
+• Sincronizza il testo copiato con un dispositivo a tua scelta.
 • Riprendi i trasferimenti interrotti tra dispositivi GlideSend.
 • Usa la Modalità rapida per creare una connessione Wi-Fi diretta da Android e condividila con un codice QR.
+• Usalo su un telefono, anche in orizzontale, o su un tablet con i dispositivi e la chat affiancati.
 • Scegli dove salvare i file in arrivo e segui l’avanzamento con le notifiche di trasferimento.
 
 Scegli un tema chiaro o scuro. GlideSend non richiede account, archiviazione cloud né strumenti di analisi.

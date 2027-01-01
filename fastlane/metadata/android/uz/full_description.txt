@@ -2,8 +2,13 @@ GlideSend mahalliy tarmogʻingiz orqali yaqin atrofdagi telefon va kompyuterlar 
 
 • Rasm, video yoki butun jildlarni jild tuzilishini saqlagan holda yuboring.
 • Uzatish va xabarlarni har bir qurilma uchun alohida chatda kuzating.
+• Chatdagi istalgan faylni bir teginish bilan oching.
+• Ovozli xabarlar yozing va ularni chatda tovush toʻlqini bilan tinglang.
+• Chatlaringizdan qidiring va har birining rasm va fayllarini bir joyda koʻring.
+• Nusxalangan matnni oʻzingiz tanlagan qurilma bilan sinxronlang.
 • GlideSend qurilmalari orasida uzilib qolgan uzatishlarni davom ettiring.
 • Tezkor rejim yordamida Android qurilmadan toʻgʻridan-toʻgʻri Wi-Fi aloqasini yarating va uni QR kod orqali ulashing.
+• Telefonda, yotiq holatda ham, yoki qurilmalar va chat yonma-yon koʻrinadigan planshetda foydalaning.
 • Keladigan fayllar qayerga saqlanishini tanlang va jarayonni uzatish bildirishnomalari orqali kuzating.
 
 Yorugʻ yoki tungi mavzuni tanlang. GlideSend hisob, bulutli xotira yoki analitika talab qilmaydi.

@@ -2,8 +2,13 @@ GlideSend yerli şəbəkəniz üzərindən yaxınlıqdakı telefon və kompüter
 
 • Foto, video və ya bütöv qovluqlar göndərin, qovluq strukturu olduğu kimi qalsın.
 • Ötürmələri və mesajları hər cihaz üçün ayrıca söhbətdə izləyin.
+• Söhbətdəki istənilən faylı bir toxunuşla açın.
+• Səsli mesajlar yazın və onları söhbətdə səs dalğası ilə dinləyin.
+• Söhbətlərinizdə axtarış edin və hər birinin şəkil və fayllarını bir yerdə görün.
+• Kopyalanan mətni seçdiyiniz cihazla sinxronlaşdırın.
 • GlideSend cihazları arasında yarımçıq qalan ötürmələri davam etdirin.
 • Sürətli rejimlə Android cihazdan birbaşa Wi-Fi bağlantısı yaradın və onu QR kodla paylaşın.
+• Telefonda, o cümlədən üfüqi vəziyyətdə, və ya cihazlarla söhbətin yan-yana göründüyü planşetdə istifadə edin.
 • Gələn faylların harada saxlanacağını seçin və gedişatı ötürmə bildirişləri ilə izləyin.
 
 Açıq və ya tünd tema seçin. GlideSend hesab, bulud yaddaşı və ya analitika tələb etmir.

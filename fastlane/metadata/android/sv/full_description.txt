@@ -2,8 +2,13 @@ GlideSend delar filer, mappar och text med telefoner och datorer i närheten via
 
 • Skicka bilder, videor eller hela mappar och behåll mappstrukturen.
 • Följ överföringar och meddelanden i en separat chatt för varje enhet.
+• Öppna valfri fil i en chatt med ett tryck.
+• Spela in röstmeddelanden och spela upp dem i chatten, med ljudvåg.
+• Sök i dina chattar och se bilder och filer från varje chatt samlade.
+• Synka kopierad text med en enhet du väljer.
 • Återuppta avbrutna överföringar mellan enheter med GlideSend.
 • Använd Snabbläge för att skapa en direkt Wi-Fi-anslutning från Android och dela den med en QR-kod.
+• Använd den på en telefon, även liggande, eller på en surfplatta med enheterna och chatten sida vid sida.
 • Välj var inkommande filer ska sparas och följ förloppet via aviseringar.
 
 Välj ett ljust eller mörkt tema. GlideSend kräver inget konto, ingen molnlagring och ingen analys.

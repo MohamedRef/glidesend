@@ -2,8 +2,13 @@ GlideSend udostępnia pliki, foldery i tekst pobliskim telefonom i komputerom pr
 
 • Wysyłaj zdjęcia, filmy lub całe foldery z zachowaniem ich struktury.
 • Śledź przesyłanie i wiadomości w osobnym czacie dla każdego urządzenia.
+• Otwieraj dowolny plik w czacie jednym dotknięciem.
+• Nagrywaj wiadomości głosowe i odtwarzaj je w czacie z widocznym przebiegiem fali dźwiękowej.
+• Przeszukuj czaty oraz przeglądaj zdjęcia i pliki z każdego z nich w jednym miejscu.
+• Synchronizuj skopiowany tekst z wybranym urządzeniem.
 • Wznawiaj przerwane przesyłanie między urządzeniami z aplikacją GlideSend.
 • Korzystaj z trybu szybkiego, aby utworzyć na Androidzie bezpośrednie połączenie Wi-Fi i udostępnić je za pomocą kodu QR.
+• Używaj na telefonie, także w poziomie, lub na tablecie z urządzeniami i czatem obok siebie.
 • Wybierz, gdzie zapisywać przychodzące pliki, i śledź postęp w powiadomieniach o przesyłaniu.
 
 Wybierz jasny lub ciemny motyw. GlideSend nie wymaga konta ani chmury i nie zbiera danych analitycznych.

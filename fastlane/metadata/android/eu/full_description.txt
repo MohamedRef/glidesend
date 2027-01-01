@@ -2,8 +2,13 @@ GlideSend aplikazioak fitxategiak, karpetak eta testua partekatzen ditu inguruko
 
 • Bidali argazkiak, bideoak edo karpeta osoak, karpeten egitura bere horretan mantenduta.
 • Jarraitu transferentziak eta mezuak gailu bakoitzaren txat bereizian.
+• Ireki txateko edozein fitxategi ukitu batekin.
+• Grabatu ahots-mezuak eta erreproduzitu txatean, uhin-formarekin.
+• Bilatu zure txatetan eta ikusi bakoitzeko argazkiak eta fitxategiak leku bakarrean.
+• Sinkronizatu kopiatutako testua aukeratzen duzun gailuarekin.
 • Berrekin etendako transferentziei GlideSend gailuen artean.
 • Erabili Modu azkarra Android gailu batetik Wi-Fi konexio zuzen bat sortzeko, eta partekatu QR kode batekin.
+• Erabili telefonoan, baita horizontalean ere, edo tabletan, gailuak eta txata alboz albo dituzula.
 • Aukeratu sarrerako fitxategiak non gorde, eta jarraitu aurrerapena transferentzia-jakinarazpenen bidez.
 
 Aukeratu gai argia edo iluna. GlideSend aplikazioak ez du konturik, hodeiko biltegiratzerik edo analitikarik behar.

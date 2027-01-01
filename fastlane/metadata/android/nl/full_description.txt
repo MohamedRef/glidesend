@@ -2,8 +2,13 @@ GlideSend deelt bestanden, mappen en tekst met telefoons en computers in de buur
 
 • Verstuur foto's, video's of hele mappen, met behoud van de mapstructuur.
 • Volg overdrachten en berichten in een aparte chat voor elk apparaat.
+• Open elk bestand in een chat met één tik.
+• Neem spraakberichten op en speel ze af in de chat, met een golfvorm.
+• Doorzoek je chats en bekijk de foto's en bestanden van elke chat op één plek.
+• Synchroniseer gekopieerde tekst met een apparaat naar keuze.
 • Hervat onderbroken overdrachten tussen apparaten met GlideSend.
 • Maak met Snelle modus vanaf Android een directe Wi-Fi-verbinding en deel die met een QR-code.
+• Gebruik het op een telefoon, ook liggend, of op een tablet met de apparaten en de chat naast elkaar.
 • Kies waar binnenkomende bestanden worden opgeslagen en volg de voortgang via meldingen.
 
 Kies een licht of donker thema. GlideSend heeft geen account, cloudopslag of analyse nodig.

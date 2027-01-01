@@ -2,8 +2,13 @@ GlideSend comparteix fitxers, carpetes i text amb telèfons i ordinadors propers
 
 • Envia fotos, vídeos o carpetes senceres i conserva’n l’estructura.
 • Segueix les transferències i els missatges en un xat independent per a cada dispositiu.
+• Obre qualsevol fitxer d’un xat amb un toc.
+• Grava missatges de veu i reprodueix-los al xat, amb la forma d’ona.
+• Cerca als teus xats i mira les fotos i els fitxers de cadascun en un sol lloc.
+• Sincronitza el text copiat amb un dispositiu que triïs.
 • Reprèn les transferències interrompudes entre dispositius GlideSend.
 • Fes servir el Mode ràpid per crear una connexió Wi-Fi directa des d’Android i comparteix-la amb un codi QR.
+• Fes-lo servir al telèfon, també en horitzontal, o en una tauleta amb els dispositius i el xat de costat.
 • Tria on es desen els fitxers rebuts i segueix el progrés amb les notificacions de transferència.
 
 Tria un tema clar o fosc. GlideSend no necessita cap compte, emmagatzematge al núvol ni eines d’analítica.

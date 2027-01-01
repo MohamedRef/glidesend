@@ -2,8 +2,13 @@ Comhroinneann GlideSend comhaid, fillteáin agus téacs le fóin agus ríomhair�
 
 • Seol grianghraif, físeáin nó fillteáin iomlána, agus coinnigh struchtúr na bhfillteán slán.
 • Lean aistrithe agus teachtaireachtaí i gcomhrá ar leith do gach gléas.
+• Oscail aon chomhad i gcomhrá le tapáil amháin.
+• Taifead teachtaireachtaí gutha agus seinn sa chomhrá iad, le tonnchruth.
+• Cuardaigh do chomhráite agus féach ar ghrianghraif agus comhaid gach ceann acu in aon áit amháin.
+• Sioncronaigh téacs cóipeáilte le gléas a roghnaíonn tú.
 • Atosaigh aistrithe a briseadh idir gléasanna GlideSend.
 • Úsáid Mód Tapa chun ceangal Wi-Fi díreach a chruthú ó Android agus comhroinn é le cód QR.
+• Úsáid é ar fhón, ar a thaobh freisin, nó ar tháibléad leis na gléasanna agus an comhrá taobh le taobh.
 • Roghnaigh cá sábhálfar comhaid isteach agus lean an dul chun cinn le fógraí aistrithe.
 
 Roghnaigh téama geal nó dorcha. Níl cuntas, stóráil néil ná anailísíocht ag teastáil ó GlideSend.

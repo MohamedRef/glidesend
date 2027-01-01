@@ -2,8 +2,13 @@ GlideSend teilt Dateien, Ordner und Text über dein lokales Netzwerk mit Smartph
 
 • Sende Fotos, Videos oder ganze Ordner – die Ordnerstruktur bleibt dabei erhalten.
 • Verfolge Übertragungen und Nachrichten in einem eigenen Chat für jedes Gerät.
+• Öffne jede Datei in einem Chat mit einem Fingertipp.
+• Nimm Sprachnachrichten auf und spiele sie im Chat ab, mit Wellenform.
+• Durchsuche deine Chats und sieh die Fotos und Dateien jedes Chats an einem Ort.
+• Synchronisiere kopierten Text mit einem Gerät deiner Wahl.
 • Setze unterbrochene Übertragungen zwischen GlideSend-Geräten fort.
 • Baue mit dem Schnellmodus von Android aus eine direkte Wi-Fi-Verbindung auf und teile sie per QR-Code.
+• Nutze GlideSend auf dem Smartphone, auch im Querformat, oder auf einem Tablet mit Geräten und Chat nebeneinander.
 • Wähle, wo eingehende Dateien gespeichert werden, und verfolge den Fortschritt über Benachrichtigungen.
 
 Wähle ein helles oder dunkles Design. GlideSend braucht kein Konto, keinen Cloud-Speicher und keine Analysedienste.

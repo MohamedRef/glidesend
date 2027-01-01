@@ -2,8 +2,13 @@ GlideSend comparte ficheiros, cartafoles e texto con teléfonos e computadores p
 
 • Envía fotos, vídeos ou cartafoles enteiros e mantén intacta a súa estrutura.
 • Segue as transferencias e as mensaxes nunha conversa separada para cada dispositivo.
+• Abre calquera ficheiro dunha conversa cun toque.
+• Grava mensaxes de voz e reprodúceas na conversa, coa súa forma de onda.
+• Busca nas túas conversas e mira as fotos e os ficheiros de cada unha nun só lugar.
+• Sincroniza o texto copiado co dispositivo que elixas.
 • Retoma as transferencias interrompidas entre dispositivos GlideSend.
 • Usa o Modo rápido para crear unha conexión Wi-Fi directa desde Android e compártea cun código QR.
+• Úsao nun teléfono, tamén en horizontal, ou nunha tableta cos dispositivos e a conversa lado a lado.
 • Escolle onde gardar os ficheiros recibidos e segue o progreso coas notificacións de transferencia.
 
 Escolle un tema claro ou escuro. GlideSend non necesita contas, almacenamento na nube nin ferramentas de análise.

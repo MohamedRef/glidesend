@@ -2,8 +2,13 @@ Nagbabahagi ang GlideSend ng mga file, folder at text sa mga kalapit na phone at
 
 • Magpadala ng mga larawan, video o buong folder, nang buo pa rin ang istruktura ng folder.
 • Subaybayan ang mga paglilipat at mensahe sa hiwalay na chat para sa bawat device.
+• Buksan ang anumang file sa chat sa isang tap.
+• Mag-record ng mga voice message at i-play ang mga ito sa chat, na may waveform.
+• Maghanap sa mga chat mo, at tingnan nang magkakasama ang mga larawan at file ng bawat isa.
+• I-sync ang kinopyang text sa device na pipiliin mo.
 • Ituloy ang mga naantalang paglilipat sa pagitan ng mga GlideSend device.
 • Gamitin ang Mabilis na Mode para gumawa ng direktang koneksyon sa Wi-Fi mula sa Android at ibahagi ito gamit ang QR code.
+• Gamitin ito sa telepono, kahit naka-landscape, o sa tablet na magkatabi ang mga device at ang chat.
 • Piliin kung saan ise-save ang mga papasok na file at gamitin ang mga notification ng paglilipat para subaybayan ang progreso.
 
 Pumili ng maliwanag o madilim na tema. Hindi kailangan ng GlideSend ng account, cloud storage o analytics.

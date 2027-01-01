@@ -2,8 +2,13 @@ GlideSend shares files, folders and text with nearby phones and computers over y
 
 • Send photos, videos or whole folders, and keep the folder structure intact.
 • Follow transfers and messages in a separate chat for each device.
+• Open any file in a chat with a tap.
+• Record voice messages and play them in the chat, with a waveform.
+• Search your chats, and see the photos and files of each one together.
+• Sync copied text with a device you choose.
 • Resume interrupted transfers between GlideSend devices.
 • Use Fast Mode to create a direct Wi-Fi connection from Android and share it with a QR code.
+• Use it on a phone, on its side too, or on a tablet with the devices and the chat side by side.
 • Pick where to save incoming files and use transfer notifications to follow progress.
 
 Choose a light or dark theme. GlideSend requires no account, cloud storage or analytics.

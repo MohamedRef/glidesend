@@ -2,8 +2,13 @@ GlideSend zdieľa súbory, priečinky a text s telefónmi a počítačmi v okol�
 
 • Posielajte fotky, videá aj celé priečinky so zachovanou štruktúrou.
 • Sledujte prenosy a správy v samostatnej konverzácii pre každé zariadenie.
+• Otvorte ľubovoľný súbor v konverzácii jedným ťuknutím.
+• Nahrávajte hlasové správy a prehrávajte ich v konverzácii so zobrazením zvukovej vlny.
+• Vyhľadávajte v konverzáciách a prezerajte si fotky a súbory každej z nich na jednom mieste.
+• Synchronizujte skopírovaný text s vybraným zariadením.
 • Nadväzujte na prerušené prenosy medzi zariadeniami s aplikáciou GlideSend.
 • Pomocou rýchleho režimu vytvorte v Androide priame spojenie Wi-Fi a zdieľajte ho QR kódom.
+• Používajte aplikáciu v telefóne, aj na šírku, alebo v tablete so zariadeniami a konverzáciou vedľa seba.
 • Vyberte, kam sa majú ukladať prichádzajúce súbory, a sledujte priebeh v upozorneniach o prenose.
 
 Vyberte si svetlý alebo tmavý motív. GlideSend nevyžaduje účet ani cloudové úložisko a nezbiera analytické údaje.
