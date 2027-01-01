@@ -21,6 +21,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Or the first is gone and the UI runs on without a screen: GlideSend was swiped out of Recents
  * while its service kept it receiving (MainActivity.onDestroy). While that has something under
  * way, [WaitingScreen] holds the restart back.
+ * Or Android re-creates the first one, for a change that MainActivity does not handle itself
+ * (integers.xml).
  * The second activity cannot show anything, and starting the UI again aborts the process
  * (`ndk_context` asserts no activity is set). So that activity calls [restart] instead: it opens
  * this activity, which runs in its own `:restart` process, and ends its own process. This activity
