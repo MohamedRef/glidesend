@@ -2,8 +2,13 @@ GlideSend deler filer, mapper og tekst med telefoner og computere i nærheden vi
 
 • Send billeder, videoer eller hele mapper, og bevar mappestrukturen.
 • Følg overførsler og beskeder i en separat chat for hver enhed.
+• Åbn enhver fil i en chat med et tryk.
+• Optag talebeskeder, og afspil dem i chatten med en lydbølge.
+• Søg i dine chats, og se billeder og filer fra hver chat samlet.
+• Synkroniser kopieret tekst med en enhed, du vælger.
 • Genoptag afbrudte overførsler mellem enheder med GlideSend.
 • Brug Hurtigtilstand til at oprette en direkte Wi-Fi-forbindelse fra Android, og del den med en QR-kode.
+• Brug den på en telefon, også på tværs, eller på en tablet med enhederne og chatten side om side.
 • Vælg, hvor indgående filer skal gemmes, og følg med i overførslerne via notifikationer.
 
 Vælg et lyst eller mørkt tema. GlideSend kræver ingen konto, ingen cloudlagring og ingen analyse.

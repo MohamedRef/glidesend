@@ -2,8 +2,13 @@ GlideSend deli datoteke, mape in besedilo s telefoni in računalniki v bližini 
 
 • Pošiljajte fotografije, videoposnetke ali cele mape z ohranjeno strukturo map.
 • Spremljajte prenose in sporočila v ločenem klepetu za vsako napravo.
+• Odprite katero koli datoteko v klepetu z enim dotikom.
+• Snemajte glasovna sporočila in jih predvajajte v klepetu s prikazom zvočnega vala.
+• Iščite po klepetih ter si oglejte fotografije in datoteke vsakega od njih na enem mestu.
+• Sinhronizirajte kopirano besedilo z izbrano napravo.
 • Nadaljujte prekinjene prenose med napravami z aplikacijo GlideSend.
 • S hitrim načinom v Androidu ustvarite neposredno povezavo Wi-Fi in jo delite s kodo QR.
+• Uporabljajte ga v telefonu, tudi v ležečem položaju, ali v tabličnem računalniku z napravami in klepetom drug ob drugem.
 • Izberite, kam se shranjujejo dohodne datoteke, in napredek spremljajte v obvestilih o prenosu.
 
 Izberite svetlo ali temno temo. GlideSend ne potrebuje računa ali shrambe v oblaku in ne zbira analitičnih podatkov.

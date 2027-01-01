@@ -2,8 +2,13 @@ GlideSend deli fajlove, foldere i tekst sa obližnjim telefonima i računarima p
 
 • Šaljite slike, video snimke ili cele foldere, uz očuvanu strukturu foldera.
 • Pratite prenose i poruke u posebnom ćaskanju za svaki uređaj.
+• Otvorite bilo koji fajl u ćaskanju jednim dodirom.
+• Snimajte glasovne poruke i puštajte ih u ćaskanju, uz prikaz zvučnog talasa.
+• Pretražujte ćaskanja i pregledajte slike i fajlove svakog od njih na jednom mestu.
+• Sinhronizujte kopirani tekst sa uređajem koji izaberete.
 • Nastavite prekinute prenose između GlideSend uređaja.
 • Koristite brzi režim da biste napravili direktnu Wi-Fi vezu sa Android uređaja i delite je pomoću QR koda.
+• Koristite ga na telefonu, i u položenom položaju, ili na tabletu, gde su uređaji i ćaskanje jedan pored drugog.
 • Izaberite gde se čuvaju dolazni fajlovi i pratite napredak pomoću obaveštenja o prenosu.
 
 Izaberite svetlu ili tamnu temu. GlideSend ne zahteva nalog, skladište u oblaku niti analitiku.

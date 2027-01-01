@@ -2,8 +2,13 @@ GlideSend partage des fichiers, des dossiers et du texte avec les téléphones e
 
 • Envoyez des photos, des vidéos ou des dossiers entiers en conservant leur arborescence.
 • Suivez les transferts et les messages dans une discussion distincte pour chaque appareil.
+• Ouvrez n’importe quel fichier d’une discussion d’une simple pression.
+• Enregistrez des messages vocaux et écoutez-les dans la discussion, avec leur forme d’onde.
+• Recherchez dans vos discussions et retrouvez les photos et les fichiers de chacune au même endroit.
+• Synchronisez le texte copié avec l’appareil de votre choix.
 • Reprenez les transferts interrompus entre appareils GlideSend.
 • Utilisez le Mode rapide pour créer une connexion Wi-Fi directe depuis Android et partagez-la avec un code QR.
+• Utilisez-le sur un téléphone, même à l’horizontale, ou sur une tablette avec les appareils et la discussion côte à côte.
 • Choisissez où enregistrer les fichiers reçus et suivez la progression grâce aux notifications de transfert.
 
 Choisissez un thème clair ou sombre. GlideSend ne requiert ni compte, ni stockage dans le cloud, ni outil d’analyse.

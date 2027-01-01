@@ -2,8 +2,13 @@ GlideSend jakaa tiedostoja, kansioita ja tekstiä lähellä oleviin puhelimiin j
 
 • Lähetä kuvia, videoita tai kokonaisia kansioita kansiorakenne säilyttäen.
 • Seuraa siirtoja ja viestejä kunkin laitteen omassa keskustelussa.
+• Avaa mikä tahansa keskustelun tiedosto napautuksella.
+• Nauhoita ääniviestejä ja toista ne keskustelussa ääniaallon kera.
+• Hae keskusteluistasi ja katso kunkin keskustelun kuvat ja tiedostot yhdessä paikassa.
+• Synkronoi kopioitu teksti valitsemasi laitteen kanssa.
 • Jatka keskeytyneitä siirtoja GlideSend-laitteiden välillä.
 • Luo Pikatilalla suora Wi-Fi-yhteys Android-laitteesta ja jaa se QR-koodilla.
+• Käytä puhelimella, myös vaaka-asennossa, tai tabletilla, jolla laitteet ja keskustelu näkyvät vierekkäin.
 • Valitse, minne saapuvat tiedostot tallennetaan, ja seuraa siirtojen etenemistä ilmoituksista.
 
 Valitse vaalea tai tumma teema. GlideSend ei vaadi tiliä, pilvitallennustilaa eikä analytiikkaa.

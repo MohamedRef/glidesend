@@ -2,8 +2,13 @@ GlideSend jagab faile, kaustu ja teksti läheduses olevate telefonide ja arvutit
 
 • Saada fotosid, videoid või terveid kaustu nii, et kaustade struktuur jääb alles.
 • Jälgi ülekandeid ja sõnumeid iga seadme eraldi vestluses.
+• Ava vestluses iga fail ühe puudutusega.
+• Salvesta häälsõnumeid ja esita neid vestluses koos helilainega.
+• Otsi vestlustest ning vaata iga vestluse fotosid ja faile ühes kohas.
+• Sünkrooni kopeeritud tekst enda valitud seadmega.
 • Jätka katkenud ülekandeid GlideSend-seadmete vahel.
 • Loo Kiirrežiimiga Android-seadmest otsene Wi-Fi-ühendus ja jaga seda QR-koodiga.
+• Kasuta seda telefonis, ka külili, või tahvelarvutis, kus seadmed ja vestlus on kõrvuti.
 • Vali, kuhu saabuvad failid salvestatakse, ja jälgi edenemist märguannete abil.
 
 Vali hele või tume teema. GlideSend ei vaja kontot, pilvesalvestust ega analüütikat.

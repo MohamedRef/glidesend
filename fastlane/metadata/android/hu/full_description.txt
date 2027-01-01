@@ -2,8 +2,13 @@ A GlideSend a helyi hálózaton keresztül oszt meg fájlokat, mappákat és sz�
 
 • Küldjön fotókat, videókat vagy teljes mappákat a mappaszerkezet megtartásával.
 • Kövesse az átviteleket és üzeneteket minden eszköznél külön csevegésben.
+• Nyissa meg a csevegés bármelyik fájlját egyetlen koppintással.
+• Vegyen fel hangüzeneteket, és játssza le őket a csevegésben, hullámformával.
+• Keressen a csevegéseiben, és nézze meg egy helyen mindegyik fotóit és fájljait.
+• Szinkronizálja a másolt szöveget egy kiválasztott eszközzel.
 • Folytassa a megszakadt átviteleket a GlideSendet használó eszközök között.
 • A gyors móddal közvetlen Wi-Fi-kapcsolatot hozhat létre Androidról, és QR-kóddal oszthatja meg.
+• Használja telefonon, akár fekvő helyzetben is, vagy táblagépen, ahol az eszközök és a csevegés egymás mellett látszanak.
 • Válassza ki, hová kerüljenek a beérkező fájlok, és kövesse a folyamatot az átviteli értesítésekben.
 
 Válasszon világos vagy sötét témát. A GlideSend használatához nincs szükség fiókra vagy felhőtárhelyre, és az alkalmazás nem gyűjt analitikai adatokat.

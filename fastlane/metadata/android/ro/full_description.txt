@@ -2,8 +2,13 @@ GlideSend trimite fișiere, dosare și text către telefoanele și computerele d
 
 • Trimiteți fotografii, videoclipuri sau dosare întregi, păstrând structura dosarelor.
 • Urmăriți transferurile și mesajele într-o conversație separată pentru fiecare dispozitiv.
+• Deschideți orice fișier dintr-o conversație cu o atingere.
+• Înregistrați mesaje vocale și redați-le în conversație, cu forma de undă.
+• Căutați în conversații și vedeți fotografiile și fișierele fiecăreia într-un singur loc.
+• Sincronizați textul copiat cu dispozitivul ales.
 • Reluați transferurile întrerupte între dispozitivele cu GlideSend.
 • Folosiți modul rapid pentru a crea o conexiune Wi-Fi directă de pe Android și distribuiți-o printr-un cod QR.
+• Folosiți-l pe telefon, inclusiv pe orizontală, sau pe o tabletă cu dispozitivele și conversația alăturate.
 • Alegeți unde se salvează fișierele primite și urmăriți progresul în notificările de transfer.
 
 Alegeți o temă luminoasă sau întunecată. GlideSend nu necesită cont sau stocare în cloud și nu colectează date analitice.

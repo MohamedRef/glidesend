@@ -2,8 +2,13 @@ O GlideSend compartilha arquivos, pastas e texto com celulares e computadores po
 
 • Envie fotos, vídeos ou pastas inteiras mantendo a estrutura das pastas.
 • Acompanhe transferências e mensagens em uma conversa separada para cada dispositivo.
+• Abra qualquer arquivo de uma conversa com um toque.
+• Grave mensagens de voz e ouça na conversa, com a forma de onda.
+• Pesquise nas suas conversas e veja as fotos e os arquivos de cada uma em um só lugar.
+• Sincronize o texto copiado com um dispositivo à sua escolha.
 • Retome transferências interrompidas entre dispositivos com o GlideSend.
 • Use o Modo rápido para criar uma conexão Wi-Fi direta a partir do Android e compartilhe-a com um código QR.
+• Use no celular, inclusive na horizontal, ou em um tablet com os dispositivos e a conversa lado a lado.
 • Escolha onde salvar os arquivos recebidos e acompanhe o progresso pelas notificações de transferência.
 
 Escolha um tema claro ou escuro. O GlideSend não exige conta, armazenamento em nuvem nem ferramentas de análise.

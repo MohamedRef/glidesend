@@ -2,8 +2,13 @@ GlideSend, yerel ağınız üzerinden yakındaki telefon ve bilgisayarlarla dosy
 
 • Fotoğraf, video veya klasörlerin tamamını gönderin; klasör yapısı olduğu gibi korunur.
 • Aktarımları ve mesajları her cihaz için ayrı bir sohbette takip edin.
+• Sohbetteki herhangi bir dosyayı tek dokunuşla açın.
+• Sesli mesaj kaydedin ve ses dalgasıyla birlikte sohbette dinleyin.
+• Sohbetlerinizde arama yapın, her sohbetin fotoğraflarını ve dosyalarını bir arada görün.
+• Kopyalanan metni seçtiğiniz bir cihazla eşitleyin.
 • GlideSend cihazları arasında yarıda kalan aktarımları kaldığı yerden sürdürün.
 • Hızlı Mod ile Android'den doğrudan bir Wi-Fi bağlantısı kurun ve bunu QR koduyla paylaşın.
+• Telefonda, yatay konumda da, ya da cihazların ve sohbetin yan yana göründüğü bir tablette kullanın.
 • Gelen dosyaların nereye kaydedileceğini seçin, ilerlemeyi aktarım bildirimleriyle takip edin.
 
 Açık veya koyu temayı seçin. GlideSend hesap, bulut depolama ya da analiz araçları gerektirmez.

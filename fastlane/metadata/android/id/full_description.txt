@@ -2,8 +2,13 @@ GlideSend berbagi file, folder, dan teks dengan ponsel dan komputer di sekitar m
 
 • Kirim foto, video, atau seluruh folder dengan struktur folder yang tetap utuh.
 • Pantau transfer dan pesan di chat terpisah untuk setiap perangkat.
+• Buka file apa pun di chat dengan sekali ketuk.
+• Rekam pesan suara dan putar di chat, lengkap dengan bentuk gelombangnya.
+• Cari di chat Anda, dan lihat foto serta file tiap chat di satu tempat.
+• Sinkronkan teks yang disalin dengan perangkat pilihan Anda.
 • Lanjutkan transfer yang terputus antarperangkat GlideSend.
 • Gunakan Mode Cepat untuk membuat koneksi Wi-Fi langsung dari Android dan bagikan dengan kode QR.
+• Gunakan di ponsel, termasuk dalam posisi mendatar, atau di tablet dengan perangkat dan chat berdampingan.
 • Pilih tempat penyimpanan file masuk dan pantau progresnya lewat notifikasi transfer.
 
 Pilih tema terang atau gelap. GlideSend tidak memerlukan akun, penyimpanan cloud, atau analitik.
