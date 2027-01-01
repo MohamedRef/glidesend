@@ -1,12 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.9.2 (2027-01-01)
 
 ### Fixed
 
 - **Android 12 and later:** GlideSend no longer closes when the system's colors change, such as with
   a new wallpaper. If Android ever re-creates its screen for another change, GlideSend opens again
   on its own.
+
+### Known limits
+
+- Tested with automated tests and on an Android 15 emulator. Not tried on a real phone or tablet.
 
 ## 1.9.1 (2027-01-01)
 
