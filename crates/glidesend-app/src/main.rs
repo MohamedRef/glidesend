@@ -826,8 +826,8 @@ fn App() -> Element {
             // counts as done; the move runs off the UI thread.
             if let ServerEvent::FileCompleted { session_id, file_id, saved_path } = &ev {
                 // Not into a folder the user picked (in Settings or for this request): the user
-                // chose where these go.
-                let (to_gallery, sort_into) = {
+                // chose where these go. Nor from inside a received folder, which stays whole.
+                let (to_gallery, sort_into, root) = {
                     let st = app_state.read();
                     let own_folder = st
                         .transfers
@@ -838,10 +838,11 @@ fn App() -> Element {
                         CAN_SAVE_TO_GALLERY && st.save_to_gallery && ours,
                         // On a computer, into Pictures, Videos, Music or Documents (Settings,
                         // Receive).
-                        (st.sort_by_type && ours).then(|| st.destination_dir.clone()),
+                        st.sort_by_type && ours,
+                        st.destination_dir.clone(),
                     )
                 };
-                if to_gallery || sort_into.is_some() {
+                if to_gallery || sort_into {
                     #[allow(deprecated)]
                     if let Some(t) = app_state.write_silent().received_mut(session_id) {
                         t.putting_away += 1;
@@ -852,8 +853,10 @@ fn App() -> Element {
                         let _turn = moves.acquire_owned().await;
                         let file = from.clone();
                         let moved = tokio::task::spawn_blocking(move || {
-                            let to = to_gallery.then(|| move_to_gallery(&file)).flatten();
-                            let Some(root) = sort_into else { return to };
+                            let to = to_gallery.then(|| move_to_gallery(&file, &root)).flatten();
+                            if !sort_into {
+                                return to;
+                            }
                             let now_at = to.clone().unwrap_or(file);
                             crate::platform::sort_by_type(&now_at, &root).or(to)
                         });

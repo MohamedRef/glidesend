@@ -1114,6 +1114,9 @@ pub struct AppState {
     /// The devices that text copied here goes to, as a message, while they are on the network
     /// (each chat's menu, Sync clipboard). Off for every device until turned on.
     pub clip_sync: HashSet<String>,
+    /// The devices of `clip_sync` whose texts are copied only because syncing turned that on:
+    /// turning syncing off turns it off again.
+    pub copied_by_sync: HashSet<String>,
     pub tuning: TransferTuningConfig,
     /// Devices found on the network now, by fingerprint.
     pub peers: HashMap<String, PeerDevice>,
@@ -1284,6 +1287,7 @@ impl AppState {
             trusted: HashSet::new(),
             auto_copy: HashSet::new(),
             clip_sync: HashSet::new(),
+            copied_by_sync: HashSet::new(),
             tuning: TransferTuningConfig::default(),
             peers: HashMap::new(),
             heard: HashMap::new(),
@@ -2169,7 +2173,9 @@ impl AppState {
     }
 
     /// Copies a device's texts as they arrive, or stops; returns whether it copies them now.
+    /// From then on this is the user's choice, whatever syncing does.
     pub fn toggle_auto_copy(&mut self, key: &str) -> bool {
+        self.copied_by_sync.remove(key);
         if self.auto_copy.remove(key) {
             return false;
         }
@@ -2183,13 +2189,19 @@ impl AppState {
     }
 
     /// Syncs the clipboard with a device, or stops; returns whether it syncs now. Turned on, the
-    /// device's texts are copied here as they arrive too.
+    /// device's texts are copied here as they arrive too. Turned off, they are again only if
+    /// they were before: otherwise the device could still replace the clipboard unasked.
     pub fn toggle_clip_sync(&mut self, key: &str) -> bool {
         if self.clip_sync.remove(key) {
+            if self.copied_by_sync.remove(key) {
+                self.auto_copy.remove(key);
+            }
             return false;
         }
         self.clip_sync.insert(key.to_string());
-        self.auto_copy.insert(key.to_string());
+        if self.auto_copy.insert(key.to_string()) {
+            self.copied_by_sync.insert(key.to_string());
+        }
         true
     }
 
@@ -2214,6 +2226,23 @@ impl AppState {
             return;
         };
         self.clip_sync.extend(list.into_iter().filter(|k| !k.trim().is_empty()));
+    }
+
+    /// The devices whose texts are copied only because of syncing, as saved between runs.
+    pub fn copied_by_sync_json(&self) -> String {
+        let mut list: Vec<&String> = self.copied_by_sync.iter().collect();
+        list.sort();
+        serde_json::to_string(&list).unwrap_or_default()
+    }
+
+    /// Restores what `copied_by_sync_json` saved, after the two lists it is about. Versions
+    /// before 1.9.3 did not save it: for a device syncing since then, copying counts as turned
+    /// on by syncing, so that turning it off asks about texts again.
+    pub fn load_copied_by_sync(&mut self, json: Option<&str>) {
+        let saved = json.and_then(|json| serde_json::from_str::<HashSet<String>>(json).ok());
+        let both = self.clip_sync.intersection(&self.auto_copy);
+        self.copied_by_sync =
+            both.filter(|k| saved.as_ref().is_none_or(|saved| saved.contains(*k))).cloned().collect();
     }
 
     /// The devices whose texts are copied, as saved between runs.
@@ -2766,6 +2795,7 @@ impl AppState {
             self.pinned.retain(|k| k != key);
             self.auto_copy.remove(key);
             self.clip_sync.remove(key);
+            self.copied_by_sync.remove(key);
             self.drafts.remove(key);
             if !self.peers.contains_key(key) && !self.contacts.contains_key(key) {
                 gone += 1;
@@ -4592,6 +4622,43 @@ mod tests {
         st.transfer_mut(late).unwrap().arrived(Instant::now());
         st.note_text_arrived(late);
         assert!(!st.has_clip_waiting());
+    }
+
+    #[test]
+    fn turning_clipboard_sync_off_puts_automatic_copying_back() {
+        // Off before: syncing turned it on, so it goes off again with it, and texts are asked
+        // about as before.
+        let mut st = fresh_state();
+        assert!(st.toggle_clip_sync("phone") && st.copies_texts("phone"));
+        assert!(!st.toggle_clip_sync("phone"));
+        assert!(!st.copies_texts("phone"), "nobody turned automatic copying on by itself");
+
+        // On before: it was the user's choice, and stays.
+        assert!(st.toggle_auto_copy("laptop"));
+        assert!(st.toggle_clip_sync("laptop") && !st.toggle_clip_sync("laptop"));
+        assert!(st.copies_texts("laptop"));
+
+        // Turned off and on again by hand while syncing: the user's choice too.
+        assert!(st.toggle_clip_sync("tv"));
+        assert!(!st.toggle_auto_copy("tv") && st.toggle_auto_copy("tv"));
+        assert!(!st.toggle_clip_sync("tv"));
+        assert!(st.copies_texts("tv"));
+
+        // Closed and opened again while syncing: which of the two it was is kept.
+        let reopened = |st: &AppState, by_sync: Option<&str>| {
+            let mut again = fresh_state();
+            again.load_auto_copy(&st.auto_copy_json());
+            again.load_clip_sync(&st.clip_sync_json());
+            again.load_copied_by_sync(by_sync);
+            assert!(!again.toggle_clip_sync("phone") && !again.toggle_clip_sync("laptop"));
+            (again.copies_texts("phone"), again.copies_texts("laptop"))
+        };
+        assert!(st.toggle_clip_sync("phone") && st.toggle_clip_sync("laptop"));
+        let saved = st.copied_by_sync_json();
+        assert_eq!(reopened(&st, Some(&saved)), (false, true));
+        // Saved by a version that did not keep it: asked about again.
+        assert_eq!(reopened(&st, None), (false, false));
+        assert_eq!(reopened(&st, Some("not json")), (false, false));
     }
 
     #[test]

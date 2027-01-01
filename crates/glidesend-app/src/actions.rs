@@ -158,6 +158,7 @@ pub fn load_favorites(st: &mut AppState) {
     if let Some(json) = crate::keep::load(&st.config_dir, "clipboard-sync.json") {
         st.load_clip_sync(&json);
     }
+    st.load_copied_by_sync(crate::keep::load(&st.config_dir, COPIED_BY_SYNC).as_deref());
 }
 
 /// Saves the devices text copied here goes to.
@@ -165,9 +166,13 @@ pub fn save_clip_sync(st: &AppState) {
     crate::keep::save(&st.config_dir, "clipboard-sync.json", &st.clip_sync_json());
 }
 
-/// Saves the devices whose texts are copied as they arrive.
+/// Which of those devices' texts are copied only because of it.
+const COPIED_BY_SYNC: &str = "copied-by-sync.json";
+
+/// Saves the devices whose texts are copied as they arrive, and which of them syncing added.
 pub fn save_auto_copy(st: &AppState) {
     crate::keep::save(&st.config_dir, "auto-copy.json", &st.auto_copy_json());
+    crate::keep::save(&st.config_dir, COPIED_BY_SYNC, &st.copied_by_sync_json());
 }
 
 /// For the devices whose texts are copied: takes their texts waiting here without asking, and
