@@ -3198,10 +3198,16 @@ pub extern "system" fn Java_dev_glidesend_app_FastModeHost_nativeOnFastModeEvent
 
 pub const CAN_SAVE_TO_GALLERY: bool = cfg!(target_os = "android");
 
-/// Moves a received photo or video into the gallery folder; `None` leaves it where it is
-/// (not media, not Android, or the move failed).
-pub fn move_to_gallery(file: &Path) -> Option<PathBuf> {
-    if !CAN_SAVE_TO_GALLERY || !is_media_file(file) {
+/// Whether a file received into `root` goes to the gallery: a photo or a video sent by itself.
+/// One inside a received folder keeps its place, so that the folder stays whole.
+fn belongs_in_gallery(file: &Path, root: &Path) -> bool {
+    is_media_file(file) && file.parent() == Some(root)
+}
+
+/// Moves a photo or video received straight into `root` into the gallery folder; `None` leaves
+/// it where it is (not media, inside a received folder, not Android, or the move failed).
+pub fn move_to_gallery(file: &Path, root: &Path) -> Option<PathBuf> {
+    if !CAN_SAVE_TO_GALLERY || !belongs_in_gallery(file, root) {
         return None;
     }
     #[cfg(target_os = "android")]
@@ -3448,6 +3454,18 @@ mod tests {
         std::fs::write(dir.join(".hidden"), b"3").unwrap();
         assert_eq!(free_path(&dir, ".hidden"), Some(dir.join(".hidden (2)")));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_picture_inside_a_received_folder_stays_in_it() {
+        use super::belongs_in_gallery;
+        use std::path::Path;
+        let root = Path::new("/storage/emulated/0/Download/GlideSend");
+        assert!(belongs_in_gallery(&root.join("IMG_1.jpg"), root));
+        assert!(belongs_in_gallery(&root.join("clip.mp4"), root));
+        assert!(!belongs_in_gallery(&root.join("notes.txt"), root));
+        assert!(!belongs_in_gallery(&root.join("Cargo").join("cover.png"), root));
+        assert!(!belongs_in_gallery(&root.join("Cargo/Saari/Yö/Marker.png"), root));
     }
 
     #[test]
