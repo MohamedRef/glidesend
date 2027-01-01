@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.9.3 (2027-01-01)
+
+### Fixed
+
+- **Android, Save media to gallery:** photos and videos inside a received folder stay in that folder,
+  so copying or moving it takes everything. Those sent on their own still go to Pictures/GlideSend.
+- **Android, Save media to gallery:** received photos and videos show in the gallery right away. Until
+  now they could stay out of it until Android looked through the storage by itself.
+- **Sync clipboard:** turning it off also turns off **Copy texts automatically** if syncing had turned
+  it on, so GlideSend asks before that device's texts arrive again. If you turned it on yourself, it
+  stays on. For a device that was syncing before this version, turning syncing off turns both off.
+
+### Known limits
+
+- If you turned Sync clipboard off in an older version, Copy texts automatically may still be on for
+  that device: check it in the chat's menu.
+- Tested with automated tests on every system, and by hand on an Android 15 emulator. Not tried on a
+  real phone or tablet.
+
 ## 1.9.2 (2027-01-01)
 
 ### Fixed
