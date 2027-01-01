@@ -1,0 +1,3 @@
+• Android: photos and videos inside a folder you receive stay in that folder. Those sent on their own still go to Pictures.
+• Android: photos and videos you receive show in the gallery right away.
+• Turning Sync clipboard off also turns off Copy texts automatically, unless you had turned it on yourself.
