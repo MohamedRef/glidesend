@@ -4,7 +4,9 @@ GlideSend builds an APK for Android 7.0 or later, for one processor at a time: 6
 (`arm64-v8a`, the default) or, with `GLIDESEND_ANDROID_ABI=armeabi-v7a`, 32-bit ARM phones
 (add the Rust target `armv7-linux-androideabi`). The app ID is
 `dev.glidesend.app`. The build uses the workspace version for Android’s version name and
-computes its version code as `major × 10000 + minor × 100 + patch`.
+computes its version code as `(major × 10000 + minor × 100 + patch) × 10` plus a digit for the
+processor: 1 for 32-bit ARM, 2 for 64-bit ARM, 3 for x86-64. So 1.9.1 is 109011 and 109012. A store
+can then hold both APKs, and offers a phone that runs both the 64-bit one.
 
 Install OpenJDK 21, Gradle 9.1.0, Python 3, Rustup and the Android SDK command-line tools.
 Set `JAVA_HOME` and `ANDROID_HOME` for your installation, then run these commands from the
@@ -32,8 +34,8 @@ is copied to `dist/android/`.
 ## F-Droid packaging
 
 F-Droid builds GlideSend from the tagged source with the [recipe](../packaging/fdroid/dev.glidesend.app.yml)
-and compares its APK with the signed arm64 APK of the GitHub release. When the two match byte
-for byte (a [reproducible build](https://f-droid.org/docs/Reproducible_Builds/)), F-Droid ships
+and compares its two APKs, for 64- and 32-bit ARM, with the signed ones of the GitHub release. When
+they match byte for byte (a [reproducible build](https://f-droid.org/docs/Reproducible_Builds/)), F-Droid ships
 the APK signed with our key, so a copy from GitHub and a copy from F-Droid update each other.
 
 What keeps the builds the same:
@@ -45,9 +47,10 @@ What keeps the builds the same:
 - The release APK is signed with `apksigner --alignment-preserved --v1-signing-enabled false`,
   so it is the unsigned APK plus the signing block only. F-Droid moves that block onto its own
   build (apksigcopier); a v1 signature or re-padded entries would make that fail.
-- `android/gradle/app/build.gradle.kts` holds the release's versionCode, which
+- `android/gradle/app/build.gradle.kts` holds the release's number (10901 for 1.9.1), which
   `scripts/release.sh` moves; F-Droid's update check reads it there and the version from
-  `Cargo.toml`, then builds each new `vMAJOR.MINOR.PATCH` tag on its own.
+  `Cargo.toml`, works out both version codes (`VercodeOperation`), then builds each new
+  `vMAJOR.MINOR.PATCH` tag on its own.
 
 A copy installed by an F-Droid client has no Settings › Other › Updates (`update::offered`): the
 store updates it. Fastlane supplies the listing text, pictures and What's new.

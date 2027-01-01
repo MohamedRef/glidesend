@@ -12,7 +12,7 @@ use crate::state::UiLang;
 /// One release's note, in English and Arabic, from `fastlane/metadata/android/*/changelogs/`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReleaseNote {
-    /// MAJOR * 10000 + MINOR * 100 + PATCH, as Android's versionCode.
+    /// MAJOR * 10000 + MINOR * 100 + PATCH. Android's versionCode adds a digit for the processor.
     pub code: u32,
     pub version: &'static str,
     /// "2026-12-08", or empty when CHANGELOG.md has no heading for it.
@@ -228,6 +228,8 @@ mod tests {
         // The next release's note is written before the release script moves the version on.
         assert!(RELEASE_NOTES.iter().any(|n| n.code == now), "no note for {APP_VERSION}");
         assert!(RELEASE_NOTES.windows(2).all(|w| w[0].code > w[1].code));
+        // F-Droid's copies of a note, one for each processor, are not releases of their own.
+        assert!(RELEASE_NOTES.iter().all(|n| n.code / 10 != now), "a copy for F-Droid is listed");
         for n in RELEASE_NOTES {
             assert!(!n.changes(UiLang::En).is_empty() && !n.changes(UiLang::Ar).is_empty(), "{}", n.version);
             assert!(n.ymd().is_some(), "no date in CHANGELOG.md for {}", n.version);

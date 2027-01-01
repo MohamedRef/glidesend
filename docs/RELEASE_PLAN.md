@@ -65,10 +65,10 @@ GitHub builds, signs and publishes every release (`.github/workflows/release.yml
 built on a maintainer's computer, and nobody pushes a tag: the release creates `vX.Y.Z` itself.
 
 1. Write the version's entry in `CHANGELOG.md`, and its What's new in
-   `fastlane/metadata/android/{en-US,en-IN,ar}/changelogs/<versionCode>.txt`.
+   `fastlane/metadata/android/{en-US,en-IN,ar}/changelogs/<number>.txt` (10901 for 1.9.1).
 2. Run `scripts/release.sh patch|minor|major`. It moves the version in `Cargo.toml` and
-   `Cargo.lock` (and the versionCode in the Gradle project). Merge that through a pull request
-   titled `chore(release): X.Y.Z`.
+   `Cargo.lock` (and its number in the Gradle project), and copies the What's new to the file
+   names F-Droid looks for. Merge that through a pull request titled `chore(release): X.Y.Z`.
 3. The squashed `chore(release): …` commit on main starts the release run. (Pushing a tag
    `vX.Y.Z`, or running the workflow by hand with "publish" on, does the same.) It builds 15
    packages:
