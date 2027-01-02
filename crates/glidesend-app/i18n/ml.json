@@ -84,6 +84,16 @@
   "bubble_view.couldnt_copy_it": "പകർത്താനായില്ല",
   "bubble_view.enter_pin": "PIN നൽകൂ",
   "bubble_view.forward": "ഫോർവേഡ് ചെയ്യൂ",
+  "bubble_view.here_already": {
+    "one": "{count} ഫയൽ ഇവിടെ നേരത്തേ ഉള്ളതിനാൽ ഒഴിവാക്കി.",
+    "other": "{count} ഫയലുകൾ ഇവിടെ നേരത്തേ ഉള്ളതിനാൽ ഒഴിവാക്കി."
+  },
+  "bubble_view.keep_what_is_here": "ഉള്ളത് നിലനിർത്തൂ",
+  "bubble_view.tap_to_take_or_leave": "ഒരു ഫയൽ ഒഴിവാക്കാനോ വീണ്ടും സ്വീകരിക്കാനോ അത് ടാപ്പ് ചെയ്യൂ.",
+  "bubble_view.was_here_already": {
+    "one": "{count} ഫയൽ ഇവിടെ നേരത്തേ ഉണ്ടായിരുന്നു",
+    "other": "{count} ഫയലുകൾ ഇവിടെ നേരത്തേ ഉണ്ടായിരുന്നു"
+  },
   "bubble_view.hidden_more": "+{hidden} കൂടി",
   "bubble_view.more": "… കൂടുതൽ",
   "bubble_view.not_delivered": "എത്തിയില്ല",
@@ -267,6 +277,10 @@
     "one": "ഈ സന്ദേശം ഇല്ലാതാക്കണോ?",
     "other": "{count} സന്ദേശങ്ങൾ ഇല്ലാതാക്കണോ?"
   },
+  "device_folder.away": "ഇപ്പോൾ {folder} എന്നതിലേക്ക് സേവ് ചെയ്യാനാകില്ല: ഇത് അയയ്ക്കുന്നത് ഡിഫോൾട്ട് ഫോൾഡറിലേക്ക് പോകുന്നു.",
+  "device_folder.own": "ഇത് അയയ്ക്കുന്നത് {folder} എന്നതിലേക്ക് പോകുന്നു.",
+  "device_folder.title": "ഇതിന്റെ ഫയലുകൾക്കുള്ള ഫോൾഡർ",
+  "device_folder.usual": "ഇത് അയയ്ക്കുന്നത് ഡിഫോൾട്ട് ഫോൾഡറിലേക്ക് പോകുന്നു.",
   "device_info_dialog.connection": "കണക്ഷൻ:",
   "device_info_dialog.desktop": "ഡെസ്\u200cക്\u200cടോപ്പ്",
   "device_info_dialog.fingerprint": "ഫിംഗർപ്രിന്റ്:",
@@ -532,6 +546,10 @@
   "quick_save_hint.accepts_from_your_favorites_and_the": "ചോദിക്കാതെ നിങ്ങളുടെ പ്രിയപ്പെട്ടവയും നിങ്ങൾ തിരഞ്ഞെടുത്ത ഉപകരണങ്ങളും അയയ്ക്കുന്നത് സ്വീകരിക്കുന്നു",
   "quick_save_hint.asks_before_receiving_anything": "എന്തും സ്വീകരിക്കും മുമ്പ് ചോദിക്കുന്നു",
   "quick_save_hint.asks_before_receiving_except_from_devices": "സ്വീകരിക്കും മുമ്പ് ചോദിക്കുന്നു, ചോദിക്കാതെ സ്വീകരിക്കുന്ന ഉപകരണങ്ങൾ ഒഴികെ",
+  "rename_device.only_here": "ഈ പേര് നിങ്ങൾ മാത്രമേ കാണൂ, ഉപകരണത്തിന്റെ സ്വന്തം പേരായ {name} അതിന് താഴെ തുടരും. അതിലേക്ക് മടങ്ങാൻ ഇത് ശൂന്യമായി വിടൂ.",
+  "rename_device.own_name": "സ്വന്തം പേര്:",
+  "rename_device.save": "സേവ് ചെയ്യൂ",
+  "rename_device.title": "ഈ ഉപകരണത്തിലെ പേര്",
   "request_banner.choose": "തിരഞ്ഞെടുക്കൂ",
   "request_banner.doesnt_fit_size_free_here": "ഇടമില്ല: ഇവിടെ {size} ഒഴിവുണ്ട്",
   "scanner.another_app_is_using_the_camera": "മറ്റൊരു ആപ്പ് ക്യാമറ ഉപയോഗിക്കുന്നു. അത് അടച്ച് വീണ്ടും ശ്രമിക്കൂ.",

@@ -84,6 +84,16 @@
   "bubble_view.couldnt_copy_it": "Kopieren fehlgeschlagen",
   "bubble_view.enter_pin": "PIN eingeben",
   "bubble_view.forward": "Weiterleiten",
+  "bubble_view.here_already": {
+    "one": "{count} Datei ist schon hier und wird weggelassen.",
+    "other": "{count} Dateien sind schon hier und werden weggelassen."
+  },
+  "bubble_view.keep_what_is_here": "Vorhandene behalten",
+  "bubble_view.tap_to_take_or_leave": "Tippe auf eine Datei, um sie wegzulassen oder wieder zu empfangen.",
+  "bubble_view.was_here_already": {
+    "one": "{count} Datei war schon hier",
+    "other": "{count} Dateien waren schon hier"
+  },
   "bubble_view.hidden_more": "+{hidden} weitere",
   "bubble_view.more": "… mehr",
   "bubble_view.not_delivered": "Nicht zugestellt",
@@ -267,6 +277,10 @@
     "one": "Diese Nachricht löschen?",
     "other": "{count} Nachrichten löschen?"
   },
+  "device_folder.away": "Speichern in {folder} ist gerade nicht möglich: Was dieses Gerät sendet, landet im Standardordner.",
+  "device_folder.own": "Was dieses Gerät sendet, landet in {folder}.",
+  "device_folder.title": "Ordner für seine Dateien",
+  "device_folder.usual": "Was dieses Gerät sendet, landet im Standardordner.",
   "device_info_dialog.connection": "Verbindung:",
   "device_info_dialog.desktop": "Desktop",
   "device_info_dialog.fingerprint": "Fingerabdruck:",
@@ -532,6 +546,10 @@
   "quick_save_hint.accepts_from_your_favorites_and_the": "Nimmt von deinen Favoriten und den ausgewählten Geräten ohne Nachfrage an",
   "quick_save_hint.asks_before_receiving_anything": "Fragt vor jedem Empfang nach",
   "quick_save_hint.asks_before_receiving_except_from_devices": "Fragt vor dem Empfang nach, außer bei Geräten, von denen du ohne Nachfrage empfängst",
+  "rename_device.only_here": "Nur du siehst diesen Namen, und der eigene Name des Geräts, {name}, steht weiter darunter. Lass das Feld leer, um zu ihm zurückzukehren.",
+  "rename_device.own_name": "Eigener Name:",
+  "rename_device.save": "Speichern",
+  "rename_device.title": "Name auf diesem Gerät",
   "request_banner.choose": "Auswählen",
   "request_banner.doesnt_fit_size_free_here": "Passt nicht: hier sind {size} frei",
   "scanner.another_app_is_using_the_camera": "Eine andere App verwendet gerade die Kamera. Schließe sie und versuche es noch einmal.",

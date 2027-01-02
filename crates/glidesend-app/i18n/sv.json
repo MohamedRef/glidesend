@@ -84,6 +84,16 @@
   "bubble_view.couldnt_copy_it": "Det gick inte att kopiera",
   "bubble_view.enter_pin": "Ange PIN",
   "bubble_view.forward": "Vidarebefordra",
+  "bubble_view.here_already": {
+    "one": "{count} fil finns redan här och hoppas över.",
+    "other": "{count} filer finns redan här och hoppas över."
+  },
+  "bubble_view.keep_what_is_here": "Behåll det som finns",
+  "bubble_view.tap_to_take_or_leave": "Tryck på en fil för att hoppa över den eller ta emot den igen.",
+  "bubble_view.was_here_already": {
+    "one": "{count} fil fanns redan här",
+    "other": "{count} filer fanns redan här"
+  },
   "bubble_view.hidden_more": "+{hidden} till",
   "bubble_view.more": "… mer",
   "bubble_view.not_delivered": "Inte levererad",
@@ -267,6 +277,10 @@
     "one": "Vill du radera det här meddelandet?",
     "other": "Vill du radera {count} meddelanden?"
   },
+  "device_folder.away": "Det går inte att spara i {folder} just nu: det den skickar hamnar i standardmappen.",
+  "device_folder.own": "Det den skickar hamnar i {folder}.",
+  "device_folder.title": "Mapp för dess filer",
+  "device_folder.usual": "Det den skickar hamnar i standardmappen.",
   "device_info_dialog.connection": "Anslutning:",
   "device_info_dialog.desktop": "Dator",
   "device_info_dialog.fingerprint": "Fingeravtryck:",
@@ -532,6 +546,10 @@
   "quick_save_hint.accepts_from_your_favorites_and_the": "Tar emot från dina favoriter och enheterna du har valt utan att fråga",
   "quick_save_hint.asks_before_receiving_anything": "Frågar innan något tas emot",
   "quick_save_hint.asks_before_receiving_except_from_devices": "Frågar innan något tas emot, utom från enheter du tar emot från utan att fråga",
+  "rename_device.only_here": "Bara du ser det här namnet, och enhetens eget namn, {name}, finns kvar under det. Lämna fältet tomt för att gå tillbaka till det.",
+  "rename_device.own_name": "Eget namn:",
+  "rename_device.save": "Spara",
+  "rename_device.title": "Namn på den här enheten",
   "request_banner.choose": "Välj",
   "request_banner.doesnt_fit_size_free_here": "Får inte plats: {size} ledigt här",
   "scanner.another_app_is_using_the_camera": "En annan app använder kameran. Stäng den och försök igen.",

@@ -87,6 +87,16 @@
   "bubble_view.couldnt_copy_it": "Impossible de copier",
   "bubble_view.enter_pin": "Saisir le code PIN",
   "bubble_view.forward": "Transférer",
+  "bubble_view.here_already": {
+    "one": "{count} fichier est déjà ici, il est donc exclu.",
+    "other": "{count} fichiers sont déjà ici, ils sont donc exclus."
+  },
+  "bubble_view.keep_what_is_here": "Garder l’existant",
+  "bubble_view.tap_to_take_or_leave": "Appuyez sur un fichier pour l’exclure ou le recevoir à nouveau.",
+  "bubble_view.was_here_already": {
+    "one": "{count} fichier était déjà ici",
+    "other": "{count} fichiers étaient déjà ici"
+  },
   "bubble_view.hidden_more": "+{hidden} autres",
   "bubble_view.more": "… et plus",
   "bubble_view.not_delivered": "Non distribué",
@@ -272,6 +282,10 @@
     "many": "Supprimer {count} messages ?",
     "other": "Supprimer {count} messages ?"
   },
+  "device_folder.away": "Impossible d’enregistrer dans {folder} pour l’instant : ce qu’il envoie va dans le dossier habituel.",
+  "device_folder.own": "Ce qu’il envoie va dans {folder}.",
+  "device_folder.title": "Dossier pour ses fichiers",
+  "device_folder.usual": "Ce qu’il envoie va dans le dossier habituel.",
   "device_info_dialog.connection": "Connexion :",
   "device_info_dialog.desktop": "Ordinateur",
   "device_info_dialog.fingerprint": "Empreinte :",
@@ -538,6 +552,10 @@
   "quick_save_hint.accepts_from_your_favorites_and_the": "Accepte sans demander depuis vos favoris et les appareils choisis",
   "quick_save_hint.asks_before_receiving_anything": "Demande avant toute réception",
   "quick_save_hint.asks_before_receiving_except_from_devices": "Demande avant toute réception, sauf pour les appareils acceptés sans demander",
+  "rename_device.only_here": "Vous seul voyez ce nom, et le nom propre de l’appareil, {name}, reste affiché dessous. Laissez le champ vide pour y revenir.",
+  "rename_device.own_name": "Son propre nom :",
+  "rename_device.save": "Enregistrer",
+  "rename_device.title": "Nom sur cet appareil",
   "request_banner.choose": "Choisir",
   "request_banner.doesnt_fit_size_free_here": "Espace insuffisant : {size} libres ici",
   "scanner.another_app_is_using_the_camera": "Une autre application utilise l’appareil photo. Fermez-la et réessayez.",

@@ -84,6 +84,16 @@
   "bubble_view.couldnt_copy_it": "Δεν ήταν δυνατή η αντιγραφή",
   "bubble_view.enter_pin": "Εισαγάγετε το PIN",
   "bubble_view.forward": "Προώθηση",
+  "bubble_view.here_already": {
+    "one": "{count} αρχείο υπάρχει ήδη εδώ, οπότε παραλείπεται.",
+    "other": "{count} αρχεία υπάρχουν ήδη εδώ, οπότε παραλείπονται."
+  },
+  "bubble_view.keep_what_is_here": "Διατήρηση των υπαρχόντων",
+  "bubble_view.tap_to_take_or_leave": "Πατήστε ένα αρχείο για να το παραλείψετε ή να το λάβετε ξανά.",
+  "bubble_view.was_here_already": {
+    "one": "{count} αρχείο υπήρχε ήδη εδώ",
+    "other": "{count} αρχεία υπήρχαν ήδη εδώ"
+  },
   "bubble_view.hidden_more": "+{hidden} ακόμη",
   "bubble_view.more": "… περισσότερα",
   "bubble_view.not_delivered": "Δεν παραδόθηκε",
@@ -267,6 +277,10 @@
     "one": "Διαγραφή αυτού του μηνύματος;",
     "other": "Διαγραφή {count} μηνυμάτων;"
   },
+  "device_folder.away": "Δεν είναι δυνατή η αποθήκευση στον φάκελο {folder} αυτή τη στιγμή: ό,τι στέλνει πηγαίνει στον προεπιλεγμένο φάκελο.",
+  "device_folder.own": "Ό,τι στέλνει πηγαίνει στον φάκελο {folder}.",
+  "device_folder.title": "Φάκελος για τα αρχεία της",
+  "device_folder.usual": "Ό,τι στέλνει πηγαίνει στον προεπιλεγμένο φάκελο.",
   "device_info_dialog.connection": "Σύνδεση:",
   "device_info_dialog.desktop": "Υπολογιστής",
   "device_info_dialog.fingerprint": "Αποτύπωμα:",
@@ -532,6 +546,10 @@
   "quick_save_hint.accepts_from_your_favorites_and_the": "Δέχεται χωρίς ερώτηση από τις αγαπημένες σας συσκευές και από όσες επιλέξατε",
   "quick_save_hint.asks_before_receiving_anything": "Ρωτάει πριν λάβει οτιδήποτε",
   "quick_save_hint.asks_before_receiving_except_from_devices": "Ρωτάει πριν από τη λήψη, εκτός από τις συσκευές από τις οποίες λαμβάνετε χωρίς ερώτηση",
+  "rename_device.only_here": "Μόνο εσείς βλέπετε αυτό το όνομα, και το όνομα της ίδιας της συσκευής, {name}, παραμένει από κάτω. Αφήστε το πεδίο κενό για να επιστρέψετε σε αυτό.",
+  "rename_device.own_name": "Δικό της όνομα:",
+  "rename_device.save": "Αποθήκευση",
+  "rename_device.title": "Όνομα σε αυτήν τη συσκευή",
   "request_banner.choose": "Επιλογή",
   "request_banner.doesnt_fit_size_free_here": "Δεν χωράει: ελεύθερα εδώ {size}",
   "scanner.another_app_is_using_the_camera": "Μια άλλη εφαρμογή χρησιμοποιεί την κάμερα. Κλείστε την και δοκιμάστε ξανά.",
