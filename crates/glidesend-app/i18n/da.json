@@ -84,6 +84,16 @@
   "bubble_view.couldnt_copy_it": "Kunne ikke kopiere",
   "bubble_view.enter_pin": "Indtast PIN",
   "bubble_view.forward": "Videresend",
+  "bubble_view.here_already": {
+    "one": "Der er allerede {count} fil her, så den udelades.",
+    "other": "Der er allerede {count} filer her, så de udelades."
+  },
+  "bubble_view.keep_what_is_here": "Behold det, der er her",
+  "bubble_view.tap_to_take_or_leave": "Tryk på en fil for at udelade den eller modtage den igen.",
+  "bubble_view.was_here_already": {
+    "one": "{count} fil var her allerede",
+    "other": "{count} filer var her allerede"
+  },
   "bubble_view.hidden_more": "+{hidden} til",
   "bubble_view.more": "… mere",
   "bubble_view.not_delivered": "Ikke leveret",
@@ -267,6 +277,10 @@
     "one": "Vil du slette denne besked?",
     "other": "Vil du slette {count} beskeder?"
   },
+  "device_folder.away": "Kan ikke gemme i {folder} lige nu: Det, den sender, gemmes i standardmappen.",
+  "device_folder.own": "Det, den sender, gemmes i {folder}.",
+  "device_folder.title": "Mappe til dens filer",
+  "device_folder.usual": "Det, den sender, gemmes i standardmappen.",
   "device_info_dialog.connection": "Forbindelse:",
   "device_info_dialog.desktop": "Computer",
   "device_info_dialog.fingerprint": "Fingeraftryk:",
@@ -532,6 +546,10 @@
   "quick_save_hint.accepts_from_your_favorites_and_the": "Accepterer fra dine favoritter og de enheder, du har valgt, uden at spørge",
   "quick_save_hint.asks_before_receiving_anything": "Spørger, før der modtages noget",
   "quick_save_hint.asks_before_receiving_except_from_devices": "Spørger før modtagelse, undtagen fra enheder, du modtager fra uden at spørge",
+  "rename_device.only_here": "Kun du ser dette navn, og enhedens eget navn, {name}, vises stadig under det. Lad feltet være tomt for at gå tilbage til det.",
+  "rename_device.own_name": "Eget navn:",
+  "rename_device.save": "Gem",
+  "rename_device.title": "Navn på denne enhed",
   "request_banner.choose": "Vælg",
   "request_banner.doesnt_fit_size_free_here": "Der er ikke plads: {size} ledig her",
   "scanner.another_app_is_using_the_camera": "En anden app bruger kameraet. Luk den, og prøv igen.",

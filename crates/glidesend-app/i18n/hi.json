@@ -84,6 +84,16 @@
   "bubble_view.couldnt_copy_it": "कॉपी नहीं हो सका",
   "bubble_view.enter_pin": "PIN डालें",
   "bubble_view.forward": "फ़ॉरवर्ड करें",
+  "bubble_view.here_already": {
+    "one": "{count} फ़ाइल पहले से यहाँ है, इसलिए छोड़ी गई है।",
+    "other": "{count} फ़ाइलें पहले से यहाँ हैं, इसलिए छोड़ी गई हैं।"
+  },
+  "bubble_view.keep_what_is_here": "जो यहाँ है वही रखें",
+  "bubble_view.tap_to_take_or_leave": "किसी फ़ाइल को छोड़ने या फिर से पाने के लिए उस पर टैप करें।",
+  "bubble_view.was_here_already": {
+    "one": "{count} फ़ाइल पहले से यहाँ थी",
+    "other": "{count} फ़ाइलें पहले से यहाँ थीं"
+  },
   "bubble_view.hidden_more": "+{hidden} और",
   "bubble_view.more": "… और",
   "bubble_view.not_delivered": "नहीं पहुंचा",
@@ -267,6 +277,10 @@
     "one": "यह मैसेज मिटाएं?",
     "other": "{count} मैसेज मिटाएं?"
   },
+  "device_folder.away": "अभी {folder} में सेव नहीं हो सकता: यह जो भेजता है, वह डिफ़ॉल्ट फ़ोल्डर में जाता है।",
+  "device_folder.own": "यह जो भेजता है, वह {folder} में जाता है।",
+  "device_folder.title": "इसकी फ़ाइलों का फ़ोल्डर",
+  "device_folder.usual": "यह जो भेजता है, वह डिफ़ॉल्ट फ़ोल्डर में जाता है।",
   "device_info_dialog.connection": "कनेक्शन:",
   "device_info_dialog.desktop": "डेस्कटॉप",
   "device_info_dialog.fingerprint": "फ़िंगरप्रिंट:",
@@ -532,6 +546,10 @@
   "quick_save_hint.accepts_from_your_favorites_and_the": "आपके पसंदीदा और आपके चुने हुए डिवाइस से बिना पूछे स्वीकार करता है",
   "quick_save_hint.asks_before_receiving_anything": "कुछ भी प्राप्त करने से पहले पूछता है",
   "quick_save_hint.asks_before_receiving_except_from_devices": "प्राप्त करने से पहले पूछता है, सिवाय उन डिवाइस के जिनसे आप बिना पूछे प्राप्त करते हैं",
+  "rename_device.only_here": "यह नाम सिर्फ़ आपको दिखता है, और डिवाइस का अपना नाम {name} इसके नीचे रहता है। उस पर वापस जाने के लिए इसे खाली छोड़ें।",
+  "rename_device.own_name": "अपना नाम:",
+  "rename_device.save": "सेव करें",
+  "rename_device.title": "इस डिवाइस पर नाम",
   "request_banner.choose": "चुनें",
   "request_banner.doesnt_fit_size_free_here": "जगह नहीं है: यहां {size} खाली है",
   "scanner.another_app_is_using_the_camera": "कोई दूसरा ऐप कैमरे का इस्तेमाल कर रहा है। उसे बंद करके फिर से कोशिश करें।",

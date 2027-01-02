@@ -84,6 +84,16 @@
   "bubble_view.couldnt_copy_it": "Non se puido copiar",
   "bubble_view.enter_pin": "Introduce o PIN",
   "bubble_view.forward": "Reenviar",
+  "bubble_view.here_already": {
+    "one": "{count} ficheiro xa está aquí, así que se exclúe.",
+    "other": "{count} ficheiros xa están aquí, así que se exclúen."
+  },
+  "bubble_view.keep_what_is_here": "Conservar os que hai",
+  "bubble_view.tap_to_take_or_leave": "Toca un ficheiro para excluílo ou volver recibilo.",
+  "bubble_view.was_here_already": {
+    "one": "{count} ficheiro xa estaba aquí",
+    "other": "{count} ficheiros xa estaban aquí"
+  },
   "bubble_view.hidden_more": "+{hidden} máis",
   "bubble_view.more": "… máis",
   "bubble_view.not_delivered": "Non entregado",
@@ -267,6 +277,10 @@
     "one": "Queres eliminar esta mensaxe?",
     "other": "Queres eliminar {count} mensaxes?"
   },
+  "device_folder.away": "Agora non se pode gardar en {folder}: o que envía vai ao cartafol habitual.",
+  "device_folder.own": "O que envía vai a {folder}.",
+  "device_folder.title": "Cartafol para os seus ficheiros",
+  "device_folder.usual": "O que envía vai ao cartafol habitual.",
   "device_info_dialog.connection": "Conexión:",
   "device_info_dialog.desktop": "Computador",
   "device_info_dialog.fingerprint": "Impresión dixital:",
@@ -532,6 +546,10 @@
   "quick_save_hint.accepts_from_your_favorites_and_the": "Acepta dos teus favoritos e dos dispositivos que escolliches sen preguntar",
   "quick_save_hint.asks_before_receiving_anything": "Pregunta antes de recibir calquera cousa",
   "quick_save_hint.asks_before_receiving_except_from_devices": "Pregunta antes de recibir, agás dos dispositivos dos que recibes sen preguntar",
+  "rename_device.only_here": "Só ti ves este nome, e o nome propio do dispositivo, {name}, segue debaixo. Déixao baleiro para volver a el.",
+  "rename_device.own_name": "Nome propio:",
+  "rename_device.save": "Gardar",
+  "rename_device.title": "Nome neste dispositivo",
   "request_banner.choose": "Escoller",
   "request_banner.doesnt_fit_size_free_here": "Non cabe: hai {size} libres aquí",
   "scanner.another_app_is_using_the_camera": "Outra aplicación está a usar a cámara. Péchaa e téntao de novo.",

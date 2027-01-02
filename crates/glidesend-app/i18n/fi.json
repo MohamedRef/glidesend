@@ -84,6 +84,16 @@
   "bubble_view.couldnt_copy_it": "Kopiointi epäonnistui",
   "bubble_view.enter_pin": "Anna PIN-koodi",
   "bubble_view.forward": "Välitä",
+  "bubble_view.here_already": {
+    "one": "{count} tiedosto on jo täällä, joten sitä ei vastaanoteta uudelleen.",
+    "other": "{count} tiedostoa on jo täällä, joten niitä ei vastaanoteta uudelleen."
+  },
+  "bubble_view.keep_what_is_here": "Pidä nykyiset",
+  "bubble_view.tap_to_take_or_leave": "Poista tiedosto valinnasta tai valitse se uudelleen napauttamalla sitä.",
+  "bubble_view.was_here_already": {
+    "one": "{count} tiedosto oli jo täällä",
+    "other": "{count} tiedostoa oli jo täällä"
+  },
   "bubble_view.hidden_more": "Näytä lisää ({hidden})",
   "bubble_view.more": "Näytä lisää",
   "bubble_view.not_delivered": "Ei toimitettu",
@@ -267,6 +277,10 @@
     "one": "Poistetaanko tämä viesti?",
     "other": "Poistetaanko {count} viestiä?"
   },
+  "device_folder.away": "Kansioon {folder} ei voi nyt tallentaa. Laitteen lähettämät tiedostot tallennetaan oletuskansioon.",
+  "device_folder.own": "Laitteen lähettämät tiedostot tallennetaan kansioon {folder}.",
+  "device_folder.title": "Kansio laitteen tiedostoille",
+  "device_folder.usual": "Laitteen lähettämät tiedostot tallennetaan oletuskansioon.",
   "device_info_dialog.connection": "Yhteys:",
   "device_info_dialog.desktop": "Tietokone",
   "device_info_dialog.fingerprint": "Sormenjälki:",
@@ -532,6 +546,10 @@
   "quick_save_hint.accepts_from_your_favorites_and_the": "Sallii lähetykset kysymättä tunnistetuilta suosikkilaitteilta ja erikseen sallimiltasi laitteilta.",
   "quick_save_hint.asks_before_receiving_anything": "Yleensä sinulta pyydetään lupa. Jos saapuvat tekstit kopioidaan automaattisesti, niitä voidaan vastaanottaa kysymättä.",
   "quick_save_hint.asks_before_receiving_except_from_devices": "Yleensä sinulta pyydetään lupa. Vastaanotto kysymättä on silti mahdollista, jos olet sallinut sen laitteen keskustelussa.",
+  "rename_device.only_here": "Vain sinä näet tämän nimen, ja laitteen oma nimi {name} näkyy sen alla. Palaa siihen jättämällä kenttä tyhjäksi.",
+  "rename_device.own_name": "Oma nimi:",
+  "rename_device.save": "Tallenna",
+  "rename_device.title": "Nimi tässä laitteessa",
   "request_banner.choose": "Avaa pyyntö",
   "request_banner.doesnt_fit_size_free_here": "Tila ei riitä. Vapaana on {size}.",
   "scanner.another_app_is_using_the_camera": "Toinen sovellus käyttää kameraa. Sulje se ja yritä uudelleen.",
