@@ -16,6 +16,28 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
+/// Whether two files hold the same bytes from where they are on. Stops at the first difference.
+pub fn same_bytes(mut a: &std::fs::File, mut b: &std::fs::File) -> io::Result<bool> {
+    const CHUNK: usize = 1024 * 1024;
+    let (mut left, mut right) = (vec![0u8; CHUNK], vec![0u8; CHUNK]);
+    loop {
+        let read = match a.read(&mut left) {
+            Ok(read) => read,
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            Err(err) => return Err(err),
+        };
+        if read == 0 {
+            return Ok(b.read(&mut right[..1])? == 0);
+        }
+        match b.read_exact(&mut right[..read]) {
+            Ok(()) if left[..read] == right[..read] => {}
+            Ok(()) => return Ok(false),
+            Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => return Ok(false),
+            Err(err) => return Err(err),
+        }
+    }
+}
+
 /// Where a read-ahead stream gets its bytes from.
 pub enum ReadSource {
     /// An already opened file, read sequentially from its current position.

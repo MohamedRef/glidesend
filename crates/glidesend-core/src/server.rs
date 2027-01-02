@@ -71,6 +71,9 @@ const HEADER_READ_TIMEOUT: Duration = Duration::from_secs(120);
 /// Header on the 403 for a request nobody answered in time, so a GlideSend sender says "did
 /// not answer" instead of "declined". LocalSend ignores it.
 pub const NO_ANSWER_HEADER: &str = "x-glidesend-no-answer";
+/// Header on the 204 for a request whose files are all here already, so a GlideSend sender
+/// counts them as delivered instead of declined. For LocalSend a 204 is a finished transfer.
+pub const ALREADY_HERE_HEADER: &str = "x-glidesend-already-here";
 /// Header on a 403 to an upload whose transfer broke off here (nothing came for too long, or
 /// the sender is back at another address), which a sender may go on with. A 403 without it
 /// means that someone here cancelled.
@@ -100,6 +103,8 @@ struct PeerCert(Option<String>);
 pub enum IncomingSessionDecision {
     AcceptAll,
     AcceptSelected(HashSet<String>),
+    /// Every file is here already, so none is taken: the sender is told that, not "declined".
+    AlreadyHere,
     Reject,
 }
 
@@ -141,6 +146,9 @@ pub enum ServerEvent {
         session_id: String,
         file_id: String,
         saved_path: PathBuf,
+        /// Nothing new was kept: `saved_path` is a file that was here before with the same bytes
+        /// (see [`GlideSendServer::update_known_copies`]).
+        already_here: bool,
     },
     SessionCancelled {
         session_id: String,
@@ -279,6 +287,8 @@ struct ActiveUploadSession {
     peer_ip: IpAddr,
     /// The sender's fingerprint (lowercase hex) when its TLS certificate proves it, else None.
     owner: Option<String>,
+    /// Taken without asking anyone.
+    unasked: bool,
     files: HashMap<String, FileDto>,
     tokens: HashMap<String, String>,
     in_flight_temp_paths: HashMap<String, PathBuf>,
@@ -715,6 +725,12 @@ struct SharedServerState {
     /// Requests the user is taking into another folder than the usual one, by session id:
     /// set just before the answer, taken when the request is answered.
     folder_for: std::sync::Mutex<HashMap<String, (Folder, Instant)>>,
+    /// Where the files of some devices go instead of the usual folder, by fingerprint
+    /// (lowercase hex). Only a device whose certificate proves it gets its folder.
+    device_folders: std::sync::Mutex<HashMap<String, Folder>>,
+    /// Files received before, by [`copy_key`]. `None`: every file is kept, also one that is
+    /// here already.
+    known_copies: std::sync::Mutex<Option<HashMap<(String, u64), KnownCopy>>>,
 }
 
 /// Whether `local` (the address a connection came in to) is one of this device's mobile-data
@@ -1327,6 +1343,8 @@ impl GlideSendServer {
                 unfinished: std::sync::Mutex::new(Vec::new()),
                 stopped: std::sync::Mutex::new(Vec::new()),
                 folder_for: std::sync::Mutex::new(HashMap::new()),
+                device_folders: std::sync::Mutex::new(HashMap::new()),
+                known_copies: std::sync::Mutex::new(None),
             }),
         }
     }
@@ -1384,6 +1402,22 @@ impl GlideSendServer {
         // request can wait for its answer.
         chosen.retain(|_, (_, at)| at.elapsed() < ANSWER_WAIT * 2);
         chosen.insert(session_id.to_string(), (folder, Instant::now()));
+    }
+
+    /// Replaces the folders of single devices, by fingerprint: what such a device sends goes to
+    /// its folder instead of the usual one, from its next request on. One that cannot prove its
+    /// fingerprint with its certificate gets the usual folder.
+    pub fn update_device_folders(&self, folders: impl IntoIterator<Item = (String, Folder)>) {
+        *self.shared.device_folders.lock().unwrap_or_else(|p| p.into_inner()) =
+            folders.into_iter().map(|(key, folder)| (key.trim().to_ascii_lowercase(), folder)).collect();
+    }
+
+    /// Replaces the files known to be here. A file taken without asking that turns out to hold
+    /// the same bytes as one of them, or as the file whose name it would take, is not kept a
+    /// second time. Files the user said yes to are always kept: the request showed what is here.
+    pub fn update_known_copies(&self, copies: impl IntoIterator<Item = KnownCopy>) {
+        let copies = copies.into_iter().map(|c| (copy_key(&c.name, c.size), c)).collect();
+        *self.shared.known_copies.lock().unwrap_or_else(|p| p.into_inner()) = Some(copies);
     }
 
     /// Where received files go from the next accepted transfer on; transfers under way finish
@@ -2181,7 +2215,13 @@ async fn handle_prepare_upload(
     let message = message_of(&req.files).cloned();
     // A message's text comes with the request and needs no room; files that do not fit are
     // asked about even when their sender would be let in without asking.
-    let usual_folder = shared.cfg.read().await.folder();
+    let own_folder = owner.as_deref().and_then(|owner| {
+        shared.device_folders.lock().unwrap_or_else(|p| p.into_inner()).get(owner).cloned()
+    });
+    let usual_folder = match &own_folder {
+        Some(folder) => folder.clone(),
+        None => shared.cfg.read().await.folder(),
+    };
     // Kept files of other broken transfers give way to it, once it is accepted.
     let give_way = could_give_way(&shared, owner.as_deref(), &req.files, &usual_folder).await;
     let give_way = give_way.iter().fold(0, |sum: u64, (_, bytes)| sum.saturating_add(*bytes));
@@ -2285,7 +2325,8 @@ async fn handle_prepare_upload(
             }
         }
     };
-    // The folder the user picked for this request, else the usual one as it is now.
+    // The folder the user picked for this request, else its device's own, else the usual one as
+    // it is now.
     // A transfer going on from one that broke off goes on in that one's folder.
     let chosen =
         shared.folder_for.lock().unwrap_or_else(|p| p.into_inner()).remove(&session_id).map(|(f, _)| f);
@@ -2293,7 +2334,7 @@ async fn handle_prepare_upload(
         let stopped = shared.stopped.lock().unwrap_or_else(|p| p.into_inner());
         stopped.iter().find(|t| t.session_id == old).map(|t| t.folder.clone())
     });
-    let folder = match chosen.or(earlier) {
+    let folder = match chosen.or(earlier).or(own_folder) {
         Some(folder) => folder,
         None => shared.cfg.read().await.folder(),
     };
@@ -2304,6 +2345,10 @@ async fn handle_prepare_upload(
         IncomingSessionDecision::Reject => {
             tracing::info!("request {}: declined", short_id(&session_id));
             return StatusCode::FORBIDDEN.into_response();
+        }
+        IncomingSessionDecision::AlreadyHere => {
+            tracing::info!("request {}: every file is here already", short_id(&session_id));
+            return (StatusCode::NO_CONTENT, [(ALREADY_HERE_HEADER, "1")]).into_response();
         }
     };
     tracing::info!(
@@ -2404,6 +2449,7 @@ async fn handle_prepare_upload(
             folder,
             peer_ip,
             owner,
+            unasked: auto_accept && !goes_on,
             files: accepted_files,
             tokens: tokens.clone(),
             in_flight_temp_paths,
@@ -2826,6 +2872,57 @@ async fn receive_upload(
     finalize_received_file(&shared, &session_id, &file_id, &folder, &temp_path, &file_dto).await
 }
 
+/// A file received before, for [`GlideSendServer::update_known_copies`].
+#[derive(Clone, Debug)]
+pub struct KnownCopy {
+    /// Its name as its sender gave it, with or without folders.
+    pub name: String,
+    pub size: u64,
+    /// Where it is, and the folder it is read through.
+    pub path: PathBuf,
+    pub folder: Folder,
+}
+
+/// What files that may be the same have in common: the name without its folders, and the size.
+fn copy_key(name: &str, size: u64) -> (String, u64) {
+    (crate::sanitize::sanitize_file_name(name), size)
+}
+
+/// The file here that holds the same bytes as the one just received at `temp`, for a transfer
+/// nobody was asked about: the file whose name it would take, or one received before under the
+/// same name. Every byte is compared, since nobody looks at what is left out.
+async fn same_file_here(
+    shared: &Arc<SharedServerState>,
+    session_id: &str,
+    folder: &Folder,
+    temp: &Path,
+    file: &FileDto,
+) -> Option<PathBuf> {
+    // An empty file is the same as any other, and costs nothing to keep.
+    if file.size == 0 || !shared.sessions.read().await.get(session_id)?.unasked {
+        return None;
+    }
+    let known = {
+        let copies = shared.known_copies.lock().unwrap_or_else(|p| p.into_inner());
+        copies.as_ref()?.get(&copy_key(&file.file_name, file.size)).cloned()
+    };
+    let (folder, temp, size) = (folder.clone(), temp.to_path_buf(), file.size);
+    let taken = folder.dir.join(crate::sanitize::sanitize_relative_path(&file.file_name));
+    tokio::task::spawn_blocking(move || {
+        let places = std::iter::once((folder.clone(), taken)).chain(known.map(|k| (k.folder, k.path)));
+        places
+            .filter(|(at, path)| at.holds(path, size) && *path != temp)
+            .find(|(at, path)| {
+                let same = || crate::io::same_bytes(&folder.open(&temp)?, &at.open(path)?);
+                same().unwrap_or(false)
+            })
+            .map(|(_, path)| path)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 /// Gives a fully received temp file its final name, reports it and ends the session after its
 /// last file.
 async fn finalize_received_file(
@@ -2844,7 +2941,13 @@ async fn finalize_received_file(
     };
     let (rename_folder, rename_temp, rename_name, changed) =
         (folder.clone(), temp_path.to_path_buf(), file.file_name.clone(), file.last_changed());
+    let same = same_file_here(shared, session_id, folder, temp_path, file).await;
+    let already_here = same.is_some();
     let renamed = tokio::task::spawn_blocking(move || -> std::io::Result<PathBuf> {
+        if let Some(same) = same {
+            rename_folder.remove(&rename_temp);
+            return Ok(same);
+        }
         let _guard = rename_lock.lock().unwrap_or_else(|p| p.into_inner());
         rename_folder.finish(&rename_temp, &rename_name, changed)
     })
@@ -2888,6 +2991,7 @@ async fn finalize_received_file(
         session_id: session_id.to_string(),
         file_id: file_id.to_string(),
         saved_path: final_path,
+        already_here,
     });
 
     {
@@ -3650,6 +3754,7 @@ mod admission_tests {
             folder: Folder::on_disk("/x"),
             peer_ip: IpAddr::from(ip),
             owner: None,
+            unasked: false,
             files: HashMap::new(),
             tokens: HashMap::new(),
             in_flight_temp_paths: HashMap::new(),

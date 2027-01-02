@@ -104,6 +104,7 @@ pub fn save_history(st: &AppState) {
     // With "Save to history" off nothing is kept on disk: an empty history replaces the file.
     let json = if st.keep_history { st.history_json() } else { String::new() };
     let dir = st.config_dir.clone();
+    sync_known_copies(st);
     crate::keep::in_background(move || {
         let mut last = LAST_SAVED.lock().unwrap_or_else(|p| p.into_inner());
         if *last > generation {
@@ -151,6 +152,12 @@ pub fn load_favorites(st: &mut AppState) {
     }
     if let Some(json) = crate::keep::load(&st.config_dir, "trusted.json") {
         st.load_trusted(&json);
+    }
+    if let Some(json) = crate::keep::load(&st.config_dir, "device-names.json") {
+        st.load_device_names(&json);
+    }
+    if let Some(json) = crate::keep::load(&st.config_dir, "device-folders.json") {
+        st.load_device_folders(&json);
     }
     if let Some(json) = crate::keep::load(&st.config_dir, "auto-copy.json") {
         st.load_auto_copy(&json);
@@ -293,6 +300,109 @@ fn copy_to_clipboard(job: &ClipJob, folders: &[crate::savefolder::Picked]) -> bo
 /// Saves the devices received from without asking (written whole when one is changed).
 pub fn save_trusted(st: &AppState) {
     crate::keep::save(&st.config_dir, "trusted.json", &st.trusted_json());
+}
+
+pub fn save_device_names(st: &AppState) {
+    crate::keep::save(&st.config_dir, "device-names.json", &st.device_names_json());
+}
+
+pub fn save_device_folders(st: &AppState) {
+    crate::keep::save(&st.config_dir, "device-folders.json", &st.device_folders_json());
+}
+
+/// Tells the server which files are here, so that one that comes again unasked is not kept twice.
+pub fn sync_known_copies(st: &AppState) {
+    if let Some(server) = &st.server_handle {
+        server.update_known_copies(st.known_copies());
+    }
+}
+
+/// Tells the server the folders of single devices that can be used now, and notes those that
+/// cannot (a drive unplugged, access taken back): what comes goes to the usual folder meanwhile.
+pub async fn sync_device_folders(mut app_state: Signal<AppState>) {
+    let folders = app_state.peek().device_folders.clone();
+    let tried = folders.clone();
+    // A drive that is going away can take long to answer.
+    let away = tokio::task::spawn_blocking(move || {
+        let gone = tried.into_iter().filter(|(_, picked)| !crate::savefolder::usable(picked));
+        gone.map(|(key, _)| key).collect::<HashSet<String>>()
+    });
+    let Ok(away) = away.await else {
+        return;
+    };
+    // Changed meanwhile: that change tells the server itself.
+    if app_state.peek().device_folders != folders {
+        return;
+    }
+    if app_state.peek().device_folders_away != away {
+        app_state.write().device_folders_away = away.clone();
+    }
+    if let Some(server) = &app_state.peek().server_handle {
+        let there = folders.into_iter().filter(|(key, _)| !away.contains(key));
+        server.update_device_folders(
+            there.map(|(key, p)| (key, crate::savefolder::folder(&p.dir, p.tree.as_deref()))),
+        );
+    }
+}
+
+/// Saves what the device `key` sends to `picked` from its next transfer on; `None` goes back to
+/// the usual folder.
+pub fn set_device_folder(
+    mut app_state: Signal<AppState>,
+    key: &str,
+    picked: Option<crate::savefolder::Picked>,
+) {
+    {
+        let mut st = app_state.write();
+        let until_now = match &picked {
+            Some(picked) => st.device_folders.insert(key.to_string(), picked.clone()),
+            None => st.device_folders.remove(key),
+        };
+        // The files saved in the folder used until now still open through it.
+        for folder in until_now.iter().chain(&picked) {
+            crate::savefolder::note_used(&st.config_dir, folder);
+        }
+        st.earlier_folders.extend(until_now);
+        save_device_folders(&st);
+    }
+    spawn_detached(sync_device_folders(app_state));
+}
+
+/// Looks for the files of the request `session_id` on this device: one with the same name and size
+/// that is not older than the sender's starts left out.
+pub fn look_for_what_is_here(
+    mut app_state: Signal<AppState>,
+    session_id: String,
+    files: Vec<glidesend_core::FileDto>,
+) {
+    let looked = {
+        let st = app_state.peek();
+        let Some(t) = st.transfers.iter().find(|t| t.session_id.as_deref() == Some(session_id.as_str()))
+        else {
+            return;
+        };
+        if t.is_message() {
+            return;
+        }
+        let picked = st.own_folder_of(t).or(st.save_folder.as_ref());
+        let usual = crate::savefolder::folder(
+            picked.map_or(&st.destination_dir, |p| &p.dir),
+            picked.and_then(|p| p.tree.as_deref()),
+        );
+        (t.id, usual, st.known_copies())
+    };
+    let (id, usual, known) = looked;
+    spawn_detached(async move {
+        let found =
+            tokio::task::spawn_blocking(move || crate::savefolder::here_already(&files, &usual, known));
+        let here = found.await.unwrap_or_default();
+        if here.is_empty() {
+            return;
+        }
+        if let Some(t) = app_state.write().transfer_mut(id).filter(|t| t.status == TransferStatus::Asking) {
+            t.here = here;
+        }
+    });
 }
 
 /// Tells the server who is accepted without asking, after Quick Save or the favorites change.
@@ -892,7 +1002,7 @@ async fn run_send(mut app_state: Signal<AppState>, id: u64) {
         post_alerts(app_state);
         return;
     };
-    let alias = device.alias.clone();
+    let alias = app_state.peek().name_of(&device);
     // This try, told apart from a later one of the same transfer by its cancel flag.
     let this_try = cancel.clone();
     sync_transfer_service(&app_state.read());
@@ -1048,9 +1158,40 @@ fn apply_send_progress(mut app_state: Signal<AppState>, id: u64, event: UploadPr
     }
 }
 
-/// Answers a request waiting here.
+/// Answers a request waiting here: everything it asks about but the files that are here
+/// already, or nothing.
 pub fn answer_request(app_state: Signal<AppState>, id: u64, accept: bool) {
-    answer_request_for(app_state, id, if accept { None } else { Some(HashSet::new()) });
+    if !accept {
+        return answer_request_for(app_state, id, Some(HashSet::new()));
+    }
+    let wanted = app_state.peek().transfer(id).filter(|t| !t.here.is_empty()).map(|t| {
+        let asked = t.files.iter().filter(|f| !f.finished && !t.here.contains_key(&f.id));
+        asked.map(|f| f.id.clone()).collect::<HashSet<String>>()
+    });
+    match wanted {
+        Some(wanted) if wanted.is_empty() => keep_what_is_here(app_state, id),
+        wanted => answer_request_for(app_state, id, wanted),
+    }
+}
+
+/// Answers a request whose files are all here already: none comes again, and its message shows
+/// the ones that are here.
+pub fn keep_what_is_here(mut app_state: Signal<AppState>, id: u64) {
+    let mut st = app_state.write();
+    let Some(t) = st.transfer_mut(id) else {
+        return;
+    };
+    let Some(answer) = t.answer.take() else {
+        return;
+    };
+    if answer.send(IncomingSessionDecision::AlreadyHere).is_err() {
+        // The sender left before the answer.
+        t.status = TransferStatus::Cancelled;
+    } else {
+        t.show_what_is_here(Instant::now());
+    }
+    sync_transfer_service(&st);
+    save_history(&st);
 }
 
 /// Answers a request with its notification's own Accept or Decline. The notification stays when
@@ -1101,9 +1242,18 @@ pub fn answer_request_for(mut app_state: Signal<AppState>, id: u64, only: Option
             } else if ids.len() == asked.len() {
                 IncomingSessionDecision::AcceptAll
             } else {
-                let before = t.files.len();
-                t.files.retain(|f| f.finished || ids.contains(&f.id));
-                t.skipped += before - t.files.len();
+                let (mut here, mut others) = (0, 0);
+                t.files.retain(|f| {
+                    let kept = f.finished || ids.contains(&f.id);
+                    match t.here.contains_key(&f.id) {
+                        _ if kept => {}
+                        true => here += 1,
+                        false => others += 1,
+                    }
+                    kept
+                });
+                t.already += here;
+                t.skipped += others;
                 IncomingSessionDecision::AcceptSelected(ids)
             }
         }

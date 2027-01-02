@@ -718,7 +718,10 @@ impl GlideSendClient {
         };
 
         match prep_resp.status() {
-            StatusCode::NO_CONTENT if is_message(&request.files) => {
+            StatusCode::NO_CONTENT
+                if is_message(&request.files)
+                    || prep_resp.headers().contains_key(crate::server::ALREADY_HERE_HEADER) =>
+            {
                 if let Some(tx) = &progress_tx {
                     for file_id in request.files.into_keys() {
                         let _ = tx.send(UploadProgressEvent::FileFinished { file_id });

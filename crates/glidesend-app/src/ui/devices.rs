@@ -82,6 +82,8 @@ pub(super) struct RowStatus {
 pub(super) struct DeviceRow {
     pub(super) key: String,
     pub(super) alias: String,
+    /// The device's own name, when the user gave it another one.
+    pub(super) own_name: Option<String>,
     pub(super) icon: Ic,
     pub(super) online: bool,
     pub(super) address: Option<String>,
@@ -265,7 +267,7 @@ pub(super) fn device_rows(st: &AppState, now: Instant, wall: u64) -> Vec<DeviceR
         {
             Some(RowStatus {
                 icon: Ic::Clock,
-                text: lang.format("common.waiting_for_alias_to_accept", &[("alias", dev.alias.to_string())]),
+                text: lang.format("common.waiting_for_alias_to_accept", &[("alias", st.name_of(dev))]),
                 tone: "wait",
             })
         } else if mine.iter().any(|t| t.status == TransferStatus::Queued) {
@@ -284,7 +286,8 @@ pub(super) fn device_rows(st: &AppState, now: Instant, wall: u64) -> Vec<DeviceR
             sizes,
             spoken,
             key: key.clone(),
-            alias: dev.alias.clone(),
+            alias: st.name_of(dev),
+            own_name: st.own_name_of(key),
             icon: device_icon(dev.device_type),
             online: st.peers.contains_key(key.as_str()),
             address: st.peers.get(key.as_str()).map(short_address),
@@ -1369,6 +1372,9 @@ pub(super) fn DeviceRowView(
                         span { class: "device-row-time", "{t}" }
                     }
                 }
+                if let Some(own) = row.own_name.clone() {
+                    span { class: "device-row-line device-row-own", dir: "auto", "{own}" }
+                }
                 if let Some(status) = row.status.clone() {
                     span { class: "row-status {status.tone}",
                         Icon { name: status.icon, size: 16 }
@@ -1513,6 +1519,73 @@ pub(super) fn choose_send_mode(mut app_state: Signal<AppState>, mode: Option<Sen
     }
 }
 
+/// The pencil beside another device's name.
+#[component]
+pub(super) fn RenameButton(lang: UiLang, on_open: EventHandler<()>) -> Element {
+    rsx! {
+        button {
+            class: "name-edit",
+            "data-rename-device": "",
+            title: tr(lang, "rename_device.title"),
+            "aria-label": tr(lang, "rename_device.title"),
+            onclick: move |ev| {
+                ev.stop_propagation();
+                on_open.call(());
+            },
+            Icon { name: Ic::Edit, size: 18 }
+        }
+    }
+}
+
+/// The user's own name for another device. Only this device shows it.
+#[component]
+pub(super) fn RenameDeviceDialog(
+    mut app_state: Signal<AppState>,
+    device_key: String,
+    mut open: Signal<Option<String>>,
+) -> Element {
+    let lang = app_state.read().lang;
+    let shown = app_state.read().alias_of(&device_key);
+    let own = app_state.read().own_name_of(&device_key).unwrap_or_else(|| shown.clone());
+    let mut typed = use_signal(|| shown.clone());
+    let save = use_callback(move |()| {
+        let mut st = app_state.write();
+        st.name_device(&device_key, &typed.peek());
+        crate::actions::save_device_names(&st);
+        drop(st);
+        open.set(None);
+    });
+    rsx! {
+        div { class: "scrim", "data-back": "2", onclick: move |_| open.set(None),
+            div { class: "dialog", onclick: move |ev| ev.stop_propagation(),
+                div { class: "dialog-title", {tr(lang, "rename_device.title")} }
+                input {
+                    class: "filled-field",
+                    dir: "auto",
+                    maxlength: "64",
+                    placeholder: "{own}",
+                    "aria-label": tr(lang, "rename_device.title"),
+                    initial_value: shown,
+                    onmounted: move |ev| async move {
+                        let _ = ev.set_focus(true).await;
+                    },
+                    oninput: move |ev| typed.set(ev.value()),
+                    onkeydown: move |ev| {
+                        if ev.key() == Key::Enter {
+                            save(());
+                        }
+                    },
+                }
+                div { class: "muted", {lang.format("rename_device.only_here", &[("name", own.clone())])} }
+                div { class: "dialog-actions",
+                    button { class: "text-btn", onclick: move |_| open.set(None), {tr(lang, "common.cancel")} }
+                    button { class: "text-btn", "data-save-name": "", onclick: move |_| save(()), {tr(lang, "rename_device.save")} }
+                }
+            }
+        }
+    }
+}
+
 /// What is known about a device: LocalSend's device info, plus the heart.
 #[component]
 pub(super) fn DeviceInfoDialog(
@@ -1526,7 +1599,10 @@ pub(super) fn DeviceInfoDialog(
     let device = st.device(&key).cloned();
     let online = st.peers.contains_key(&key);
     let favorite = st.is_favorite(&key);
+    let alias = st.alias_of(&key);
+    let own_name = st.own_name_of(&key);
     drop(st);
+    let mut naming = use_signal(|| None::<String>);
     let Some(d) = device else {
         return rsx! {};
     };
@@ -1546,11 +1622,23 @@ pub(super) fn DeviceInfoDialog(
     let state = if online { tr(lang, "common.online") } else { tr(lang, "device_info_dialog.not_seen_now") };
     let chat_key = key.clone();
     let fav_key = key.clone();
+    if let Some(key) = naming() {
+        return rsx! {
+            RenameDeviceDialog { app_state, device_key: key, open: naming }
+        };
+    }
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(None),
             div { class: "dialog", onclick: move |ev| ev.stop_propagation(),
-                div { class: "dialog-title", bdi { "{d.alias}" } }
+                div { class: "dialog-title named",
+                    bdi { "{alias}" }
+                    RenameButton { lang, on_open: move |()| naming.set(Some(key.clone())) }
+                }
                 div { class: "info-grid device-info",
+                    if let Some(own) = own_name {
+                        span { {tr(lang, "rename_device.own_name")} }
+                        span { class: "selectable", dir: "auto", "{own}" }
+                    }
                     span { {tr(lang, "device_info_dialog.status")} }
                     span { "{state}" }
                     span { {tr(lang, "device_info_dialog.type")} }
@@ -1610,8 +1698,10 @@ pub(super) fn FavoritesDialog(mut app_state: Signal<AppState>, mut open: Signal<
             )
         })
         .collect();
+    list.sort_by(|a, b| {
+        b.1.cmp(&a.1).then(st.name_of(&a.0).to_lowercase().cmp(&st.name_of(&b.0).to_lowercase()))
+    });
     drop(st);
-    list.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.alias.to_lowercase().cmp(&b.0.alias.to_lowercase())));
 
     rsx! {
         div { class: "scrim", "data-back": "2", onclick: move |_| open.set(false),
@@ -1645,6 +1735,7 @@ pub(super) fn FavoriteRow(
 ) -> Element {
     let lang = app_state.read().lang;
     let key = device.fingerprint.clone();
+    let name = app_state.read().name_of(&device);
     let remove_key = key.clone();
     let address = short_address(&device);
     let sub = if online {
@@ -1667,7 +1758,7 @@ pub(super) fn FavoriteRow(
                     }
                 }
                 span { class: "app-row-body",
-                    span { class: "app-row-title", dir: "auto", "{device.alias}" }
+                    span { class: "app-row-title", dir: "auto", "{name}" }
                     span { class: "app-row-sub", dir: "ltr", "{sub}" }
                 }
             }

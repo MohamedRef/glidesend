@@ -5,10 +5,13 @@
 //! through the system folder picker, which hands GlideSend lasting access to the folder's
 //! document tree, written through its provider ([`Documents`], with `SaveFolder.kt`).
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
-use glidesend_core::{DocumentFolder, Folder};
+use glidesend_core::sanitize::{sanitize_file_name, sanitize_relative_path};
+use glidesend_core::{DocumentFolder, FileDto, Folder, KnownCopy};
 
 use crate::platform::{load_pref, save_pref};
 
@@ -137,12 +140,17 @@ pub fn keep_needed(st: &mut crate::state::AppState) {
     needed.retain(|p| {
         let holds =
             |f: &crate::state::TransferFile| f.saved_path.as_ref().is_some_and(|at| at.starts_with(&p.dir));
-        st.transfers.iter().any(|t| t.files.iter().any(holds))
+        st.transfers.iter().any(|t| t.files.iter().any(holds)) || st.device_folders.values().any(|f| f == p)
     });
     needed.truncate(EARLIER_KEPT);
     #[cfg(target_os = "android")]
     {
-        let trees: Vec<&str> = needed.iter().chain(&now).filter_map(|p| p.tree.as_deref()).collect();
+        let trees: Vec<&str> = needed
+            .iter()
+            .chain(&now)
+            .chain(st.device_folders.values())
+            .filter_map(|p| p.tree.as_deref())
+            .collect();
         let _ = crate::platform::call_activity_strings("keepOnlyGlideSendSaveFolders", &[&trees.join("\n")]);
     }
     // The one in use is noted too: files may be left in it when another is picked.
@@ -153,6 +161,38 @@ pub fn keep_needed(st: &mut crate::state::AppState) {
         store_earlier(&st.config_dir, &needed);
     }
     st.earlier_folders = needed;
+}
+
+/// Which of `files` are on this device already, by id, and where: under its own name in
+/// `folder`, or received before (`known`). Told by name and size, and one changed at the
+/// sender since the one here was saved does not count, nor does an empty one.
+pub fn here_already(files: &[FileDto], folder: &Folder, known: Vec<KnownCopy>) -> HashMap<String, PathBuf> {
+    let known: HashMap<(String, u64), KnownCopy> =
+        known.into_iter().map(|copy| ((sanitize_file_name(&copy.name), copy.size), copy)).collect();
+    // A file written by the sender's clock and one by this drive's can be this far apart.
+    const SLACK: Duration = Duration::from_secs(2);
+    let mut here = HashMap::new();
+    for file in files.iter().filter(|f| f.size > 0) {
+        let same = |at: &Folder, path: &Path| {
+            let Ok(meta) = at.open(path).and_then(|found| found.metadata()) else {
+                return false;
+            };
+            let newer_there = match (file.last_changed(), meta.modified()) {
+                (Some(there), Ok(here)) => there > here + SLACK,
+                _ => false,
+            };
+            meta.is_file() && meta.len() == file.size && !newer_there
+        };
+        let taken = folder.dir.join(sanitize_relative_path(&file.file_name));
+        if same(folder, &taken) {
+            here.insert(file.id.clone(), taken);
+        } else if let Some(copy) = known.get(&(sanitize_file_name(&file.file_name), file.size)) {
+            if same(&copy.folder, &copy.path) {
+                here.insert(file.id.clone(), copy.path.clone());
+            }
+        }
+    }
+    here
 }
 
 /// What the folder picker gave.
@@ -326,5 +366,62 @@ mod tests {
         if !cfg!(target_os = "android") {
             assert!(folder(Path::new("/tmp/x"), Some("content://t")).documents.is_none());
         }
+    }
+
+    /// A file with the same name and size counts as here, under its own name in the folder or where
+    /// it was received before; one of another size, one the sender changed since, and one that is
+    /// gone do not.
+    #[test]
+    fn what_is_here_is_told_by_name_size_and_date() {
+        let dir = std::env::temp_dir().join(format!("ss_here_{}", uuid::Uuid::new_v4()));
+        let (into, gallery) = (dir.join("into"), dir.join("gallery"));
+        std::fs::create_dir_all(into.join("Trip")).unwrap();
+        std::fs::create_dir_all(&gallery).unwrap();
+        for (at, bytes) in [
+            (into.join("Trip/a.jpg"), "1234"),
+            (into.join("edited.txt"), "1234"),
+            (into.join("grown.txt"), "1234"),
+            (gallery.join("b (1).jpg"), "12345"),
+        ] {
+            std::fs::write(at, bytes).unwrap();
+        }
+        let hour = Duration::from_secs(3600);
+        let ms =
+            |at: std::time::SystemTime| at.duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+        let now = std::time::SystemTime::now();
+        let old = std::fs::OpenOptions::new().write(true).open(into.join("edited.txt")).unwrap();
+        old.set_modified(now - hour).unwrap();
+        let file = |id: &str, name: &str, size: u64, modified: Option<u64>| FileDto {
+            id: id.into(),
+            file_name: name.into(),
+            size,
+            file_type: "application/octet-stream".into(),
+            sha256: None,
+            preview: None,
+            modified,
+            metadata: None,
+        };
+        let known = |name: &str, at: PathBuf| KnownCopy {
+            name: name.into(),
+            size: 5,
+            folder: Folder::on_disk(at.parent().unwrap()),
+            path: at,
+        };
+        let here = here_already(
+            &[
+                file("a", "Trip/a.jpg", 4, Some(ms(now - hour))),
+                file("edited", "edited.txt", 4, Some(ms(now - hour / 2))),
+                file("grown", "grown.txt", 9, None),
+                file("b", "Camera/b.jpg", 5, None),
+                file("gone", "gone.jpg", 5, None),
+                file("new", "new.jpg", 5, None),
+            ],
+            &Folder::on_disk(&into),
+            vec![known("b.jpg", gallery.join("b (1).jpg")), known("gone.jpg", gallery.join("gone.jpg"))],
+        );
+        let wanted =
+            [("a".to_string(), into.join("Trip/a.jpg")), ("b".to_string(), gallery.join("b (1).jpg"))];
+        assert_eq!(here, HashMap::from(wanted));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

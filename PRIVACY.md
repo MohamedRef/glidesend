@@ -26,7 +26,7 @@ GlideSend saves partial downloads in its private updates folder so you can resum
 Cancelling deletes the partial download. GlideSend checks the file size and SHA-256 before it
 offers to install the update. Recognized F-Droid clients handle their own updates.
 
-Settings, trusted devices, chat history and unsent drafts (the words typed in a chat and the
+Settings, trusted devices, the names and folders you give other devices, chat history and unsent drafts (the words typed in a chat and the
 files waiting above its message field, kept by where they are on your device) are stored on
 your device, in a folder only your user account can read. With Save to history off, drafts
 are not written to disk either. On Android they are left out of cloud backups and device-to-device

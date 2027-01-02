@@ -1,7 +1,7 @@
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::IpAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -15,6 +15,7 @@ use glidesend_core::{
     ChecksumMode, DeviceType, FileDto, FileSource, GlideSendServer, IncomingSessionDecision, PeerDevice,
     ProtocolType, QueuedFile, RegisterDto, TlsIdentity, TransferTuningConfig, UploadProgressEvent,
 };
+use glidesend_core::{Folder, KnownCopy};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActiveTab {
@@ -414,6 +415,9 @@ pub fn mark_matches(words: &str, wanted: &str) -> Vec<(String, bool)> {
 /// about four of an app's in its top row.
 pub const SHARE_TARGETS: usize = 4;
 
+/// The longest name a device can be given here, as for this device's own.
+const DEVICE_NAME_MAX: usize = 64;
+
 /// One send or receive: a message in the chat with the other device.
 pub struct Transfer {
     pub id: u64,
@@ -471,6 +475,11 @@ pub struct Transfer {
     /// A request here taken into a folder picked for it alone (not the one in Settings), with
     /// the room the request first reported for the usual folder.
     pub save_to: Option<(crate::savefolder::Picked, Option<u64>)>,
+    /// Files of it that were on this device before it, by id, and where. While a request waits
+    /// they start left out; in a transfer taken without asking they were not kept again.
+    pub here: HashMap<String, PathBuf>,
+    /// How many of its files were not taken because they were here (not kept in the history).
+    pub already: usize,
     /// When its progress was last put on screen (see [`Transfer::progress_due`]).
     pub shown_at: Option<Instant>,
     /// A received text on its way to the clipboard (see [`AppState::copies_texts`]).
@@ -940,6 +949,15 @@ impl Transfer {
         }
     }
 
+    /// Ends a request whose files were all here: each shows the one that is here.
+    pub fn show_what_is_here(&mut self, now: Instant) {
+        for f in self.files.iter_mut().filter(|f| !f.finished) {
+            f.saved_path = self.here.get(&f.id).cloned();
+            self.already += 1;
+        }
+        self.arrived(now);
+    }
+
     /// Marks every file here and the transfer as arrived.
     pub fn arrived(&mut self, now: Instant) {
         for f in &mut self.files {
@@ -1109,6 +1127,13 @@ pub struct AppState {
     /// Devices whose transfers are received without asking, whatever Quick Save says (set in
     /// their chat's menu), by fingerprint. Only a sender whose certificate proves it counts.
     pub trusted: HashSet<String>,
+    /// The user's own names for other devices, by fingerprint. Only this device shows them, always
+    /// with the device's own name near: a name must not hide who is there.
+    pub device_names: HashMap<String, String>,
+    /// Folders picked for what single devices send, by fingerprint.
+    pub device_folders: HashMap<String, crate::savefolder::Picked>,
+    /// Those of them that cannot be used now: the files go to the usual folder meanwhile.
+    pub device_folders_away: HashSet<String>,
     /// The devices whose texts go to the clipboard as they arrive (each chat's menu).
     pub auto_copy: HashSet<String>,
     /// The devices that text copied here goes to, as a message, while they are on the network
@@ -1285,6 +1310,9 @@ impl AppState {
             favorites: HashMap::new(),
             pinned: Vec::new(),
             trusted: HashSet::new(),
+            device_names: HashMap::new(),
+            device_folders: HashMap::new(),
+            device_folders_away: HashSet::new(),
             auto_copy: HashSet::new(),
             clip_sync: HashSet::new(),
             copied_by_sync: HashSet::new(),
@@ -1374,6 +1402,8 @@ impl AppState {
             room: None,
             dropped: 0,
             save_to: None,
+            here: HashMap::new(),
+            already: 0,
             shown_at: None,
             clip: Clip::None,
             resumable: false,
@@ -1589,17 +1619,20 @@ impl AppState {
         let mut devices: Vec<(&String, &PeerDevice)> =
             self.contacts.iter().chain(self.favorites.iter()).chain(self.peers.iter()).collect();
         devices.sort_by(|a, b| {
-            a.1.alias.to_lowercase().cmp(&b.1.alias.to_lowercase()).then_with(|| a.0.cmp(b.0))
+            self.name_of(a.1).to_lowercase().cmp(&self.name_of(b.1).to_lowercase()).then_with(|| a.0.cmp(b.0))
         });
         devices.dedup_by(|a, b| a.0 == b.0);
         let mut seen = HashSet::new();
         for (key, device) in devices {
-            if seen.insert(key.as_str()) && fold_for_search(&device.alias).contains(&wanted) {
+            let name = self.name_of(device);
+            if seen.insert(key.as_str())
+                && [&name, &device.alias].iter().any(|name| fold_for_search(name).contains(&wanted))
+            {
                 hits.push(SearchHit {
                     peer: key.clone(),
                     transfer: None,
                     kind: HitKind::Device,
-                    label: device.alias.clone(),
+                    label: name,
                     created: 0,
                 });
                 if hits.len() == SEARCH_HITS {
@@ -1726,8 +1759,8 @@ impl AppState {
         }
         let mut chats: Vec<(&str, u64)> = latest.into_iter().collect();
         chats.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
-        let mut favorites: Vec<(&str, &str)> =
-            self.favorites.iter().map(|(k, d)| (k.as_str(), d.alias.as_str())).collect();
+        let mut favorites: Vec<(&str, String)> =
+            self.favorites.iter().map(|(k, d)| (k.as_str(), self.name_of(d))).collect();
         favorites.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then_with(|| a.0.cmp(b.0)));
 
         let order = self
@@ -1745,7 +1778,7 @@ impl AppState {
                 continue;
             }
             if let Some(device) = self.device(key).or_else(|| self.favorites.get(key)) {
-                targets.push((key.to_string(), device.alias.clone()));
+                targets.push((key.to_string(), self.name_of(device)));
             }
         }
         targets
@@ -1763,8 +1796,40 @@ impl AppState {
         (self.status_banner.as_deref() == Some(msg.as_str())).then_some(peer.as_str())
     }
 
+    /// The name a device goes by here: the one the user gave it, else its own.
     pub fn alias_of(&self, key: &str) -> String {
-        self.device(key).map_or_else(|| "?".to_string(), |d| d.alias.clone())
+        self.device_names
+            .get(key)
+            .cloned()
+            .or_else(|| self.device(key).map(|d| d.alias.clone()))
+            .unwrap_or_else(|| "?".to_string())
+    }
+
+    /// As [`Self::alias_of`], for a device at hand.
+    pub fn name_of(&self, device: &PeerDevice) -> String {
+        self.device_names.get(&device.fingerprint).unwrap_or(&device.alias).clone()
+    }
+
+    /// The device's own name, when it goes by another one here.
+    pub fn own_name_of(&self, key: &str) -> Option<String> {
+        let given = self.device_names.get(key)?;
+        self.device(key).map(|d| d.alias.clone()).filter(|own| own != given)
+    }
+
+    /// Gives a device a name of the user's own. Empty, or the device's own name, goes back to that.
+    pub fn name_device(&mut self, key: &str, typed: &str) {
+        let name: String = typed.trim().chars().take(DEVICE_NAME_MAX).collect();
+        if name.is_empty() || self.device(key).is_some_and(|d| d.alias == name) {
+            self.device_names.remove(key);
+        } else {
+            self.device_names.insert(key.to_string(), name);
+        }
+    }
+
+    /// The folder picked for what `t`'s device sends, when `t` goes there: only a device whose
+    /// certificate proves it does, and only while the folder can be used.
+    pub fn own_folder_of(&self, t: &Transfer) -> Option<&crate::savefolder::Picked> {
+        self.device_folders.get(&t.peer).filter(|_| t.proven && !self.device_folders_away.contains(&t.peer))
     }
 
     /// Notes the device a request came from; returns whether the request is to be shown as not
@@ -1772,7 +1837,9 @@ impl AppState {
     /// later sends go, so only a sender whose certificate proves the fingerprint updates a
     /// device already known by it. A claim to a favorite that is not proven is marked.
     pub fn note_sender(&mut self, peer: PeerDevice, proven: bool) -> bool {
-        let favorite = self.is_favorite(&peer.fingerprint);
+        // A name the user gave stands for the device as its heart does.
+        let favorite =
+            self.is_favorite(&peer.fingerprint) || self.device_names.contains_key(&peer.fingerprint);
         let known = favorite || self.contacts.contains_key(&peer.fingerprint);
         if proven {
             self.proven_once.insert(peer.fingerprint.clone());
@@ -2386,7 +2453,7 @@ impl AppState {
     /// is in) first, as it may want back what it sent, then the others by name.
     pub fn forward_targets(&self, from: &str) -> Vec<(String, String, Option<DeviceType>)> {
         let mut list: Vec<(String, String, Option<DeviceType>)> =
-            self.peers.iter().map(|(key, p)| (key.clone(), p.alias.clone(), p.device_type)).collect();
+            self.peers.iter().map(|(key, p)| (key.clone(), self.name_of(p), p.device_type)).collect();
         list.sort_by(|a, b| {
             (a.0 != from)
                 .cmp(&(b.0 != from))
@@ -2530,6 +2597,36 @@ impl AppState {
             return;
         };
         self.trusted.extend(list.into_iter().filter(|k| !k.trim().is_empty()));
+    }
+
+    /// The names and the folders the user gave other devices, as saved between runs.
+    pub fn device_names_json(&self) -> String {
+        let sorted: BTreeMap<_, _> = self.device_names.iter().collect();
+        serde_json::to_string(&sorted).unwrap_or_default()
+    }
+
+    pub fn device_folders_json(&self) -> String {
+        let sorted: BTreeMap<_, _> = self
+            .device_folders
+            .iter()
+            .map(|(k, p)| (k, (p.dir.to_string_lossy(), p.tree.as_deref())))
+            .collect();
+        serde_json::to_string(&sorted).unwrap_or_default()
+    }
+
+    /// Restores what `device_names_json` saved. Unreadable files are ignored, here and below.
+    pub fn load_device_names(&mut self, json: &str) {
+        let list: BTreeMap<String, String> = serde_json::from_str(json).unwrap_or_default();
+        self.device_names
+            .extend(list.into_iter().filter(|(k, n)| !k.trim().is_empty() && !n.trim().is_empty()));
+    }
+
+    pub fn load_device_folders(&mut self, json: &str) {
+        let list: BTreeMap<String, (PathBuf, Option<String>)> =
+            serde_json::from_str(json).unwrap_or_default();
+        let list =
+            list.into_iter().filter(|(k, (dir, _))| !k.trim().is_empty() && !dir.as_os_str().is_empty());
+        self.device_folders.extend(list.map(|(k, (dir, tree))| (k, crate::savefolder::Picked { dir, tree })));
     }
 
     /// The transfers and the devices they were with, as saved between runs. One still on its way
@@ -2694,12 +2791,32 @@ impl AppState {
         copies
     }
 
+    /// The received files still known, for the server to compare with what comes unasked.
+    pub fn known_copies(&self) -> Vec<KnownCopy> {
+        let trees: Vec<(PathBuf, Folder)> = self
+            .save_folders()
+            .into_iter()
+            .filter(|p| p.tree.is_some())
+            .map(|p| (p.dir.clone(), crate::savefolder::folder(&p.dir, p.tree.as_deref())))
+            .collect();
+        let place = |path: &Path| {
+            let tree = trees.iter().find(|(dir, _)| path.starts_with(dir)).map(|(_, folder)| folder.clone());
+            tree.unwrap_or_else(|| Folder::on_disk(path.parent().unwrap_or(path)))
+        };
+        let copies = self.saved_copies().0.into_iter();
+        copies.map(|((name, size), path)| KnownCopy { name, size, folder: place(&path), path }).collect()
+    }
+
     /// The files of the received transfer `id` are saved. A name freed by deleting or moving a file
     /// is used again, so an older message may point to where one of these is now: it lets go of
     /// that place, or it would open, or delete, a file that is not its own.
     pub fn take_places(&mut self, id: u64) {
         let new: HashSet<PathBuf> = match self.transfer(id) {
-            Some(t) => t.files.iter().filter_map(|f| f.saved_path.clone()).collect(),
+            // One that was here before stays the older message's too.
+            Some(t) => {
+                let new = t.files.iter().filter(|f| !t.here.contains_key(&f.id));
+                new.filter_map(|f| f.saved_path.clone()).collect()
+            }
             None => return,
         };
         if new.is_empty() {
@@ -2764,11 +2881,13 @@ impl AppState {
     pub fn received_files<'a>(
         transfers: impl IntoIterator<Item = &'a Transfer>,
     ) -> (Vec<(PathBuf, usize)>, u64) {
-        let mut files = Vec::new();
+        let mut files: Vec<(PathBuf, usize)> = Vec::new();
+        let mut seen = HashSet::new();
         let mut bytes = 0;
         for t in transfers.into_iter().filter(|t| t.direction == TransferDirection::Receiving) {
             for f in &t.files {
-                if let Some(path) = &f.saved_path {
+                // A file two messages share (it was here when the second came) counts once.
+                if let Some(path) = f.saved_path.as_ref().filter(|path| seen.insert(path.as_path())) {
                     let depth =
                         f.name.split(['/', '\\']).filter(|part| !part.is_empty()).count().saturating_sub(1);
                     files.push((path.clone(), depth));
@@ -2790,7 +2909,7 @@ impl AppState {
                 }
             }
         }
-        for picked in &self.earlier_folders {
+        for picked in self.device_folders.values().chain(&self.earlier_folders) {
             if !folders.contains(picked) {
                 folders.push(picked.clone());
             }
@@ -4321,6 +4440,98 @@ mod tests {
         assert_eq!(st.transfer(first).unwrap().error, None);
         // Nothing left to end.
         assert_eq!(st.end_queued_sends("mac", "again"), 0);
+    }
+
+    /// A name the user gives a device is the one shown, found and sorted by, and its own stays
+    /// known; a sender that only claims to be that device is told apart.
+    #[test]
+    fn a_device_goes_by_the_name_given_here() {
+        let mut st = fresh_state();
+        st.found(device("SM-X910", "aa", 10));
+        st.found(device("Mac", "bb", 11));
+        st.name_device("aa", "  My tablet ");
+        assert_eq!(st.alias_of("aa"), "My tablet");
+        assert_eq!(st.own_name_of("aa").as_deref(), Some("SM-X910"));
+        assert_eq!((st.alias_of("bb").as_str(), st.own_name_of("bb")), ("Mac", None));
+        for words in ["tablet", "x910"] {
+            let hits = st.search(words);
+            assert_eq!(hits.iter().map(|h| h.label.as_str()).collect::<Vec<_>>(), ["My tablet"], "{words}");
+        }
+        assert_eq!(st.forward_targets("")[1].1, "My tablet");
+        assert!(st.note_sender(device("Mine", "aa", 66), false), "a claim to it is marked");
+        assert!(!st.note_sender(device("SM-X910", "aa", 10), true));
+
+        let mut again = fresh_state();
+        again.load_device_names(&st.device_names_json());
+        assert_eq!(again.device_names, st.device_names);
+        again.load_device_names("not json");
+        // Typed empty, or as its own name: back to that.
+        st.name_device("aa", " ");
+        again.found(device("SM-X910", "aa", 10));
+        again.name_device("aa", "SM-X910");
+        assert!(st.device_names.is_empty() && again.device_names.is_empty());
+        assert_eq!(st.alias_of("aa"), "SM-X910");
+    }
+
+    /// The folder picked for a device is where a request of its goes, when its certificate proves
+    /// it is that device and the folder is there.
+    #[test]
+    fn a_device_keeps_the_folder_picked_for_it() {
+        use super::{TransferDirection, TransferStatus};
+        let mut st = fresh_state();
+        let picked = crate::savefolder::Picked { dir: "/films".into(), tree: Some("content://films".into()) };
+        st.device_folders.insert("aa".into(), picked.clone());
+        let mut again = fresh_state();
+        again.load_device_folders("not json");
+        again.load_device_folders(&st.device_folders_json());
+        assert_eq!(again.device_folders, st.device_folders);
+        assert!(st.save_folders().contains(&picked), "its files open through it");
+
+        let id =
+            st.add_transfer(TransferDirection::Receiving, "aa".into(), Vec::new(), TransferStatus::Asking);
+        assert_eq!(st.own_folder_of(st.transfer(id).unwrap()), None);
+        st.transfer_mut(id).unwrap().proven = true;
+        assert_eq!(st.own_folder_of(st.transfer(id).unwrap()), Some(&picked));
+        st.device_folders_away.insert("aa".into());
+        assert_eq!(st.own_folder_of(st.transfer(id).unwrap()), None);
+    }
+
+    /// A file that was here before a transfer belongs to both messages: the older one keeps it,
+    /// and it counts once when both are deleted.
+    #[test]
+    fn a_file_that_was_here_belongs_to_both_messages() {
+        use super::{TransferDirection, TransferFile, TransferStatus};
+        let mut st = fresh_state();
+        let file = |id: &str| TransferFile {
+            id: id.into(),
+            name: "a.jpg".into(),
+            size: 9,
+            transferred: 0,
+            finished: false,
+            saved_path: None,
+            text: None,
+            origin: None,
+        };
+        let at = std::path::PathBuf::from("/in/a.jpg");
+        let add = |st: &mut AppState, id: &str| {
+            st.add_transfer(TransferDirection::Receiving, "aa".into(), vec![file(id)], TransferStatus::Asking)
+        };
+        let first = add(&mut st, "1");
+        st.transfer_mut(first).unwrap().arrived(std::time::Instant::now());
+        st.transfer_mut(first).unwrap().files[0].saved_path = Some(at.clone());
+        let second = add(&mut st, "2");
+        let t = st.transfer_mut(second).unwrap();
+        t.here.insert("2".into(), at.clone());
+        t.show_what_is_here(std::time::Instant::now());
+        assert_eq!(
+            (t.status, t.already, t.files[0].saved_path.as_ref()),
+            (TransferStatus::Done, 1, Some(&at))
+        );
+        st.take_places(second);
+        assert_eq!(st.transfer(first).unwrap().files[0].saved_path.as_ref(), Some(&at));
+        assert_eq!(AppState::received_files(&st.transfers), (vec![(at, 0)], 9));
+        let known = st.known_copies();
+        assert_eq!((known.len(), known[0].name.as_str(), known[0].size), (1, "a.jpg", 9));
     }
 
     /// A device chosen in its chat's menu is received from without asking in every Quick Save
