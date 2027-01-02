@@ -781,6 +781,7 @@ mod tests {
     #[test]
     fn the_chips_filter_the_list() {
         let row = |key: &str, online: bool, favorite: bool, pinned: Option<usize>, time: u64| DeviceRow {
+            own_name: None,
             key: key.into(),
             alias: key.into(),
             icon: Ic::Mobile,
@@ -947,6 +948,8 @@ mod tests {
             carried: 0,
             room: None,
             dropped: 0,
+            here: HashSet::new(),
+            already: 0,
             save_to: None,
             clip: Clip::None,
         };
@@ -1337,6 +1340,8 @@ mod tests {
             carried: 0,
             room: Some(5 * GB),
             dropped: 0,
+            here: HashSet::new(),
+            already: 0,
             save_to: None,
             clip: Clip::None,
         };

@@ -1177,6 +1177,27 @@ pub(super) async fn pick_request_folder(app_state: Signal<AppState>, id: u64) {
     }
 }
 
+/// "Folder for its files" in a chat's menu: the folder picker, then what the device sends goes
+/// to the folder picked.
+pub(super) async fn pick_device_folder(mut app_state: Signal<AppState>, key: String) {
+    use crate::savefolder::Pick;
+    match crate::savefolder::pick().await {
+        Pick::Folder(picked) => {
+            let tried = picked.clone();
+            let takes = tokio::task::spawn_blocking(move || crate::savefolder::takes_files(&tried)).await;
+            if takes.unwrap_or(true) {
+                crate::actions::set_device_folder(app_state, &key, Some(picked));
+            } else {
+                let mut st = app_state.write();
+                let said = crate::savefolder::away_text(&picked, &st.destination_dir, st.lang);
+                st.status_banner = Some(said);
+            }
+        }
+        Pick::Nothing => {}
+        Pick::Unsupported => unsupported_folder(app_state),
+    }
+}
+
 /// Takes request `id` into `picked` with `room` free there; `None` goes back to the usual folder.
 pub(super) fn set_request_folder(
     mut app_state: Signal<AppState>,

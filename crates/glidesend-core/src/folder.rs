@@ -85,6 +85,15 @@ impl Folder {
         }
     }
 
+    /// Whether a file of `size` bytes is at `path`.
+    pub fn holds(&self, path: &Path, size: u64) -> bool {
+        let meta = match &self.documents {
+            Some(documents) => documents.open(path).and_then(|file| file.metadata()),
+            None => std::fs::metadata(path),
+        };
+        meta.is_ok_and(|meta| meta.is_file() && meta.len() == size)
+    }
+
     /// Gives the received file at `temp` its name: `file_name` as the sender sent it, with the
     /// folders in it, kept inside this folder and under a free name. Returns where it ended.
     /// `changed` dates it like the sender's file. That comes last: temp files left behind are

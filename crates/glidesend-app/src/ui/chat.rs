@@ -43,6 +43,10 @@ pub(super) struct Bubble {
     /// Free space the receiving end reported (see `Transfer::room`).
     pub(super) room: Option<u64>,
     pub(super) dropped: usize,
+    /// Files of a request that are on this device already, by id.
+    pub(super) here: HashSet<String>,
+    /// How many of its files were not taken because they were here.
+    pub(super) already: usize,
     /// The folder picked for this request alone (its name), if any.
     pub(super) save_to: Option<String>,
     /// A received text on its way to the clipboard.
@@ -72,6 +76,11 @@ impl Bubble {
             carried: t.carried,
             room: t.room,
             dropped: t.dropped,
+            here: match t.status {
+                TransferStatus::Asking => t.here.keys().cloned().collect(),
+                _ => HashSet::new(),
+            },
+            already: t.already,
             save_to: t.save_to.as_ref().map(|(p, _)| folder_name(&p.dir)),
             clip: t.clip,
             can_forward: t.can_forward(),
@@ -175,6 +184,8 @@ pub(super) fn chat_window(mut mine: Vec<&Transfer>, shown: usize) -> (Vec<&Trans
 pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element {
     let mut confirm_clear = use_signal(|| false);
     let mut menu_open = use_signal(|| false);
+    // The window that gives this device a name of the user's own.
+    let mut naming = use_signal(|| None::<String>);
     // Reconnect: the code shown again (this phone opened the network), or the scanner.
     let mut code_open = use_signal(|| false);
     let mut scan_open = use_signal(|| false);
@@ -276,7 +287,8 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
     }
     let items = grouped_presence(with_days(items, crate::state::unix_now(), lang));
 
-    let alias = device.as_ref().map_or_else(|| "?".to_string(), |d| d.alias.clone());
+    let alias = app_state.read().alias_of(&peer);
+    let own_name = app_state.read().own_name_of(&peer);
     let icon = device_icon(device.as_ref().and_then(|d| d.device_type));
     let model = device.as_ref().and_then(|d| d.device_model.clone());
     let subtitle = match (&online, &model) {
@@ -284,6 +296,24 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
         (Some(addr), None) => format!("{} · {addr}", tr(lang, "common.online")),
         (None, _) => tr(lang, "chat_view.not_seen_on_the_network_now").to_string(),
     };
+    // Under a name of the user's own, the device's comes first: a name never hides who it is.
+    let subtitle = match own_name {
+        Some(own) => format!("\u{2068}{own}\u{2069} · {subtitle}"),
+        None => subtitle,
+    };
+    // What it sends can go to a folder of its own when its certificate can prove it is this device.
+    let (can_have_folder, own_folder, folder_away) = {
+        let st = app_state.read();
+        let secure = st.is_https() && device.as_ref().is_some_and(|d| d.protocol == ProtocolType::Https);
+        let own = st.device_folders.get(&peer).map(|p| folder_name(&p.dir));
+        (secure || own.is_some(), own, st.device_folders_away.contains(&peer))
+    };
+    let folder_hint = match &own_folder {
+        None => tr(lang, "device_folder.usual").to_string(),
+        Some(name) if folder_away => lang.format("device_folder.away", &[("folder", name.clone())]),
+        Some(name) => lang.format("device_folder.own", &[("folder", name.clone())]),
+    };
+    let (folder_peer, usual_peer, name_peer) = (peer.clone(), peer.clone(), peer.clone());
     let can_clear = !pickable.is_empty();
     let clear_peer = peer.clone();
     let favorite = app_state.read().is_favorite(&peer);
@@ -361,6 +391,9 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                 span { class: "chat-title",
                     span { class: "chat-alias named",
                         span { class: "chat-alias-name", dir: "auto", "{alias}" }
+                        if device.is_some() {
+                            RenameButton { lang, on_open: move |()| naming.set(Some(name_peer.clone())) }
+                        }
                         if trusted {
                             span {
                                 class: "trust-mark",
@@ -486,6 +519,41 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                                     class: if syncs { "switch on" } else { "switch" },
                                     "aria-hidden": "true",
                                     span { class: "switch-thumb" }
+                                }
+                            }
+                            if can_have_folder {
+                                div { class: "menu-divider" }
+                                button {
+                                    class: "menu-item menu-toggle",
+                                    role: "menuitem",
+                                    "data-device-folder": "",
+                                    onclick: move |_| {
+                                        menu_open.set(false);
+                                        let peer = folder_peer.clone();
+                                        spawn(async move { pick_device_folder(app_state, peer).await });
+                                    },
+                                    span { class: if own_folder.is_some() { "menu-icon on" } else { "menu-icon" },
+                                        Icon { name: Ic::Folder, size: 22 }
+                                    }
+                                    span { class: "menu-text",
+                                        span { class: "menu-title", {tr(lang, "device_folder.title")} }
+                                        span { class: "menu-hint", "{folder_hint}" }
+                                    }
+                                }
+                                if own_folder.is_some() {
+                                    button {
+                                        class: "menu-item",
+                                        role: "menuitem",
+                                        "data-device-folder-usual": "",
+                                        onclick: move |_| {
+                                            menu_open.set(false);
+                                            crate::actions::set_device_folder(app_state, &usual_peer, None);
+                                        },
+                                        span { class: "menu-icon",
+                                            Icon { name: Ic::Close, size: 22 }
+                                        }
+                                        span { class: "menu-title", {tr(lang, "bubble_view.usual_folder")} }
+                                    }
                                 }
                             }
                             if can_clear {
@@ -665,6 +733,9 @@ pub(super) fn ChatView(mut app_state: Signal<AppState>, peer: String) -> Element
                 }
             } else {
                 Composer { app_state, peer: peer.clone() }
+            }
+            if let Some(key) = naming() {
+                RenameDeviceDialog { app_state, device_key: key, open: naming }
             }
             if code_open() {
                 FastModeDialog { app_state, open: code_open, scan_open }
@@ -1061,6 +1132,13 @@ pub(super) fn BubbleView(
     let can_forward = b.can_forward;
     // Files of an incoming request that the user left out (tapped off).
     let mut left_out = use_signal(HashSet::<String>::new);
+    // Those that are here already start left out, once they are found.
+    let found_here = b.here.clone();
+    use_effect(use_reactive!(|found_here| {
+        if !found_here.is_empty() {
+            left_out.write().extend(found_here);
+        }
+    }));
     let id = b.id;
     let pct = if b.total > 0 { (b.moved as f64 * 100.0 / b.total as f64).clamp(0.0, 100.0) } else { 0.0 };
     let is_text = !b.files.is_empty() && b.files.iter().all(|f| f.text.is_some());
@@ -1084,7 +1162,8 @@ pub(super) fn BubbleView(
     // those that came on an earlier try, which are not asked about again.
     let asked = b.files.iter().filter(|f| !f.finished).count();
     let asked_total: u64 = b.files.iter().filter(|f| !f.finished).map(|f| f.size).sum();
-    let choosing = b.status == TransferStatus::Asking && !b.sending && !is_text && asked > 1;
+    let choosing =
+        b.status == TransferStatus::Asking && !b.sending && !is_text && (asked > 1 || !b.here.is_empty());
     let taking = asked - b.files.iter().filter(|f| !f.finished && left_out.read().contains(&f.id)).count();
     let all_ids: Vec<String> = b.files.iter().filter(|f| !f.finished).map(|f| f.id.clone()).collect();
     let skipped = b.skipped;
@@ -1097,11 +1176,17 @@ pub(super) fn BubbleView(
         (!pick.ids.is_empty() && pick.ids.len() < left.len()).then_some(pick)
     });
     let dropped = b.dropped;
+    let already = b.already;
+    let here = b.here.len();
+    // Nothing but files that are here is asked about, and none was brought back.
+    let nothing_new = taking == 0 && here > 0 && here == asked;
     // Where an incoming request will be saved: the folder picked for it, else the usual one.
     let save_to_here = (b.status == TransferStatus::Asking && !b.sending && !is_text).then(|| {
         b.save_to.clone().unwrap_or_else(|| {
             let st = app_state.read();
-            if st.save_folder.is_some() {
+            if let Some(own) = st.transfer(b.id).and_then(|t| st.own_folder_of(t)) {
+                folder_name(&own.dir)
+            } else if st.save_folder.is_some() {
                 folder_name(&st.destination_dir)
             } else if st.saves_inside_app() {
                 tr(lang, "settings_tab.inside_glidesend").to_string()
@@ -1371,9 +1456,21 @@ pub(super) fn BubbleView(
                                 {wants_to_send(lang, &alias, asked, asked_total)}
                             }
                         }
+                        if here > 0 {
+                            div { class: "bubble-hint here-note", role: "status",
+                                Icon { name: Ic::CheckCircle, size: 16 }
+                                span { {lang.plural("bubble_view.here_already", here as u64, &[])} }
+                            }
+                        }
                         if choosing {
                             div { class: "take-row",
-                                div { class: "bubble-hint", {tr(lang, "bubble_view.tap_a_file_to_leave_it")} }
+                                div { class: "bubble-hint",
+                                    if here > 0 {
+                                        {tr(lang, "bubble_view.tap_to_take_or_leave")}
+                                    } else {
+                                        {tr(lang, "bubble_view.tap_a_file_to_leave_it")}
+                                    }
+                                }
                                 TakeAll { ids: all_ids.clone(), left_out, lang }
                             }
                         }
@@ -1442,11 +1539,13 @@ pub(super) fn BubbleView(
                             button {
                                 class: "elevated-btn primary",
                                 "data-accept": "1",
-                                disabled: taking == 0 || space.as_ref().is_some_and(|v| v.over),
+                                disabled: (taking == 0 && !nothing_new) || space.as_ref().is_some_and(|v| v.over),
                                 onclick: move |_| {
                                     let out = left_out.read().clone();
-                                    if out.is_empty() {
-                                        answer_request(app_state, id, true);
+                                    if nothing_new {
+                                        crate::actions::keep_what_is_here(app_state, id);
+                                    } else if out.is_empty() {
+                                        answer_request_for(app_state, id, None);
                                     } else {
                                         let keep = all_ids.iter().filter(|i| !out.contains(*i)).cloned().collect();
                                         answer_request_for(app_state, id, Some(keep));
@@ -1454,7 +1553,9 @@ pub(super) fn BubbleView(
                                 },
                                 Icon { name: Ic::CheckCircle, size: 18 }
                                 span {
-                                    if taking < asked {
+                                    if nothing_new {
+                                        {tr(lang, "bubble_view.keep_what_is_here")}
+                                    } else if taking < asked {
                                         {lang.format("bubble_view.accept_taking", &[("taking", taking.to_string())])}
                                     } else {
                                         {tr(lang, "common.accept")}
@@ -1498,6 +1599,9 @@ pub(super) fn BubbleView(
                             {lang.plural("bubble_view.you_left_out_skipped_file_s", skipped as u64, &[("skipped", skipped.to_string())])}
                         }
                     }
+                }
+                if already > 0 {
+                    div { class: "bubble-meta", {lang.plural("bubble_view.was_here_already", already as u64, &[])} }
                 }
                 if dropped > 0 {
                     div { class: "bubble-meta",

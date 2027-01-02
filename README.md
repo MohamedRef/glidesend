@@ -243,6 +243,7 @@ On real Wi-Fi, between a MacBook and a Galaxy S24 Ultra on the same router, send
 |---|---|
 | Send files, photos, folders and text; receive several at once; Quick Save for favorite devices | ✅ |
 | A chat per device: open any file with a tap, forward, delete with the files, copy texts as they arrive, day dividers, joined and left lines | ✅ |
+| Files already received are left out; your own names for other devices; a folder for one device's files | ✅ |
 | Search in chats, Media and files, Select all, drafts that are kept | ✅ |
 | [Voice messages](#voice-messages) with waveforms and playback speed | ✅ |
 | [Clipboard sync, smaller photos](#sending-and-receiving); on computers, a send shortcut and sorting by type | ✅ |

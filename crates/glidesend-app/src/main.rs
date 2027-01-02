@@ -545,6 +545,9 @@ fn App() -> Element {
         loop {
             tokio::time::sleep(Duration::from_secs(5)).await;
             crate::ui::follow_save_folder(app_state).await;
+            if !app_state.peek().device_folders.is_empty() {
+                crate::actions::sync_device_folders(app_state).await;
+            }
         }
     });
 
@@ -602,6 +605,8 @@ fn App() -> Element {
             server.set_receive_link(true);
         }
         app_state.write().server_handle = Some(server.clone());
+        crate::actions::sync_known_copies(&app_state.peek());
+        crate::actions::sync_device_folders(app_state).await;
 
         // Receiving (the server and discovery) follows the Receive switch.
         let (disc_tx, mut disc_rx) = mpsc::unbounded_channel();
@@ -824,7 +829,8 @@ fn App() -> Element {
             let Some(ev) = ev else { break };
             // Photos and videos move to the gallery (Android, when on) before their transfer
             // counts as done; the move runs off the UI thread.
-            if let ServerEvent::FileCompleted { session_id, file_id, saved_path } = &ev {
+            // A file that was here before stays where it is.
+            if let ServerEvent::FileCompleted { session_id, file_id, saved_path, already_here: false } = &ev {
                 // Not into a folder the user picked (in Settings or for this request): the user
                 // chose where these go. Nor from inside a received folder, which stays whole.
                 let (to_gallery, sort_into, root) = {
@@ -832,7 +838,11 @@ fn App() -> Element {
                     let own_folder = st
                         .transfers
                         .iter()
-                        .any(|t| t.session_id.as_deref() == Some(session_id.as_str()) && t.save_to.is_some());
+                        .filter(|t| t.session_id.as_deref() == Some(session_id.as_str()))
+                        .any(|t| {
+                            let of_device = st.device_folders.get(&t.peer);
+                            t.save_to.is_some() || of_device.is_some_and(|p| saved_path.starts_with(&p.dir))
+                        });
                     let ours = st.save_folder.is_none() && !own_folder;
                     (
                         CAN_SAVE_TO_GALLERY && st.save_to_gallery && ours,
@@ -898,7 +908,16 @@ fn App() -> Element {
                     }
                 }
                 None => {
+                    let asked = match &ev {
+                        ServerEvent::IncomingTransferRequest { session_id, files, .. } => {
+                            Some((session_id.clone(), files.clone()))
+                        }
+                        _ => None,
+                    };
                     handle_server_event(&mut app_state.write(), ev);
+                    if let Some((session_id, files)) = asked {
+                        crate::actions::look_for_what_is_here(app_state, session_id, files);
+                    }
                     crate::actions::copy_arrived_texts(app_state);
                     crate::actions::post_alerts(app_state);
                 }
@@ -1334,8 +1353,9 @@ fn note_event(ev: &ServerEvent) {
         ServerEvent::FileResumed { session_id, from_bytes, .. } => {
             tracing::info!("session {}: a file goes on from byte {from_bytes}", id(session_id))
         }
-        ServerEvent::FileCompleted { session_id, saved_path, .. } => {
-            tracing::info!("session {}: saved {}", id(session_id), saved_path.display())
+        ServerEvent::FileCompleted { session_id, saved_path, already_here, .. } => {
+            let what = if *already_here { "here already:" } else { "saved" };
+            tracing::info!("session {}: {what} {}", id(session_id), saved_path.display())
         }
         ServerEvent::MessageReceived { peer, .. } => tracing::info!("message from {:?}", peer.alias),
         ServerEvent::SessionStopped { session_id } => {
@@ -1399,6 +1419,7 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 t.unverified = unverified;
                 t.proven = proven;
                 t.room = room;
+                t.here.clear();
             }
             st.alert_request(id);
             // Android destroys a background app's connections within seconds. The service
@@ -1483,10 +1504,14 @@ fn handle_server_event(st: &mut AppState, ev: ServerEvent) {
                 }),
             }
         }
-        ServerEvent::FileCompleted { session_id, file_id, saved_path } => {
+        ServerEvent::FileCompleted { session_id, file_id, saved_path, already_here } => {
             let Some(t) = st.received_mut(&session_id) else {
                 return;
             };
+            if already_here {
+                t.here.insert(file_id.clone(), saved_path.clone());
+                t.already += 1;
+            }
             t.started.get_or_insert(now);
             match t.file_mut(&file_id) {
                 Some(f) => {
@@ -2027,6 +2052,7 @@ mod tests {
                 session_id: "s1".into(),
                 file_id: "a".into(),
                 saved_path: "dl/notes.pdf".into(),
+                already_here: false,
             },
         );
         handle_server_event(
@@ -2078,6 +2104,7 @@ mod tests {
                 session_id: "s2".into(),
                 file_id: "b".into(),
                 saved_path: "dl/movie.mp4".into(),
+                already_here: false,
             },
         );
         assert_eq!(st.transfers.len(), 2);
@@ -2140,7 +2167,10 @@ mod tests {
 
     fn came(st: &mut AppState, session: &str, id: &str, at: &str) {
         let (session_id, file_id) = (session.to_string(), id.to_string());
-        handle_server_event(st, ServerEvent::FileCompleted { session_id, file_id, saved_path: at.into() });
+        handle_server_event(
+            st,
+            ServerEvent::FileCompleted { session_id, file_id, saved_path: at.into(), already_here: false },
+        );
     }
 
     /// A transfer whose files could not be saved fails and says why, however its session ends.

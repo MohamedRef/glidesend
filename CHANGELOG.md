@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Files that are here already** are not received twice. A request says how many of its files are on this
+  device (same name and size, and not changed since) and leaves them out; a tap takes one again. From a
+  device received from without asking, a file is left out only when every byte is the same.
+- **Your own names for other devices**: the pencil beside a device's name, in its chat and its info. Only
+  this device shows the name, and the device's own stays under it.
+- **A folder for one device's files** ("Folder for its files", in its chat's ⋮ menu). It is optional: without
+  one, files go to the usual folder. It needs an encrypted connection on both sides, which proves who sends.
+
+### Known limits
+
+- A file that comes without asking is compared once it has arrived, so it still takes its time on the
+  network; it is only not kept twice.
+- Tested with automated tests and a real transfer to the Linux app. Not tried on a phone or tablet, on a Mac
+  or on Windows.
+
 ## 1.9.5 (2027-01-01)
 
 ### Added

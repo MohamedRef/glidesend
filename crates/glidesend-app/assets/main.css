@@ -5915,3 +5915,52 @@ button.part-row:disabled {
   .media-tile .pick-tick { left: 6px; }
   [dir="rtl"] .media-tile .pick-tick { left: auto; right: 6px; }
 }
+
+/* ---------- The user's own name for another device ---------- */
+
+/* Small to look at, large enough to tap. */
+.name-edit {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  padding: 2px;
+  margin-inline-start: 4px;
+  border: 0;
+  background: none;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+}
+
+.name-edit::after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  right: -11px;
+  bottom: -11px;
+  left: -11px;
+}
+
+.dialog-title.named {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dialog-title.named bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Files that are here already ---------- */
+
+.here-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.here-note .icon {
+  flex: none;
+  color: var(--primary);
+}
