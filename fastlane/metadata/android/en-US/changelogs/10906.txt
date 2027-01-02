@@ -1,0 +1,3 @@
+• Files that are already on this device are not received twice.
+• Give another device a name of your own.
+• Choose a folder for the files of one device.

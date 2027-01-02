@@ -13,9 +13,9 @@ RepoType: git
 Repo: https://github.com/MohamedRef/glidesend.git
 
 Builds:
-  - versionName: 1.9.5
-    versionCode: 109051
-    commit: v1.9.5
+  - versionName: 1.9.6
+    versionCode: 109061
+    commit: v1.9.6
     sudo:
       - apt-get update
       - apt-get install -y build-essential rustup
@@ -33,9 +33,9 @@ Builds:
       - ANDROID_NDK_HOME=$$NDK$$ GLIDESEND_ANDROID_ABI=armeabi-v7a ./scripts/android-bundle.sh
     ndk: 29.0.14206865
 
-  - versionName: 1.9.5
-    versionCode: 109052
-    commit: v1.9.5
+  - versionName: 1.9.6
+    versionCode: 109062
+    commit: v1.9.6
     sudo:
       - apt-get update
       - apt-get install -y build-essential rustup
@@ -62,5 +62,5 @@ VercodeOperation:
   - '%c * 10 + 2'
 UpdateCheckData: android/gradle/app/build.gradle.kts|versionCode = (\d+)|Cargo.toml|(?m)^version
   = "(\d+\.\d+\.\d+)"
-CurrentVersion: 1.9.5
-CurrentVersionCode: 109052
+CurrentVersion: 1.9.6
+CurrentVersionCode: 109062
